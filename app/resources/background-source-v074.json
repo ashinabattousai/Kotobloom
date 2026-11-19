@@ -1,0 +1,20 @@
+{
+  "asset": "assets/media/sakura-sky.jpg",
+  "source": "https://images.unsplash.com/photo-1522383225653-ed111181a951?w=1400&q=85&fit=max",
+  "license": "https://unsplash.com/license",
+  "licenseChecked": "2026-11-06",
+  "creator": "Not verified from a primary photo page; no guessed author attribution",
+  "sha256": "0bb5aa6e346a3701cfafce9659c9983b22f7b4cd51b01a0abc9c7e771ced63ec",
+  "bytes": 150115,
+  "processing": "CDN size/quality parameters; downloaded JPEG unchanged. CSS opacity, gradient fade and compositor transform in app.",
+  "references": [
+    {
+      "url": "https://motionsites.ai/?prompt=mindloop-hero",
+      "borrowed": "Foreground/background separation, light and open reading space; no preview artwork copied"
+    },
+    {
+      "url": "https://uiverse.io/challenges/button-mastery-13",
+      "borrowed": "Prismatic material sheen and touch response; no component code copied"
+    }
+  ]
+}

@@ -1,5 +1,11 @@
 'use strict';
 let trainingQuery='',trainingCategory='all',trainingLevel='all',trainingPage=0,trainingSelected='',trainingListScroll=0;
+let trainingReturnRoute='work';
+function openTrainingLibrary(){
+ trainingReturnRoute=route;
+ trainingQuery='';trainingCategory='all';trainingLevel='all';trainingPage=0;trainingSelected='';
+ nav('training');
+}
 function closeTrainingDetail(){if(!saveTrainingNote())return;trainingSelected='';renderTraining();requestAnimationFrame(()=>window.scrollTo(0,trainingListScroll));}
 const trainingLevelNames={beginner:'初级',intermediate:'中级',advanced:'高级'};
 function trainingItems(){const q=trainingQuery.trim().toLowerCase();return TRAINING.courses.filter(c=>(trainingCategory==='all'||trainingCategory==='exercise'&&c.kind==='exercise'||c.category===trainingCategory)&&(trainingLevel==='all'||c.levels.includes(trainingLevel))&&[c.title,c.jaTitle,c.group,c.requirement].join(' ').toLowerCase().includes(q));}
@@ -17,7 +23,7 @@ function trainingDetail(c){
 }
 function renderTraining(){
  if(trainingSelected){const c=TRAINING.courses.find(c=>c.id===trainingSelected);if(c)return trainingDetail(c);trainingSelected='';}
- $('#main').innerHTML=`<button class="small-link" data-action="nav" data-value="work">${icon('back',18)} 工作日语手册</button><div class="work-heading"><h1 class="page-title">我的培训路线</h1></div><div class="filter-grid"><div><label for="training-category">学习内容</label><select id="training-category">${[['all','全部任务'],['business','职场与商务'],['technical','技术培训'],['exercise','作业与测验']].map(([id,n])=>`<option value="${id}" ${id===trainingCategory?'selected':''}>${n}</option>`).join('')}</select></div><div><label for="training-level">原表适用级别</label><select id="training-level">${[['all','全部级别'],...Object.entries(trainingLevelNames)].map(([id,n])=>`<option value="${id}" ${id===trainingLevel?'selected':''}>${n}</option>`).join('')}</select></div></div><label class="sr-only" for="training-search">搜索培训任务</label><input id="training-search" value="${esc(trainingQuery)}" placeholder="搜索 Java、Spring、邮件、设计书…"><div id="training-summary" class="status" role="status"></div><div id="training-list"></div><div id="training-pager"></div>`;
+ $('#main').innerHTML=`<button class="small-link" data-action="app-back">${icon('back',18)} ${trainingReturnRoute==='work'?'工作日语手册':trainingReturnRoute==='words'?'资料库':'今天'}</button><div class="work-heading"><h1 class="page-title">私人培训资料</h1></div><div class="filter-grid"><div><label for="training-category">学习内容</label><select id="training-category">${[['all','全部任务'],['business','职场与商务'],['technical','技术培训'],['exercise','作业与测验']].map(([id,n])=>`<option value="${id}" ${id===trainingCategory?'selected':''}>${n}</option>`).join('')}</select></div><div><label for="training-level">原表适用级别</label><select id="training-level">${[['all','全部级别'],...Object.entries(trainingLevelNames)].map(([id,n])=>`<option value="${id}" ${id===trainingLevel?'selected':''}>${n}</option>`).join('')}</select></div></div><label class="sr-only" for="training-search">搜索培训任务</label><input id="training-search" value="${esc(trainingQuery)}" placeholder="搜索 Java、Spring、邮件、设计书…"><div id="training-summary" class="status" role="status"></div><div id="training-list"></div><div id="training-pager"></div>`;
  for(const [id,key] of [['training-category','category'],['training-level','level']])$('#'+id).onchange=e=>{if(key==='category')trainingCategory=e.target.value;else trainingLevel=e.target.value;trainingPage=0;updateTraining();};
  $('#training-search').oninput=e=>{trainingQuery=e.target.value;trainingPage=0;updateTraining();};updateTraining();
 }
@@ -30,6 +36,7 @@ function updateTraining(){
 function saveTrainingNote(){const c=TRAINING.courses.find(c=>c.id===trainingSelected),field=$('#training-note');if(!c||!field)return true;const previous=state.trainingNotes[c.id];state.trainingNotes[c.id]=field.value.slice(0,4000);if(save()){$('#training-note-status').textContent='笔记已保存在本机。';return true;}if(previous===undefined)delete state.trainingNotes[c.id];else state.trainingNotes[c.id]=previous;return false;}
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action,v=el.dataset.value;
+ if(a==='training-library')openTrainingLibrary();
  if(a==='training-detail'){trainingListScroll=window.scrollY;trainingSelected=v;renderTraining();window.scrollTo(0,0);}
  if(a==='training-back')closeTrainingDetail();
  if(a==='training-page'){trainingPage+=Number(v);updateTraining();window.scrollTo(0,0);}

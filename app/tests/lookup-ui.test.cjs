@@ -28,3 +28,4 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
  await p.locator('.header-search').click();await p.locator('[data-action="lookup-forget"]').click();assert.equal(await p.evaluate(()=>state.lookupHistory.length),0);
  await search('abandon');await p.screenshot({animations:'disabled',path:path.resolve(__dirname,'../../outputs/言芽-0.8.2-查词.png')});assert.deepEqual(errors,[]);console.log('PASS: global EN/JA/kana lookup, normalization, exact ranking, escaped query, stale API result, saved-card dedup/persistence and responsive layout. API mocked.');
 }finally{await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;server.close();});
+

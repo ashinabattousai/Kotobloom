@@ -1,0 +1,4 @@
+# Read-only legacy XLS inspection; installed into the existing project .venv.
+xlrd==2.0.2
+# XLSX metadata/text extraction uses Python stdlib zipfile + ElementTree.
+# Android build: existing JDK 21.0.12, Android platform 36 / build-tools 35.0.0.

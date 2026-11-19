@@ -2,8 +2,8 @@ param(
   [string]$Sdk = 'E:/android-sdk-ascii',
   [string]$Jdk = 'C:/Program Files/Microsoft/jdk-21.0.12.101-hotspot',
   [string]$Node = 'node',
-  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v0813/build'),
-  [string]$Output = (Join-Path $PSScriptRoot '../outputs/言芽-Kotobloom-0.8.13.apk')
+  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v0815/build'),
+  [string]$Output = (Join-Path $PSScriptRoot '../outputs/言芽-Kotobloom-0.8.15.apk')
 )
 $ErrorActionPreference = 'Stop'
 & $Node (Join-Path $PSScriptRoot 'scripts/build_lookup_order.cjs')

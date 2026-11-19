@@ -77,3 +77,4 @@ document.addEventListener('click',e=>{
   state.custom.push({id,lang:/[\u3040-\u30ff\u3400-\u9fff]/.test(lookupQuery)?'ja':'en',word:lookupQuery,reading:'',meaning:lookupAnswer,example:'',translation:'',source:'AI 查词'});state.saved[id]=true;save();toast('已保存到自建词卡和收藏，可加入复习。');
  }
 });
+

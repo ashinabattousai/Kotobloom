@@ -1,15 +1,10 @@
 """Extract supplied two-up PDF, retaining original page/side and removing ruby only."""
 from pathlib import Path
-import argparse, collections, hashlib, importlib.metadata, json, logging, unicodedata, re
+import collections, hashlib, importlib.metadata, json, logging, unicodedata, re
 logging.disable(logging.CRITICAL)
 import pdfplumber
 ROOT=Path(__file__).resolve().parents[1]
-parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('pdf',type=Path)
-parser.add_argument('--title',required=True)
-parser.add_argument('--author',required=True)
-args=parser.parse_args()
-source=args.pdf
+source=ROOT/'resources/books/君の膵臓をたべたい_A4双页压缩打印版.pdf'
 leaves=[]
 with pdfplumber.open(source) as pdf:
     for index,page in enumerate(pdf.pages):
@@ -48,7 +43,6 @@ with pdfplumber.open(source) as pdf:
                 leaves.append({'pdfPage':index+1,'side':'左' if side==0 else '右','paragraphs':paragraphs,'ruby':{k:next(iter(v)) for k,v in ruby.items() if len(v)==1}})
         if (index+1)%25==0:print('extracted PDF pages',index+1,flush=True)
     total=len(pdf.pages)
-result={'id':'pancreas','title':args.title,'author':args.author,'pdfPages':total,'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(),'leaves':leaves,'dependencies':{n:importlib.metadata.version(n) for n in ['pdfplumber','pdfminer.six']},'extraction':'Two-up left then right; body >=8pt; ruby excluded; NFKC normalizes compatibility radicals. Original PDF retained.'}
-(ROOT/'resources/books').mkdir(parents=True,exist_ok=True)
+result={'id':'pancreas','title':'君の膵臓をたべたい','author':'住野よる','pdfPages':total,'sourceSha256':hashlib.sha256(source.read_bytes()).hexdigest(),'leaves':leaves,'dependencies':{n:importlib.metadata.version(n) for n in ['pdfplumber','pdfminer.six']},'extraction':'Two-up left then right; body >=8pt; ruby excluded; NFKC normalizes compatibility radicals. Original PDF retained.'}
 (ROOT/'resources/books/pancreas-text.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
 print('logical pages',len(leaves),'characters',sum(len(t) for l in leaves for t in l['paragraphs']),flush=True)

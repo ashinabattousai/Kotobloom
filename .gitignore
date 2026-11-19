@@ -7,8 +7,9 @@ __pycache__/
 .pytest_cache/
 /app/signing/
 /app/assets/audio/
-/app/resources/books/
-/app/resources/upstream/
+/app/resources/upstream/*.html
+/app/resources/upstream/*.zip
+/app/resources/upstream/*.png
 *.apk
 *.idsig
 *.p12

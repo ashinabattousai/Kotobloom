@@ -1,0 +1,18 @@
+{
+  "book": "君の膵臓をたべたい",
+  "pdfPages": 140,
+  "readingPages": 277,
+  "characters": 141832,
+  "chapters": 12,
+  "supplementalWords": 4988,
+  "sourceSha256": "b6c999d196c229f2225fb73e799f79fd507cf97b1343b61314a6269f4766f265",
+  "dictionarySha256": "324ab100e53f845def47ee7b6a4c03c7ad365d9130bafdccb6a5788bbe9f8217",
+  "dependencies": {
+    "fugashi": "1.5.2",
+    "unidic-lite": "1.0.8"
+  },
+  "extractionDependencies": {
+    "pdfplumber": "0.11.9",
+    "pdfminer.six": "20251230"
+  }
+}

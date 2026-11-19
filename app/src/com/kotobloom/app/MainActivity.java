@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private MediaPlayer player;
     private OnlineSpeech onlineSpeech;
+    private LessonRecording lessonRecording;
     private boolean ttsReady=false, destroyed=false;
     private String pendingSpeechLang="en-US", pendingSpeechTarget="chat", exportText="";
     private final ExecutorService network=Executors.newSingleThreadExecutor();
@@ -59,6 +60,8 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        lessonRecording = new LessonRecording(this, (token, status, error) ->
+            event("lessonRecording", obj("token", token, "status", status, "error", error)));
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -179,6 +182,23 @@ public class MainActivity extends Activity {
                 current.prepareAsync();
             }catch(Exception ex){stopPlayer();event("notice","内置音频未能打开，请检查安装包是否完整。");}
         });}
+        @JavascriptInterface public void startLessonTake(String token) {
+            runOnUiThread(() -> {
+                onlineSpeech.stop();
+                stopPlayer();
+                if (tts != null) tts.stop();
+                lessonRecording.start(token);
+            });
+        }
+        @JavascriptInterface public void finishLessonTake(String token) {
+            runOnUiThread(() -> lessonRecording.finish(token));
+        }
+        @JavascriptInterface public void cancelLessonTake() {
+            runOnUiThread(() -> lessonRecording.cancel());
+        }
+        @JavascriptInterface public void playLessonTake(String recordingToken, String playToken) {
+            runOnUiThread(() -> MainActivity.this.playLessonTake(recordingToken, playToken));
+        }
         @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
         @JavascriptInterface public void exportBackup(String text){runOnUiThread(()->{exportText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"言芽学习备份-"+new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date())+".json");try{startActivityForResult(i,10);}catch(Exception e){event("notice","未找到系统文件保存器。");}});}
@@ -189,7 +209,51 @@ public class MainActivity extends Activity {
         onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
         try{startActivityForResult(i,8);}catch(Exception e){event("notice","这台设备没有可用的系统语音识别服务。可输入跟读文本，或安装支持英日语的识别服务。");}
     }
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
+    private void playLessonTake(String recordingToken, String playToken) {
+        stopPlayer();
+        onlineSpeech.stop();
+        if (tts != null) tts.stop();
+        File take = lessonRecording.getTake(recordingToken);
+        if (take == null) {
+            event("audioError", obj("token", playToken, "error", "这次录音已不可用，请重新录一遍。"));
+            return;
+        }
+        try {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(take.getAbsolutePath());
+            player.setOnPreparedListener(current -> {
+                if (player != current) return;
+                try {
+                    current.start();
+                    event("audioStarted", playToken);
+                } catch (IllegalStateException e) {
+                    lessonPlaybackError(playToken);
+                }
+            });
+            player.setOnCompletionListener(current -> {
+                if (player != current) return;
+                stopPlayer();
+                event("audioEnded", playToken);
+            });
+            player.setOnErrorListener((current, what, extra) -> {
+                if (player == current) lessonPlaybackError(playToken);
+                return true;
+            });
+            player.prepareAsync();
+        } catch (Exception e) {
+            lessonPlaybackError(playToken);
+        }
+    }
+
+    private void lessonPlaybackError(String token) {
+        stopPlayer();
+        event("audioError", obj("token", token, "error", "录音播放失败，请重新录一遍。"));
+    }
+
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;
         try{
@@ -216,6 +280,6 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
-    @Override protected void onStop(){onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onStop(){lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();super.onStop();}
+    @Override protected void onDestroy(){destroyed=true;lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

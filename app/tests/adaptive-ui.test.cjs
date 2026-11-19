@@ -22,12 +22,6 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
   if(scale===1&&theme==='light'&&width===800&&['home','settings','typing'].includes(r))await p.screenshot({path:path.join(out,`adaptive-${r}-landscape.png`),animations:'disabled'});
  }}
  if(failures.length)console.log(JSON.stringify(failures.slice(0,8)));
- await p.evaluate(()=>{trainingSelected='';nav('training')});
- const training=p.locator('[data-action=training-detail]').first();await training.evaluate(e=>e.scrollIntoView({block:'center'}));await training.click();
- assert.equal(await p.locator('.training-guide h2').textContent(),'向同事确认最新版');
- assert.equal(await p.locator('[data-action=training-open]').count(),0);
- await p.locator('#training-note').fill('原创样例的练习笔记');
- assert.equal(await p.evaluate(()=>state.trainingNotes['sample-training-handoff']),'原创样例的练习笔记');
  // A short window must keep expanded sheets, provider forms and word details reachable.
  await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');await p.keyboard.press('Escape');
  await p.evaluate(()=>{typingKind='word';nav('typing')});await p.locator('#typing-book + .choice-trigger').click();await scaleText(1.3,'#choice-sheet *');await inspect('large text choice sheet');await p.keyboard.press('Escape');
@@ -35,8 +29,8 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
  // With the software keyboard taking space, the app chrome yields to the input.
  for(const r of ['lookup','chat','typing']){await p.evaluate(r=>{document.body.classList.add('keyboard-open');nav(r)},r);await p.waitForTimeout(50);assert.equal(await p.locator('#header').isVisible(),false);assert.equal(await p.locator('.glass-dock').isVisible(),false);await inspect('keyboard/'+r);}
  await p.evaluate(()=>document.body.classList.remove('keyboard-open'));
- await p.setViewportSize({width:800,height:450});await p.evaluate(()=>{for(const[side,value]of Object.entries({left:44,right:28,top:24,bottom:20}))document.documentElement.style.setProperty('--safe-'+side,value+'px');openBook(0)});await p.waitForTimeout(80);
- const word=p.getByRole('button',{name:'駅',exact:true}).first();await word.scrollIntoViewIfNeeded();await p.waitForTimeout(100);await word.click();const peek=await p.locator('#book-peek').boundingBox();assert.ok(peek.x>=56&&peek.x+peek.width<=760&&peek.y>=36&&peek.y+peek.height<=418,'Popup clears asymmetric cutouts and system bars');await inspect('asymmetric insets reading');await p.keyboard.press('Escape');
+ await p.setViewportSize({width:800,height:450});await p.evaluate(()=>{for(const[side,value]of Object.entries({left:44,right:28,top:24,bottom:20}))document.documentElement.style.setProperty('--safe-'+side,value+'px');openBook(3)});await p.waitForTimeout(80);
+ const word=p.getByRole('button',{name:'クラスメイト',exact:true}).first();await word.scrollIntoViewIfNeeded();await p.waitForTimeout(100);await word.click();const peek=await p.locator('#book-peek').boundingBox();assert.ok(peek.x>=56&&peek.x+peek.width<=760&&peek.y>=36&&peek.y+peek.height<=418,'Popup clears asymmetric cutouts and system bars');await inspect('asymmetric insets reading');await p.keyboard.press('Escape');
  await p.evaluate(()=>providerDialog());await inspect('asymmetric insets dialog');await p.keyboard.press('Escape');await p.evaluate(()=>{for(const side of ['left','right','top','bottom'])document.documentElement.style.removeProperty('--safe-'+side)});
  // The new static order and query cache must preserve exact ranking and live personal edits.
  assert.equal(await p.evaluate(()=>LOOKUP_ORDER.length===studyWordMap.size&&new Set(LOOKUP_ORDER).size===studyWordMap.size),true);

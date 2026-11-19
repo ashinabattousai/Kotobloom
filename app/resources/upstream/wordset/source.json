@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/wordset/wordset-dictionary",
+  "revision": "4503bfafbe4556361a296b9d368c18168dfb56c3",
+  "license": "CC BY-SA 4.0; includes Princeton WordNet 3.0 notice",
+  "gitBlob": "390346708dd9445e2f41fa82e9d48ad4e22181bc",
+  "sha256": {
+    "allwords_wordset.json.gz": "5702e39c0049de5a2ef4639ab44adb84d47110d998beafdd74f8e04f160f30c9",
+    "LICENSE": "6588c3b98e48d78d9c4168a23705dfff0b98769724e10cdd138331c42272a8dc",
+    "Readme.md": "8c48eba427d48f84010865c0d575ee98f6e54f80ba178f23237cc377da5d015b"
+  }
+}

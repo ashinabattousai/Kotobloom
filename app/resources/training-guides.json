@@ -1,0 +1,134 @@
+{
+  "training-r14": {
+    "title": "八种邮件题型",
+    "source": "メール作成!A1:D9",
+    "steps": [
+      "入职问候：说明姓名、配属与今后的合作。",
+      "OJT 日程调整：提出候选时间，请对方回复。",
+      "工作报告：按要点说明今天的进展与待处理事项。",
+      "资料发送：件名写清目的，说明附件内容。",
+      "延迟与致歉：提前说明现状、原因及后续方案。",
+      "PC 故障咨询：说明环境、现象和希望获得的帮助。",
+      "交换名片后的感谢：自我介绍、感谢与后续联系。",
+      "发送会议纪要：概括会议目的、决定事项及附件。"
+    ],
+    "prompt": "一次练一个主题。先写邮件目的，再写对方需要采取的动作；用自己真实确认过的信息补齐日期和附件名。",
+    "ja": "件名：［用件］について\n［宛名］\nお疲れ様です。［所属・氏名］です。\n［目的・状況］\n［依頼事項・候補日時］\nご確認のほど、よろしくお願いいたします。\n［署名］",
+    "en": "Subject: [Purpose]\nDear [Recipient],\nThis is [Name / Team].\n[Purpose and context]\n[Request and proposed dates]\nThank you for your help.\n[Signature]"
+  },
+  "training-r16": {
+    "title": "三种报联商失误：先想，再说",
+    "source": "' 報連相 Case-Study'!A6:A90",
+    "steps": [
+      "测试中发现 API 响应异常，却因不确定是否操作失误而暂缓报告。请说明已确认的现象、尚未确定的原因和需要的协助。",
+      "客户提出规格变更，开发团队未及时收到消息，继续按旧规格实现。请设计共享时机、记录位置与确认责任。",
+      "评审者发现新人代码问题后自行修复，没有告诉本人和负责人，同类问题再次发生。请说明如何分享问题与修正理由。"
+    ],
+    "prompt": "选一个案例，用「哪里出了问题 → 何时该共享 → 我会如何行动」组织一分钟说明。这里没有替你写好的个人经历。",
+    "ja": "確認できた事実は［　］です。\n原因はまだ特定できていません。\n［　］に影響する可能性があるため、先に共有します。\n［　］について、ご相談してもよろしいでしょうか。",
+    "en": "What I've confirmed is [fact].\nI haven't identified the cause yet.\nI'm sharing this now because it may affect [area].\nCould I ask for your advice on [question]?"
+  },
+  "training-r17": {
+    "title": "把讨论变成行动约定",
+    "source": "報連相_GroupDiscussion!A25:C59",
+    "steps": [
+      "个人准备：写一个报联商失误和你认为好的做法。",
+      "分享与整理：听完他人的例子，再归纳共同问题。",
+      "改善方案：写出能在实际工作中执行的动作。",
+      "两分钟汇报：给出团队对良好报联商的定义、一个问题及改善方案。"
+    ],
+    "prompt": "原表是小组讨论。个人练习时可以分别站在报告者和接收者角度思考，再把需要向老师确认的点记下来。",
+    "ja": "私たちは、良い報連相とは［　］だと考えます。\n共通する課題は［　］でした。\n明日からは［　］することを提案します。",
+    "en": "We think good workplace communication means [definition].\nThe common problem was [issue].\nWe suggest starting [specific action] tomorrow."
+  },
+  "training-r26": {
+    "title": "理想团队：用理由支撑观点",
+    "source": "'チームワークGroup-Discussion'!A30:B55",
+    "steps": [
+      "先写三个理想团队的特征，每个配一个具体行为。",
+      "讨论时先听完对方观点，说明同意或不同意的理由。",
+      "归纳共同目标、角色分担、相互支持等关键词。",
+      "练习一分钟汇报：团队定义、理由、下一个行动。"
+    ],
+    "prompt": "原表的团队活动仍需要和同伴完成；这里用于提前准备自己的观点和表达。",
+    "ja": "私が大切だと考えるのは［　］です。\n理由は［　］からです。\nそのために、まず［　］するのはどうでしょうか。",
+    "en": "What I value most is [quality].\nThe reason is [reason].\nHow about starting by [action]?"
+  },
+  "training-r27": {
+    "title": "为新人改善开发环境",
+    "source": "チームワーク課題解決!A24:C66",
+    "steps": [
+      "从原表五个问题中选重点：Git 规则不一、环境手册过时、不知向谁问错、晨会不知说什么、工单工具不熟。",
+      "提出至少三个改善点，说明负责人、维护方式与导入成本。",
+      "比较方案的收益和困难；不要只列工具名。",
+      "按原表准备三分钟汇报，再记录同伴的反馈。"
+    ],
+    "prompt": "选择你真实遇到过的困惑，说明「现状 → 影响 → 改善方案 → 如何确认有效」。",
+    "ja": "現状では［　］が分かりにくく、［　］に時間がかかっています。\n改善案として［　］を提案します。\n導入後は［　］を確認し、効果を振り返ります。",
+    "en": "Currently, [information] is unclear, so [task] takes time.\nI suggest [improvement].\nAfter introducing it, we'll check [evidence] and review the results."
+  },
+  "training-r29": {
+    "title": "PDCA 日报与周报",
+    "source": "PDCAフォーマット!A8:E17；PDCA(PPT概要）!A49:A89",
+    "steps": [
+      "Plan：写可观察的目标，避免只写「努力」。",
+      "Do：记录实际做过的事，不把计划当成完成结果。",
+      "Check：对比目标与结果，写出具体差异及其原因。",
+      "Act：写下一次能执行的改变；周报再归纳多天的共同问题。"
+    ],
+    "prompt": "用今天的一项学习任务写四行。若没有实际执行，先只写 Plan，其余留待完成后填写。",
+    "ja": "日付／週：［　］\nPlan：［目標・完了条件］\nDo：［実際に行った内容］\nCheck：［結果・目標との差・原因］\nAct：［次回の具体的な改善］",
+    "en": "Date / Week: [ ]\nPlan: [Goal and completion criteria]\nDo: [What I actually did]\nCheck: [Result, gap, and reason]\nAct: [Specific change for next time]"
+  },
+  "training-r57": {
+    "title": "详细设计：把画面行为写清楚",
+    "source": "詳細設計仕様書 _大会登録 .xls：画面遷移／画面レイアウト／BL一覧",
+    "steps": [
+      "列出画面和触发动作，区分新增、编辑、预览、取消及返回。",
+      "逐项确认输入输出、必填、最大长度和初始值。",
+      "说明异常输入与取消操作；参考文档的取消操作不保存输入。",
+      "在数据库操作表中区分查询、插入、更新、删除；参考文档的逻辑删除通过更新标记实现。",
+      "用自己的设计内容说明正常与异常测试条件，不照搬原项目字段或图示。"
+    ],
+    "prompt": "选一个自己理解的简单表单，写输入规则、按钮动作、保存条件与测试点。原设计书只读了文字，嵌入图未做视觉核查。",
+    "ja": "対象画面：［　］\n入力項目・制約：［　］\n操作と画面遷移：［　］\n保存／取消の条件：［　］\nデータベース操作：［　］\n正常系／異常系の確認：［　］",
+    "en": "Screen: [ ]\nFields and constraints: [ ]\nActions and navigation: [ ]\nSave / Cancel behavior: [ ]\nDatabase operations: [ ]\nNormal and error cases to test: [ ]"
+  },
+  "training-r56": {
+    "title": "测试用例：写条件、步骤和可验证的结果",
+    "source": "后台管理系统-测试用例与测试报告：11 个工作表；顾客 A1:H15、商品 A1:H16、订单 A1:H19、日志 A1:H7 等",
+    "steps": [
+      "按「编号、标题、优先级、前置条件、步骤、预期、实际结果、关联问题」组织自己的用例；未执行时不要填 PASS。",
+      "搜索练习：分别考虑空条件、存在的数据、不存在的数据、多条件和重置；具体查询规则先确认规格。",
+      "保存与取消：保存后重新打开核对；取消后重新打开，确认没有保存刚才的修改。",
+      "状态与按钮：明确操作前状态、操作后状态及可点击性；订单状态转换要核对业务约束。",
+      "列表与日志：覆盖分页、时间范围、组合筛选，核对边界和实际显示。",
+      "发现原表标题与步骤的输入不一致时，先问清采用哪个测试数据；不要把旧 PASS 当成规格依据。"
+    ],
+    "prompt": "原表有 125 条编号用例记录，包含历史执行结果和不一致的描述。这里只提炼写作方法与原创语言练习，没有把全部原用例变成标准答案，也未运行原项目测试。选一个下面的场景，用提纲写一条自己的用例。",
+    "ja": "ケースID：［　］\n目的・優先度：［　］\n前提条件：［　］\n操作手順：1.［　］ 2.［　］\n期待結果：［観察して判断できる内容］\n実際の結果：［未実施／確認した事実］\n関連する不具合・確認事項：［　］",
+    "en": "Case ID: [ ]\nObjective / Priority: [ ]\nPreconditions: [ ]\nSteps: 1. [ ] 2. [ ]\nExpected result: [Observable behavior]\nActual result: [Not run / Observed facts]\nRelated issue / Question: [ ]",
+    "cases": [
+      {
+        "zh": "查询不存在的数据：先确认测试数据不在库中，再描述应显示的空结果。",
+        "ja": "登録されていない名前で検索し、該当するデータが表示されないことを確認します。",
+        "en": "Search for a name that is not registered and check that no matching records appear."
+      },
+      {
+        "zh": "取消编辑：修改后点取消，再打开同一记录核对。",
+        "ja": "値を変更してからキャンセルし、同じデータを開き直して、変更前の値が保持されていることを確認します。",
+        "en": "Change a value, cancel, and reopen the same record to check that the original value is retained."
+      },
+      {
+        "zh": "订单状态：先确认允许的转换规则，再写用例。",
+        "ja": "注文の状態を変更する前に、変更が許可される条件と、変更後に可能な操作を仕様書で確認します。",
+        "en": "Before changing an order status, check the specification for the allowed conditions and the actions available afterward."
+      },
+      {
+        "zh": "用例描述不一致：礼貌地请求统一输入与预期。",
+        "ja": "ケース名と操作手順で入力値が異なっています。どちらの値を使う想定か、確認させてください。",
+        "en": "The input value differs between the case title and the steps. Could you confirm which value we should use?"
+      }
+    ]
+  }
+}

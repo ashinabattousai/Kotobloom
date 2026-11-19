@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "english": 3815,
+  "japanese": 1778,
+  "japaneseChinese": 1388,
+  "japaneseEnglishOnly": 390,
+  "curated": 48,
+  "dailyPhrasePairs": 120,
+  "dailyScenes": 12,
+  "audioExpected": 7604,
+  "licenses": {
+    "cet4": "MIT",
+    "n2": "CC BY-SA 4.0",
+    "chineseSupplement": "Unlicense"
+  }
+}

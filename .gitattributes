@@ -1,3 +1,5 @@
 * text=auto
 *.webp binary
 *.jpg binary
+*.pdf binary
+*.gz binary
