@@ -1,0 +1,32 @@
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const root=path.resolve(__dirname,'../assets'),out=path.resolve(__dirname,'../../outputs');
+const server=http.createServer((req,res)=>{const f=path.join(root,req.url==='/'?'index.html':req.url);fs.readFile(f,(e,d)=>{if(e)return res.writeHead(404).end();res.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.webp')?'image/webp':'text/html');res.end(d);});});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+ const p=await b.newPage({viewport:{width:800,height:1000}}),errors=[],requests=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push(r.url()));
+ await p.addInitScript(()=>{window.audio=[];window.Android={loadSettings:()=>JSON.stringify({providers:[],active:''}),stopSpeech:()=>{},speakTracked:(...x)=>audio.push(x)};});
+ await p.goto('http://127.0.0.1:'+server.address().port);
+ const click=async(a,v)=>p.locator(`[data-action="${a}"]${v===undefined?'':`[data-value="${v}"]`}`).first().click();
+ await click('nav','work');assert.equal(await p.locator('#work-module option').count(),16);assert.equal(await p.locator('.work-expression').count(),6);
+ const counts=await p.evaluate(()=>({words:WORK_WORDS.length,pairs:WORK_PAIRS.length,ja:WORK_WORDS.filter(w=>w.lang==='ja').length,annotated:WORK_PAIRS.filter(p=>p.annotated).length,books:BOOKS.length}));assert.deepEqual(counts,{words:512,pairs:176,ja:256,annotated:16,books:14});
+ assert.ok(await p.evaluate(()=>WORK_MODULES.every(m=>m.wordIds.length===32&&m.phraseIds.length===6&&m.dialogueIds.length===4&&sentenceMap.has(m.readingId))));
+ assert.ok(await p.evaluate(()=>WORK_WORDS.every(w=>studyWordMap.has(w.id)&&w.meaning&&w.counterpart&&(w.lang!=='ja'||w.reading))));
+ assert.ok(await p.evaluate(()=>WORK_PAIRS.every(s=>s.en&&s.ja&&s.zh&&s.long===(s.en.split(/\s+/).length>=20||s.ja.length>=45))));
+ await click('work-play');assert.equal(await p.evaluate(()=>audio.at(-1)[1]),'ja-JP');
+ await click('save-item','work-docs-p01');await click('work-read','work-docs-p01');assert.match(await p.locator('.reading-panel').first().textContent(),/日本語/);
+ await click('reader-done');await click('reader-back');assert.equal(await p.locator('#work-module').inputValue(),'docs');assert.match(await p.locator('.work-brief').textContent(),/已读 1 \/ 11/);
+ await p.locator('#work-search').fill('latest');assert.equal(await p.locator('.work-expression').count(),1);await p.locator('#work-search').fill('');
+ await click('work-tab','reading');await click('work-read');await click('reader-analysis');assert.equal(await p.locator('.sentence-chunk').count(),8);assert.ok((await p.locator('.analysis-panel').textContent()).includes('主干'));await click('reader-back');
+ await click('work-tab','dialogue');assert.equal(await p.locator('.work-turn').count(),4);
+ await click('work-tab','word');assert.equal(await p.locator('.compact-word').count(),16);await p.locator('#work-search').fill('さいしんばん');assert.equal(await p.locator('.compact-word').count(),1);await click('word-detail');assert.match(await p.locator('#modal').textContent(),/latest version/);await p.mouse.click(1,100);assert.equal(await p.locator('#modal').evaluate(x=>x.open),false);
+ await p.locator('#work-search').fill('');await click('work-language','en');assert.equal(await p.locator('.compact-word').count(),16);await click('work-language','ja');await click('work-review');assert.ok(await p.locator('.review').isVisible());const first=await p.evaluate(()=>review.ids[0]);await click('reveal');await click('rate','good');assert.ok(await p.evaluate(id=>state.progress[id].reviews>0,first));await click('end-review');assert.ok(await p.locator('#work-module').isVisible());
+ await click('work-typing');assert.equal(await p.locator('#typing-book').inputValue(),'work-ja');await click('typing-start');assert.equal(await p.evaluate(()=>typingSession.items[0].lang),'ja');await click('typing-exit');await p.evaluate(()=>nav('work'));
+ await click('work-tab','task');await p.locator('#work-draft').fill('確認させてください。');await click('work-reference');await click('work-tab','task');assert.equal(await p.locator('#work-draft').inputValue(),'確認させてください。');
+ await p.locator('#work-module').selectOption('linux');assert.equal(await p.locator('#work-draft').inputValue(),'');await p.locator('#work-module').selectOption('docs');assert.equal(await p.locator('#work-draft').inputValue(),'確認させてください。');
+ await click('work-tab','phrase');await click('work-review');await click('speak-word');assert.equal(await p.evaluate(()=>audio.at(-1)[1]),'en-US');await click('reveal');await click('speak-example');assert.equal(await p.evaluate(()=>audio.at(-1)[1]),'ja-JP');await click('end-review');
+ await click('work-review');await p.evaluate(()=>appBack());assert.equal(await p.evaluate(()=>route),'work');
+ await p.reload();assert.ok(await p.evaluate(()=>state.saved['work-docs-p01']));assert.ok(await p.evaluate(id=>state.progress[id].reviews>0,first));await p.evaluate(()=>nav('lookup'));await p.locator('#lookup-input').fill('輻輳');await p.locator('#lookup-form').evaluate(f=>f.requestSubmit());assert.match(await p.locator('#lookup-results').textContent(),/congestion/);
+ await p.evaluate(()=>nav('work'));for(const width of [320,390,800,1200]){await p.setViewportSize({width,height:1000});for(const tab of ['phrase','word','dialogue','reading','task']){await click('work-tab',tab);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}/${tab} overflows`);}}
+ await p.setViewportSize({width:800,height:1000});await click('work-tab','phrase');await p.screenshot({animations:'disabled',path:path.join(out,'言芽-0.8.2-工作日语.png')});
+ assert.deepEqual(errors,[]);assert.ok(requests.every(u=>u.startsWith('http://127.0.0.1:')));console.log('PASS work: bilingual corpus, references, Japanese-first reader, analysis, scene search, favorites, outside close, SRS return/persistence, typing, session drafts, lookup, 320–1200 layouts; speech mocked; no external requests.');
+}finally{await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;server.close();});

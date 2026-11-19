@@ -1,0 +1,6 @@
+JMdict / EDICT2
+Copyright James William BREEN and The Electronic Dictionary Research and Development Group.
+CC BY-SA 4.0.
+https://www.edrdg.org/edrdg/licence.html
+https://creativecommons.org/licenses/by-sa/4.0/
+Kotobloom derives a subset for words appearing in the user-provided reading copy; Chinese supplements retain their existing attribution.

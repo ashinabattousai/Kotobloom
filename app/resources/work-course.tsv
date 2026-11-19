@@ -1,0 +1,178 @@
+# Original learning material. Fields: kind | module | Japanese | kana | English | Chinese | usage note (phrases only)
+# The interview document informs topic selection only. No personal answers or project claims are reproduced.
+word|docs|資料整理|しりょうせいり|document organization|资料整理|
+word|docs|最新版|さいしんばん|latest version|最新版本|
+word|docs|更新日|こうしんび|last updated date|更新日期|
+word|docs|改訂履歴|かいていりれき|revision history|修订记录|
+word|docs|版管理|はんかんり|version control|版本管理|
+word|docs|共有フォルダー|きょうゆうフォルダー|shared folder|共享文件夹|
+word|docs|保存先|ほぞんさき|save location|保存位置|
+word|docs|命名規則|めいめいきそく|naming convention|命名规则|
+word|docs|記載内容|きさいないよう|documented content|记载内容|
+word|docs|参照先|さんしょうさき|reference location|参考位置|
+word|docs|不明点|ふめいてん|unclear point|不清楚之处|
+word|docs|差分|さぶん|difference|差异；版本差分|
+word|docs|添付資料|てんぷしりょう|attachment|附件资料|
+word|docs|一覧表|いちらんひょう|summary table|一览表|
+word|docs|引き継ぎ|ひきつぎ|handover|交接|
+word|docs|用語集|ようごしゅう|glossary|术语表|
+phrase|docs|最新版の資料はどちらにありますか。|さいしんばんのしりょうはどちらにありますか。|Where can I find the latest version of the document?|最新资料在哪里？|向同事确认位置；どちら比どこ更客气。
+phrase|docs|更新日と改訂履歴を確認します。|こうしんびとかいていりれきをかくにんします。|I'll check the last updated date and the revision history.|我会确认更新日期和修订记录。|说明自己接下来要核查的内容。
+phrase|docs|この用語の意味を教えていただけますか。|このようごのいみをおしえていただけますか。|Could you explain what this term means?|能请您说明这个术语的意思吗？|先指出具体词语，比只说看不懂更容易得到帮助。
+phrase|docs|変更した箇所を一覧表にまとめました。|へんこうしたかしょをいちらんひょうにまとめました。|I've summarized the changes in a table.|我把修改之处整理成表了。|报告已完成；仅在确实完成后使用ました。
+phrase|docs|こちらは下書きです。まだ確認は済んでいません。|こちらはしたがきです。まだかくにんはすんでいません。|This is a draft. It hasn't been checked yet.|这是草稿，还没检查完。|明确草稿状态，避免被当作定稿。
+phrase|docs|共有フォルダーに保存しましたので、ご確認をお願いします。|きょうゆうフォルダーにほぞんしましたので、ごかくにんをおねがいします。|I've saved it in the shared folder. Please take a look.|已存入共享文件夹，请您查看。|发消息时补上具体文件名和路径。
+word|report|進捗|しんちょく|progress|进度|
+word|report|報告|ほうこく|report|汇报|
+word|report|連絡|れんらく|notification|联络；通知|
+word|report|相談|そうだん|consultation|商量；请教|
+word|report|優先順位|ゆうせんじゅんい|priority order|优先级|
+word|report|締め切り|しめきり|deadline|截止时间|
+word|report|見積もり|みつもり|estimate|估算|
+word|report|遅延|ちえん|delay|延迟；延期|
+word|report|担当範囲|たんとうはんい|scope of responsibility|负责范围|
+word|report|着手|ちゃくしゅ|start of work|着手|
+word|report|完了|かんりょう|completion|完成|
+word|report|保留|ほりゅう|on hold|暂缓；待定|
+word|report|懸念点|けねんてん|concern|担忧之处|
+word|report|対応方針|たいおうほうしん|response plan|处理方针|
+word|report|影響範囲|えいきょうはんい|scope of impact|影响范围|
+word|report|認識合わせ|にんしきあわせ|alignment of understanding|统一理解|
+phrase|report|本日は資料の確認まで完了しました。|ほんじつはしりょうのかくにんまでかんりょうしました。|I've finished reviewing the documents today.|今天已完成资料确认。|先说已完成的边界，不笼统说全部完成。
+phrase|report|現在は原因を調査しています。|げんざいはげんいんをちょうさしています。|I'm currently investigating the cause.|目前正在调查原因。|正在进行，尚不表示已经查明。
+phrase|report|予定より時間がかかる見込みです。|よていよりじかんがかかるみこみです。|It's likely to take longer than planned.|预计会比计划耗时更久。|提前报告风险，并补充原因与新预计时间。
+phrase|report|どちらの作業を優先すればよいでしょうか。|どちらのさぎょうをゆうせんすればよいでしょうか。|Which task should I prioritize?|我应该优先处理哪项工作？|多个任务冲突时向负责人确认。
+phrase|report|現状と試したことをまとめましたので、ご相談してもよろしいでしょうか。|げんじょうとためしたことをまとめましたので、ごそうだんしてもよろしいでしょうか。|I've summarized the situation and what I've tried. May I discuss it with you?|我整理了现状和尝试过的办法，可以请教您吗？|请教时带上已有信息，避免让对方从头猜。
+phrase|report|完了時刻が分かり次第、ご連絡します。|かんりょうじこくがわかりしだい、ごれんらくします。|I'll let you know as soon as I have an estimated completion time.|一旦能确定完成时间，我会联系您。|次第表示一……就……；不要无依据承诺时间。
+word|spec|仕様書|しようしょ|specification document|规格说明书|
+word|spec|要件|ようけん|requirement|需求；要求|
+word|spec|前提条件|ぜんていじょうけん|precondition|前提条件|
+word|spec|制約|せいやく|constraint|限制条件|
+word|spec|入力|にゅうりょく|input|输入|
+word|spec|出力|しゅつりょく|output|输出|
+word|spec|処理手順|しょりてじゅん|processing procedure|处理步骤|
+word|spec|例外処理|れいがいしょり|exception handling|异常处理|
+word|spec|受け入れ条件|うけいれじょうけん|acceptance criteria|验收条件|
+word|spec|変更依頼|へんこういらい|change request|变更请求|
+word|spec|未確定|みかくてい|not yet finalized|尚未确定|
+word|spec|対象外|たいしょうがい|out of scope|不在范围内|
+word|spec|整合性|せいごうせい|consistency|一致性|
+word|spec|確認事項|かくにんじこう|item to confirm|待确认事项|
+word|spec|承認|しょうにん|approval|批准|
+word|spec|認識違い|にんしきちがい|misunderstanding|理解不一致|
+phrase|spec|認識に相違がないか、確認させてください。|にんしきにそういがないか、かくにんさせてください。|Let me check that we have the same understanding.|请让我确认一下我们的理解是否一致。|适合复述需求后核对。
+phrase|spec|この条件の場合、どのような動作を想定していますか。|このじょうけんのばあい、どのようなどうさをそうていしていますか。|What behavior is expected under this condition?|这种条件下，预期是什么行为？|指明具体输入或状态，避免含糊提问。
+phrase|spec|仕様書の記載と実際の動作が異なっています。|しようしょのきさいとじっさいのどうさがことなっています。|The actual behavior differs from what the specification describes.|实际行为与规格书描述不同。|先陈述差异，不直接认定是哪方有错。
+phrase|spec|この項目は今回の対応範囲に含まれますか。|このこうもくはこんかいのたいおうはんいにふくまれますか。|Is this item included in the scope of this change?|这一项包含在本次处理范围内吗？|确认边界，减少漏做或额外返工。
+phrase|spec|実装前に受け入れ条件を確認したいです。|じっそうまえにうけいれじょうけんをかくにんしたいです。|I'd like to confirm the acceptance criteria before implementation.|实现前，我想确认验收条件。|把完成标准说清楚再动手。
+phrase|spec|未確定の部分は、確認後に反映します。|みかくていのぶぶんは、かくにんごにはんえいします。|I'll incorporate the unresolved parts after they're confirmed.|尚未确定的部分，确认后再补充。|表明当前仍有待定事项。
+word|debug|再現手順|さいげんてじゅん|steps to reproduce|复现步骤|
+word|debug|発生条件|はっせいじょうけん|conditions of occurrence|发生条件|
+word|debug|切り分け|きりわけ|fault isolation|问题定位；分段排查|
+word|debug|原因調査|げんいんちょうさ|root cause investigation|原因调查|
+word|debug|暫定対応|ざんていたいおう|temporary workaround|临时处理|
+word|debug|恒久対応|こうきゅうたいおう|permanent fix|根本性处理|
+word|debug|正常系|せいじょうけい|normal test case|正常路径|
+word|debug|異常系|いじょうけい|error test case|异常路径|
+word|debug|境界値|きょうかいち|boundary value|边界值|
+word|debug|期待結果|きたいけっか|expected result|预期结果|
+word|debug|実測値|じっそくち|measured value|实测值|
+word|debug|検証環境|けんしょうかんきょう|test environment|验证环境|
+word|debug|回帰テスト|かいきテスト|regression test|回归测试|
+word|debug|不具合票|ふぐあいひょう|bug report|缺陷记录单|
+word|debug|再発防止|さいはつぼうし|prevention of recurrence|防止再次发生|
+word|debug|証跡|しょうせき|test evidence|验证记录；证据|
+phrase|debug|同じ手順で再現することを確認しました。|おなじてじゅんでさいげんすることをかくにんしました。|I've confirmed that the issue can be reproduced using the same steps.|已确认相同步骤能够复现。|记录版本、环境和输入，便于别人复现。
+phrase|debug|ログを確認したところ、受信後にエラーが発生していました。|ログをかくにんしたところ、じゅしんごにエラーがはっせいしていました。|When I checked the logs, I found that an error had occurred after reception.|查看日志后发现，接收之后发生了错误。|たところ用于报告检查后得到的发现；尚不等于根因。
+phrase|debug|現時点では原因を特定できていません。|げんじてんではげんいんをとくていできていません。|We haven't identified the cause yet.|目前尚未确定原因。|明确调查状态，避免把推测当结论。
+phrase|debug|修正後、関連する機能も再確認します。|しゅうせいご、かんれんするきのうもさいかくにんします。|After the fix, I'll also recheck the related functionality.|修复后，我也会复查相关功能。|说明回归验证计划。
+phrase|debug|こちらは目標値であり、実測値ではありません。|こちらはもくひょうちであり、じっそくちではありません。|This is a target value, not a measured result.|这是目标值，并非实测结果。|性能说明时区分目标、假设与验证结果。
+phrase|debug|暫定対応は完了しましたが、恒久対応は引き続き検討中です。|ざんていたいおうはかんりょうしましたが、こうきゅうたいおうはひきつづきけんとうちゅうです。|The workaround is in place, but we're still considering a permanent fix.|临时处理已完成，根本性方案仍在研究中。|不要把临时恢复称作彻底解决。
+word|qt|画面更新|がめんこうしん|screen update|界面更新|
+word|qt|描画|びょうが|rendering|绘制；渲染|
+word|qt|応答性|おうとうせい|responsiveness|响应性|
+word|qt|主スレッド|しゅスレッド|main thread|主线程|
+word|qt|別スレッド|べつスレッド|separate thread|独立线程|
+word|qt|スレッドプール|スレッドプール|thread pool|线程池|
+word|qt|信号とスロット|しんごうとスロット|signals and slots|信号与槽|
+word|qt|受信バッファー|じゅしんバッファー|receive buffer|接收缓冲区|
+word|qt|データ長|データちょう|data length|数据长度|
+word|qt|座標変換|ざひょうへんかん|coordinate transformation|坐标转换|
+word|qt|履歴保存|りれきほぞん|history storage|历史记录保存|
+word|qt|書き込み|かきこみ|write operation|写入|
+word|qt|読み出し|よみだし|read operation|读取|
+word|qt|排他制御|はいたせいぎょ|mutual exclusion|互斥控制|
+word|qt|処理負荷|しょりふか|processing load|处理负载|
+word|qt|破棄|はき|destruction|销毁|
+phrase|qt|画面更新は主スレッドで行います。|がめんこうしんはしゅスレッドでおこないます。|We update the UI on the main thread.|界面更新在主线程进行。|这里描述 Qt Widgets 的常规实现约束。
+phrase|qt|時間のかかる処理を別スレッドに分けます。|じかんのかかるしょりをべつスレッドにわけます。|We'll move time-consuming work to a separate thread.|把耗时操作分配到独立线程。|实现时仍需考虑数据归属、同步和生命周期。
+phrase|qt|データがそろってから解析するようにします。|データがそろってからかいせきするようにします。|We'll parse the message once all its data has arrived.|等数据完整后再解析。|适用于按协议长度组装消息的场景。
+phrase|qt|受信した座標を画面上の座標に変換します。|じゅしんしたざひょうをがめんじょうのざひょうにへんかんします。|We convert the received coordinates into screen coordinates.|把收到的坐标转换为屏幕坐标。|可继续补充原点、缩放、Y 轴方向。
+phrase|qt|書き込み中も画面操作ができるか確認します。|かきこみちゅうもがめんそうさができるかかくにんします。|I'll check whether the UI remains usable during writes.|我会确认写入期间是否仍能操作界面。|强调验证，而非凭实现方式断言流畅。
+phrase|qt|変更前後の応答時間を同じ条件で比較します。|へんこうぜんごのおうとうじかんをおなじじょうけんでひかくします。|We'll compare response times before and after the change under the same conditions.|在相同条件下比较修改前后的响应时间。|记录环境、数据量和测量方法。
+word|linux|通信方式|つうしんほうしき|communication method|通信方式|
+word|linux|送信|そうしん|transmission|发送|
+word|linux|受信|じゅしん|reception|接收|
+word|linux|接続|せつぞく|connection|连接|
+word|linux|切断|せつだん|disconnection|断开|
+word|linux|再接続|さいせつぞく|reconnection|重新连接|
+word|linux|再送|さいそう|retransmission|重传|
+word|linux|順序番号|じゅんじょばんごう|sequence number|序列号|
+word|linux|欠落|けつらく|loss of data|数据缺失|
+word|linux|帯域|たいいき|bandwidth|带宽|
+word|linux|輻輳|ふくそう|congestion|网络拥塞|
+word|linux|送信レート|そうしんレート|transmission rate|发送速率|
+word|linux|タイムアウト|タイムアウト|timeout|超时|
+word|linux|競合状態|きょうごうじょうたい|race condition|竞争状态|
+word|linux|解放|かいほう|resource release|释放资源|
+word|linux|同時接続数|どうじせつぞくすう|concurrent connection count|并发连接数|
+phrase|linux|切断を検知したら、接続状態を表示します。|せつだんをけんちしたら、せつぞくじょうたいをひょうじします。|When a disconnection is detected, we'll display the connection status.|检测到断开后，显示连接状态。|たら引出条件及后续动作。
+phrase|linux|UDP自体には到達を保証する仕組みがありません。|ユーディーピーじたいにはとうたつをほしょうするしくみがありません。|UDP itself does not provide guaranteed delivery.|UDP 本身不保证送达。|若业务需要，应另行设计确认、重试等机制。
+phrase|linux|順序番号でデータの欠落を確認します。|じゅんじょばんごうでデータのけつらくをかくにんします。|We'll use sequence numbers to check for missing data.|通过序列号检查数据缺失。|检测缺失不等于已经恢复缺失数据。
+phrase|linux|再送回数と待ち時間に上限を設けます。|さいそうかいすうとまちじかんにじょうげんをもうけます。|We'll set limits on the retry count and the waiting time.|为重传次数和等待时间设置上限。|报告具体数值前应先确认实际配置。
+phrase|linux|共有データにアクセスする箇所を確認します。|きょうゆうデータにアクセスするかしょをかくにんします。|I'll review where the shared data is accessed.|我会检查访问共享数据的位置。|用于线程竞争的排查。
+phrase|linux|想定している接続数での負荷試験は、まだ実施していません。|そうていしているせつぞくすうでのふかしけんは、まだじっししていません。|We haven't yet run a load test at the planned connection count.|尚未按预期连接数进行负载测试。|不要把设计容量说成已验证性能。
+word|embedded|組み込み|くみこみ|embedded systems|嵌入式|
+word|embedded|割り込み|わりこみ|interrupt|中断|
+word|embedded|周期|しゅうき|period|周期|
+word|embedded|遅延時間|ちえんじかん|latency|延迟时间|
+word|embedded|初期化|しょきか|initialization|初始化|
+word|embedded|配線|はいせん|wiring|接线|
+word|embedded|電源|でんげん|power supply|电源|
+word|embedded|電圧|でんあつ|voltage|电压|
+word|embedded|接地|せっち|grounding|接地|
+word|embedded|入出力|にゅうしゅつりょく|input and output|输入输出|
+word|embedded|通信速度|つうしんそくど|baud rate|通信速率；此处指串口波特率|
+word|embedded|データ形式|データけいしき|data format|数据格式|
+word|embedded|時刻情報|じこくじょうほう|timestamp information|时间信息|
+word|embedded|消費電力|しょうひでんりょく|power consumption|功耗|
+word|embedded|異常値|いじょうち|abnormal value|异常值|
+word|embedded|動作確認|どうさかくにん|functional check|运行检查|
+phrase|embedded|配線図と実際の接続を照合します。|はいせんずとじっさいのせつぞくをしょうごうします。|I'll compare the actual connections with the wiring diagram.|我会对照接线图检查实际连接。|语言练习不替代设备操作规范。
+phrase|embedded|送受信側の通信速度とデータ形式を合わせます。|そうじゅしんがわのつうしんそくどとデータけいしきをあわせます。|We'll match the baud rate and data format on both sides.|让收发双方的波特率和数据格式一致。|串口场景还需按规格确认校验位、停止位等。
+phrase|embedded|初期化が完了してから、センサーの値を読み取ります。|しょきかがかんりょうしてから、センサーのあたいをよみとります。|We'll read the sensor value after initialization is complete.|初始化完成后再读取传感器数值。|てから明确动作顺序。
+phrase|embedded|割り込み内の処理時間を短くします。|わりこみないのしょりじかんをみじかくします。|We'll keep interrupt processing short.|缩短中断内的处理时间。|表达设计方针；实际约束以硬件和系统要求为准。
+phrase|embedded|異常値が出る条件を記録して、再現を試みます。|いじょうちがでるじょうけんをきろくして、さいげんをこころみます。|I'll record when abnormal values occur and try to reproduce them.|记录异常值出现的条件，并尝试复现。|試みます表示尝试，不保证复现成功。
+phrase|embedded|電源を入れ直した場合も、同じ動作になるか確認します。|でんげんをいれなおしたばあいも、おなじどうさになるかかくにんします。|I'll also check whether the behavior is the same after a power cycle.|我也会确认重新上电后的行为是否一致。|用于启动与状态恢复的验证说明。
+word|team|変更履歴|へんこうりれき|change history|变更历史|
+word|team|レビュー依頼|レビューいらい|review request|评审请求|
+word|team|修正箇所|しゅうせいかしょ|modified section|修改位置|
+word|team|責務|せきむ|responsibility|模块职责|
+word|team|依存関係|いぞんかんけい|dependency|依赖关系|
+word|team|可読性|かどくせい|readability|可读性|
+word|team|保守性|ほしゅせい|maintainability|可维护性|
+word|team|重複処理|ちょうふくしょり|duplicate logic|重复逻辑|
+word|team|変数名|へんすうめい|variable name|变量名|
+word|team|寿命|じゅみょう|object lifetime|对象生命周期|
+word|team|所有権|しょゆうけん|ownership|所有权|
+word|team|参照|さんしょう|reference|引用|
+word|team|機密情報|きみつじょうほう|confidential information|机密信息|
+word|team|利用規定|りようきてい|usage policy|使用规定|
+word|team|生成結果|せいせいけっか|generated output|生成结果|
+word|team|公式資料|こうしきしりょう|official documentation|官方文档|
+phrase|team|変更の目的と確認結果を添えて、レビューを依頼します。|へんこうのもくてきとかくにんけっかをそえて、レビューをいらいします。|I'll request a review with the purpose of the change and the verification results.|附上修改目的和验证结果后申请评审。|便于评审者判断修改是否符合预期。
+phrase|team|このオブジェクトの所有権と寿命を確認したいです。|このオブジェクトのしょゆうけんとじゅみょうをかくにんしたいです。|I'd like to clarify this object's ownership and lifetime.|我想确认这个对象的所有权和生命周期。|C++ 内存管理、Unity/C# 对象管理讨论均可遇到。
+phrase|team|責務が重複しているため、処理を分ける案を考えています。|せきむがちょうふくしているため、しょりをわけるあんをかんがえています。|Since the responsibilities overlap, I'm considering separating the logic.|由于职责重叠，我在考虑拆分逻辑。|提案语气；未获确认前不说已经决定。
+phrase|team|生成結果は、そのまま使わずに内容を確認します。|せいせいけっかは、そのままつかわずにないようをかくにんします。|I'll review the generated output before using it.|使用生成结果前，我会先核查内容。|适用于 AI 代码、翻译或文档草稿。
+phrase|team|外部サービスに送信してよい情報か、利用規定を確認します。|がいぶサービスにそうしんしてよいじょうほうか、りようきていをかくにんします。|I'll check the usage policy to see whether this information may be sent to an external service.|先按使用规定确认这些信息是否能发给外部服务。|不自动上传公司代码或资料。
+phrase|team|最小構成で動作を確認してから、既存コードに反映します。|さいしょうこうせいでどうさをかくにんしてから、きぞんコードにはんえいします。|I'll verify the behavior in a minimal setup before applying it to the existing code.|先在最小环境验证，再应用到既有代码。|说明学习或排查新技术的步骤。

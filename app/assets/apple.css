@@ -1,0 +1,88 @@
+/* Apple reference adaptation: product-led hierarchy for a learning tool.
+   Source: VoltAgent awesome-design-md/apple, fcc7028; third-party analysis.
+   Device font stack retained; no Apple fonts or imagery redistributed. */
+/* 0.8.3 shared controls, neutral reading surfaces and explicit themes. */
+:root{--bg:#f5f5f7;--card:#ffffffed;--ink:#1d1d1f;--muted:#66666c;--green:#0066cc;--lime:#e9f1fa;--line:#e5e5e9;--glass-tint:#ffffff48;--glass-shadow:0 8px 28px -16px #1d1d1f22}
+body{background:#f5f5f7}
+.ambient-photo{background:radial-gradient(ellipse 42% 50% at 100% 60%,#d8e5f355,transparent 100%),radial-gradient(ellipse 35% 45% at 0% 95%,#eadfec44,transparent 100%)}
+.ambient-light{background:none}
+body::before{background:linear-gradient(#f5f5f7 78%,#f5f5f700);height:calc(var(--safe-top) + 92px)}
+.brand strong,.brand-icon{color:#1d1d1f}.brand strong{letter-spacing:0}.brand small{letter-spacing:1.4px!important}
+.header-tools::before{background:#ffffff72;box-shadow:0 4px 18px #00000008}.header-tools::after{opacity:.3}
+.header-search,.switch button,.switch .active{color:#1d1d1f}.switch .active{background:#ffffffa0}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline-color:#0071e3}
+.btn{border-radius:999px;background:#0066cc}.btn.secondary{color:#0066cc;background:#e9f1fa}.btn.ghost,.small-link{color:#0066cc}
+#nav{background:#ffffff70;box-shadow:0 8px 30px #0000000a;backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+#nav button{color:#6e6e73}#nav button.active{color:#0066cc}.liquid-thumb::before{background:#ffffffb0;box-shadow:0 2px 9px #0000000c}.liquid-thumb::after{opacity:.3}
+body[data-route=home] main{padding-top:34px}
+body[data-route=home] .welcome-strip{padding:0 0 30px}
+body[data-route=home] .welcome-strip h1{font-size:40px;font-weight:600;line-height:1.18;letter-spacing:-1.2px;margin-bottom:12px;color:#1d1d1f}
+body[data-route=home] .welcome-strip p{font-size:15px;color:#6e6e73}
+body[data-route=home] .daily-progress{width:144px;height:3px;background:#dedee3;margin-top:18px}.daily-progress i{background:#0071e3}
+body[data-route=home] .home-dashboard{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:24px}
+body[data-route=home] .home-study{background:#fff;padding:30px 32px;border-radius:24px;box-shadow:none}
+body[data-route=home] .home-study .section-head{margin-bottom:18px}
+body[data-route=home] .home-study .section-head h2{font-size:17px;font-weight:500;color:#6e6e73;letter-spacing:0}
+body[data-route=home] .plan-step{min-height:76px;padding:18px 0!important;border-color:#ececf0!important}
+body[data-route=home] .plan-step h3{font-size:17px;font-weight:500;color:#1d1d1f}
+body[data-route=home] .plan-step p{color:#6e6e73;font-size:13px;margin-top:6px}
+body[data-route=home] .plan-step.suggested-step{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:20px;min-height:174px;margin:0 0 6px;padding:2px 0 22px!important;background:transparent!important;border-radius:0!important;border-bottom:1px solid #ececf0!important;text-align:left}
+body[data-route=home] .plan-step.suggested-step>div{width:100%}
+body[data-route=home] .plan-step.suggested-step h3{font-size:36px;line-height:1.2;font-weight:600;letter-spacing:-1px;color:#1d1d1f}
+body[data-route=home] .plan-step.suggested-step p{color:#6e6e73;font-size:14px;margin-top:10px}
+body[data-route=home] .suggested-step>svg{display:none}
+.study-start{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:11px 24px;border-radius:999px;background:#0071e3;color:#fff;font-size:15px;font-weight:400}
+body[data-route=home] .suggested-step:hover .study-start{background:#0077ed}body[data-route=home] .suggested-step:active .study-start{transform:scale(.98)}
+body[data-route=home] .typing-entry{margin-top:8px;color:#0066cc;min-height:54px}.typing-entry span{color:#6e6e73}
+body[data-route=home] .work-entry.focus-glass{background:#222329;min-height:260px;padding:32px;border-radius:24px;color:#f5f5f7;isolation:isolate}
+body[data-route=home] .focus-glass::before{background:radial-gradient(ellipse at 100% 100%,#52526680,transparent 70%);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+body[data-route=home] .focus-glass::after{background:none;box-shadow:none}
+body[data-route=home] .work-entry .focus-copy{width:68%;gap:14px}
+body[data-route=home] .work-entry .focus-copy>svg{color:#d2d2d7}
+body[data-route=home] .work-entry .focus-copy strong{font-size:28px;font-weight:600;letter-spacing:-.6px;color:#f5f5f7}
+body[data-route=home] .work-entry .focus-copy>span{color:#bfc0c7;font-size:13px}
+body[data-route=home] .work-entry .focus-copy .focus-link{color:#8ac3ff;font-size:13px;font-weight:400;margin-top:12px}
+body[data-route=home] .focus-glass img{right:6px;bottom:0;width:146px;height:235px;object-fit:contain;filter:none}
+body[data-route=home] .lookup-entry{margin-top:16px;min-height:72px;border-radius:18px;background:#fff;box-shadow:none;padding:18px 20px}
+body[data-route=home] .lookup-entry>svg{color:#0066cc}.lookup-entry strong{font-size:16px;color:#1d1d1f}.lookup-entry span{color:#6e6e73}
+body[data-route=home] .continue-card{background:transparent;border-radius:0;padding:14px 4px 0;margin-top:0;box-shadow:none}.continue-card strong{font-size:14px}.continue-card span{color:#6e6e73;font-size:12px}
+body[data-route=home] .saved-practice-row{margin-top:0}.saved-practice-row .small-link{color:#0066cc}
+body[data-route=home] .section-head{margin:40px 0 16px}.section-head h2{letter-spacing:-.3px}
+body[data-route=home] .library-shortcuts{gap:16px}
+body[data-route=home] .library-shortcuts button{padding:22px;background:#ffffffa6;border-radius:18px;gap:12px}
+body[data-route=home] .library-shortcuts button>svg{color:#0066cc}.library-shortcuts strong{font-size:17px!important;color:#1d1d1f!important}.library-shortcuts span{color:#6e6e73!important}
+body[data-route=home] .scene-grid{gap:0 24px}.scene-tile,.scene-tile:nth-child(n){border-bottom-color:#dedee4}.scene-icon{color:#86868b}.scene-tile strong{color:#424245;font-size:14px}
+.lookup-filters button[aria-pressed=true],.catalog-tabs button.active{background:#0066cc}.lookup-word-list,.reading-panel{background:#fff}
+@media(min-width:1000px){body[data-route=home] main{padding-top:36px}#nav{width:76px}body[data-route=home] .home-dashboard{gap:28px}}
+@media(min-width:600px) and (max-width:899px){body[data-route=home] .home-dashboard{grid-template-columns:1fr}body[data-route=home] .home-focus{gap:20px}body[data-route=home] .home-study{padding:30px}body[data-route=home] .work-entry.focus-glass{min-height:260px;padding:26px}body[data-route=home] .work-entry .focus-copy strong{font-size:25px}body[data-route=home] .focus-glass img{width:120px;height:210px}}
+@media(max-width:599px){body[data-route=home] main{padding-top:26px}body[data-route=home] .welcome-strip{padding-bottom:26px}body[data-route=home] .welcome-strip h1{font-size:32px;letter-spacing:-.8px}body[data-route=home] .home-dashboard{grid-template-columns:1fr;gap:20px}body[data-route=home] .home-study{padding:24px;border-radius:22px}body[data-route=home] .plan-step.suggested-step h3{font-size:32px}body[data-route=home] .plan-step.suggested-step{min-height:164px}.typing-entry span{max-width:52%}body[data-route=home] .work-entry.focus-glass{padding:26px;min-height:254px}body[data-route=home] .work-entry .focus-copy strong{font-size:27px}body[data-route=home] .focus-glass img{width:122px;height:210px;right:0}body[data-route=home] .library-shortcuts{gap:10px}body[data-route=home] .library-shortcuts button{padding:16px 12px;gap:10px}.library-shortcuts strong{font-size:15px!important}}
+body.reduce-transparency #nav,body.reduce-transparency .header-tools::before{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(prefers-reduced-motion:reduce){.study-start{transition:none}}
+/* Keep the primary task intact at narrow widths, rather than squeezing its text beside the CTA. */
+body[data-route=home] .home-study .section-head{margin:0 0 22px}
+body[data-route=home] .plan-step.suggested-step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;min-height:154px}
+body[data-route=home] .plan-step.suggested-step>div{width:auto;min-width:0}
+body[data-route=home] .study-start{white-space:nowrap}
+@media(max-width:599px){body[data-route=home] .plan-step.suggested-step{grid-template-columns:1fr;justify-items:start;gap:18px;min-height:174px}body[data-route=home] .plan-step.suggested-step h3{white-space:nowrap;font-size:30px}body[data-route=home] .typing-entry span{font-size:10px;max-width:58%}}
+/* Controls have a visible shape at rest; text decoration never carries affordance. */
+body :is(.small-link,a[href]){display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 16px!important;border-radius:999px;background:#e8eef6!important;color:#0066cc;text-decoration:none!important;font-size:13px;font-weight:500;line-height:1.4;white-space:normal;text-align:center}
+body :is(.small-link,a[href]):hover{background:#dfe9f5!important}
+body :is(.small-link,a[href]):active{background:#d3e3f5!important}
+body .section-head{flex-wrap:wrap}
+body .saved-practice-row{gap:10px;margin-top:14px;justify-content:flex-start}
+body .saved-practice-row .small-link{font-size:12px}
+body .typing-entry{padding:12px 16px;border-radius:16px;background:#eaf1f9}
+body[data-route=home] .typing-entry{padding:12px 16px;margin-top:14px;background:#eaf1f9;border-radius:16px}
+body summary{border-radius:14px;padding:10px 14px;background:#edf0f5;color:#34363b}
+body button{transition:background-color 120ms ease-out,color 120ms ease-out; -webkit-tap-highlight-color:transparent}
+body .btn,body .icon-btn,body .header-search{transition:background-color 120ms ease-out}
+body .icon-btn{background:#e9edf3;border-radius:50%}
+body .compact-tools .icon-btn,body .compact-tools .save-btn{background:#e9edf3;border-radius:50%}
+body dialog[open]{animation:sheet-arrive 240ms cubic-bezier(.2,.8,.2,1)}
+@keyframes sheet-arrive{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){body dialog[open]{animation:none}body button{transition:none}}
+/* Keep animated content within its viewport without creating a nested scroller. */
+.app{overflow-x:clip}
+body[data-route=home] .continue-card{background:#ffffffc7;border-radius:18px;padding:16px 20px;margin-top:14px;min-height:72px;text-align:left}
+/* The visual press scale must leave at least48px of visible touch area. */
+body :is(button,summary,a[href]){min-height:50px!important}

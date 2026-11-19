@@ -1,0 +1,86 @@
+[
+  {
+    "file": "cet6.json",
+    "url": "https://raw.githubusercontent.com/grhliu/wordtyper-vocabularies/main/vocabularies/cet6.json",
+    "bytes": 994841,
+    "sha256": "216de305c1838b7dd5d473d80e5606838abdc8d2780509893bf623d37ad60dd5"
+  },
+  {
+    "file": "kaoyan.json",
+    "url": "https://raw.githubusercontent.com/grhliu/wordtyper-vocabularies/main/vocabularies/kaoyan.json",
+    "bytes": 896319,
+    "sha256": "9948bf0e914010d7e4a125e09224ebebb1a3a1e82f618cd39716070e7eca7c44"
+  },
+  {
+    "file": "ielts_core.json",
+    "url": "https://raw.githubusercontent.com/grhliu/wordtyper-vocabularies/main/vocabularies/ielts_core.json",
+    "bytes": 924432,
+    "sha256": "faf6705f919ae9a6cd6270bdcf6ce47bab314f8d91a74dae6b6d7bac0c76bf3c"
+  },
+  {
+    "file": "toefl.json",
+    "url": "https://raw.githubusercontent.com/grhliu/wordtyper-vocabularies/main/vocabularies/toefl.json",
+    "bytes": 1246679,
+    "sha256": "f35697c6b396caadce35d8741b9a1dd50651d40d21bf7dee8d965f3ede2d937c"
+  },
+  {
+    "file": "gre.json",
+    "url": "https://raw.githubusercontent.com/grhliu/wordtyper-vocabularies/main/vocabularies/gre.json",
+    "bytes": 1312284,
+    "sha256": "2bb3065cb6f47ee3cf12c4ea87abfcdf2ff7f2e11dd184af208bbeec7e355b25"
+  },
+  {
+    "file": "n1.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/vocab/n1.json",
+    "bytes": 2156886,
+    "sha256": "09325eb676ec26044e9019afb5ddd460a394a0d8cb51b0b34d30d03124c131ff"
+  },
+  {
+    "file": "n3.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/vocab/n3.json",
+    "bytes": 1306060,
+    "sha256": "17ca6bcbba9d212c3c9d38c38cecc2adef0fd8718cb7157bb48dd9d3a1724948"
+  },
+  {
+    "file": "n4.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/vocab/n4.json",
+    "bytes": 483651,
+    "sha256": "b38512a6dc1e06a3615f377b3e58184c4a85b6f769c2e3f58f2a4ef0e1810927"
+  },
+  {
+    "file": "n5.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/vocab/n5.json",
+    "bytes": 488242,
+    "sha256": "cbb221c9a3a92108fcd02fb088d9afacc70bc8c96570d5730425de0a49dad5f3"
+  },
+  {
+    "file": "grammar-n1.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/grammar/n1.json",
+    "bytes": 202825,
+    "sha256": "b6df1691cf9441f044b18490e25eef02a5c93ad9c0d0d69d62eb889256e6708b"
+  },
+  {
+    "file": "grammar-n2.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/grammar/n2.json",
+    "bytes": 173687,
+    "sha256": "fc7a26fd991b80505480ca64f3fce03014a3f91f921045b9fb14bc63a31f3f95"
+  },
+  {
+    "file": "grammar-n3.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/grammar/n3.json",
+    "bytes": 147911,
+    "sha256": "a94fed69f213a0896a06e62d47c81b870c570ebc0ae5f01b971780f844a7b295"
+  },
+  {
+    "file": "grammar-n4.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/grammar/n4.json",
+    "bytes": 120313,
+    "sha256": "7b388b8636ab7d9eaed02484d7d6be1c2468885f2354e28c02a29c2dfeb8d70d"
+  },
+  {
+    "file": "grammar-n5.json",
+    "url": "https://raw.githubusercontent.com/evanclan/OpenJLPT/main/data/json/grammar/n5.json",
+    "bytes": 87774,
+    "sha256": "fb8151594263f5e98372adc51d4498578bc198e22259b161fba524eea2faa0bd"
+  }
+]

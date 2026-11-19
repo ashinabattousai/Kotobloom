@@ -1,0 +1,105 @@
+{
+  "version": "0.8.11",
+  "books": [
+    {
+      "id": "cet4",
+      "total": 3815,
+      "examples": 3453,
+      "senses": 3786,
+      "usage": 0
+    },
+    {
+      "id": "cet6",
+      "total": 5371,
+      "examples": 4449,
+      "senses": 5336,
+      "usage": 0
+    },
+    {
+      "id": "kaoyan",
+      "total": 4787,
+      "examples": 4175,
+      "senses": 4764,
+      "usage": 0
+    },
+    {
+      "id": "ielts_core",
+      "total": 4974,
+      "examples": 4020,
+      "senses": 4663,
+      "usage": 0
+    },
+    {
+      "id": "toefl",
+      "total": 6959,
+      "examples": 4913,
+      "senses": 6876,
+      "usage": 0
+    },
+    {
+      "id": "gre",
+      "total": 7485,
+      "examples": 4253,
+      "senses": 7391,
+      "usage": 0
+    },
+    {
+      "id": "n5",
+      "total": 674,
+      "examples": 664,
+      "senses": 674,
+      "usage": 0
+    },
+    {
+      "id": "n4",
+      "total": 630,
+      "examples": 624,
+      "senses": 630,
+      "usage": 0
+    },
+    {
+      "id": "n3",
+      "total": 1659,
+      "examples": 1624,
+      "senses": 1659,
+      "usage": 0
+    },
+    {
+      "id": "n2",
+      "total": 1778,
+      "examples": 1663,
+      "senses": 1778,
+      "usage": 0
+    },
+    {
+      "id": "n1",
+      "total": 3070,
+      "examples": 2670,
+      "senses": 3070,
+      "usage": 0
+    },
+    {
+      "id": "typewords-cet4",
+      "total": 2607,
+      "examples": 2362,
+      "senses": 2589,
+      "usage": 0
+    },
+    {
+      "id": "work-ja",
+      "total": 256,
+      "examples": 256,
+      "senses": 0,
+      "usage": 0
+    },
+    {
+      "id": "work-en",
+      "total": 256,
+      "examples": 256,
+      "senses": 0,
+      "usage": 0
+    }
+  ],
+  "wordsetRevision": "4503bfafbe4556361a296b9d368c18168dfb56c3",
+  "policy": "Original source examples only; exact-token parallel corpus is not a sense alignment; absent translations are not generated."
+}

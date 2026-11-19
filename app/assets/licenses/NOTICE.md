@@ -1,0 +1,54 @@
+# 言芽 0.4.0 素材声明
+
+## 0.4.0 扩展资料与轻量语音
+英语：WordTyper / ECDICT 的 CET-4、CET-6、考研、IELTS、TOEFL、GRE 六个集合，按大小写无关的词形合并为 14,079 个不同词条；同词可归属多本词库，保留原有 CET-4 ID。MIT 许可及原作者署名见下文与随附许可文件。
+
+日语：OpenJLPT N5—N1 共 7,811 个词条、526 个语法点；来源包括 EDRDG / JMdict、Jonathan Waller 与 Tatoeba。保留 N2 原有 ID；其他级别使用来源 ID 加级别前缀。新级别保留原始英文释义，没有把未经核对的自动中文翻译当成原始词义。
+
+英日例句：按完整英日文本去重，保留来源级别、假名、Tatoeba 原句及贡献者链接，或 OpenJLPT 原创语法例句来源。加上 32 组言芽原创结构拆解后，共 14,173 组。较长句标记是长度筛选（英语至少 20 词或日语至少 45 字），不是官方难度等级；中文结构拆解为应用原创学习材料，非考试原题。
+
+扩展派生数据 assets/library-data.js 与 resources/library-derived-cc-by-sa.json 按 CC BY-SA 4.0 提供（https://creativecommons.org/licenses/by-sa/4.0/）；Tatoeba 原例句保持 CC BY 2.0 FR 署名，原句贡献者可从 sourceUrl 查询。完整上游署名见 openjlpt-notice.md。数据许可不延伸至角色图片。下载地址与哈希记录在 resources/expansion-sources.json。
+
+0.4.0 轻量 APK 不包含下文旧版制作的预合成音频。朗读使用用户配置的在线 API，或安卓系统语音服务；应用不保存永久语音库。在线 API 返回的临时音频在播放结束、停止时删除，异常退出遗留可在设置中清理。
+
+## 手绘角色
+Hiyori by Potat0Master.
+https://potat0master.itch.io/free-character-sprite-for-visual-novels-hiyori
+来源：作者免费的 Hiyori_1080p_WEBP.zip，2026-10-28 获取。
+作者在页面声明 100% Human-Made (No AI)。应用采用 3 套装扮、各 3 种表情共 9 张原始 WEBP；通过 CSS 排版与裁切展示，未使用生成式图片。
+作者许可个人和商业项目使用、修改；无需署名，但本项目仍署名。禁止将素材作为独立文件或素材包转售、再分发或转授权。图片仅作为本应用组成部分使用；不随交付另附原始素材压缩包。此自定义许可不适用于应用代码或词库。
+
+## CET-4
+3,815 个词条：WordTyper vocabularies，基于 ECDICT，MIT。
+https://github.com/grhliu/wordtyper-vocabularies
+https://github.com/skywind3000/ECDICT
+原始版权及 MIT 正文见 wordtyper-notice.md、wordtyper-license.txt、ecdict-license.txt。
+修改：映射为本应用词卡字段，合并中文释义数组，添加稳定 ID、音频路径；未更改词库难度标记。
+
+## JLPT N2 与中文补充
+1,778 个词条：OpenJLPT (https://github.com/evanclan/OpenJLPT)。包含 EDRDG 的 JMdict、Jonathan Waller 的 JLPT 列表和 Tatoeba 例句。
+OpenJLPT 与本项目派生 N2 数据按 CC BY-SA 4.0 提供：
+https://creativecommons.org/licenses/by-sa/4.0/
+https://www.edrdg.org/jmdict/j_jmdict.html
+https://www.tanos.co.uk/jlpt/
+Tatoeba 例句：CC BY 2.0 FR，https://creativecommons.org/licenses/by/2.0/fr/ 。每条保留 tatoebaId，原句及贡献者见 https://tatoeba.org/sentences/show/ID 。
+中文词义：lxl66566/Japanese-Chinese-thesaurus，Unlicense。
+https://github.com/lxl66566/Japanese-Chinese-thesaurus
+修改：选择 N2 集合、每词第一条例句、同形词及可得读音匹配中文释义，保留原始英文释义、JMdict/Tatoeba 标识。1,388 条有中文释义，390 条保留英文释义；例句翻译保留原始英文。匹配属于自动整理，可能存在多义词误配；请结合原始释义核对。等级为非官方学习参考。
+派生数据在 assets/lexicon.js 与 resources/lexicon-derived.json；单独的 N2 数据见 resources/n2-derived-cc-by-sa.json。此数据许可不延伸至角色图片。
+
+## 预合成离线语音
+Kokoro-82M v1.0 by hexgrad，Apache 2.0：
+https://huggingface.co/hexgrad/Kokoro-82M
+ONNX 导出： https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+kokoro-onnx by thewh1teagle，MIT：https://github.com/thewh1teagle/kokoro-onnx
+af_heart 英语音色、jf_alpha 日语音色。音频为本地预合成语音，并非真人录音或考试官方录音。模型与推理库仅用于制作，不打包进 APK。英语发音前端 espeak-ng，日语前端 Misaki（MIT）及 UniDic-lite；制作环境版本见 requirements-audio.lock.txt。
+制作脚本仅做格式、时长和非静音检查，不保证所有词汇、数字与多音字朗读正确。这些离线音频属于 0.2 / 0.3 版本，原始文件留在项目供恢复使用；0.4.0 APK 与轻量源码交付均排除 assets/audio。语音识别依赖设备服务。
+
+## 日常内容
+120 组双语日常表达及使用说明、48 个精选词卡、12 篇原创练习为本应用整理内容。日常表达针对生活使用，保留语用提示，英日句子按场景对应，并非逐字翻译。
+
+
+## 0.5.0 Type Words selection
+
+Type Words by zyronon and contributors: https://github.com/zyronon/TypeWords . The CET4 headword selection is derived from commit 1bcc2a2c0a169b37bea26b73f5a46a91d803558f, public/dicts/en/word/CET4_T.json. Selection and derived selection data are provided under GPL-3.0; full license: TYPEWORDS-GPL-3.0.txt. Corresponding editable headword data, build_typewords.py and generated typewords-data.js are included in the source release. This release maps 2,555 entries onto existing separately licensed Kotobloom definitions and supplies original Chinese glosses for 52 additional headwords. Existing data/artwork retain their respective licenses. No Type Words application code, audio, third-party definitions, examples or New Concept English articles were copied. Typing UI was implemented independently for Kotobloom.

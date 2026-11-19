@@ -1,0 +1,19 @@
+const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
+const{chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const root=path.resolve(__dirname,'../assets');
+const server=http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]);fs.readFile(f,(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',f.endsWith('.js')?'application/javascript':f.endsWith('.css')?'text/css':f.endsWith('.webp')?'image/webp':'text/html');r.end(d)});});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+ const p=await b.newPage({viewport:{width:1200,height:850}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{window.haptics=0;window.Android={loadSettings:()=>JSON.stringify({providers:[],active:''}),stopSpeech:()=>{},haptic:()=>haptics++};});
+ await p.goto('http://127.0.0.1:'+server.address().port);await p.locator('.welcome-strip').waitFor();
+ await p.evaluate(()=>{nav('work');nav('home');nav('words');});
+ assert.equal(await p.evaluate(()=>document.querySelector('#main').getAnimations().length),1,'Rapid navigation leaves only one transition');
+ await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>document.querySelector('#main').getAnimations().length),0,'Transition clears its compositor animation');
+ await p.evaluate(()=>window.scrollTo(0,650));const y=await p.evaluate(()=>scrollY);await p.locator('.header-search').click();assert.equal(await p.locator('#lookup-input').evaluate(e=>e===document.activeElement),true);await p.evaluate(()=>appBack());await p.waitForTimeout(300);assert.ok(Math.abs(await p.evaluate(()=>scrollY)-y)<2);
+ await p.evaluate(()=>nav('home'));await p.waitForTimeout(300);
+ const link=p.locator('.saved-practice-row .small-link').first();const box=await link.boundingBox();await p.mouse.move(box.x+20,box.y+20);await p.mouse.down();await p.waitForTimeout(110);assert.notEqual(await link.evaluate(e=>getComputedStyle(e).scale),'none');await p.mouse.move(box.x+50,box.y-20);await p.mouse.up();await p.waitForTimeout(270);assert.equal(await link.evaluate(e=>e.getAnimations().length),0,'Scroll/cancel clears pressed state');assert.equal(await p.evaluate(()=>route),'home');
+ await p.locator('.header-search').click();assert.ok(await p.evaluate(()=>haptics)>0,'Native feedback requested on a trusted control activation');
+ for(const width of [320,390,800,1200]){await p.setViewportSize({width,height:850});for(const r of ['home','words','lookup','work','training','chat','listen','settings','typing']){await p.evaluate(r=>nav(r),r);await p.waitForTimeout(270);const v=await p.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,bad:[...document.querySelectorAll('.small-link,a[href]')].filter(e=>e.getBoundingClientRect().height&&(/underline/.test(getComputedStyle(e).textDecorationLine)||e.getBoundingClientRect().height<44)).map(e=>e.textContent)}));assert.equal(v.overflow,false,width+'/'+r);assert.deepEqual(v.bad,[],width+'/'+r+' link touch targets');}}
+ await p.emulateMedia({reducedMotion:'reduce'});await p.evaluate(()=>nav('home'));assert.equal(await p.evaluate(()=>document.querySelector('#main').getAnimations().length),0);assert.deepEqual(errors,[]);
+ console.log('PASS interaction: interrupted navigation/cleanup, lookup focus and return scroll, press cancellation, native haptic bridge request, 44px quiet links across 320–1200 and reduced motion; hardware sensation not assessed.');
+ }finally{await b.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

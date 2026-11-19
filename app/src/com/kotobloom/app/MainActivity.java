@@ -1,0 +1,221 @@
+package com.kotobloom.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.media.MediaPlayer;
+import android.media.AudioAttributes;
+import android.media.PlaybackParams;
+import android.content.res.AssetFileDescriptor;
+import android.net.Uri;
+import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.util.Base64;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.*;
+import android.widget.LinearLayout;
+import org.json.*;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.net.ssl.HttpsURLConnection;
+import java.io.*;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.*;
+import java.util.concurrent.*;
+
+public class MainActivity extends Activity {
+    private WebView web;
+    private TextToSpeech tts;
+    private MediaPlayer player;
+    private OnlineSpeech onlineSpeech;
+    private boolean ttsReady=false, destroyed=false;
+    private String pendingSpeechLang="en-US", pendingSpeechTarget="chat", exportText="";
+    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private static final String ORIGIN="https://appassets.androidplatform.net/";
+    private SharedPreferences prefs;
+    private int safeLeft,safeTop,safeRight,safeBottom;
+    private boolean keyboardVisible;
+
+    // The WebView paints beneath transparent system bars; only controls receive safe spacing.
+    private void publishInsets(){
+        if(web==null)return;
+        web.evaluateJavascript("(()=>{const r=document.documentElement,d=window.devicePixelRatio||1;"+
+            "if(!r)return;const v=["+safeLeft+","+safeTop+","+safeRight+","+safeBottom+"];"+
+            "['left','top','right','bottom'].forEach((s,i)=>r.style.setProperty('--safe-'+s,(v[i]/d)+'px'));"+
+            "document.body?.classList.toggle('keyboard-open',"+keyboardVisible+");"+
+            "window.dispatchEvent(new Event('resize'));})()",null);
+    }
+
+    @Override public void onCreate(Bundle b){
+        super.onCreate(b);
+        prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(233,237,245));
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            int ime;
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                safeLeft=bars.left;safeTop=bars.top;safeRight=bars.right;safeBottom=bars.bottom;
+                keyboardVisible=insets.isVisible(WindowInsets.Type.ime());ime=keyboardVisible?insets.getInsets(WindowInsets.Type.ime()).bottom:0;
+            }else{
+                safeLeft=insets.getSystemWindowInsetLeft();safeTop=insets.getSystemWindowInsetTop();safeRight=insets.getSystemWindowInsetRight();
+                int stableBottom=insets.getStableInsetBottom();ime=insets.getSystemWindowInsetBottom();keyboardVisible=ime>stableBottom+100;
+                safeBottom=stableBottom;if(!keyboardVisible)ime=0;
+            }
+            if(keyboardVisible)safeBottom=0;
+            v.setPadding(0,0,0,ime);publishInsets();
+            return android.os.Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
+        });
+        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,-1));setContentView(root);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
+        ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
+        web.setBackgroundColor(Color.rgb(233,237,245));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView v,String url){publishInsets();}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                String u=req.getUrl().toString();
+                if(!u.startsWith(ORIGIN))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
+                if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+                try{String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":(path.endsWith(".jpg")||path.endsWith(".jpeg"))?"image/jpeg":path.endsWith(".ogg")?"audio/ogg":"text/html";return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));}
+                catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
+            }
+        });
+        web.addJavascriptInterface(new Bridge(),"Android");
+        tts=new TextToSpeech(this,status->{ttsReady=status==TextToSpeech.SUCCESS;});
+        onlineSpeech=new OnlineSpeech(this,(name,value)->event(name,value));
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+            @Override public void onStart(String id){event("audioStarted",id);}
+            @Override public void onDone(String id){event("audioEnded",id);}
+            @Override public void onError(String id){event("audioError",obj("token",id,"error","系统朗读失败，请安装对应语音包或配置在线语音 API。"));}
+        });
+        web.loadUrl(ORIGIN+"index.html");
+        if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->web.evaluateJavascript("window.appBack&&window.appBack()",null));
+    }
+
+    private void event(String name,Object value){String json=value instanceof JSONObject?value.toString():JSONObject.quote(String.valueOf(value));runOnUiThread(()->{if(!destroyed)web.evaluateJavascript("window.NativeEvent&&window.NativeEvent("+JSONObject.quote(name)+","+json+")",null);});}
+    private JSONObject obj(String... pairs){JSONObject o=new JSONObject();try{for(int i=0;i<pairs.length;i+=2)o.put(pairs[i],pairs[i+1]);}catch(Exception ignored){}return o;}
+    private javax.crypto.SecretKey key() throws Exception {
+        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+        if(!ks.containsAlias("kotobloom.api")){KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");g.init(new KeyGenParameterSpec.Builder("kotobloom.api",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());g.generateKey();}
+        return (javax.crypto.SecretKey)ks.getKey("kotobloom.api",null);
+    }
+    private synchronized String readSettings() throws Exception {
+        String value=prefs.getString("settings",null);if(value==null)return "{\"providers\":[],\"active\":\"\"}";
+        String[] p=value.split(":",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(p[0],Base64.NO_WRAP)));
+        return new String(c.doFinal(Base64.decode(p[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
+    }
+    private synchronized void writeSettings(String value) throws Exception {
+        if(value.length()>100000)throw new Exception("配置过大");JSONObject settings=new JSONObject(value);JSONArray ps=settings.getJSONArray("providers");
+        if(ps.length()>20)throw new Exception("最多保存 20 家服务");
+        for(int i=0;i<ps.length();i++){JSONObject p=ps.getJSONObject(i);URL u=new URL(p.getString("url"));if(!u.getProtocol().equals("https")||u.getHost().isEmpty()||u.getUserInfo()!=null||u.getQuery()!=null||u.getRef()!=null)throw new Exception("请填写不含查询参数的 HTTPS API 地址");}
+        Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
+        if(!prefs.edit().putString("settings",encrypted).commit())throw new Exception("保存失败，请检查存储空间");
+    }
+    private void stopPlayer(){if(player!=null){player.release();player=null;}}
+    private class Bridge {
+        @JavascriptInterface public void setTheme(boolean dark){runOnUiThread(()->{
+            int color=dark?Color.rgb(21,27,35):Color.rgb(233,237,245);
+            web.setBackgroundColor(color);((View)web.getParent()).setBackgroundColor(color);
+            int flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+            if(!dark)flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            getWindow().getDecorView().setSystemUiVisibility(flags);
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                android.view.WindowInsetsController controller=getWindow().getInsetsController();
+                if(controller!=null){int light=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(dark?0:light,light);}
+            }
+        });}
+        @JavascriptInterface public void haptic(){runOnUiThread(()->web.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK));}
+        @JavascriptInterface public void minimize(){runOnUiThread(()->moveTaskToBack(true));}
+        @JavascriptInterface public void openExternal(String value){runOnUiThread(()->{
+            try{
+                Uri uri=Uri.parse(value);String host=uri.getHost();
+                if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getUserInfo()!=null||!("fw-robot.feishu.cn".equals(host)||"pan.baidu.com".equals(host)||"mastergo.com".equals(host)))throw new IllegalArgumentException();
+                Intent intent=new Intent(Intent.ACTION_VIEW,uri);intent.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(intent);
+            }catch(Exception e){event("notice","无法打开资料，请检查链接或安装浏览器。");}
+        });}
+        @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
+        @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public void chat(String s){network.execute(()->request(s));}
+        @JavascriptInterface public void speak(String text,String lang,float speed){speakTracked(text,lang,speed,"system-speech");}
+        @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{stopPlayer();if(tts!=null)tts.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
+        @JavascriptInterface public void clearSpeechCache(){runOnUiThread(()->onlineSpeech.clearCache());}
+        @JavascriptInterface public void speakTracked(String text,String lang,float speed,String token){runOnUiThread(()->{
+            onlineSpeech.stop();
+            stopPlayer();
+            if(!ttsReady){event("audioError",obj("token",token,"error","系统语音尚未就绪，可在设置中配置在线语音 API。"));return;}
+            Locale locale=Locale.forLanguageTag(lang);int result=tts.setLanguage(locale);
+            Set<Voice> voices=tts.getVoices();Voice best=null;if(voices!=null)for(Voice voice:voices)if(voice.isNetworkConnectionRequired()&&voice.getLocale().equals(locale)&&(best==null||voice.getQuality()>best.getQuality()))best=voice;
+            if(best!=null&&tts.setVoice(best)==TextToSpeech.SUCCESS)result=TextToSpeech.LANG_AVAILABLE;
+            if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED){event("audioError",obj("token",token,"error","系统缺少对应语音，请配置在线语音 API 或安装系统语音包。"));return;}
+            tts.setSpeechRate(Math.max(0.5f,Math.min(1.2f,speed)));int code=tts.speak(text.substring(0,Math.min(text.length(),3500)),TextToSpeech.QUEUE_FLUSH,null,token);if(code==TextToSpeech.ERROR)event("audioError",obj("token",token,"error","系统朗读失败，请检查语音设置。"));
+        });}
+        @JavascriptInterface public void playAudio(String path,float speed){runOnUiThread(()->{
+            stopPlayer();if(tts!=null)tts.stop();
+            if(!path.matches("audio/[a-zA-Z0-9_-]+\\.ogg")){event("notice","音频路径无效。");return;}
+            try(AssetFileDescriptor fd=getAssets().openFd(path)){
+                final MediaPlayer current=new MediaPlayer();player=current;
+                current.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                current.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
+                current.setOnPreparedListener(mp->{if(player!=mp)return;try{mp.setPlaybackParams(new PlaybackParams().setSpeed(Math.max(.5f,Math.min(1.2f,speed))));mp.start();}catch(Exception ex){stopPlayer();event("notice","音频播放失败。");}});
+                current.setOnCompletionListener(mp->{if(player==mp){stopPlayer();event("audioEnded",path);}});
+                current.setOnErrorListener((mp,what,extra)->{if(player==mp)stopPlayer();event("notice","音频播放失败，请重新打开应用。");return true;});
+                current.prepareAsync();
+            }catch(Exception ex){stopPlayer();event("notice","内置音频未能打开，请检查安装包是否完整。");}
+        });}
+        @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();});}
+        @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
+        @JavascriptInterface public void exportBackup(String text){runOnUiThread(()->{exportText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"言芽学习备份-"+new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date())+".json");try{startActivityForResult(i,10);}catch(Exception e){event("notice","未找到系统文件保存器。");}});}
+        @JavascriptInterface public void importBackup(){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");try{startActivityForResult(i,11);}catch(Exception e){event("notice","未找到系统文件选择器。");}});}
+        @JavascriptInterface public void ttsSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){event("notice","请在系统设置中搜索“文字转语音”。");}});}
+    }
+    private void startListening(){
+        onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        try{startActivityForResult(i,8);}catch(Exception e){event("notice","这台设备没有可用的系统语音识别服务。可输入跟读文本，或安装支持英日语的识别服务。");}
+    }
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
+    private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;
+        try{
+            if(req==8){ArrayList<String> matches=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(matches!=null&&!matches.isEmpty())event("recognition",obj("target",pendingSpeechTarget,"text",matches.get(0)));}
+            if(req==10){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(exportText.getBytes(StandardCharsets.UTF_8));}exportText="";event("notice","学习备份已保存，不包含 API 密钥。");}
+            if(req==11)event("import",readLimited(getContentResolver().openInputStream(data.getData()),5*1024*1024));
+        }catch(Exception e){event("notice","文件操作失败：请检查文件格式、大小和存储空间。");}
+    }
+    private void request(String s){
+        String id="";HttpsURLConnection conn=null;
+        try{
+            JSONObject req=new JSONObject(s);id=req.getString("id");JSONObject settings=new JSONObject(readSettings());JSONArray ps=settings.getJSONArray("providers");JSONObject provider=null;
+            for(int i=0;i<ps.length();i++)if(ps.getJSONObject(i).getString("id").equals(req.getString("provider")))provider=ps.getJSONObject(i);
+            if(provider==null)throw new IOException("请先在设置中添加并选择 API 服务。");
+            String endpoint=provider.getString("url").replaceAll("/+$","");if(!endpoint.endsWith("/chat/completions"))endpoint+="/chat/completions";
+            URL url=new URL(endpoint);if(!url.getProtocol().equals("https")||url.getUserInfo()!=null)throw new IOException("API 地址必须使用 HTTPS。");
+            conn=(HttpsURLConnection)url.openConnection();conn.setRequestMethod("POST");conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(20000);conn.setReadTimeout(60000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=utf-8");conn.setRequestProperty("Authorization","Bearer "+provider.getString("key"));
+            JSONObject body=new JSONObject();body.put("model",provider.getString("model"));body.put("messages",req.getJSONArray("messages"));body.put("stream",false);
+            try(OutputStream out=conn.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            int status=conn.getResponseCode();if(status<200||status>=300){String detail=status==401||status==403?"请检查密钥和模型权限。":status==429?"额度不足或请求过快，请稍后再试。":status==404?"请检查 API 地址和模型名。":status>=300&&status<400?"服务返回了重定向，请直接填写最终 HTTPS 接口地址。":"请检查服务状态和配置。";throw new IOException("HTTP "+status+"："+detail);}
+            JSONObject result=new JSONObject(readLimited(conn.getInputStream(),1024*1024));String content=result.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","");if(content.isEmpty())throw new IOException("接口没有返回文字；请使用兼容 Chat Completions 的文本模型。");
+            event("api",obj("id",id,"text",content));
+        }catch(Exception e){String message=e instanceof java.net.SocketTimeoutException?"请求超时，请重试或切换服务。":e instanceof javax.net.ssl.SSLException?"HTTPS 连接失败，请检查证书、网络或服务地址。":e instanceof java.net.UnknownHostException?"无法解析服务地址，请检查网络和域名。":e instanceof IOException?e.getMessage():"返回格式不兼容，请检查服务是否支持 Chat Completions。";event("api",obj("id",id,"error",message==null?"请求失败，请检查网络。":message));}
+        finally{if(conn!=null)conn.disconnect();}
+    }
+    @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
+    @Override protected void onStop(){onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();super.onStop();}
+    @Override protected void onDestroy(){destroyed=true;onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+}

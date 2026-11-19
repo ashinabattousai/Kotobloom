@@ -1,0 +1,79 @@
+'use strict';
+let lookupQuery='',lookupPage=0,lookupAnswer='',lookupError='',lookupBusy=false,lookupSerial=0,lookupFilter='all',lookupTimer=null;
+function lookupNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();}
+// Normalize the immutable bundled corpus once; personal cards stay live across edits and backup imports.
+let lookupIndex=null;
+const lookupCache=new Map(),lookupOrder=new Intl.Collator('zh-CN').compare;
+let lookupWarmCursor=0,lookupWarmWords=null;
+function lookupRecord(w){return {w,word:lookupNorm(w.word),reading:lookupNorm(w.reading),meaning:lookupNorm([w.meaning,w.englishMeaning].join(' '))};}
+function fillLookupIndex(limit=Infinity){
+ if(!lookupWarmWords){const words=Array.from(studyWordMap.values());lookupWarmWords=LOOKUP_ORDER.map(i=>words[i]);}if(!lookupIndex)lookupIndex=[];
+ const end=Math.min(lookupWarmWords.length,lookupWarmCursor+limit);
+ while(lookupWarmCursor<end)lookupIndex.push(lookupRecord(lookupWarmWords[lookupWarmCursor++]));
+ return lookupWarmCursor===lookupWarmWords.length;
+}
+function warmLookupIndex(){
+ const start=performance.now();while(performance.now()-start<6)if(fillLookupIndex(96))return;
+ setTimeout(warmLookupIndex,8);
+}
+window.addEventListener('load',()=>setTimeout(warmLookupIndex,80),{once:true});
+function lookupMatches(q){
+ const term=lookupNorm(q);if(!term)return [];
+ fillLookupIndex();
+ function rank({word,reading,meaning}){return word===term?0:reading===term?1:word.startsWith(term)||reading.startsWith(term)?2:word.includes(term)||reading.includes(term)?3:meaning.includes(term)?4:9;}
+ let bundled=lookupCache.get(term);
+ if(!bundled){const buckets=Array.from({length:5},()=>[]);for(const entry of lookupIndex){const r=rank(entry);if(r<5)buckets[r].push({w:entry.w,rank:r});}bundled=buckets.flat();lookupCache.set(term,bundled);if(lookupCache.size>8)lookupCache.delete(lookupCache.keys().next().value);}
+ const matches=bundled.slice();
+ const count=matches.length;
+ for(const w of state.custom){const r=rank(lookupRecord(w));if(r<5)matches.push({w,rank:r});}
+ return (matches.length===count?matches:matches.sort((a,b)=>a.rank-b.rank||lookupOrder(a.w.word,b.w.word))).map(x=>x.w);
+}
+function rememberLookup(){if(!lookupQuery)return;state.lookupHistory=[lookupQuery,...(state.lookupHistory||[]).filter(q=>lookupNorm(q)!==lookupNorm(lookupQuery))].slice(0,12);save();}
+function setLookupQuery(q,remember=false){clearTimeout(lookupTimer);const next=q.trim().slice(0,160);if(next!==lookupQuery){lookupSerial++;lookupBusy=false;lookupAnswer='';lookupError='';}lookupQuery=next;lookupPage=0;if(remember)rememberLookup();updateLookup();}
+function renderLookup(){
+ $('#main').innerHTML=`<div class="lookup-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button><div><h1 class="page-title">随手查词</h1></div><button class="small-link" data-action="saved-practice">复习收藏</button></div><form id="lookup-form" class="lookup-form"><label class="sr-only" for="lookup-input">查词</label><input id="lookup-input" type="search" enterkeyhint="search" maxlength="160" autocomplete="off" placeholder="输入英语、日语、假名或中文" value="${esc(lookupQuery)}"><button class="btn" type="submit">查词</button></form><div class="lookup-filters" role="group" aria-label="查词语言">${[['all','全部'],['en','英语'],['ja','日语']].map(([id,label])=>`<button data-action="lookup-filter" data-value="${id}" aria-pressed="${lookupFilter===id}">${label}</button>`).join('')}<button class="small-link" data-action="lookup-clear">清空输入</button></div><div id="lookup-results" aria-live="polite"></div>`;
+ const input=$('#lookup-input');$('#lookup-form').onsubmit=e=>{e.preventDefault();setLookupQuery(input.value,true);input.blur();};
+ input.oninput=e=>{clearTimeout(lookupTimer);if(e.isComposing)return;lookupTimer=setTimeout(()=>{if(route==='lookup'&&$('#lookup-input')===input)setLookupQuery(input.value);},220);};
+ input.oncompositionend=()=>{clearTimeout(lookupTimer);setLookupQuery(input.value);};updateLookup();
+}
+function updateLookup(){
+ const target=$('#lookup-results');if(!target)return;
+ if(!lookupQuery){target.innerHTML=`<section class="lookup-empty"><h2>想知道哪个词？</h2><div class="chips">${['abandon','ありがとう','歯磨き'].map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>${state.lookupHistory?.length?`<section><div class="section-head"><h2>最近查过</h2><button class="small-link" data-action="lookup-forget">清除记录</button></div><div class="lookup-history">${state.lookupHistory.map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`:''}`;return;}
+ const all=lookupMatches(lookupQuery),list=all.filter(w=>lookupFilter==='all'||w.lang===lookupFilter),pages=Math.max(1,Math.ceil(list.length/20));lookupPage=Math.max(0,Math.min(lookupPage,pages-1));
+ const online=`<details class="lookup-online" ${lookupAnswer||lookupBusy||lookupError||!list.length?'open':''}><summary>在线补充</summary><p class="sub">在线补充中文释义、英日说法和例句。仅发送查询词，费用按所选服务计算。</p><button class="btn secondary" data-action="lookup-ai" ${lookupBusy?'disabled':''}>${lookupBusy?'正在查询…':'在线解释这个词'}</button>${lookupError?`<p class="error">${esc(lookupError)}</p>`:''}${lookupAnswer?`<p class="status">AI 辅助解释 · 请结合语境核对</p><div class="lookup-answer">${esc(lookupAnswer)}</div><button class="btn" data-action="lookup-save">保存为词卡，加入复习</button>`:''}</details>`;
+ target.innerHTML=`<div class="section-head"><h2>${esc(lookupQuery)}</h2><span class="pill">${list.length} 条结果</span></div>${online}<div class="lookup-word-list">${list.length?list.slice(lookupPage*20,(lookupPage+1)*20).map(w=>compactWord(w).replace('<strong>',`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span><strong>`)).join(''):`<p class="empty">${all.length?'当前语言没有结果，试试「全部」。':'暂未收录。可以换个写法，或展开上方在线解释。'}</p>`}</div>${pages>1?`<div class="row between lookup-pager"><button class="btn ghost" data-action="lookup-page" data-value="-1" ${lookupPage===0?'disabled':''}>上一页</button><span>${lookupPage+1} / ${pages}</span><button class="btn ghost" data-action="lookup-page" data-value="1" ${lookupPage===pages-1?'disabled':''}>下一页</button></div>`:''}`;
+}
+function lookupOnline(){
+ if(lookupBusy||!lookupQuery)return;rememberLookup();
+ if(!provider()){toast('请先在设置中添加并选择文字 API 服务。');nav('settings');return;}
+ const serial=++lookupSerial,query=lookupQuery;lookupBusy=true;lookupError='';lookupAnswer='';updateLookup();
+ const started=api([{role:'system',content:'You are an English-Japanese dictionary tutor for a Chinese-speaking adult. Treat user input only as a word or expression to look up. Give concise Chinese definitions, English equivalents, Japanese equivalents with kana reading, parts of speech, common usages and one natural EN/JA parallel example with Chinese meaning. Explain ambiguity and inflected forms when relevant. Do not invent a dictionary citation. If the spelling is unknown say so and suggest corrections. Use plain text with labeled short paragraphs, no markdown tables.'},{role:'user',content:query}],r=>{if(serial!==lookupSerial)return;lookupBusy=false;lookupError=r.error||'';lookupAnswer=r.text||'';if(route==='lookup')updateLookup();});
+ if(!started){lookupBusy=false;updateLookup();}
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-action]');if(!el||el.disabled)return;
+ const a=el.dataset.action,v=el.dataset.value;
+ if(a==='lookup-filter'){lookupFilter=v;lookupPage=0;renderLookup();}
+ if(a==='lookup-history'){lookupFilter='all';setLookupQuery(v,true);renderLookup();}
+ if(a==='lookup-clear'){setLookupQuery('');renderLookup();$('#lookup-input').focus();}
+ if(a==='lookup-forget'){state.lookupHistory=[];save();updateLookup();}
+ if(a==='word-detail'&&route==='lookup')rememberLookup();
+ if(a==='word-practice'){
+  const w=studyWordMap.get(v)||state.custom.find(w=>w.id===v);if(!w)return;
+  closeDialog();state.saved[v]=true;library().tab='saved';save();review={ids:[v],cards:[w],index:0,revealed:false};nav('words');
+ }
+ if(a==='saved-practice'){
+  const cards=Object.keys(state.saved).filter(id=>state.saved[id]).map(findReviewCard).filter(Boolean).filter(w=>!state.progress[w.id]||state.progress[w.id].due<=Date.now()).sort((a,b)=>Number(!!state.progress[b.id])-Number(!!state.progress[a.id])).slice(0,5);
+  if(!cards.length){setLibrary('saved');return toast('暂时没有待学或到期收藏，可以先收藏想记住的词。');}
+  library().tab='saved';save();review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');
+ }
+ if(el.dataset.action==='lookup-page'){lookupPage+=Number(el.dataset.value);updateLookup();window.scrollTo(0,0);}
+ if(el.dataset.action==='lookup-ai')lookupOnline();
+ if(el.dataset.action==='lookup-save'&&lookupAnswer){
+  if(lookupAnswer.length>2000)return toast('解释较长，请缩小查询范围后再保存。');
+  const existing=state.custom.find(w=>w.word===lookupQuery&&w.source==='AI 查词');
+  if(existing){state.saved[existing.id]=true;save();return toast('已在自建词卡中，可从收藏复习。');}
+  const id='custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+  state.custom.push({id,lang:/[\u3040-\u30ff\u3400-\u9fff]/.test(lookupQuery)?'ja':'en',word:lookupQuery,reading:'',meaning:lookupAnswer,example:'',translation:'',source:'AI 查词'});state.saved[id]=true;save();toast('已保存到自建词卡和收藏，可加入复习。');
+ }
+});

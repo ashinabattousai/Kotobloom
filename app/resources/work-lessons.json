@@ -1,0 +1,162 @@
+[
+  {
+    "id": "docs", "name": "资料整理与交接", "goal": "找到正确版本，读懂资料，把变更交代清楚。",
+    "task": "同事让你整理两份版本不同的规格书。先确认最新版的位置，再说明草稿状态，最后汇报整理结果。",
+    "checklist": ["问清最新版和保存位置", "说明尚未确认的项目", "交代变更内容和下一步"],
+    "reading": {
+      "title": "交接记录：版本不一致时怎样说明",
+      "jaParts": ["共有フォルダーに保存されている資料と、", "メールに添付されていた資料で版が異なるため、", "更新日だけで判断せずに、", "担当者に最新版を確認したうえで一覧表を更新します。"],
+      "enParts": ["Since the document in the shared folder", "and the email attachment have different version numbers,", "I'll check with the owner which version is current", "before updating the table, rather than relying only on the date."],
+      "reading": "きょうゆうフォルダーにほぞんされているしりょうと、メールにてんぷされていたしりょうではんがことなるため、こうしんびだけではんだんせずに、たんとうしゃにさいしんばんをかくにんしたうえでいちらんひょうをこうしんします。",
+      "zh": "共享文件夹里的资料与邮件附件版本不同，因此我不会只凭更新日期判断，而会先向负责人确认最新版，再更新一览表。",
+      "jaNote": "主干是『一覧表を更新します』。『資料と、資料で版が異なる』比较两个资料的版本；ため说明原因；せずに表示不做前项；『確認したうえで』表示先完成确认，再更新。被动修饰『保存されている／添付されていた』分别限定两份资料。",
+      "enNote": "主干是 I'll check ... before updating ...。Since 引出原因；which version is current 是 check 的宾语从句；rather than relying ... 表示不采用仅看日期的判断方式。英日句子的动作顺序相同，不必逐字对应。"
+    },
+    "dialogue": [
+      ["同事", "この資料を共有フォルダーに整理してもらえますか。", "Could you organize these documents in the shared folder?", "能把这些资料整理到共享文件夹吗？"],
+      ["你", "承知しました。最新版は、こちらのファイルで合っていますか。", "Understood. Is this the latest version?", "明白了。最新版是这个文件，对吗？"],
+      ["同事", "はい。変更した箇所も分かるようにしてください。", "Yes. Please also make the changes easy to identify.", "是的。也请让修改处一目了然。"],
+      ["你", "分かりました。改訂履歴を確認して、一覧表にまとめます。", "Got it. I'll check the revision history and summarize the changes in a table.", "好的。我会确认修订记录，并整理成一览表。"]
+    ]
+  },
+  {
+    "id": "report", "name": "报联商与进度", "goal": "说清已完成、卡在哪里，以及需要什么帮助。",
+    "task": "今天的任务可能延期。向负责人说明已完成的部分、尚未解决的问题，并确认优先级。不要随意承诺完成时间。",
+    "checklist": ["先说完成到哪里", "说明阻塞原因和影响", "提出具体咨询或汇报时间"],
+    "reading": {
+      "title": "进度报告：完成、调查中与预计",
+      "jaParts": ["資料の確認は完了しましたが、", "記載内容と実際の動作に違いが見つかったため、", "現在は影響範囲を調査しており、", "完了時刻の見通しが立ち次第、改めてご報告します。"],
+      "enParts": ["The document review is complete,", "but we've found a difference between the documentation and the actual behavior,", "so I'm investigating the scope of impact", "and will report back as soon as I can estimate the completion time."],
+      "reading": "しりょうのかくにんはかんりょうしましたが、きさいないようとじっさいのどうさにちがいがみつかったため、げんざいはえいきょうはんいをちょうさしており、かんりょうじこくのみとおしがたちしだい、あらためてごほうこくします。",
+      "zh": "资料确认已完成，但发现文档描述和实际行为存在差异，目前正在调查影响范围。一旦能估计完成时间，我会再次汇报。",
+      "jaNote": "『完了しましたが』先限定已完成的内容，再转折到新问题。『調査しており』是『調査していて』较正式的连接形式；『見通しが立ち次第』表示一旦有了预计就汇报，不表示已确定时间。",
+      "enNote": "The review is complete 是已完成的状态；I'm investigating 是进行中；will report back 是后续承诺。as soon as 引出的时间从句用一般现在时 can estimate，而不是 will can。"
+    },
+    "dialogue": [
+      ["负责人", "今日の作業は、どこまで進んでいますか。", "How far have you got with today's work?", "今天的工作进行到哪里了？"],
+      ["你", "資料確認は終わりましたが、動作の違いを調査しています。", "The document review is done, but I'm investigating a difference in behavior.", "资料确认完了，目前正在调查行为差异。"],
+      ["负责人", "一覧表の更新より、その調査を優先してください。", "Please prioritize that investigation over updating the table.", "请优先调查这个问题，表格更新可以后做。"],
+      ["你", "承知しました。本日中に調査状況をご報告します。", "Understood. I'll report the investigation status by the end of today.", "明白了。我会在今天内汇报调查进展。"]
+    ]
+  },
+  {
+    "id": "spec", "name": "规格确认与需求", "goal": "复述需求，问清边界和验收标准。",
+    "task": "规格书没有说明通信中断时的画面行为。向同事确认保留旧数据还是清空，并复述确认结果。",
+    "checklist": ["指出缺少说明的具体条件", "询问预期行为", "复述结论并记录待定事项"],
+    "reading": {
+      "title": "规格说明：条件、例外与实施顺序",
+      "jaParts": ["受信データが不足している場合の動作について、", "仕様書に明確な記載がないため、", "次のデータを待つのかエラーとして扱うのかを確認したうえで、", "実装とテスト項目に反映する必要があります。"],
+      "enParts": ["Because the specification does not clearly define", "what should happen when the received data is incomplete,", "we need to confirm whether to wait for more data or treat it as an error", "before incorporating the decision into the implementation and test cases."],
+      "reading": "じゅしんデータがふそくしているばあいのどうさについて、しようしょにめいかくなきさいがないため、つぎのデータをまつのかエラーとしてあつかうのかをかくにんしたうえで、じっそうとテストこうもくにはんえいするひつようがあります。",
+      "zh": "关于接收数据不足时的行为，规格书没有明确记载，因此需要先确认是等待后续数据还是按错误处理，再把决定落实到实现和测试项中。",
+      "jaNote": "主干『反映する必要があります』表达必要性。『場合の動作について』设定讨论主题；『待つのか／扱うのか』把两种候选行为变成要确认的问题；『確認したうえで』限定先确认再实施。此句提出待确认选项，不声称某种策略适用于所有协议。",
+      "enNote": "Because 引出规格缺失的原因；what should happen 是 define 的宾语从句；whether ... or ... 表达二选一；before incorporating ... 指实施前必须先确认。"
+    },
+    "dialogue": [
+      ["你", "切断時の画面表示について、確認させてください。", "I'd like to clarify what the screen should show on disconnection.", "我想确认断开连接时的界面显示。"],
+      ["同事", "どの部分が不明ですか。", "Which part is unclear?", "哪部分不清楚？"],
+      ["你", "直前のデータを残すのか、消すのかが分かりません。", "I'm not sure whether we should keep or clear the previous data.", "不清楚应该保留还是清除之前的数据。"],
+      ["同事", "データは残して、切断中であることを表示してください。", "Keep the data and show that the connection is lost.", "保留数据，并显示连接已断开。"]
+    ]
+  },
+  {
+    "id": "debug", "name": "调试、测试与证据", "goal": "区分观察、推测和结论，写清复现与验证范围。",
+    "task": "修复后的版本在测试环境通过了，但还没在正式环境确认。报告测试条件和剩余验证，避免说问题彻底解决。",
+    "checklist": ["说明发生条件与步骤", "区分根因和推测", "说明通过范围与尚未验证部分"],
+    "reading": {
+      "title": "测试报告：通过的范围与未验证的范围",
+      "jaParts": ["修正後のバージョンでは、", "同じ手順で不具合が再現しないことを検証環境で確認しましたが、", "本番環境での確認はまだ行っていないため、", "関連機能への影響も含めて追加の検証を行う予定です。"],
+      "enParts": ["In the updated version,", "we've confirmed in the test environment that the issue no longer occurs with the same steps,", "but we haven't checked the production environment yet,", "so we plan to run additional tests, including checks on related features."],
+      "reading": "しゅうせいごのバージョンでは、おなじてじゅんでふぐあいがさいげんしないことをけんしょうかんきょうでかくにんしましたが、ほんばんかんきょうでのかくにんはまだおこなっていないため、かんれんきのうへのえいきょうもふくめてついかのけんしょうをおこなうよていです。",
+      "zh": "修正后的版本已在验证环境中确认按相同步骤不再复现，但尚未在正式环境验证，因此计划追加验证，包括检查对相关功能的影响。",
+      "jaNote": "『再現しないことを確認しました』把不再复现这一观察作为确认对象；『検証環境で』限定证据范围。『まだ行っていない』明确未完成；『予定です』说明计划，不能当作已通过。",
+      "enNote": "we've confirmed 与 haven't checked 共同划定已验证和未验证范围；that 引出确认内容；including checks ... 补充追加验证的范围。no longer occurs 只在前文指定条件内成立。"
+    },
+    "dialogue": [
+      ["同事", "不具合の原因は分かりましたか。", "Have you identified the cause of the bug?", "缺陷原因查明了吗？"],
+      ["你", "受信処理に問題がある可能性がありますが、まだ特定できていません。", "There may be a problem in the receive logic, but I haven't identified the cause yet.", "接收处理可能有问题，但还没确定原因。"],
+      ["同事", "まず、再現手順とログを共有してください。", "Please share the reproduction steps and logs first.", "请先共享复现步骤和日志。"],
+      ["你", "承知しました。発生条件と期待結果も合わせてまとめます。", "Understood. I'll include the conditions and expected result as well.", "明白了。我也会一并整理发生条件和预期结果。"]
+    ]
+  },
+  {
+    "id": "qt", "name": "Qt / C++ 界面开发", "goal": "解释数据流、线程职责与界面卡顿的调查。",
+    "task": "同事说保存数据时界面卡顿。先描述观察到的现象，再说明准备如何定位耗时操作及验证修改效果。",
+    "checklist": ["区分现象与原因", "讲清线程和数据流", "提出可重复的比较方法"],
+    "reading": {
+      "title": "技术说明：耗时处理与界面更新",
+      "jaParts": ["データの解析と保存に時間がかかる場合は、", "それらの処理を別スレッドに分け、", "処理が完了したら信号とスロットで結果を渡して、", "主スレッドで画面を更新する構成を検討します。"],
+      "enParts": ["If parsing and saving the data take too long,", "we'll consider moving that work to a separate thread", "and passing the results through signals and slots when the work is complete", "so that the main thread can update the UI."],
+      "reading": "データのかいせきとほぞんにじかんがかかるばあいは、それらのしょりをべつスレッドにわけ、しょりがかんりょうしたらしんごうとスロットでけっかをわたして、しゅスレッドでがめんをこうしんするこうせいをけんとうします。",
+      "zh": "如果数据解析和保存耗时较长，将考虑把这些操作分配到独立线程，在处理完成后通过信号和槽传递结果，由主线程更新界面。",
+      "jaNote": "句末主干是『構成を検討します』，表示正在考虑方案。『場合は』给出条件；『完了したら』给出传递结果的时机；『主スレッドで画面を更新する』整个修饰『構成』。此句不等于实现已完成或性能已改善。",
+      "enNote": "If 从句给出条件；consider 后接 moving 和 passing 两个动名词结构；when 标明工作完成的时机；so that 说明主线程更新界面的目的。"
+    },
+    "dialogue": [
+      ["同事", "保存中に画面が固まることがあります。", "The UI sometimes freezes while data is being saved.", "保存过程中界面有时会卡住。"],
+      ["你", "まず、解析と書き込みにかかる時間を分けて確認します。", "I'll first check parsing time and write time separately.", "我先分别确认解析和写入的耗时。"],
+      ["同事", "修正後は、操作できるかどうかも確認してください。", "After the fix, please also check whether the UI remains usable.", "修复后也请确认能否继续操作。"],
+      ["你", "同じデータ量で変更前後の応答時間を比較します。", "I'll compare response times before and after the change using the same amount of data.", "我会用相同数据量比较修改前后的响应时间。"]
+    ]
+  },
+  {
+    "id": "linux", "name": "Linux / 网络通信", "goal": "讲清重传、并发与性能验证的边界。",
+    "task": "你需要说明 UDP 数据缺失后的处理策略。先讲如何检测，再说重试上限，并说明哪些负载场景还没测试。",
+    "checklist": ["说清通信条件和检测方法", "说明超时与重试上限", "区分设计容量和实测结果"],
+    "reading": {
+      "title": "通信说明：缺失检测不等于可靠交付",
+      "jaParts": ["UDP自体は到達を保証しないため、", "必要に応じて順序番号や確認応答を利用しますが、", "再送によって通信量が増える可能性もあるので、", "再送回数や送信レートの上限を含めて動作を検証する必要があります。"],
+      "enParts": ["Because UDP itself does not guarantee delivery,", "we may use sequence numbers and acknowledgments where needed,", "but retries can also increase network traffic,", "so we need to test the behavior with limits on retries and the transmission rate."],
+      "reading": "ユーディーピーじたいはとうたつをほしょうしないため、ひつようにおうじてじゅんじょばんごうやかくにんおうとうをりようしますが、さいそうによってつうしんりょうがふえるかのうせいもあるので、さいそうかいすうやそうしんレートのじょうげんをふくめてどうさをけんしょうするひつようがあります。",
+      "zh": "UDP 本身不保证送达，因此可以按需要使用序列号和确认应答，但重传也可能增加通信量，所以需要连同重试次数和发送速率上限一起验证行为。",
+      "jaNote": "ため和ので分别连接两层原因。『必要に応じて』表示按需求选择机制；『可能性もある』只表示风险；主干『検証する必要があります』强调还需要验证。不能把使用序列号直接等同于完整的可靠传输方案。",
+      "enNote": "Because 引出协议背景；may use 表示可选方案；but 转向重传代价；with limits ... 限定测试条件。序列号、确认和重传的具体语义仍取决于应用协议。"
+    },
+    "dialogue": [
+      ["同事", "データが一部届いていないようです。", "It looks like some of the data hasn't arrived.", "看起来有部分数据没有到达。"],
+      ["你", "まず順序番号を確認して、欠落の有無を調べます。", "I'll check the sequence numbers first to see whether any data is missing.", "我先看序列号，确认是否存在缺失。"],
+      ["同事", "再送すれば解決しますか。", "Will retransmission solve it?", "重传就能解决吗？"],
+      ["你", "再送だけでは判断できません。回数と待ち時間の上限も含めて検証します。", "We can't conclude that from retries alone. I'll also test the retry and timeout limits.", "不能只凭重传下结论。我会连同次数和等待上限一起验证。"]
+    ]
+  },
+  {
+    "id": "embedded", "name": "STM32 / 嵌入式", "goal": "确认串口参数、启动顺序与异常发生条件。",
+    "task": "串口偶尔收到乱码。向同事确认双方参数，说明准备检查哪些条件，然后记录复现结果。",
+    "checklist": ["明确设备和通信条件", "核对双方配置", "报告观察结果而非武断归因"],
+    "reading": {
+      "title": "排查说明：偶发异常时先核对条件",
+      "jaParts": ["センサーの値が不安定になる場合は、", "配線や電源の状態に加えて、", "初期化の順序や読み取り周期も確認し、", "どの条件で異常値が発生するのかを記録してから原因を切り分けます。"],
+      "enParts": ["If the sensor readings become unstable,", "we'll check the wiring and power supply", "as well as the initialization order and sampling interval,", "then record the conditions in which abnormal values occur before isolating the cause."],
+      "reading": "センサーのあたいがふあんていになるばあいは、はいせんやでんげんのじょうたいにくわえて、しょきかのじゅんじょやよみとりしゅうきもかくにんし、どのじょうけんでいじょうちがはっせいするのかをきろくしてからげんいんをきりわけます。",
+      "zh": "传感器读数不稳定时，除了接线和供电状态，也会确认初始化顺序及读取周期，记录异常值在什么条件下发生后再定位原因。",
+      "jaNote": "『に加えて』追加检查项；『確認し』连接动作；『どの条件で…のか』是记录的内容；『記録してから』明确先收集条件再排查。『場合は』提出情境，并未认定电源就是原因。",
+      "enNote": "If 给出异常情境；as well as 追加检查维度；in which 引导修饰 conditions 的定语从句；before isolating ... 表明定位前先保留观察记录。"
+    },
+    "dialogue": [
+      ["同事", "シリアル通信で、ときどき文字化けします。", "The serial data is sometimes garbled.", "串口通信有时会乱码。"],
+      ["你", "送受信側の通信速度とデータ形式は一致していますか。", "Do both sides use the same baud rate and data format?", "收发双方的波特率和数据格式一致吗？"],
+      ["同事", "まだ確認していません。設定値を共有します。", "I haven't checked yet. I'll share the settings.", "还没确认，我把配置值发给你。"],
+      ["你", "ありがとうございます。設定と発生条件を確認して、結果を記録します。", "Thank you. I'll check the settings and conditions, and record the results.", "谢谢。我会确认配置和发生条件，并记录结果。"]
+    ]
+  },
+  {
+    "id": "team", "name": "团队开发与 AI 工具", "goal": "提出评审请求，解释修改范围，核查工具产出。",
+    "task": "准备请同事评审一处 C++ 或 Unity/C# 修改。说明目的、对象生命周期、已测试范围，以及仍需确认的事项。",
+    "checklist": ["说明修改目的和范围", "给出已有验证与待确认点", "只在允许的范围内使用外部工具"],
+    "reading": {
+      "title": "评审说明：产出可用前需要哪些确认",
+      "jaParts": ["AIツールが生成したコードであっても、", "会社の利用規定に従い、", "処理内容や依存関係、テスト結果を自分で確認したうえで、", "変更の目的と影響範囲を説明できる状態にしてからレビューを依頼します。"],
+      "enParts": ["Even when code is generated by an AI tool,", "I'll follow the company's usage policy", "and check the logic, dependencies, and test results myself", "before requesting a review with a clear explanation of the purpose and scope of impact."],
+      "reading": "エーアイツールがせいせいしたコードであっても、かいしゃのりようきていにしたがい、しょりないようやいぞんかんけい、テストけっかをじぶんでかくにんしたうえで、へんこうのもくてきとえいきょうはんいをせつめいできるじょうたいにしてからレビューをいらいします。",
+      "zh": "即使代码由 AI 工具生成，也会遵守公司使用规定，自己确认处理逻辑、依赖和测试结果，并在能够说明修改目的与影响范围后再申请评审。",
+      "jaNote": "『であっても』表示即使如此也不改变后面的要求；『に従い』说明遵守的依据；『確認したうえで』和『してから』构成两层先后关系。主干是『レビューを依頼します』。",
+      "enNote": "Even when 表示让步；I'll follow 与 check 是并列动作；before requesting ... 表示评审前的准备；with a clear explanation ... 描述申请评审时附带的说明。"
+    },
+    "dialogue": [
+      ["你", "変更内容のレビューをお願いできますか。", "Could you review my changes?", "能请您评审一下修改吗？"],
+      ["同事", "変更の目的と確認した範囲を教えてください。", "Please explain the purpose and what you've verified.", "请说明修改目的和已验证的范围。"],
+      ["你", "重複処理を整理しました。正常系は確認済みですが、異常系は追加確認が必要です。", "I've consolidated duplicate logic. Normal cases are checked, but error cases need further testing.", "整理了重复逻辑。正常路径已确认，异常路径还需追加测试。"],
+      ["同事", "では、追加テストの結果も添えて、もう一度依頼してください。", "Then please request the review again with the additional test results.", "那么请附上追加测试结果后再提交评审。"]
+    ]
+  }
+]

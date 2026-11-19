@@ -1,0 +1,38 @@
+(function(root){
+  'use strict';
+  const intervals=[1,3,7,14,30,60];
+  function schedule(previous,rating,now=Date.now()){
+    if(!['again','hard','good','easy'].includes(rating)) throw Error('Invalid rating');
+    const step=Math.max(0,Math.min(5,Number(previous?.step)||0));
+    if(rating==='again') return {step:0,due:now+600000,reviews:(previous?.reviews||0)+1};
+    const next=rating==='hard'?Math.max(0,step-1):Math.min(5,step+(rating==='easy'?2:1));
+    const days=rating==='hard'?1:intervals[Math.min(5,step+(rating==='easy'?1:0))];
+    return {step:next,due:now+days*86400000,reviews:(previous?.reviews||0)+1};
+  }
+  function day(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+  function normalize(s){return String(s).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');}
+  function compare(a,b){a=normalize(a);b=normalize(b);if(!a||!b)return null;let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return Math.round((1-row[b.length]/Math.max(a.length,b.length))*100);}
+  function validateImport(s){
+    if(!s||s.version!==1||!['en','ja'].includes(s.lang)||!Array.isArray(s.custom)||s.custom.length>5000||!s.progress||typeof s.progress!=='object'||Array.isArray(s.progress))throw Error('不是有效的言芽学习备份');
+    const clean={version:1,lang:s.lang,progress:{},daily:{},custom:[],chats:{en:[],ja:[],pair:[]},scenarios:{en:'daily',ja:'daily',pair:'daily'},completed:{},levels:{en:'CET-4 / B1',ja:'JLPT N2'},goal:10};
+    for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews};}
+    for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
+    for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
+    for(const lang of ['en','ja','pair']){clean.chats[lang]=(Array.isArray(s.chats?.[lang])?s.chats[lang]:[]).filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-80).map(m=>({role:m.role,content:m.content.slice(0,12000)}));if(typeof s.levels?.[lang]==='string')clean.levels[lang]=s.levels[lang].slice(0,100);}
+    for(const lang of ['en','ja','pair'])if(['cafe','work','travel','opinion','daily'].includes(s.scenarios?.[lang]))clean.scenarios[lang]=s.scenarios[lang];
+    for(const [k,v] of Object.entries(s.completed||{}))if(k.length<100&&v===true)clean.completed[k]=true;
+    clean.studyMode=s.studyMode==='single'?'single':'pair';clean.pairDirection=s.pairDirection==='ja-en'?'ja-en':'en-ja';clean.shadowLang=s.shadowLang==='ja'?'ja':'en';
+    clean.studyDeck=['daily','exam','core','custom'].includes(s.studyDeck)?s.studyDeck:'daily';clean.outfit=['schoolsummer','schoolwinter','outing'].includes(s.outfit)?s.outfit:'schoolsummer';clean.nickname=typeof s.nickname==='string'?s.nickname.slice(0,16):'';
+    clean.library={tab:['words','sentences','grammar','daily','saved'].includes(s.library?.tab)?s.library.tab:'words',book:typeof s.library?.book==='string'?s.library.book.slice(0,40):'cet4',sentenceSet:['all','long','annotated'].includes(s.library?.sentenceSet)?s.library.sentenceSet:'annotated',level:['all','N5','N4','N3','N2','N1'].includes(s.library?.level)?s.library.level:'all',grammarLevel:['all','N5','N4','N3','N2','N1'].includes(s.library?.grammarLevel)?s.library.grammarLevel:'all'};
+    clean.saved={};for(const [id,value] of Object.entries(s.saved||{}))if(id.length<100&&value===true)clean.saved[id]=true;clean.playbackSpeed=[.8,1,1.2].includes(s.playbackSpeed)?s.playbackSpeed:1;clean.lastStudy=s.lastStudy&&['daily','sentence'].includes(s.lastStudy.kind)&&typeof s.lastStudy.id==='string'?{kind:s.lastStudy.kind,id:s.lastStudy.id.slice(0,100),title:String(s.lastStudy.title||'').slice(0,200)}:null;
+    clean.lookupHistory=(Array.isArray(s.lookupHistory)?s.lookupHistory:[]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.slice(0,160)).slice(0,12);
+    clean.typingStats={};for(const [id,v] of Object.entries(s.typingStats||{}))if(id.length<120&&v&&Number.isInteger(v.attempts)&&v.attempts>=0&&Number.isInteger(v.errors)&&v.errors>=0)clean.typingStats[id]={attempts:v.attempts,errors:Math.min(v.errors,v.attempts),wrong:v.wrong===true};
+    clean.trainingNotes={};for(const [id,text] of Object.entries(s.trainingNotes||{}))if(/^training-r\d{1,3}$/.test(id)&&typeof text==='string')clean.trainingNotes[id]=text.slice(0,4000);
+    clean.books={};const reading=s.books?.pancreas;if(reading&&Number.isInteger(reading.page)&&reading.page>=0&&reading.page<10000){clean.books.pancreas={page:reading.page,paragraph:Math.max(0,Math.min(2000,Number.isInteger(reading.paragraph)?reading.paragraph:0)),offset:Math.max(-200,Math.min(3000,Number(reading.offset)||0)),fontSize:Math.max(18,Math.min(30,Number(reading.fontSize)||22)),updatedAt:Number(reading.updatedAt)||0};}
+    clean.visualStyle=['mineradio','liquid-apple'].includes(s.visualStyle)?s.visualStyle:'';
+    clean.theme=['light','dark','system'].includes(s.theme)?s.theme:'system';
+    clean.appearance=s.appearance==='solid'?'solid':'glass';
+    clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
+  }
+  const api={schedule,day,compare,validateImport};root.Core=api;if(typeof module!=='undefined')module.exports=api;
+})(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,2 @@
+"use strict";
+const TRAINING={"source":"言芽原创示例","courses":[{"id":"sample-training-handoff","title":"资料交接与版本确认","jaTitle":"資料の引き継ぎと版の確認","category":"business","group":"职场日语","kind":"exercise","format":"示例练习","requirement":"最新版の場所と変更点を、同僚に簡潔に説明しましょう。","levels":["beginner","intermediate"],"sourceCell":"言芽原创示例","statusText":"可在应用内练习","module":"docs","guide":{"title":"向同事确认最新版","source":"言芽原创示例","steps":["说清文件名与版本","用一句话确认下一步"],"prompt":"两份规格书的版本不同。请用日语询问哪一份是最新版。","ja":"どちらが最新版でしょうか。","en":"Which one is the latest version?"}}]};

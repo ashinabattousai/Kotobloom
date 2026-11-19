@@ -1,0 +1,65 @@
+# module|term numbers|Japanese|English|Chinese; original language-learning examples, CC BY-SA 4.0
+docs|1,2,3,4|資料整理では、最新版の更新日と改訂履歴を確認します。|During document organization, check the last updated date and revision history of the latest version.|整理资料时，要确认最新版本的更新日期和修订记录。
+docs|5,6,7,8|版管理のため、共有フォルダーの保存先とファイルの命名規則を統一しましょう。|For version control, use a consistent save location in the shared folder and a common file naming convention.|为了做好版本管理，统一共享文件夹中的保存位置和文件命名规则吧。
+docs|9,10,11,12|記載内容と参照先の差分を確認し、不明点をまとめました。|I checked the difference between the documented content and the reference location, then listed each unclear point.|我核对了记载内容与参考位置的差异，并整理了疑问点。
+docs|13,14,15,16|引き継ぎ用の添付資料には、一覧表と用語集を入れてください。|Please include a summary table and a glossary in the attachment for the handover.|请在交接用的附件中加入一览表和术语表。
+report|1,2,3,4|進捗の報告だけでなく、変更の連絡や困ったときの相談も大切です。|A progress report is important, as are notification of changes and consultation when problems arise.|除了汇报进度，通知变更和遇到困难时及时商量也很重要。
+report|5,6,7,8|遅延を防ぐため、優先順位を決め、締め切りまでの作業時間を見積もります。|To prevent a delay, decide the priority order and prepare an estimate of the work needed before the deadline.|为了避免延误，先确定优先顺序，再估算截止日期前所需的工作时间。
+report|9,10,11,12|担当範囲を確認してから着手しますが、承認待ちの部分は保留とし、完了後に報告します。|I will confirm my scope of responsibility before the start of work, keep unapproved tasks on hold, and report completion.|我会在着手前确认职责范围，将等待批准的部分暂缓，完成后再汇报。
+report|13,14,15,16|懸念点と影響範囲を共有し、対応方針について認識合わせをしましょう。|Let's share each concern and the scope of impact, then reach an alignment of understanding on the response plan.|我们先共享顾虑及影响范围，再就应对方针对齐认识吧。
+spec|1,2,3,4|仕様書には、要件だけでなく前提条件と制約も記載します。|The specification document records each requirement, precondition, and constraint.|规格书中不仅要写需求，也要写明前提条件和限制。
+spec|5,6,7,8|入力から出力までの処理手順を整理し、必要な例外処理を決めます。|Organize the processing procedure from input to output and decide what exception handling is needed.|整理从输入到输出的处理步骤，并确定必要的异常处理。
+spec|9,10,11,12|変更依頼の受け入れ条件は未確定のため、今回は対象外とします。|The acceptance criteria for this change request are not yet finalized, so it is out of scope for this release.|这个变更请求的验收条件尚未确定，因此不在本次发布范围内。
+spec|13,14,15,16|認識違いを防ぐため、確認事項と仕様の整合性を見直してから承認を依頼します。|To avoid a misunderstanding, I will review each item to confirm and check consistency with the specification before requesting approval.|为了避免理解偏差，我会先复查待确认事项及其与规格的一致性，再申请批准。
+debug|1,2,3,4|発生条件と再現手順を記録すると、切り分けと原因調査を進めやすくなります。|Recording the conditions of occurrence and steps to reproduce helps with fault isolation and root cause investigation.|记录发生条件和复现步骤，有助于定位问题及调查根因。
+debug|5,6,7,8|暫定対応の後、恒久対応を実装し、正常系と異常系の両方をテストします。|After a temporary workaround, implement a permanent fix and run both a normal test case and an error test case.|采取临时措施后，实施永久修复，并分别测试正常情况和异常情况。
+debug|9,10,11,12|検証環境で境界値を入力し、実測値を期待結果と比較しました。|In the test environment, I entered a boundary value and compared the measured value with the expected result.|我在测试环境中输入边界值，并将实测值与预期结果进行了比较。
+debug|13,14,15,16|再発防止のために回帰テストを追加し、その証跡を不具合票に添付します。|For prevention of recurrence, add a regression test and attach the test evidence to the bug report.|为了防止问题再次发生，新增回归测试，并将测试证据附在缺陷单中。
+qt|1,2,3,4|主スレッドで重い描画を行うと、画面更新が遅れ、応答性が下がります。|Heavy rendering on the main thread can delay a screen update and reduce responsiveness.|在主线程中执行繁重的绘制，会使画面更新延迟，并降低响应性。
+qt|5,6,7,8|別スレッドをスレッドプールで管理し、信号とスロットを使って受信バッファーの状態を通知します。|Manage each separate thread through a thread pool and use signals and slots to report the state of the receive buffer.|通过线程池管理工作线程，并用信号与槽通知接收缓冲区的状态。
+qt|9,10,11,12|データ長を確認して座標変換を行い、履歴保存の書き込み処理に渡します。|Check the data length, perform the coordinate transformation, and pass the result to the write operation for history storage.|确认数据长度并转换坐标后，将结果交给历史记录的写入处理。
+qt|13,14,15,16|読み出し中の破棄を防ぐために排他制御を行い、処理負荷も測定します。|Use mutual exclusion to prevent destruction during a read operation, and measure the processing load.|通过互斥控制防止对象在读取过程中被销毁，同时测量处理负荷。
+linux|1,2,3,4|通信方式を決めて接続を確立した後、送信と受信を確認します。|After choosing a communication method and establishing a connection, check transmission and reception.|确定通信方式并建立连接后，检查发送与接收。
+linux|5,6,7,8|切断後の再接続では、順序番号を確認して必要なデータだけ再送します。|On reconnection after a disconnection, check the sequence number and use retransmission only for the necessary data.|断开后的重连过程中，要检查序列号，只重传必要的数据。
+linux|9,10,11,12|帯域が不足すると輻輳やデータの欠落が起きるため、送信レートを調整します。|Insufficient bandwidth can cause congestion and loss of data, so adjust the transmission rate.|带宽不足可能造成拥塞和数据丢失，因此需要调整发送速率。
+linux|13,14,15,16|同時接続数を増やし、タイムアウト後の解放で競合状態が起きないか確認します。|Increase the concurrent connection count and check for a race condition during resource release after a timeout.|增加并发连接数，检查超时后释放资源时是否会发生竞态条件。
+embedded|1,2,3,4|組み込み開発では、割り込みの周期と応答の遅延時間を測定します。|In embedded systems development, measure the interrupt period and response latency.|在嵌入式开发中，要测量中断周期和响应延迟。
+embedded|5,6,7,8|初期化の前に、配線、電源の電圧、接地を確認してください。|Before initialization, check the wiring, power supply voltage, and grounding.|初始化前，请检查接线、电源电压和接地情况。
+embedded|9,10,11,12|入出力が正しく動くように、接地、通信速度、データ形式を確認します。|For correct input and output, check the grounding, baud rate, and data format.|为了保证输入输出正常，要确认接地、波特率和数据格式。
+embedded|13,14,15,16|動作確認では時刻情報と消費電力を記録し、異常値がないか調べます。|During the functional check, record timestamp information and power consumption, and check for any abnormal value.|功能检查时，要记录时间信息和功耗，并检查是否存在异常值。
+team|1,2,3,4|レビュー依頼には、修正箇所、変更履歴、各クラスの責務を記載しました。|The review request describes each modified section, the change history, and the responsibility of each class.|我在评审请求中写明了修改位置、变更历史以及各个类的职责。
+team|5,6,7,8|依存関係と重複処理を整理すると、可読性と保守性が向上します。|Simplifying each dependency and removing duplicate logic improves readability and maintainability.|梳理依赖关系并消除重复逻辑，可以提高可读性和可维护性。
+team|9,10,11,12|変数名だけでなく、オブジェクトの寿命、所有権、参照の扱いも確認しましょう。|Check each variable name as well as object lifetime, ownership, and reference handling.|除了变量名，也检查一下对象的生命周期、所有权以及引用的处理方式吧。
+team|13,14,15,16|利用規定に従って機密情報を保護し、生成結果は公式資料と照合してください。|Protect confidential information according to the usage policy and check generated output against official documentation.|请依照使用规定保护机密信息，并对照官方资料核查生成结果。
+manners|1,2,3,4|敬語には尊敬語、謙譲語、丁寧語があり、相手や場面に応じて使い分けます。|Honorific language includes respectful language, humble language, and polite language; choose according to the listener and situation.|敬语包括尊敬语、谦让语和礼貌语，需要根据对象及场合选择。
+manners|5,6,7,8|取引先の来客には、挨拶をしてから名刺交換を行います。|When a visitor from a business partner arrives, offer a greeting before the business card exchange.|合作方来访时，先打招呼，再交换名片。
+manners|9,10,11,12|担当者が不在のため、取り次ぎの代わりに伝言を預かり、折り返しの連絡を依頼しました。|Because of the person's absence, I took a message instead of making a call transfer and requested a return call.|由于负责人不在，我没有转接电话，而是代为留言，并请对方回电。
+manners|13,14,15,16|「承知しました。恐れ入りますが、ご所属と内線番号を教えていただけますか」と伝えました。|After an acknowledgment, I asked, "If you don't mind, could you tell me your department affiliation and extension number?"|我先表示明白了，然后问：“不好意思，能否告知您的所属部门和分机号码？”
+mail|1,2,3,4|送信前に、件名、宛先、本文の宛名、署名を確認します。|Before sending, check the subject line, recipient, addressee name in the body, and email signature.|发送前，检查主题、收件地址、正文中的收件人称呼和署名。
+mail|5,6,7,8|日程調整のメールでは敬称と添付漏れに注意し、候補日を明記してください。|In an email about scheduling, use the correct honorific title, avoid a missing attachment, and specify each proposed date.|在协调日程的邮件中，请注意敬称、避免漏附文件，并写明候选日期。
+mail|9,10,11,12|議事録には決定事項と依頼事項をまとめ、確認メールに返信期限を記載します。|Summarize each decision made and requested action in the meeting minutes, and include a reply deadline in the confirmation email.|在会议纪要中整理决定事项和请求事项，并在确认邮件中写明回复期限。
+mail|13,14,15,16|要点を箇条書きにし、再送付の際はお詫びを一言添えましょう。|Present each key point in bullet points and add a brief apology when resending the email.|将要点列成条目，重新发送邮件时附上一句致歉吧。
+pdca|1,2,3,4|目標設定の後に実行内容を記録し、振り返りで改善案を考えます。|After goal setting, record the actions taken and use reflection to develop an improvement proposal.|设定目标后，记录执行内容，并在回顾时思考改进方案。
+pdca|5,6,7,8|日報と週報で、予定の所要時間と実績時間を比較します。|Compare the planned required time with the actual time spent in both the daily report and weekly report.|在日报和周报中，对比预计所需时间与实际用时。
+pdca|9,10,11,12|作業分解で成果物と依存タスクを明確にし、必要な工数を見積もります。|Use a work breakdown to identify each deliverable and dependent task, then estimate the work effort.|通过工作分解明确交付物和依赖任务，再估算所需工时。
+pdca|13,14,15,16|緊急度と重要度を整理し、実行可能性を確認してから合意形成を進めます。|Assess urgency and importance, check feasibility, and then proceed with consensus building.|梳理紧急程度和重要程度，确认可行性后，再推动达成共识。
+java|1,2,3,4|継承を使った実装で例外が起きたため、例外送出の条件を確認しました。|An exception occurred in the implementation using inheritance, so I checked the conditions for throwing an exception.|使用继承的实现发生了异常，因此我检查了抛出异常的条件。
+java|5,6,7,8|引数の配列を繰り返し処理し、型変換した値を戻り値として返します。|Process the array argument through iteration, perform type conversion, and return the converted value as the return value.|循环处理数组参数，进行类型转换后，将转换后的值作为返回值返回。
+java|9,10,11,12|繰り返し処理の条件分岐に応じて、インターフェースを実装するクラスのインスタンスを生成します。|On each iteration, use the conditional branch to create an instance of a class that implements the interface.|每次循环时，根据条件分支创建实现该接口的类的实例。
+java|13,14,15,16|単体テストの前にビルド失敗が発生したので、抽象クラスのアクセス修飾子と修正箇所を確認します。|A build failure occurred before the unit test, so I will check the access modifier in the abstract class and the modified code.|单元测试前构建失败了，因此我要检查抽象类中的访问修饰符及修改的代码。
+web|1,2,3,4|リクエストの入力検証を行い、レスポンスに応じて画面遷移します。|Perform input validation on the request, then handle screen navigation according to the response.|对请求进行输入校验，再根据响应进行页面跳转。
+web|5,6,7,8|セッションで利用者を識別し、認証と認可を分けて権限管理を設計します。|Use the session to identify the user, and design access control with separate authentication and authorization steps.|通过会话识别用户，并将身份认证与权限授权分开设计。
+web|9,10,11,12|起動処理で設定ファイルを読み込み、経路と依存性注入の設定を確認します。|During the startup process, load the configuration file and check the route and dependency injection settings.|启动时读取配置文件，并检查路由及依赖注入配置。
+web|13,14,15,16|継続的インテグレーションでコンテナを起動し、環境変数を設定して検索条件をテストします。|In continuous integration, start the container, set the environment variable, and test the search criteria.|在持续集成流程中启动容器、设置环境变量，并测试搜索条件。
+data|1,2,3,4|新規登録と更新処理の後、検索して永続化された内容を確認します。|After record creation and an update operation, run a query to verify persistence.|新增记录和更新处理后，通过查询确认内容是否已持久化。
+data|5,6,7,8|主キーで対象を特定し、論理削除では削除フラグを更新しますが、物理削除では行を削除します。|Identify the record by its primary key; logical deletion updates the deletion flag, while physical deletion removes the row.|通过主键确定目标；逻辑删除更新删除标记，物理删除则删除该行。
+data|9,10,11,12|外部キーを使って結合し、検索結果と該当件数を確認して重複登録がないか調べます。|Use a foreign key in the join, check the query result and matching record count, and look for duplicate registration.|使用外键进行连接，检查查询结果和匹配条数，确认是否存在重复登记。
+data|13,14,15,16|マッピングを確認し、重複登録が整合性制約に違反した場合はロールバックすることをテストします。|Check the mapping and test that duplicate registration triggers a rollback if it violates an integrity constraint.|检查映射，并测试重复登记违反完整性约束时是否会回滚。
+design|1,2,3,4|基本設計と詳細設計の項目定義を照合し、必須項目の漏れを確認します。|Compare the field definition in the basic design with the detailed design and check for any missing required field.|对照概要设计和详细设计中的字段定义，检查是否遗漏必填项。
+design|5,6,7,8|任意項目についても、桁数、初期値、入力制限を決めておきます。|For an optional field too, specify the digit count or field length, initial value, and input restriction.|即使是选填项，也应确定字段长度、初始值和输入限制。
+design|9,10,11,12|業務ロジックを確認するため、前提状態と操作手順を決め、参照するデータを用意します。|To verify the business logic, define the initial state and operation steps, then prepare the data needed for the lookup.|为了验证业务逻辑，先明确前提状态和操作步骤，再准备需要引用的数据。
+design|13,14,15,16|確認観点ごとに期待値と実施結果を比較し、証跡ファイルを保存します。|For each test perspective, compare the expected value with the execution result and save an evidence file.|针对每个检查角度，对比预期值与执行结果，并保存证据文件。
+security|1,2,3,4|誤送信による情報漏えいを防ぎ、データの機密性と完全性を守ります。|Prevent an information leak caused by sending to the wrong recipient, and protect data confidentiality and integrity.|防止误发导致的信息泄露，保护数据的机密性与完整性。
+security|5,6,7,8|可用性を維持しながら脆弱性を修正し、多要素認証で不正アクセスのリスクを下げます。|Fix each vulnerability while maintaining availability, and use multi-factor authentication to reduce the risk of unauthorized access.|在维持可用性的同时修复漏洞，并通过多因素认证降低非法访问的风险。
+security|9,10,11,12|社外秘の資料はアクセス権を限定し、持ち出しや紛失がないよう管理します。|Limit access permission for documents marked internal use only, and manage the risks of taking data off-site and loss.|限制机密资料的访问权限，并妥善管理，防止擅自带出或遗失。
+security|13,14,15,16|不審メールを受け取ったら、確認窓口に連絡し、適用手順に従って共有範囲を確認してください。|If you receive a suspicious email, notify the contact point and follow the application procedure to check the sharing scope.|收到可疑邮件时，请联系确认窗口，并按照适用流程核实共享范围。
