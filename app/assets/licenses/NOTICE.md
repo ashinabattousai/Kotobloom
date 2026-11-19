@@ -45,6 +45,8 @@ kokoro-onnx by thewh1teagle，MIT：https://github.com/thewh1teagle/kokoro-onnx
 af_heart 英语音色、jf_alpha 日语音色。音频为本地预合成语音，并非真人录音或考试官方录音。模型与推理库仅用于制作，不打包进 APK。英语发音前端 espeak-ng，日语前端 Misaki（MIT）及 UniDic-lite；制作环境版本见 requirements-audio.lock.txt。
 制作脚本仅做格式、时长和非静音检查，不保证所有词汇、数字与多音字朗读正确。这些离线音频属于 0.2 / 0.3 版本，原始文件留在项目供恢复使用；0.4.0 APK 与轻量源码交付均排除 assets/audio。语音识别依赖设备服务。
 
+0.8.18 复用其中与 12 篇原有短篇文本匹配的整段 OGG 合成音频，随应用保存于 assets/lesson-audio。原音频制作使用上述 Kokoro 音色。新增对话资料包沿用设备或在线朗读，逐轮可单独播放。
+
 ## 日常内容
 120 组双语日常表达及使用说明、48 个精选词卡、12 篇原创练习为本应用整理内容。日常表达针对生活使用，保留语用提示，英日句子按场景对应，并非逐字翻译。
 

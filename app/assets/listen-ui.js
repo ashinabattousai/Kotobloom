@@ -10,8 +10,13 @@ let showTranslation = false;
 let answer = null;
 let repeatLessonLine = false;
 const lessonDrafts = new Map();
+let lessonPack = 'classic';
+let lessonHubFromLibrary = false;
+let lessonFeature = 'all';
+let lessonAudioFilter = 'all';
 
 function lessonLines(lesson) {
+  if (lesson.turns) return lesson.turns.map(turn=>turn.text);
   return lesson.text.match(/[^。！？.!?]+(?:[。！？.!?]+|$)/gu)?.map(line => line.trim()).filter(Boolean) || [lesson.text];
 }
 
@@ -37,6 +42,7 @@ function openLesson(id, resume = false, sourceLine = null) {
   const last = resume && recentLesson()?.id === id ? state.lastStudy : null;
   lessonReturn = sourceLine !== null && route==='words' ? 'words' : '';
   lessonId = id;
+  lessonPack = lesson.packId || 'classic';
   lessonLine = Math.min(sourceLine ?? last?.line ?? 0, lessonLines(lesson).length - 1);
   lessonMode = sourceLine !== null || last?.mode === 'shadow' ? 'shadow' : 'listen';
   showTranscript = showTranslation = false;
@@ -55,16 +61,50 @@ function closeLesson() {
 
 function renderListeningHub() {
   const last = recentLesson();
-  $('#main').innerHTML = `<h1 class="page-title">练习</h1>
+  const packs = [...practicePacks,{id:'classic',title:'短篇听力',description:'原有英日听力与理解题'}];
+  $('#main').innerHTML = `${lessonHubFromLibrary?'<button class="small-link" data-action="nav" data-value="words">返回资料库</button>':''}<h1 class="page-title">练习</h1>
     <div class="practice-links">
       <button class="btn secondary" data-action="nav" data-value="typing">${icon('book',18)} 拼写和翻译</button>
       <button class="btn secondary" data-action="today-reading">${icon('sound',18)} 长句精读</button>
       ${last ? `<button class="btn" data-action="resume-lesson">${icon('play',18)} 继续${state.lastStudy.mode==='shadow'?'跟读':'听力'} · ${esc(last.title)}</button>` : ''}
     </div>
     <div class="section-head"><h2>听力与跟读</h2><button class="small-link" data-action="library-tab" data-value="sentences">更多例句 ${icon('arrow',16)}</button></div>
-    ${preferredLessons().map(lesson => `<button class="lesson-entry" data-action="lesson" data-value="${lesson.id}">
-      <span class="pill">${lesson.lang==='en'?'英语':'日语'}</span>
-      <span><strong>${esc(lesson.title)}</strong><small>${esc(lesson.tag)} · ${lessonLines(lesson).length} 句${state.completed[lesson.id]?' · 理解题已完成':''}</small></span>${icon('arrow',17)}</button>`).join('')}`;
+    <div class="practice-packs" role="group" aria-label="资料包">
+      ${packs.map(pack=>`<button data-action="lesson-pack" data-value="${pack.id}" aria-pressed="${lessonPack===pack.id}">
+        <strong>${esc(pack.title)}</strong><small>${esc(pack.description)}</small>
+      </button>`).join('')}
+    </div>
+    <div class="lesson-filters">
+      <div><label for="lesson-audio-filter">音源</label><select id="lesson-audio-filter">
+        ${lessonFilterOptions(lessonAudioFilter,[['all','全部音源'],['offline','内置合成音频'],['tts','按需朗读']])}
+      </select></div>
+      <div><label for="lesson-feature-filter">学习辅助</label><select id="lesson-feature-filter">
+        ${lessonFilterOptions(lessonFeature,[['all','全部材料'],['reading','有重点读音'],['translation','有逐句中文'],['equivalent','有日语对应表达']])}
+      </select></div>
+    </div>
+    <div id="lesson-results"></div>`;
+  $('#lesson-audio-filter').onchange = event=>{lessonAudioFilter=event.target.value;renderLessonResults();};
+  $('#lesson-feature-filter').onchange = event=>{lessonFeature=event.target.value;renderLessonResults();};
+  renderLessonResults();
+}
+
+function lessonFilterOptions(selected, options) {
+  return options.map(([id,label])=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
+}
+function renderLessonResults() {
+  const result = preferredLessons().filter(lesson=>{
+    if ((lesson.packId||'classic')!==lessonPack) return false;
+    if (lessonAudioFilter!=='all' && lessonAudioFilter!==(hasBundledAudio(lesson)?'offline':'tts')) return false;
+    if (lessonFeature==='reading') return !!lesson.reading;
+    if (lessonFeature==='translation') return lesson.turns?.every(turn=>!!turn.translation);
+    if (lessonFeature==='equivalent') return lesson.turns?.every(turn=>!!turn.equivalent);
+    return true;
+  });
+  const status = result.length ? `${result.length} 段材料` : '没有符合条件的材料';
+  $('#lesson-results').innerHTML = `<p class="sub lesson-result-count" role="status">${status}</p>${result.map(lesson=>`<button class="lesson-entry" data-action="lesson" data-value="${lesson.id}">
+    <span class="pill">${lesson.lang==='en'?'英语':'日语'}</span>
+    <span><strong>${esc(lesson.title)}</strong><small>${lessonLines(lesson).length} ${lesson.turns?'轮':'句'} · ${hasBundledAudio(lesson)?'内置合成音频':'按需朗读'}${lesson.reading?' · 有重点读音':''}${state.completed[lesson.id]?' · 理解题已完成':''}</small></span>${icon('arrow',17)}
+  </button>`).join('')}${result.length?'':'<button class="small-link" data-action="reset-lesson-filters">清除筛选</button>'}`;
 }
 
 function currentLessonDraftKey() {
@@ -94,19 +134,45 @@ function renderWholeLesson(lesson) {
   return `<section class="card lesson-body">
       <div class="row wrap"><button class="btn" data-action="play-lesson">${icon('play',18)} 播放整段</button><button class="btn secondary" data-action="slow-lesson">0.8× 慢速</button><button class="icon-btn" data-action="stop" aria-label="停止朗读">${icon('stop',16)}</button></div>
       <div class="row wrap lesson-tools"><button class="small-link" data-action="transcript">${showTranscript?'隐藏':'显示'}原文</button><button class="small-link" data-action="translation">${showTranslation?'隐藏':'显示'}翻译</button></div>
-      ${showTranscript?`<p class="lesson-text" lang="${lesson.lang}">${esc(lesson.text)}</p>`:''}
-      ${showTranslation?`<p class="translation-block">${esc(lesson.translation)}</p>`:''}
+      <p class="sub lesson-source">${hasBundledAudio(lesson)?'内置合成音频 · 可离线播放':'按所选语音服务朗读'}</p>
+      ${lesson.turns ? renderPackTranscript(lesson) : `${showTranscript?`<p class="lesson-text" lang="${lesson.lang}">${esc(lesson.text)}</p>`:''}
+      ${showTranslation?`<p class="translation-block">${esc(lesson.translation)}</p>`:''}`}
     </section>
-    <section class="card lesson-body"><h2>${esc(lesson.question)}</h2>
+    ${lesson.turns ? renderPackPrompt(lesson) : `<section class="card lesson-body"><h2>${esc(lesson.question)}</h2>
       ${lesson.options.map((option,i)=>`<button class="choice ${answer===i?(i===lesson.answer?'selected':'wrong'):''}" data-action="answer" data-value="${i}">${String.fromCharCode(65+i)}. ${esc(option)}</button>`).join('')}
       ${answer!==null?`<div class="feedback">${answer===lesson.answer?'回答正确。':`答案是 ${String.fromCharCode(65+lesson.answer)}，可以再听一遍。`}<br>${esc(lesson.note)}</div>`:''}
-    </section>`;
+    </section>`}`;
+}
+
+function renderPackTranscript(lesson) {
+  if (!showTranscript && !showTranslation) return '';
+  return `<div class="pack-transcript">${lesson.turns.map(turn=>`<div>
+    <span class="sub">${esc(turn.role)}</span>
+    ${showTranscript?`<p lang="${lesson.lang}">${esc(turn.text)}</p>`:''}
+    ${showTranslation?`<p lang="zh-CN">${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}`:''}
+  </div>`).join('')}</div>`;
+}
+
+function renderPackPrompt(lesson) {
+  return `<section class="card lesson-body pack-prompt">
+    <h2>${esc(lesson.prompt)}</h2>
+    <details><summary>核对我的理解</summary><p>${esc(lesson.modelAnswer)}</p></details>
+    <div class="pack-expression"><strong lang="${lesson.lang}">${esc(lesson.expression)}</strong>
+      ${lesson.reading?`<p class="sub" lang="ja">${esc(lesson.reading)}</p>`:''}<p>${esc(lesson.note)}</p>
+    </div>
+  </section>`;
+}
+function renderTurnNotes(turn) {
+  return turn?`<details class="pack-turn-notes"><summary>中文对照${turn.equivalent?'与日语表达':''}</summary>
+    <p lang="zh-CN">${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}
+  </details>`:'';
 }
 
 function renderLinePractice(lesson, lines) {
+  const turn = lesson.turns?.[lessonLine];
   return `<div class="shadow-layout">
     <section class="card shadow-stage" aria-label="当前练习句">
-      <div class="shadow-step"><span>第 ${lessonLine+1} / ${lines.length} 句</span><span>${settings.speech?.mode==='api'?'在线朗读':'系统朗读'}</span></div>
+      <div class="shadow-step"><span>第 ${lessonLine+1} / ${lines.length} ${turn?'轮':'句'}${turn?' · '+esc(turn.role):''}</span><span>${settings.speech?.mode==='api'?'在线朗读':'系统朗读'}</span></div>
       <p class="shadow-current" lang="${lesson.lang}">${esc(lines[lessonLine])}</p>
       <div class="row wrap shadow-controls">
         <button class="btn" data-action="play-lesson-line">${icon('play',18)} 听示范</button>
@@ -118,6 +184,7 @@ function renderLinePractice(lesson, lines) {
         <button class="small-link" data-action="lesson-line" data-value="${lessonLine+1}" ${lessonLine===lines.length-1?'disabled':''}>下一句 ${icon('arrow',16)}</button>
       </div>
       ${renderLessonRecording()}
+      ${renderTurnNotes(turn)}
       <div class="sentence-save-row">${lessonSentenceSaveButton(lessonSentenceId(lesson.id,lessonLine))}</div>
       <details class="shadow-transcript">
         <summary>用语音识别检查漏词</summary>
@@ -126,8 +193,8 @@ function renderLinePractice(lesson, lines) {
         <p id="shadow-result" role="status"></p>
       </details>
     </section>
-    <section class="shadow-list" aria-label="课文句单"><h2>句单</h2>
-      ${lines.map((line,i)=>`<button data-action="lesson-line" data-value="${i}" ${i===lessonLine?'aria-current="step"':''}><span>${i+1}</span><span lang="${lesson.lang}">${esc(line)}</span></button>`).join('')}
+    <section class="shadow-list" aria-label="课文句单"><h2>${lesson.turns?'对话':'句单'}</h2>
+      ${lines.map((line,i)=>`<button data-action="lesson-line" data-value="${i}" ${i===lessonLine?'aria-current="step"':''}><span>${i+1}</span><span>${lesson.turns?`<small class="sub lesson-speaker">${esc(lesson.turns[i].role)}</small>`:''}<span lang="${lesson.lang}">${esc(line)}</span></span></button>`).join('')}
     </section>
   </div>`;
 }
@@ -144,6 +211,27 @@ document.addEventListener('click', e => {
   if (!button || button.disabled) return;
   const {action,value} = button.dataset;
   if (action === 'lesson') return openLesson(value);
+  if (action === 'practice-materials') {
+    lessonPack = 'work-ja';
+    lessonFeature = lessonAudioFilter = 'all';
+    lessonId = null;
+    lessonReturn = '';
+    lessonHubFromLibrary = true;
+    return nav('listen');
+  }
+  if (action === 'lesson-pack') {
+    lessonPack = value;
+    document.querySelectorAll('[data-action=lesson-pack]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+    return renderLessonResults();
+  }
+  if (action === 'reset-lesson-filters') {
+    lessonFeature = lessonAudioFilter = 'all';
+    $('#lesson-audio-filter').value = $('#lesson-feature-filter').value = 'all';
+    $('#lesson-audio-filter').dispatchEvent(new Event('change',{bubbles:true}));
+    $('#lesson-feature-filter').dispatchEvent(new Event('change',{bubbles:true}));
+    ($('#lesson-audio-filter + .choice-trigger')||$('#lesson-audio-filter'))?.focus({preventScroll:true});
+    return;
+  }
   if (action === 'resume-lesson' && recentLesson()) return openLesson(recentLesson().id,true);
   if (route !== 'listen' || !lessonId) return;
   const lesson = LESSONS.find(item => item.id === lessonId);
@@ -179,7 +267,7 @@ document.addEventListener('click', e => {
     button.textContent = repeatLessonLine ? '循环已开' : '循环此句';
   }
   if (action === 'play-lesson-line' && !recordingToken) playLessonLine(lesson);
-  if (action === 'play-lesson' || action === 'slow-lesson') playStudyAudio(lesson.text,lesson.lang,action==='slow-lesson'?.8:1);
+  if (action === 'play-lesson' || action === 'slow-lesson') playWholeLesson(lesson,action==='slow-lesson'?.8:1);
   if (action === 'transcript' || action === 'translation' || action === 'answer') {
     if (action === 'transcript') showTranscript = !showTranscript;
     if (action === 'translation') showTranslation = !showTranslation;

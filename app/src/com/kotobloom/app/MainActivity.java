@@ -169,19 +169,20 @@ public class MainActivity extends Activity {
             if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED){event("audioError",obj("token",token,"error","系统缺少对应语音，请配置在线语音 API 或安装系统语音包。"));return;}
             tts.setSpeechRate(Math.max(0.5f,Math.min(1.2f,speed)));int code=tts.speak(text.substring(0,Math.min(text.length(),3500)),TextToSpeech.QUEUE_FLUSH,null,token);if(code==TextToSpeech.ERROR)event("audioError",obj("token",token,"error","系统朗读失败，请检查语音设置。"));
         });}
-        @JavascriptInterface public void playAudio(String path,float speed){runOnUiThread(()->{
-            stopPlayer();if(tts!=null)tts.stop();
-            if(!path.matches("audio/[a-zA-Z0-9_-]+\\.ogg")){event("notice","音频路径无效。");return;}
-            try(AssetFileDescriptor fd=getAssets().openFd(path)){
-                final MediaPlayer current=new MediaPlayer();player=current;
-                current.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                current.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
-                current.setOnPreparedListener(mp->{if(player!=mp)return;try{mp.setPlaybackParams(new PlaybackParams().setSpeed(Math.max(.5f,Math.min(1.2f,speed))));mp.start();}catch(Exception ex){stopPlayer();event("notice","音频播放失败。");}});
-                current.setOnCompletionListener(mp->{if(player==mp){stopPlayer();event("audioEnded",path);}});
-                current.setOnErrorListener((mp,what,extra)->{if(player==mp)stopPlayer();event("notice","音频播放失败，请重新打开应用。");return true;});
-                current.prepareAsync();
-            }catch(Exception ex){stopPlayer();event("notice","内置音频未能打开，请检查安装包是否完整。");}
-        });}
+        @JavascriptInterface public void playAudio(String path, float speed) {
+            if (path == null || !path.matches("audio/[a-zA-Z0-9_-]+\\.ogg")) {
+                event("notice", "音频路径无效。");
+                return;
+            }
+            runOnUiThread(() -> playPackagedAudio(path, speed, path));
+        }
+        @JavascriptInterface public void playLessonAudio(String id, float speed, String token) {
+            if (id == null || !id.matches("(?:en|ja)-[a-z]{2,24}")) {
+                event("audioError", obj("token", token, "error", "内置音频无法打开。"));
+                return;
+            }
+            runOnUiThread(() -> playPackagedAudio("lesson-audio/" + id + ".ogg", speed, token));
+        }
         @JavascriptInterface public void startLessonTake(String token) {
             runOnUiThread(() -> {
                 onlineSpeech.stop();
@@ -218,6 +219,46 @@ public class MainActivity extends Activity {
         onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
         try{startActivityForResult(i,8);}catch(Exception e){event("notice","这台设备没有可用的系统语音识别服务。可输入跟读文本，或安装支持英日语的识别服务。");}
     }
+    private void playPackagedAudio(String path, float speed, String token) {
+        stopPlayer();
+        onlineSpeech.stop();
+        if (tts != null) tts.stop();
+        try (AssetFileDescriptor audio = getAssets().openFd(path)) {
+            player = new MediaPlayer();
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(audio.getFileDescriptor(), audio.getStartOffset(), audio.getLength());
+            player.setOnPreparedListener(current -> {
+                if (player != current) return;
+                try {
+                    current.setPlaybackParams(new PlaybackParams().setSpeed(Math.max(.5f, Math.min(1.2f, speed))));
+                    current.start();
+                    event("audioStarted", token);
+                } catch (IllegalStateException | IllegalArgumentException e) {
+                    packagedAudioError(token);
+                }
+            });
+            player.setOnCompletionListener(current -> {
+                if (player != current) return;
+                stopPlayer();
+                event("audioEnded", token);
+            });
+            player.setOnErrorListener((current, what, extra) -> {
+                if (player == current) packagedAudioError(token);
+                return true;
+            });
+            player.prepareAsync();
+        } catch (Exception e) {
+            packagedAudioError(token);
+        }
+    }
+
+    private void packagedAudioError(String token) {
+        stopPlayer();
+        event("audioError", obj("token", token, "error", "内置音频无法播放，请检查安装包。"));
+    }
+
     private void playLessonTake(String recordingToken, String playToken) {
         stopPlayer();
         onlineSpeech.stop();
