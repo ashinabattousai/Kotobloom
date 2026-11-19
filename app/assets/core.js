@@ -32,7 +32,26 @@
     clean.lookupHistory=(Array.isArray(s.lookupHistory)?s.lookupHistory:[]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.slice(0,160)).slice(0,12);
     clean.typingStats={};for(const [id,v] of Object.entries(s.typingStats||{}))if(id.length<120&&v&&Number.isInteger(v.attempts)&&v.attempts>=0&&Number.isInteger(v.errors)&&v.errors>=0)clean.typingStats[id]={attempts:v.attempts,errors:Math.min(v.errors,v.attempts),wrong:v.wrong===true};
     clean.trainingNotes={};for(const [id,text] of Object.entries(s.trainingNotes||{}))if(/^training-r\d{1,3}$/.test(id)&&typeof text==='string')clean.trainingNotes[id]=text.slice(0,4000);
-    clean.books={};const reading=s.books?.pancreas;if(reading&&Number.isInteger(reading.page)&&reading.page>=0&&reading.page<10000){clean.books.pancreas={page:reading.page,paragraph:Math.max(0,Math.min(2000,Number.isInteger(reading.paragraph)?reading.paragraph:0)),offset:Math.max(-200,Math.min(3000,Number(reading.offset)||0)),fontSize:Math.max(18,Math.min(30,Number(reading.fontSize)||22)),updatedAt:Number(reading.updatedAt)||0};}
+    clean.books={};
+    const readPosition=value=>{
+      if(!value||!Number.isInteger(value.page)||value.page<0||value.page>=10000) return null;
+      return {
+        page:value.page,
+        paragraph:Math.max(0,Math.min(2000,Number.isInteger(value.paragraph)?value.paragraph:0)),
+        offset:Math.max(-200,Math.min(3000,Number(value.offset)||0))
+      };
+    };
+    for(const [bookId,reading] of Object.entries(s.books||{}).slice(0,100)){
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(bookId)||bookId.length>64||Object.hasOwn(Object.prototype,bookId))continue;
+      const position=readPosition(reading);
+      if(!position)continue;
+      const bookmark=readPosition(reading.bookmark);
+      clean.books[bookId]={
+        ...position,fontSize:Math.max(18,Math.min(30,Number(reading.fontSize)||22)),
+        updatedAt:Number.isFinite(reading.updatedAt)?reading.updatedAt:0,
+        ...(bookmark?{bookmark}:{})
+      };
+    }
     clean.visualStyle=['mineradio','liquid-apple'].includes(s.visualStyle)?s.visualStyle:'';
     clean.theme=['light','dark','system'].includes(s.theme)?s.theme:'system';
     clean.appearance=s.appearance==='solid'?'solid':'glass';

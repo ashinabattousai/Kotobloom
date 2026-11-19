@@ -49,7 +49,7 @@ function renderLessonSentenceReview(card, ratings) {
   if (review.revealed) $('.ratings button')?.focus({preventScroll:true});
 }
 
-function toggleLessonSentence(id) {
+function toggleSourceCard(id) {
   const hadSaved = !!state.saved[id];
   const oldProgress = state.progress[id];
   if (hadSaved) delete state.saved[id];
@@ -75,7 +75,7 @@ document.addEventListener('click', event => {
   if (!button || button.disabled) return;
   const {action,value} = button.dataset;
   if (action === 'save-lesson-sentence') {
-    if (!lessonSentenceCard(value) || !toggleLessonSentence(value)) return;
+    if (!lessonSentenceCard(value) || !toggleSourceCard(value)) return;
     const saved = !!state.saved[value];
     if (route === 'listen') {
       refreshLessonRecording();

@@ -1,0 +1,96 @@
+
+'use strict';
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+
+(async ()=>{
+  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try {
+    const page = await browser.newPage({viewport:{width:1280,height:800}});
+    const errors = [];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.addInitScript(()=>{
+      if (!localStorage.getItem('kotobloom.learning')) {
+        localStorage.setItem('kotobloom.learning',JSON.stringify({
+          version:1,lang:'ja',studyMode:'single',progress:{},custom:[],
+          books:{pancreas:{page:7,paragraph:0,offset:-100,fontSize:24,updatedAt:1}}
+        }));
+      }
+    });
+    await page.clock.setFixedTime(new Date(2026,10,20,11));
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+    const click = (action,value) => page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
+    const bookmarkPage = 2;
+    const word = page.getByRole('button',{name:'最新版',exact:true}).first();
+
+    await click('nav','books');
+    assert.equal(await page.locator('.bookshelf .book-shelf-row').count(),2);
+    await click('book-open','work-handoff');
+    assert.match(await page.locator('.book-chapter-title').innerText(),/最新版を確認する/);
+    await page.locator('.book-translation summary').click();
+    assert.match(await page.locator('.book-translation p').innerText(),/同名资料/);
+    await word.click();
+    assert.match(await page.locator('.book-peek-meaning').innerText(),/同名资料/);
+    const first = await page.locator('[data-action=book-save-context]').getAttribute('data-value');
+    await click('book-save-context',first);
+    assert.equal(await page.locator('#book-peek [data-action=book-save-context]').getAttribute('aria-pressed'),'true');
+    const pane = await page.locator('#book-peek').boundingBox();
+    const prose = await page.locator('.book-prose').boundingBox();
+    assert.ok(pane.x>=prose.x+prose.width,'Wide definition pane clears prose');
+    if (process.env.KOTOBLOOM_QA_OUT) await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'reading-wide.png'),animations:'disabled'});
+
+    await page.keyboard.press('Escape');
+    await click('book-next');
+    await click('book-contents');
+    await click('book-mark');
+    await click('book-next');
+    await word.click();
+    const other = await page.locator('[data-action=book-save-context]').getAttribute('data-value');
+    assert.notEqual(first,other,'The same word can be saved in two contexts');
+    await click('book-save-context',other);
+    await click('book-back');
+
+    await page.reload();
+    await click('nav','books');
+    assert.match(await page.locator('[data-action=book-open][data-value=pancreas]').first().innerText(),/第 8 \/ 277 页/);
+    await click('book-open','work-handoff');
+    assert.match(await page.locator('.book-chapter-title').innerText(),/確認する人を決める/);
+    await click('book-contents');
+    assert.match(await page.locator('[data-action=book-goto-mark]').innerText(),new RegExp('第 '+bookmarkPage+' 页'));
+    await click('book-goto-mark');
+    assert.match(await page.locator('.book-chapter-title').innerText(),/認識を合わせる/);
+
+    await page.evaluate(()=>appBack());
+    await click('nav','home');
+    await click('library-tab','saved');
+    assert.equal(await page.locator('[data-action=open-book-context]').count(),2);
+    await page.clock.setFixedTime(new Date(2026,10,21,11));
+    await click('nav','home');
+    await click('due-review');
+    assert.match(await page.locator('.book-context-review').innerText(),/どちらが最新版でしょうか/);
+    await click('reveal');
+    assert.match(await page.locator('.book-context-meaning').innerText(),/同名资料/);
+    await click('open-book-context',first);
+    await page.locator('#book-peek').waitFor();
+    assert.match(await page.locator('#book-peek-title').innerText(),/最新版/);
+    await page.setViewportSize({width:320,height:650});
+    const bottom = await page.locator('#book-peek').boundingBox();
+    assert.ok(bottom.x>=0 && bottom.y+bottom.height<=651);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    if (process.env.KOTOBLOOM_QA_OUT) await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'reading-phone.png'),animations:'disabled'});
+    await page.keyboard.press('Escape');
+    await click('book-back');
+    assert.match(await page.locator('.book-context-meaning').innerText(),/同名资料/);
+    await click('rate','good');
+    await click('nav','home');
+    await click('nav','books');
+    await click('book-open','work-handoff');
+    assert.match(await page.locator('.book-chapter-title').innerText(),/認識を合わせる/);
+    assert.deepEqual(errors,[]);
+    console.log('PASS: two books, old save preservation, per-book bookmark after reload, distinct contextual saves, review round trip and wide/narrow reading layout');
+  } finally {
+    await browser.close();
+  }
+})().catch(error=>{console.error(error);process.exitCode=1});
