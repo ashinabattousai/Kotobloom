@@ -3,6 +3,7 @@
 
 let lessonId = null;
 let lessonLine = 0;
+let lessonReturn = '';
 let lessonMode = 'listen';
 let showTranscript = false;
 let showTranslation = false;
@@ -30,18 +31,26 @@ function rememberLesson(lesson) {
   save();
 }
 
-function openLesson(id, resume = false) {
+function openLesson(id, resume = false, sourceLine = null) {
   const lesson = LESSONS.find(item => item.id === id);
   if (!lesson) return;
   const last = resume && recentLesson()?.id === id ? state.lastStudy : null;
+  lessonReturn = sourceLine !== null && route==='words' ? 'words' : '';
   lessonId = id;
-  lessonLine = Math.min(last?.line ?? 0, lessonLines(lesson).length - 1);
-  lessonMode = last?.mode === 'shadow' ? 'shadow' : 'listen';
+  lessonLine = Math.min(sourceLine ?? last?.line ?? 0, lessonLines(lesson).length - 1);
+  lessonMode = sourceLine !== null || last?.mode === 'shadow' ? 'shadow' : 'listen';
   showTranscript = showTranslation = false;
   repeatLessonLine = false;
   answer = null;
   rememberLesson(lesson);
   nav('listen');
+}
+
+function closeLesson() {
+  const back = lessonReturn || 'listen';
+  lessonReturn = '';
+  lessonId = null;
+  nav(back);
 }
 
 function renderListeningHub() {
@@ -67,7 +76,7 @@ function renderListen() {
   if (!lesson) return renderListeningHub();
   const lines = lessonLines(lesson);
   $('#main').innerHTML = `<div class="lesson-header">
-      <button class="icon-btn" data-action="lessons" aria-label="返回练习">${icon('back',20)}</button>
+      <button class="icon-btn" data-action="lessons" aria-label="${lessonReturn?'返回复习或收藏':'返回练习'}">${icon('back',20)}</button>
       <div><h1 class="page-title lesson-title">${esc(lesson.title)}</h1>
         <p class="sub lesson-meta">${lesson.lang==='ja'?'日语':'英语'} · ${esc(lesson.tag)}</p></div>
     </div>
@@ -109,6 +118,7 @@ function renderLinePractice(lesson, lines) {
         <button class="small-link" data-action="lesson-line" data-value="${lessonLine+1}" ${lessonLine===lines.length-1?'disabled':''}>下一句 ${icon('arrow',16)}</button>
       </div>
       ${renderLessonRecording()}
+      <div class="sentence-save-row">${lessonSentenceSaveButton(lessonSentenceId(lesson.id,lessonLine))}</div>
       <details class="shadow-transcript">
         <summary>用语音识别检查漏词</summary>
         <textarea id="shadow-text" aria-label="跟读识别文本" maxlength="4000" lang="${lesson.lang}" placeholder="可以语音输入，也可以直接写">${esc(lessonDrafts.get(currentLessonDraftKey())||'')}</textarea>
@@ -138,7 +148,7 @@ document.addEventListener('click', e => {
   if (route !== 'listen' || !lessonId) return;
   const lesson = LESSONS.find(item => item.id === lessonId);
   if (!lesson) return;
-  if (action === 'lessons') { lessonId = null; nav('listen'); }
+  if (action === 'lessons') return closeLesson();
   if (action === 'lesson-mode') {
     leaveLessonRecording();
     stopAudio();
@@ -200,10 +210,14 @@ function renderLessonRecording() {
   const take = latestTake?.key === currentLessonDraftKey() ? latestTake : null;
   if (!canRecord) return '<p class="sub">本地录音可在 Android 应用中使用。</p>';
   const recording = recordingPhase === 'recording';
+  const id = lessonSentenceId(lessonId,lessonLine);
+  const archived = hasLessonAudio(id);
   return `<section class="lesson-recording" aria-label="跟读录音">
     <button class="btn secondary" data-action="${recording?'finish-lesson-take':'start-lesson-take'}" ${recordingToken&&!recording?'disabled':''}>${icon('mic',18)} ${recording?'结束录音':recordingToken?'正在准备录音…':take?'重录':'录一遍'}</button>
     ${take&&!recordingToken?`<button class="btn secondary" data-action="play-lesson-take">听自己</button><button class="small-link" data-action="compare-lesson-take">示范和我的录音</button>`:''}
-    <p role="status">${recording?'正在录音，最长 30 秒。':take&&!recordingToken?'已录一遍，可以对照示范。':''}</p>
+    ${take&&!recordingToken&&typeof Android.keepLessonTake==='function'?`<button class="small-link" data-action="keep-lesson-take">${archived?'替换已保存录音':'保留这次录音'}</button>`:''}
+    ${archived&&!recordingToken?`<button class="small-link" data-action="play-saved-lesson-audio" data-value="${id}">听已保存录音</button><button class="small-link" data-action="delete-saved-lesson-audio" data-value="${id}">删除已保存录音</button>`:''}
+    <p role="status">${recording?'正在录音，最长 30 秒。':archived?(state.saved[id]?'已保存在本机，可在复习时回听。':'已保存在本机。'):take&&!recordingToken?'已录一遍，可以对照示范。':''}</p>
   </section>`;
 }
 
@@ -238,7 +252,10 @@ function handleLessonRecording(value) {
 }
 
 function playLessonTake() {
-  if (!latestTake || latestTake.key !== currentLessonDraftKey()) return;
+  if (latestTake?.key === currentLessonDraftKey()) playRecording(latestTake.token);
+}
+
+function playRecording(recordingId) {
   stopAudio();
   const token = 'take-play-' + (++audioSerial);
   activeAudioToken = token;
@@ -247,7 +264,7 @@ function playLessonTake() {
     if (activeAudioToken===token) stopStudyAudio('未能播放，请重新录一遍');
   },15000);
   updateAudioStatus('正在准备录音回放…');
-  Android.playLessonTake(latestTake.token,token);
+  Android.playLessonTake(recordingId,token);
 }
 
 document.addEventListener('click', event => {
@@ -271,6 +288,17 @@ document.addEventListener('click', event => {
     case 'play-lesson-take':
       playLessonTake();
       break;
+    case 'keep-lesson-take': {
+      const id = lessonSentenceId(lessonId,lessonLine);
+      if (!lessonSentenceCard(id) || latestTake?.key !== currentLessonDraftKey()) return;
+      if (Android.keepLessonTake(latestTake.token,id)) {
+        refreshLessonRecording('play-saved-lesson-audio');
+        toast('录音已保存到本机。');
+      } else {
+        toast('录音没有保存成功，请检查存储空间或重新录一遍。');
+      }
+      break;
+    }
     case 'compare-lesson-take': {
       const lesson = LESSONS.find(item => item.id === lessonId);
       if (lesson) {

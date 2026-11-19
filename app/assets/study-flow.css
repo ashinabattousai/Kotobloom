@@ -84,3 +84,11 @@ body.keyboard-open[data-route=listen] #header { display:none; }
 .lesson-header .lesson-title { margin-top:0; }
 .lesson-header > button { flex:none; }
 .lesson-recording p:empty { display:none; }
+
+.sentence-save-row { margin-top:10px; }
+.sentence-save-row button { min-height:48px; }
+.sentence-review { margin:16px 0; }
+.sentence-review .page-title { margin:12px 0 16px; }
+.sentence-review .shadow-current { font-weight:550; }
+
+body[data-theme] #global-player .icon-btn { color:var(--ink); }

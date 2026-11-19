@@ -196,6 +196,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void cancelLessonTake() {
             runOnUiThread(() -> lessonRecording.cancel());
         }
+        @JavascriptInterface public boolean keepLessonTake(String token, String id) {
+            return lessonRecording.archiveTake(token, id);
+        }
+        @JavascriptInterface public boolean hasSavedLessonTake(String id) {
+            return lessonRecording.hasArchivedTake(id);
+        }
+        @JavascriptInterface public boolean deleteSavedLessonTake(String id) {
+            return lessonRecording.deleteArchivedTake(id);
+        }
         @JavascriptInterface public void playLessonTake(String recordingToken, String playToken) {
             runOnUiThread(() -> MainActivity.this.playLessonTake(recordingToken, playToken));
         }

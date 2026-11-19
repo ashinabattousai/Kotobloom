@@ -12,13 +12,14 @@ function selectedSentenceCards(){return library().tab==='sentences'?sentenceSele
 function studyCards(){
  const l=library();if(l.tab==='sentences')return selectedSentenceCards();
  if(l.tab==='daily')return pairMode()?pairedCards():DAILY_CARDS.filter(w=>w.lang===state.lang);
- if(l.tab==='saved')return Object.keys(state.saved).filter(id=>state.saved[id]).map(id=>studyWordMap.get(id)||state.custom.find(w=>w.id===id)||(savedPhrase(id)?sentenceCard(savedPhrase(id)):null)).filter(Boolean);
+ if(l.tab==='saved')return Object.keys(state.saved).filter(id=>state.saved[id]).map(id=>studyWordMap.get(id)||state.custom.find(w=>w.id===id)||lessonSentenceCard(id)||(savedPhrase(id)?sentenceCard(savedPhrase(id)):null)).filter(Boolean);
  if(l.book==='custom')return state.custom.filter(w=>w.lang===state.lang);
  if(l.book==='core')return WORDS.filter(w=>w.lang===state.lang);
  const b=BOOKS.find(b=>b.id===l.book)||BOOKS[0];return b.ids.map(id=>studyWordMap.get(id));
 }
 function findReviewCard(id){
  const direct=studyWordMap.get(id)||state.custom.find(w=>w.id===id)||DAILY_CARDS.find(w=>w.id===id);if(direct)return direct;
+ const source=state.saved[id]&&lessonSentenceCard(id);if(source)return source;
  const match=id.match(/^pair-(en-ja|ja-en)-(.+)$/);if(!match)return null;
  const p=sentenceMap.get(match[2])||DAILY_PHRASES.find(p=>p.id===match[2]);return p?sentenceCard(p,match[1]):null;
 }
@@ -76,13 +77,13 @@ function renderCatalog(){
  const bookSelect=$('#book-select');if(bookSelect)bookSelect.onchange=e=>{l.book=e.target.value;const book=BOOKS.find(b=>b.id===l.book);if(book){state.lang=book.lang;state.studyMode='single';scenario=state.scenarios[chatKey()];}catalogPage=0;save();render();};bind('#sentence-set','sentenceSet');bind('#level-select','level');bind('#grammar-level','grammarLevel');
  $('#catalog-search').oninput=e=>{catalogQuery=e.target.value;catalogPage=0;updateCatalog();};updateCatalog();
 }
-function catalogItems(){const l=library();return l.tab==='sentences'?sentenceSelection():l.tab==='grammar'?GRAMMAR.filter(g=>l.grammarLevel==='all'||g.level===l.grammarLevel):l.tab==='daily'?DAILY_PHRASES:l.tab==='saved'?Object.keys(state.saved).filter(k=>state.saved[k]).map(k=>studyWordMap.get(k)||state.custom.find(w=>w.id===k)||savedPhrase(k)).filter(Boolean):studyCards();}
+function catalogItems(){const l=library();return l.tab==='sentences'?sentenceSelection():l.tab==='grammar'?GRAMMAR.filter(g=>l.grammarLevel==='all'||g.level===l.grammarLevel):l.tab==='daily'?DAILY_PHRASES:l.tab==='saved'?Object.keys(state.saved).filter(k=>state.saved[k]).map(k=>studyWordMap.get(k)||state.custom.find(w=>w.id===k)||lessonSentenceCard(k)||savedPhrase(k)).filter(Boolean):studyCards();}
 function compactSentence(p){return `<article class="compact-pair"><button class="compact-open" data-action="open-sentence" data-value="${p.id}">${p.title?`<span class="pair-label">${esc(p.title)}</span>`:''}<strong lang="en">${esc(p.en)}</strong><p lang="ja">${esc(p.ja)}</p><small>${p.annotated?'中文拆解精读':esc((p.levels||[]).join(' / '))}</small></button><div class="compact-tools">${savedButton(p.id)}<button class="icon-btn" data-action="sentence-quick-play" data-value="${p.id}" aria-label="播放英语和日语">${icon('play',18)}</button></div></article>`;}
 function compactWord(w){return `<article class="compact-word"><button class="compact-open" data-action="word-detail" data-value="${esc(w.id)}"><strong>${esc(w.word)}</strong><small>${esc(w.reading)}</small><p>${esc(w.meaning)}</p></button><div class="compact-tools">${savedButton(w.id)}<button class="icon-btn" data-action="speak-word" data-value="${esc(w.id)}" aria-label="朗读 ${esc(w.word)}">${icon('sound',18)}</button></div></article>`;}
 function updateCatalog(){
  const q=catalogQuery.trim().toLowerCase(),l=library(),list=catalogItems().filter(p=>[p.word,p.reading,p.meaning,p.en,p.ja,p.zh,p.title,p.pattern,p.formation].join(' ').toLowerCase().includes(q)),pages=Math.max(1,Math.ceil(list.length/30));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));
  catalogResultIds=list.map(p=>p.id);$('#catalog-summary').innerHTML=`<h2>${l.tab==='words'?(BOOKS.find(b=>b.id===l.book)?.name||'我的词卡'):'学习列表'}</h2><span class="pill">${list.length.toLocaleString()} 条${q?'匹配结果':''}</span>`;
- $('#catalog-list').innerHTML=list.length?list.slice(catalogPage*30,(catalogPage+1)*30).map(p=>l.tab==='grammar'?`<button class="grammar-row" data-action="grammar-detail" data-value="${p.id}"><span class="pill">${p.level}</span><strong>${esc(p.pattern)}</strong><p>${esc(p.meaning)}</p>${icon('arrow',16)}</button>`:l.tab==='daily'?compactSentence({...p,title:p.zh}):p.en&&p.ja?compactSentence(p):compactWord(p)).join(''):`<section class="empty catalog-empty">${icon(l.tab==='saved'?'star':'search',30)}<h3>${q?'没有找到匹配内容':l.tab==='saved'?'收藏还空着':l.book==='custom'?'留住你的第一个表达':'这个级别暂时没有内容'}</h3><p>${q?'换个关键词，或清除搜索再看看。':l.tab==='saved'?'在词条和句子旁点星标，随时回来复习。':l.book==='custom'?'添加常用词、工作术语或想记住的一句话。':'试试其他级别或学习内容。'}</p>${q?'<button class="btn secondary" data-action="catalog-reset">清除搜索</button>':l.tab==='saved'?'<button class="btn secondary" data-action="library-tab" data-value="words">去词库看看</button>':l.book==='custom'?'<button class="btn secondary" data-action="add-word">添加表达</button>':''}</section>`;
+ $('#catalog-list').innerHTML=list.length?list.slice(catalogPage*30,(catalogPage+1)*30).map(p=>l.tab==='grammar'?`<button class="grammar-row" data-action="grammar-detail" data-value="${p.id}"><span class="pill">${p.level}</span><strong>${esc(p.pattern)}</strong><p>${esc(p.meaning)}</p>${icon('arrow',16)}</button>`:p.lessonSource?compactLessonSentence(p):l.tab==='daily'?compactSentence({...p,title:p.zh}):p.en&&p.ja?compactSentence(p):compactWord(p)).join(''):`<section class="empty catalog-empty">${icon(l.tab==='saved'?'star':'search',30)}<h3>${q?'没有找到匹配内容':l.tab==='saved'?'收藏还空着':l.book==='custom'?'留住你的第一个表达':'这个级别暂时没有内容'}</h3><p>${q?'换个关键词，或清除搜索再看看。':l.tab==='saved'?'在词条和句子旁点星标，随时回来复习。':l.book==='custom'?'添加常用词、工作术语或想记住的一句话。':'试试其他级别或学习内容。'}</p>${q?'<button class="btn secondary" data-action="catalog-reset">清除搜索</button>':l.tab==='saved'?'<button class="btn secondary" data-action="library-tab" data-value="words">去词库看看</button>':l.book==='custom'?'<button class="btn secondary" data-action="add-word">添加表达</button>':''}</section>`;
  for(const button of document.querySelectorAll('#catalog-filters [data-action=start-review]'))button.disabled=!studyCards().length;
  $('#catalog-pager').hidden=pages<=1;$('#catalog-pager').innerHTML=`<div class="row between"><button class="btn ghost" data-action="catalog-page" data-value="-1" ${catalogPage===0?'disabled':''}>上一页</button><span>${catalogPage+1} / ${pages}</span><button class="btn ghost" data-action="catalog-page" data-value="1" ${catalogPage===pages-1?'disabled':''}>下一页</button></div>`;
 }
@@ -123,7 +124,7 @@ function playStudyAudio(text,lang,speed=1,onEnd=null){
 }
 function handleAudioEvent(name,value){
  const token=typeof value==='string'?value:value?.token;if(token!==activeAudioToken)return;
- if(name==='audioStarted'){clearTimeout(audioTimer);updateAudioStatus('正在朗读'+audioLanguage);}
+ if(name==='audioStarted'){clearTimeout(audioTimer);updateAudioStatus(audioLanguage==='我的录音'?'正在播放录音':'正在朗读'+audioLanguage);}
  if(name==='audioEnded'){clearTimeout(audioTimer);activeAudioToken='';updateAudioStatus('播放完成');audioFinished(token);}
  if(name==='audioError'){stopStudyAudio('朗读未成功');toast(value.error);}
 }

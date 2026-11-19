@@ -8,6 +8,11 @@ import android.media.MediaRecorder;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.AtomicFile;
+
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
 
 import java.io.File;
 
@@ -20,6 +25,7 @@ final class LessonRecording {
 
     private final Activity activity;
     private final Listener listener;
+    private final File archive;
     private final File candidate;
     private final File take;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -31,6 +37,7 @@ final class LessonRecording {
     LessonRecording(Activity activity, Listener listener) {
         this.activity = activity;
         this.listener = listener;
+        archive = new File(activity.getFilesDir(), "lesson-recordings");
         candidate = new File(activity.getCacheDir(), "lesson-take.pending.m4a");
         take = new File(activity.getCacheDir(), "lesson-take.m4a");
         candidate.delete();
@@ -73,7 +80,7 @@ final class LessonRecording {
         }
     }
 
-    void finish(String token) {
+    synchronized void finish(String token) {
         if (recorder == null || pending == null || !pending.equals(token)) return;
         try {
             recorder.stop();
@@ -109,11 +116,49 @@ final class LessonRecording {
         candidate.delete();
     }
 
-    File getTake(String token) {
+    private File archiveFile(String id) {
+        if (id == null || !id.matches("lesson-[a-z0-9-]{1,64}-[0-9]{1,3}")) return null;
+        return new File(archive, id + ".m4a");
+    }
+
+    synchronized File getTake(String token) {
+        File saved = archiveFile(token);
+        if (saved != null) return saved.isFile() ? saved : null;
         return savedToken != null && savedToken.equals(token) && take.isFile() ? take : null;
     }
 
-    void clear() {
+    synchronized boolean hasArchivedTake(String id) {
+        File file = archiveFile(id);
+        return file != null && file.isFile() && file.length() > 0;
+    }
+
+    synchronized boolean archiveTake(String token, String id) {
+        File target = archiveFile(id);
+        if (target == null || savedToken == null || !savedToken.equals(token) || !take.isFile()) return false;
+        if (!archive.isDirectory() && !archive.mkdirs()) return false;
+        AtomicFile destination = new AtomicFile(target);
+        FileOutputStream output = null;
+        try (FileInputStream input = new FileInputStream(take)) {
+            output = destination.startWrite();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            destination.finishWrite(output);
+            return true;
+        } catch (IOException e) {
+            if (output != null) destination.failWrite(output);
+            return false;
+        }
+    }
+
+    synchronized boolean deleteArchivedTake(String id) {
+        File target = archiveFile(id);
+        if (target == null) return false;
+        new AtomicFile(target).delete();
+        return !target.exists();
+    }
+
+    synchronized void clear() {
         cancel();
         savedToken = null;
         take.delete();
