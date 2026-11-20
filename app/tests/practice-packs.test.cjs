@@ -75,8 +75,13 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await click('slow-lesson');
     await page.waitForFunction(()=>browserAudio?.currentTime>0);
     assert.equal(await page.evaluate(()=>browserAudio.playbackRate),.8);
-    assert.match(await page.locator('#global-player [data-audio-status]').innerText(),/播放内置合成音频/);
-    await page.locator('#global-player [data-action=stop]').click();
+    assert.match(await page.locator('#lesson-player-caption').innerText(),/内置合成音频.*播放中/);
+    await page.evaluate(()=>window.offlineClip=browserAudio);
+    const beforeLookup = await page.evaluate(()=>browserAudio.currentTime);
+    await page.locator('.dock-search').click();
+    await page.locator('#lookup-input').fill('担当者');
+    await page.waitForFunction(time=>browserAudio===window.offlineClip && browserAudio.currentTime>time,beforeLookup);
+    await page.locator('#lesson-player [data-action=lesson-player-stop]').click();
     await page.waitForFunction(()=>!browserAudio);
     await page.context().setOffline(false);
 

@@ -201,9 +201,13 @@ function renderLinePractice(lesson, lines) {
 
 function playLessonLine(lesson) {
   const line = lessonLine;
-  playStudyAudio(lessonLines(lesson)[line],lesson.lang,state.playbackSpeed,()=>{
-    if (repeatLessonLine && route==='listen' && lessonMode==='shadow' && lessonId===lesson.id && lessonLine===line) playLessonLine(lesson);
-  });
+  const track = {lessonId:lesson.id,line,speed:state.playbackSpeed};
+  playStudyAudio(lessonLines(lesson)[line],lesson.lang,track.speed,()=>{
+    const finished = lessonPlayback;
+    if (repeatLessonLine && finished?.line===line) requestAnimationFrame(()=>{
+      if (repeatLessonLine && lessonPlayback===finished && lessonId===lesson.id && lessonLine===line) playLessonLine(lesson);
+    });
+  },track);
 }
 
 document.addEventListener('click', e => {
@@ -340,16 +344,18 @@ function handleLessonRecording(value) {
 }
 
 function playLessonTake() {
-  if (latestTake?.key === currentLessonDraftKey()) playRecording(latestTake.token);
+  const take = lessonTakeFor(lessonId,lessonLine);
+  if (take) playRecording(take,{lessonId,line:lessonLine,speed:1,recording:true});
 }
 
-function playRecording(recordingId) {
-  stopAudio();
+function playRecording(recordingId,lessonTrack=null) {
+  stopStudyAudio('已停止',!!lessonTrack&&lessonPlayback?.lessonId===lessonTrack.lessonId);
   const token = 'take-play-' + (++audioSerial);
+  setLessonPlayback(lessonTrack,token);
   activeAudioToken = token;
   audioLanguage = '我的录音';
   audioTimer = setTimeout(()=>{
-    if (activeAudioToken===token) stopStudyAudio('未能播放，请重新录一遍');
+    if (activeAudioToken===token) handleAudioEvent('audioError',{token,error:'录音未能播放，可以重试。'});
   },15000);
   updateAudioStatus('正在准备录音回放…');
   Android.playLessonTake(recordingId,token);
@@ -390,7 +396,7 @@ document.addEventListener('click', event => {
     case 'compare-lesson-take': {
       const lesson = LESSONS.find(item => item.id === lessonId);
       if (lesson) {
-        playStudyAudio(lessonLines(lesson)[lessonLine],lesson.lang,state.playbackSpeed,playLessonTake);
+        compareLessonLine(lesson,lessonLine);
       }
       break;
     }

@@ -330,6 +330,6 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
-    @Override protected void onStop(){lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();super.onStop();}
+    @Override protected void onStop(){lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
     @Override protected void onDestroy(){destroyed=true;lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

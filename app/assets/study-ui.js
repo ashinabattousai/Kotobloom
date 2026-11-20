@@ -116,11 +116,11 @@ function renderReader(){
  $('#reader-speed').onchange=e=>{stopAudio();state.playbackSpeed=Number(e.target.value);save();};if($('#reader-shadow-text'))$('#reader-shadow-text').oninput=e=>reader.drafts[state.shadowLang]=e.target.value;if($('#reader-shadow-language'))$('#reader-shadow-language').onchange=e=>{stopAudio();state.shadowLang=e.target.value;$('#reader-shadow-text').value=reader.drafts[state.shadowLang]||'';save();};
 }
 function grammarDialog(id){const g=grammarMap.get(id);if(!g)return;dialog(`<span class="pill">${g.level}</span><h2>${esc(g.pattern)}</h2><p>${esc(g.meaning)}</p><h3>接续</h3><p>${esc(g.formation)}</p>${g.examples.map(ex=>`<section class="grammar-example"><p lang="ja">${esc(ex.ja)}</p><p lang="en">${esc(ex.en)}</p></section>`).join('')}<p class="notice">${esc(g.notes||'')}</p><button class="btn full" data-action="close">返回</button>`);}
-function updateAudioStatus(message){audioMessage=message;document.body.classList.toggle('playing-audio',!!activeAudioToken);document.querySelectorAll('[data-audio-status]').forEach(el=>el.textContent=message);}
-function stopStudyAudio(message='已停止'){clearTimeout(audioTimer);audioTimer=null;audioAfter=null;activeAudioToken='';if(browserAudio){browserAudio.pause();browserAudio=null;}if(native)Android.stopSpeech();if(window.speechSynthesis)speechSynthesis.cancel();updateAudioStatus(message);}
-function playStudyAudio(text,lang,speed=1,onEnd=null){
- stopStudyAudio();if(!text)return;const token='speech-'+(++audioSerial);activeAudioToken=token;audioLanguage=lang==='en'?'英语':'日语';if(onEnd)audioAfter={path:token,next:onEnd};updateAudioStatus('正在准备'+audioLanguage+'…');
- audioTimer=setTimeout(()=>{if(activeAudioToken===token){stopStudyAudio('朗读超时，请检查语音设置');toast('朗读超时，可切换系统朗读或检查语音 API。');}},70000);
+function updateAudioStatus(message){audioMessage=message;document.body.classList.toggle('playing-audio',!!activeAudioToken);document.querySelectorAll('[data-audio-status]').forEach(el=>el.textContent=message);syncLessonPlayer();}
+function stopStudyAudio(message='已停止',replacingLesson=false){if(!replacingLesson)lessonPlayerExpanded=false;setLessonPlayback(null);clearTimeout(audioTimer);audioTimer=null;audioAfter=null;activeAudioToken='';if(browserAudio){browserAudio.pause();browserAudio=null;}if(native)Android.stopSpeech();if(window.speechSynthesis)speechSynthesis.cancel();if(!replacingLesson)updateAudioStatus(message);}
+function playStudyAudio(text,lang,speed=1,onEnd=null,lessonTrack=null){
+ stopStudyAudio('已停止',!!lessonTrack&&lessonPlayback?.lessonId===lessonTrack.lessonId);if(!text)return;const token='speech-'+(++audioSerial);setLessonPlayback(lessonTrack,token);activeAudioToken=token;audioLanguage=lang==='en'?'英语':'日语';if(onEnd)audioAfter={path:token,next:onEnd};updateAudioStatus('正在准备'+audioLanguage+'…');
+ audioTimer=setTimeout(()=>{if(activeAudioToken===token)handleAudioEvent('audioError',{token,error:'朗读超时，可切换系统朗读或检查语音 API。'});},70000);
  if(native){if(settings.speech?.mode==='api')Android.speakOnline(JSON.stringify({token,text,lang,speed}));else if(Android.speakTracked)Android.speakTracked(text,lang==='en'?'en-US':'ja-JP',speed,token);else{Android.speak(text,lang==='en'?'en-US':'ja-JP',speed);updateAudioStatus('系统朗读中');}return;}
  if(!window.speechSynthesis){stopStudyAudio('浏览器没有语音引擎');return;}
  const u=new SpeechSynthesisUtterance(text);u.lang=lang==='en'?'en-US':'ja-JP';u.rate=speed;u.onstart=()=>handleAudioEvent('audioStarted',token);u.onend=()=>handleAudioEvent('audioEnded',token);u.onerror=()=>handleAudioEvent('audioError',{token,error:'浏览器语音不可用，请在安卓中设置语音服务。'});speechSynthesis.speak(u);
@@ -129,7 +129,13 @@ function handleAudioEvent(name,value){
  const token=typeof value==='string'?value:value?.token;if(token!==activeAudioToken)return;
  if(name==='audioStarted'){clearTimeout(audioTimer);updateAudioStatus(audioLanguage==='我的录音'?'正在播放录音':audioLanguage==='内置合成音频'?'正在播放内置合成音频':'正在朗读'+audioLanguage);}
  if(name==='audioEnded'){clearTimeout(audioTimer);activeAudioToken='';updateAudioStatus('播放完成');audioFinished(token);}
- if(name==='audioError'){stopStudyAudio('朗读未成功');toast(value.error);}
+ if(name==='audioError'){
+   const failedTrack=lessonPlayback;
+   stopStudyAudio(failedTrack?'未能播放':'朗读未成功',!!failedTrack);
+   if(failedTrack)lessonPlayback=failedTrack;
+   updateAudioStatus(failedTrack?'未能播放':'朗读未成功');
+   toast(value.error);
+ }
 }
 function speechSettings(){const s=settings.speech||{mode:'system',model:'tts-1',voice:'alloy'};return `<div class="section-head"><h2>轻量语音</h2></div><section class="card"><p class="sub">原有短篇含少量离线合成语音。其他材料按需朗读，在线临时音频在播放后删除。</p><label for="speech-mode">朗读方式</label><select id="speech-mode"><option value="system" ${s.mode!=='api'?'selected':''}>系统朗读（优先系统在线音色）</option><option value="api" ${s.mode==='api'?'selected':''}>在线语音 API（OpenAI 兼容）</option></select><label for="speech-provider">语音服务使用的 API 配置</label><select id="speech-provider"><option value="">请选择</option>${settings.providers.map(p=>`<option value="${esc(p.id)}" ${s.provider===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select><label for="speech-endpoint">语音 HTTPS 完整地址（选填）</label><input id="speech-endpoint" value="${esc(s.endpoint||'')}" placeholder="留空使用所选服务的 /audio/speech"><label for="speech-model">语音模型</label><input id="speech-model" value="${esc(s.model||'tts-1')}"><label for="speech-voice">音色名称</label><input id="speech-voice" value="${esc(s.voice||'alloy')}"><p class="status">需要服务支持语音接口；文字模型不一定支持。点播放会将该段文字发送给所选服务，并按其规则计费。</p><div class="row wrap"><button class="btn" data-action="save-speech">保存语音设置</button><button class="btn ghost" data-action="clear-speech-cache">清理临时语音</button></div></section>`;}
 

@@ -11,9 +11,11 @@ function hasBundledAudio(lesson) {
 }
 
 function playWholeLesson(lesson, speed) {
-  if (!hasBundledAudio(lesson)) return playStudyAudio(lesson.text,lesson.lang,speed);
-  stopAudio();
+  const track = {lessonId:lesson.id,line:null,speed};
+  if (!hasBundledAudio(lesson)) return playStudyAudio(lesson.text,lesson.lang,speed,null,track);
+  stopStudyAudio('已停止',lessonPlayback?.lessonId===lesson.id);
   const token = 'lesson-audio-' + (++audioSerial);
+  setLessonPlayback(track,token);
   activeAudioToken = token;
   audioLanguage = '内置合成音频';
   updateAudioStatus('正在准备内置音频…');

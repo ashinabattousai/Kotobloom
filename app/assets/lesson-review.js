@@ -93,7 +93,10 @@ document.addEventListener('click', event => {
       openLesson(source.id,false,source.line);
     }
   }
-  if (action === 'play-saved-lesson-audio' && hasLessonAudio(value)) playRecording(value);
+  if (action === 'play-saved-lesson-audio' && hasLessonAudio(value)) {
+    const current = route==='listen' && lessonMode==='shadow' && value===lessonSentenceId(lessonId,lessonLine);
+    playRecording(value,current?{lessonId,line:lessonLine,speed:1,recording:true}:null);
+  }
   if (action === 'delete-saved-lesson-audio' && hasLessonAudio(value)) {
     confirmDialog('删除这句的已保存录音？','收藏和复习进度会保留。',()=>{
       if (!Android.deleteSavedLessonTake(value)) return toast('录音删除失败，请重试。');
