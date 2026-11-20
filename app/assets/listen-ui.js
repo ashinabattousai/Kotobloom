@@ -93,6 +93,7 @@ function renderListeningHub() {
         ${lessonFilterOptions(lessonFeature,[['all','全部材料'],['reading','有重点读音'],['translation','有逐句中文'],['equivalent','有日语对应表达']])}
       </select></div>
     </div>
+    <p class="sub lesson-filter-note">内置音频用于整段离线播放，逐句播放按语音设置朗读。重点读音只标注重点表达。</p>
     <div id="lesson-results"></div>`;
   $('#lesson-audio-filter').onchange = event=>{lessonAudioFilter=event.target.value;renderLessonResults();};
   $('#lesson-feature-filter').onchange = event=>{lessonFeature=event.target.value;renderLessonResults();};

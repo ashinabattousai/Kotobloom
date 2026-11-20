@@ -1,0 +1,55 @@
+@font-face {
+  font-family:"Tape Japanese Sans";
+  src:url("font/ja-sans.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Tape Japanese Serif";
+  src:url("font/ja-serif.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Tape Latin Sans";
+  src:url("font/en-sans.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+@font-face {
+  font-family:"Tape Latin Serif";
+  src:url("font/en-serif.woff2") format("woff2");
+  font-style:normal;
+  font-weight:400 700;
+  font-display:swap;
+}
+
+body[data-ja-font=sans] :lang(ja) {
+  font-family:"Tape Japanese Sans","Noto Sans CJK JP","Yu Gothic",sans-serif;
+}
+body[data-ja-font=serif] :lang(ja) {
+  font-family:"Tape Japanese Serif","Noto Serif CJK JP","Yu Mincho",serif;
+}
+body[data-en-font=sans] :lang(en) {
+  font-family:"Tape Latin Sans",system-ui,sans-serif;
+}
+body[data-en-font=serif] :lang(en) {
+  font-family:"Tape Latin Serif",Georgia,serif;
+}
+
+.study-font-field { min-width:0; }
+.study-font-sample {
+  min-height:4.5em;
+  margin-top:10px;
+  padding:12px 14px;
+  border-radius:12px;
+  background:var(--panel);
+  color:var(--ink);
+  font-size:1rem;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+#modal .word-definition .meaning:lang(en),.compact-open p:lang(en) { overflow-wrap:anywhere; }

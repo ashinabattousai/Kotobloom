@@ -72,6 +72,8 @@
     clean.visualStyle=['mineradio','liquid-apple'].includes(s.visualStyle)?s.visualStyle:'';
     clean.theme=['light','dark','system'].includes(s.theme)?s.theme:'system';
     clean.appearance=s.appearance==='solid'?'solid':'glass';
+    const fontPreference=value=>['system','sans','serif'].includes(value)?value:'system';
+    clean.studyFonts={ja:fontPreference(s.studyFonts?.ja),en:fontPreference(s.studyFonts?.en)};
     clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }
