@@ -1,0 +1,48 @@
+.study-detail { max-width: 960px; margin-inline: auto; }
+.study-detail > .small-link { min-height: 44px; }
+.study-detail-switch { margin-block: 14px 22px; }
+.skill-card { margin-block: 12px; }
+.skill-card h2 { overflow-wrap: anywhere; }
+.skill-line { margin-block: 18px 8px; font-size: clamp(21px, 3vw, 30px); line-height: 1.55; overflow-wrap: anywhere; }
+.skill-assess { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.skill-queue { padding-block: 0; }
+.skill-queue-row {
+  width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; text-align: start; padding-block: 10px; overflow-wrap: anywhere;
+}
+.skill-queue-row + .skill-queue-row { border-top: 1px solid var(--line); }
+.skill-queue-row[aria-pressed="true"] { font-weight: 700; }
+.skill-queue-row small { color: var(--muted); white-space: nowrap; }
+.skill-queue-note { padding-block: 8px 14px; }
+
+.accent-search { margin-block: 18px; max-width: 34rem; }
+.accent-search input { min-height: 48px; }
+.accent-results { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 265px), 1fr)); gap: 12px; align-items: start; }
+.accent-results .empty { grid-column: 1 / -1; }
+.accent-result { margin: 0; min-width: 0; }
+.accent-result h2 small, .accent-credit { color: var(--muted); }
+.accent-credit { margin-block: 16px; }
+.word-accent { margin-block: 14px; }
+.accent-figure { margin: 12px 0; min-width: 0; }
+.accent-figure figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+.accent-figure figcaption span { color: var(--muted); }
+.accent-track {
+  --accent-beat: 36px; --accent-tint: var(--ink);
+  display: flex; width: max-content; max-width: 100%; overflow-x: auto; padding-block: 4px;
+}
+.accent-beat {
+  --dot-top: 22px;
+  flex: 0 0 var(--accent-beat); height: 52px; position: relative;
+  display: grid; align-items: end; justify-items: center; color: var(--accent-tint); white-space: nowrap;
+}
+.accent-beat.accent-high { --dot-top: 6px; }
+.accent-dot { position: absolute; top: var(--dot-top); left: 50%; transform: translate(-50%, -50%); width: 7px; height: 7px; border-radius: 50%; z-index: 1; background: currentColor; }
+.accent-segment { position: absolute; top: var(--dot-top); left: 50%; width: var(--accent-beat); height: 1.5px; background: currentColor; transform-origin: left center; opacity: .72; }
+.accent-segment.accent-fall { width: 39.4px; transform: rotate(24deg); }
+.accent-segment.accent-rise { width: 39.4px; transform: rotate(-24deg); }
+.accent-kana { font-size: 15px; }
+.accent-particle .accent-kana { color: var(--muted); font-size: 11px; }
+.accent-particle .accent-dot { background: var(--panel, var(--surface)); border: 1.5px solid currentColor; }
+@media (max-width: 420px) {
+  .skill-queue-row { align-items: flex-start; flex-direction: column; gap: 2px; }
+}

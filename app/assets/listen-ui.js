@@ -42,7 +42,7 @@ function openLesson(id, resume = false, sourceLine = null) {
   if (!lesson) return;
   const last = resume ? (recentLesson()?.id === id ? state.lastStudy :
     library().recent?.find(item=>item.kind==='lesson'&&item.id===id)) : null;
-  lessonReturn = route==='words' ? 'words' : '';
+  lessonReturn = ['words','skill-review'].includes(route) ? route : '';
   lessonId = id;
   lessonPack = lesson.packId || 'classic';
   lessonLine = Math.min(sourceLine ?? last?.line ?? 0, lessonLines(lesson).length - 1);
@@ -77,6 +77,8 @@ function renderListeningHub() {
     <div class="practice-links">
       <button class="btn secondary" data-action="nav" data-value="typing">${icon('book',18)} 拼写和翻译</button>
       <button class="btn secondary" data-action="today-reading">${icon('sound',18)} 长句精读</button>
+      <button class="btn secondary" data-action="nav" data-value="skill-review">${icon('check',18)} 听读说复习</button>
+      <button class="btn secondary" data-action="nav" data-value="accent">日语声调</button>
       <button class="btn secondary" data-action="nav" data-value="personal-listening">${icon('headphones',18)} 我的听力材料</button>
       ${last ? `<button class="btn" data-action="resume-lesson">${icon('play',18)} 继续${state.lastStudy.mode==='shadow'?'跟读':'听力'} · ${esc(last.title)}</button>` : ''}
     </div>
@@ -212,13 +214,13 @@ function renderLinePractice(lesson, lines) {
   </div>`;
 }
 
-function playLessonLine(lesson) {
+function playLessonLine(lesson, countPractice = true) {
   const line = lessonLine;
-  const track = {lessonId:lesson.id,line,speed:state.playbackSpeed};
+  const track = {lessonId:lesson.id,line,speed:state.playbackSpeed,countPractice};
   playStudyAudio(lessonLines(lesson)[line],lesson.lang,track.speed,()=>{
     const finished = lessonPlayback;
     if (repeatLessonLine && finished?.line===line) requestAnimationFrame(()=>{
-      if (repeatLessonLine && lessonPlayback===finished && lessonId===lesson.id && lessonLine===line) playLessonLine(lesson);
+      if (repeatLessonLine && lessonPlayback===finished && lessonId===lesson.id && lessonLine===line) playLessonLine(lesson, false);
     });
   },track);
 }
@@ -343,7 +345,10 @@ function handleLessonRecording(value) {
     recordingPhase = 'recording';
     return refreshLessonRecording('finish-lesson-take');
   }
-  if (value.status === 'ready') latestTake = {key:currentLessonDraftKey(), token:recordingToken};
+  if (value.status === 'ready') {
+    latestTake = {key:currentLessonDraftKey(), token:recordingToken};
+    recordSkillPractice('speak', lessonSentenceId(lessonId, lessonLine));
+  }
   recordingToken = recordingPhase = '';
   refreshLessonRecording(value.status === 'ready' ? 'play-lesson-take' : 'start-lesson-take');
   if (value.error) toast(value.error);

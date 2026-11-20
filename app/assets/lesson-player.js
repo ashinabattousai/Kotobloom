@@ -96,7 +96,7 @@ function replayLessonTrack(lesson, track) {
 function compareLessonLine(lesson, line) {
   const take = lessonTakeFor(lesson.id,line);
   if (!take) return;
-  const track = {lessonId:lesson.id,line,speed:state.playbackSpeed};
+  const track = {lessonId:lesson.id,line,speed:state.playbackSpeed,countPractice:false};
   playStudyAudio(lessonLines(lesson)[line],lesson.lang,track.speed,
     ()=>playRecording(take,{...track,recording:true}),track);
 }

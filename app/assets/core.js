@@ -12,9 +12,25 @@
   function day(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
   function normalize(s){return String(s).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');}
   function compare(a,b){a=normalize(a);b=normalize(b);if(!a||!b)return null;let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return Math.round((1-row[b.length]/Math.max(a.length,b.length))*100);}
+  function emptySkillProgress(){return {listen:{},read:{},speak:{}};}
+  function validateSkillProgress(source){
+    const progress=emptySkillProgress();
+    for(const skill of Object.keys(progress)){
+      for(const [id,value] of Object.entries(source?.[skill]||{})){
+        if(!/^[a-z0-9][a-z0-9-]{0,99}$/i.test(id)||Object.hasOwn(Object.prototype,id)||!value||
+          !Number.isFinite(value.due)||value.due<0||value.due>8640000000000000||
+          !Number.isInteger(value.step)||value.step<0||value.step>5||
+          !Number.isSafeInteger(value.attempts)||value.attempts<1||
+          !Number.isSafeInteger(value.reviews)||value.reviews<0)continue;
+        progress[skill][id]={due:value.due,step:value.step,attempts:value.attempts,reviews:value.reviews};
+      }
+    }
+    return progress;
+  }
   function validateImport(s){
     if(!s||s.version!==1||!['en','ja'].includes(s.lang)||!Array.isArray(s.custom)||s.custom.length>5000||!s.progress||typeof s.progress!=='object'||Array.isArray(s.progress))throw Error('不是有效的言芽学习备份');
     const clean={version:1,lang:s.lang,progress:{},daily:{},custom:[],chats:{en:[],ja:[],pair:[]},scenarios:{en:'daily',ja:'daily',pair:'daily'},completed:{},levels:{en:'CET-4 / B1',ja:'JLPT N2'},goal:10};
+    clean.skillProgress=validateSkillProgress(s.skillProgress);
     for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews};}
     for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
@@ -77,5 +93,5 @@
     clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }
-  const api={schedule,day,compare,validateImport};root.Core=api;if(typeof module!=='undefined')module.exports=api;
+  const api={schedule,day,compare,validateImport,emptySkillProgress};root.Core=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

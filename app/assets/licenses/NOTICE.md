@@ -66,3 +66,15 @@ Type Words by zyronon and contributors: https://github.com/zyronon/TypeWords . T
 ## 词典运行时数据
 
 assets/word-card-defaults.js 与 assets/word-knowledge-parts 中的运行时数据由原 word-knowledge-data.js 生成，沿用各条目原素材来源与许可。
+
+## 日语单词声调
+
+离线索引 pitch-accent-data.js 使用国立国语研究所 UniDic 2.1.2 的 aType、假名和发音字段。
+数据由 unidic-lite 1.0.8 分发，本项目选择 New BSD 条款，完整原文见 UniDic-BSD.txt。
+https://clrd.ninjal.ac.jp/unidic/en/back_number_en.html
+https://github.com/polm/unidic-lite
+
+索引由 app/scripts/build_pitch_accents.py 生成。候选词形来自内置日语词库和中日补充词表；
+仅保留能够匹配独立词形的声调数据，图示为单词及后接助词时的简化示意。
+OJAD 由东京大学开发，应用仅提供在线入口。
+https://www.gavo.t.u-tokyo.ac.jp/ojad/
