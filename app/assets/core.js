@@ -1,5 +1,6 @@
 (function(root){
   'use strict';
+  const foodDiary=typeof module!=='undefined'?require('./food-diary.js'):root.FoodDiary;
   const intervals=[1,3,7,14,30,60];
   function schedule(previous,rating,now=Date.now()){
     if(!['again','hard','good','easy'].includes(rating)) throw Error('Invalid rating');
@@ -31,6 +32,7 @@
     if(!s||s.version!==1||!['en','ja'].includes(s.lang)||!Array.isArray(s.custom)||s.custom.length>5000||!s.progress||typeof s.progress!=='object'||Array.isArray(s.progress))throw Error('不是有效的言芽学习备份');
     const clean={version:1,lang:s.lang,progress:{},daily:{},custom:[],chats:{en:[],ja:[],pair:[]},scenarios:{en:'daily',ja:'daily',pair:'daily'},completed:{},levels:{en:'CET-4 / B1',ja:'JLPT N2'},goal:10};
     clean.skillProgress=validateSkillProgress(s.skillProgress);
+    clean.foodDiary=foodDiary?.validate(s.foodDiary);
     for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews};}
     for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;

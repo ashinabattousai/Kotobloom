@@ -78,3 +78,10 @@ https://github.com/polm/unidic-lite
 仅保留能够匹配独立词形的声调数据，图示为单词及后接助词时的简化示意。
 OJAD 由东京大学开发，应用仅提供在线入口。
 https://www.gavo.t.u-tokyo.ac.jp/ojad/
+
+## 饮食记录的离线食物成分
+
+出典：日本食品標準成分表（八訂）増補2023年（文部科学省，使用 2026 年 3 月更正的本表）。
+https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html
+
+本项目选取 46 个食物编号，摘录可食部每 100 g 的热量、蛋白质、脂肪和总碳水化合物。中文名、英文名和检索别名由项目整理。原表中的痕量和缺测项留空。食品编号可在应用的份量页面查到。生成脚本和输入文件校验值见 app/scripts/build_food_catalog.py。

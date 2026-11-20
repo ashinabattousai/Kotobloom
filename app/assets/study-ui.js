@@ -65,6 +65,7 @@ function renderStudyHome(){
    <section class="study-home-links" aria-label="常用入口">
      ${themeCoverMarkup(coverTheme)}
      <div class="home-tools">
+       ${homeFoodDiary()}
        ${resume?`<button class="study-shortcut" data-action="typing-quick-start">${icon('book',21)}<span><strong>${continuing?'继续翻译练习':'练句子翻译'}</strong><small>${continuing?target:source+' → '+target}</small></span>${icon('arrow',17)}</button>`:''}
        ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong><small>选一段，逐句练</small></span>${icon('arrow',17)}</button>`}
        ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong><small>培训与工作表达</small></span>${icon('arrow',17)}</button>`}

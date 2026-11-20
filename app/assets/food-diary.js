@@ -1,0 +1,103 @@
+(function (root) {
+  'use strict';
+
+  const meals = {breakfast:'早餐', lunch:'午餐', dinner:'晚餐', snack:'加餐'};
+  const nutrients = ['kcal','protein','fat','carbs'];
+  const validNumber = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+  const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
+  const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
+  const optionalNumber = value => value === '' || value == null ? null : Number(value);
+  const empty = () => ({entries:[], foods:[], templates:[], goal:null});
+
+  function validDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value+'T12:00:00Z');
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+  }
+
+  function normalize(value) {
+    return value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,kana=>String.fromCharCode(kana.charCodeAt(0)-96))
+      .replace(/[^\p{L}\p{N}]/gu,'');
+  }
+
+  function search(foods, query) {
+    const full = normalize(query);
+    if (!full) return foods;
+    const words = query.normalize('NFKC').split(/\s+/).map(normalize).filter(Boolean);
+    return foods.flatMap(food=>{
+      const terms = [food.zh,food.ja,food.en,...(food.aliases||[])].filter(Boolean).map(normalize);
+      const rank = terms.includes(full) ? 0 : terms.some(term=>term.startsWith(full)) ? 1
+        : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 2 : -1;
+      return rank < 0 ? [] : [{food,rank}];
+    }).sort((a,b)=>a.rank-b.rank).map(result=>result.food);
+  }
+
+  function cleanFood(value) {
+    if (!value || !validId(value.id) || !['100g','serving'].includes(value.basis)) return null;
+    const zh = textField(value.zh), ja = textField(value.ja), en = textField(value.en);
+    if ((!zh && !ja && !en) || !validNumber(value.kcal,0,9000)) return null;
+    const macros = {};
+    for (const key of nutrients.slice(1)) {
+      if (value[key] != null && !validNumber(value[key],0,1000)) return null;
+      macros[key] = value[key] ?? null;
+    }
+    const source = /^mext-\d{5}$/.test(value.id) && value.source === 'mext' ? 'mext' : value.source === 'label' ? 'label' : 'manual';
+    const aliases = Array.isArray(value.aliases) ? value.aliases.slice(0,30).map(alias=>textField(alias)).filter(Boolean) : [];
+    return {id:value.id,zh,ja,en,aliases,basis:value.basis,unit:textField(value.unit,16)||'份',source,kcal:value.kcal,...macros};
+  }
+
+  function cleanPortion(value) {
+    const food = cleanFood(value?.food);
+    return food && validNumber(value.amount,0.001,10000) ? {food,amount:value.amount} : null;
+  }
+
+  function uniqueList(values, clean) {
+    const seen = new Set();
+    return Array.isArray(values) ? values.flatMap(value=>{
+      const item = clean(value);
+      if (!item || seen.has(item.id)) return [];
+      seen.add(item.id);
+      return [item];
+    }) : [];
+  }
+
+  function validate(value) {
+    const result = empty();
+    if (!value || typeof value !== 'object') return result;
+    result.goal = validNumber(value.goal,1,20000) ? value.goal : null;
+    result.foods = uniqueList(value.foods, candidate=>candidate?.id?.startsWith?.('custom-food-') ? cleanFood(candidate) : null);
+    result.entries = uniqueList(value.entries, entry=>{
+      if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;
+      const portion = cleanPortion(entry);
+      return portion ? {id:entry.id,day:entry.day,meal:entry.meal,...portion} : null;
+    });
+    result.templates = uniqueList(value.templates, template=>{
+      if (!template || !validId(template.id) || !Object.hasOwn(meals,template.meal) || !Array.isArray(template.items)) return null;
+      const name = textField(template.name,50), items = template.items.map(cleanPortion).filter(Boolean);
+      return name && items.length ? {id:template.id,name,meal:template.meal,items} : null;
+    });
+    return result;
+  }
+
+  function nutrition({food, amount}) {
+    const multiplier = food.basis === '100g' ? amount/100 : amount;
+    return Object.fromEntries(nutrients.map(key=>[key,food[key] == null ? null : food[key]*multiplier]));
+  }
+
+  function totals(entries) {
+    const values = {kcal:0,protein:0,fat:0,carbs:0};
+    const missing = new Set();
+    for (const entry of entries) {
+      const serving = nutrition(entry);
+      for (const key of nutrients) {
+        if (serving[key] == null) missing.add(key);
+        else values[key] += serving[key];
+      }
+    }
+    return {values,missing};
+  }
+
+  const api = {meals,nutrients,optionalNumber,empty,validDate,search,cleanFood,cleanPortion,validate,nutrition,totals};
+  root.FoodDiary = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
