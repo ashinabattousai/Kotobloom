@@ -43,7 +43,7 @@ body[data-theme=dark] #nav button{color:var(--muted)}body[data-theme=dark] #nav 
 body[data-theme=dark] :is(.switch,.pill,.tag,.empty,.notice,.catalog-tabs,.lookup-filters,.reader-toolbar){background:var(--surface-soft);color:var(--ink)}
 body[data-theme=dark][data-route=home] :is(.home-study,.lookup-entry,.continue-card,.library-shortcuts button){background:var(--surface);color:var(--ink)}
 body[data-theme=dark][data-route=home] :is(.welcome-strip h1,.plan-step h3,.lookup-entry strong,.library-shortcuts strong,.scene-tile strong){color:var(--ink)!important}
-body[data-theme=dark][data-route=home] :is(.welcome-strip p,.plan-step p,.lookup-entry span,.continue-card span,.library-shortcuts span,.typing-entry span){color:var(--muted)!important}
+body[data-theme=dark][data-route=home] :is(.welcome-strip p,.plan-step p,.lookup-entry span,.continue-card span,.library-shortcuts span){color:var(--muted)!important}
 body[data-theme=dark][data-route=home] .plan-step{border-color:var(--line)!important}
 body[data-theme=dark] :is(dialog,.sentence,.word-card,.lookup-result,.grammar-card,.chat-bubble,.message,.training-card,.work-card){background:var(--surface);color:var(--ink);border-color:var(--line)}
 body[data-theme=dark] .ambient-photo{opacity:.12}

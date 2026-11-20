@@ -1,15 +1,26 @@
 'use strict';
 
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 
 const assets=path.resolve(__dirname,'../assets');
 const entry=pathToFileURL(path.join(assets,'index.html')).href;
-const fixture=path.join(assets,'media/hiyori_outing_smile.webp');
-const secondFixture=path.join(assets,'media/hiyori_schoolwinter_smile.webp');
+async function imageFixture(page, color) {
+ const url=await page.evaluate(fill=>{
+   const canvas=document.createElement('canvas');
+   canvas.width=320;
+   canvas.height=460;
+   const ctx=canvas.getContext('2d');
+   ctx.fillStyle=fill;
+   ctx.fillRect(0,0,320,460);
+   ctx.fillStyle='#faf3e3';
+   ctx.fillRect(30,100,180,250);
+   return canvas.toDataURL('image/png');
+ },color);
+ return {url,file:{name:'cover-test.png',mimeType:'image/png',buffer:Buffer.from(url.split(',')[1],'base64')}};
+}
 
 function actions(page){
  const click=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
@@ -42,13 +53,15 @@ async function screenshot(page,name){
    const page=await browser.newPage({viewport:{width:1280,height:880},colorScheme:'light'});
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(entry);
+   const fixture=await imageFixture(page,'#208b81');
+   const secondFixture=await imageFixture(page,'#8e4c48');
    const {click,theme,edit}=actions(page);
    await page.context().setOffline(true);
    await click('nav','settings');
    await edit();
    assert.equal(await page.locator('.cover-preview').count(),2);
    assert.equal(await page.locator('#cover-save').isDisabled(),true);
-   await page.locator('#cover-file').setInputFiles(fixture);
+   await page.locator('#cover-file').setInputFiles(fixture.file);
    await page.locator('.cover-preview.has-cover-photo').last().waitFor();
    assert.equal(await page.locator('.cover-preview.has-cover-photo').count(),2);
    await page.locator('#cover-zoom').press('End');
@@ -89,7 +102,7 @@ async function screenshot(page,name){
    await page.locator('#cover-file').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('invalid image')});
    await page.getByRole('status').filter({hasText:'无法处理这张图片'}).waitFor();
    assert.equal(await page.locator('#cover-save').isDisabled(),true);
-   await page.locator('#cover-file').setInputFiles(secondFixture);
+   await page.locator('#cover-file').setInputFiles(secondFixture.file);
    await page.locator('.cover-preview.has-cover-photo').last().waitFor();
    await click('cover-save');
    await page.locator('#cover-setting-status').getByText(/自选图片/).waitFor();
@@ -119,7 +132,7 @@ async function screenshot(page,name){
    await edit();
    await click('cover-reset');
    await click('cover-save');
-   await page.locator('#cover-setting-status').getByText(/默认插画/).waitFor();
+   await page.locator('#cover-setting-status').getByText(/内置封面/).waitFor();
    await theme('部室练习本');
    await click('nav','home');
    assert.equal(await homePhoto.getAttribute('src'),clubPhoto);
@@ -144,7 +157,7 @@ async function screenshot(page,name){
    await native.evaluate(()=>appBack());
    await android.edit();
    await android.click('cover-choose');
-   const image='data:image/webp;base64,'+fs.readFileSync(fixture).toString('base64');
+   const image=fixture.url;
    await native.evaluate(({old,image})=>NativeEvent('coverPickResult',{token:old,image,error:''}),{old,image});
    assert.equal(await native.locator('#cover-save').isDisabled(),true);
    await native.evaluate(()=>NativeEvent('coverPickResult',{token:window.coverRequest,image:'',error:''}));

@@ -7,7 +7,26 @@ body[data-route=home] .study-home-layout .practice-feature { min-height:210px; }
 body[data-route=home] .study-home-layout .practice-prompt { margin-block:20px 16px; }
 .study-home-layout .practice-foot { gap:12px; }
 .study-home-layout .practice-foot svg { flex:none; }
-.study-home-links { align-self:stretch; display:grid; align-content:center; min-width:0; }
+.study-home-links { align-self:stretch; display:grid; align-content:start; gap:8px; min-width:0; }
+.home-study, .home-tools { min-width:0; }
+.home-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:4px 16px; }
+.home-tools .study-shortcut { padding:6px 0; min-height:54px; gap:8px; }
+.home-tools .study-shortcut span { min-width:0; overflow-wrap:anywhere; }
+.home-tools .study-shortcut small { font-size:.76rem; }
+body[data-route=home] .welcome-strip {
+  display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap;
+  gap:8px 20px; padding:0; margin:0 0 20px;
+}
+body[data-route=home] .welcome-strip h1 {
+  font-size:clamp(1.78rem,4vw,2.6rem); line-height:1.2; color:var(--ink);
+  margin:0; overflow-wrap:anywhere; max-width:100%;
+}
+body[data-route=home] .welcome-strip p { color:var(--muted); }
+.today-status { min-width:min(132px,100%); }
+.today-status strong { font-variant-numeric:tabular-nums; color:var(--ink); }
+body[data-route=home] .today-status .daily-progress { width:100%; margin:5px 0 0; }
+.home-section-actions { gap:4px 12px; justify-content:flex-end; }
+.home-section-actions .small-link { min-height:44px; }
 .study-shortcut,.lesson-entry {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto;
   align-items:center; gap:14px; min-height:64px; width:100%;
@@ -19,7 +38,7 @@ body[data-route=home] .study-home-layout .practice-prompt { margin-block:20px 16
 .study-home-links .work-entry { position:relative; overflow:hidden; min-height:74px; }
 .study-home-links .work-entry img { position:static; width:48px; height:54px; object-fit:cover; object-position:top; border-radius:10px; }
 .personal-study-links.home-book,.personal-study-links.library-book-entry {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:16px 0 20px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:8px 0 20px;
 }
 .personal-study-link {
   display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center;
@@ -31,9 +50,8 @@ body[data-route=home] .study-home-layout .practice-prompt { margin-block:20px 16
 .personal-study-link span span,.personal-study-link small { color:var(--muted); font-size:.82rem; }
 .personal-study-link svg { color:var(--accent); }
 @media (max-width:479px) {
-  .personal-study-links.home-book,.personal-study-links.library-book-entry { gap:8px; }
-  .personal-study-link { grid-template-columns:minmax(0,1fr) auto; padding-inline:5px; gap:4px; }
-  .personal-study-link > svg:first-child { display:none; }
+  .personal-study-links.home-book,.personal-study-links.library-book-entry { grid-template-columns:1fr; gap:0; }
+  .personal-study-link { min-height:60px; padding-inline:4px; gap:10px; border-block-start:0; }
 }
 .practice-links,.lesson-modes { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:26px; }
 .lesson-title { margin:12px 0 4px; }
@@ -264,3 +282,42 @@ body.keyboard-open #lesson-player { --player-bottom:calc(8px + var(--safe-bottom
 .word-knowledge-status { margin-top:12px; color:var(--muted); }
 .word-knowledge-status p { margin:0; line-height:1.65; }
 .word-knowledge-status button { min-height:48px; }
+
+.practice-hub { display:grid; align-items:start; gap:20px; }
+.practice-hub > section { min-width:0; }
+.practice-hub .hub-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; margin:0; }
+.practice-hub .hub-links .study-shortcut { min-height:52px; gap:8px; padding-inline:2px; }
+.hub-links .study-shortcut strong { overflow-wrap:anywhere; line-height:1.35; }
+.hub-links .study-shortcut:not(.hub-personal) { grid-template-columns:auto minmax(0,1fr); }
+.hub-links .study-shortcut svg:first-child { color:var(--accent); }
+.practice-hub .hub-personal { grid-column:1 / -1; }
+body[data-theme] .hub-resume { display:grid; grid-template-columns:auto minmax(0,1fr) auto; text-align:start; width:100%; margin-bottom:6px; border-radius:16px; }
+.hub-resume span { min-width:0; display:grid; gap:2px; overflow-wrap:anywhere; }
+.hub-resume small { font-size:.84rem; font-weight:500; }
+.practice-hub-lessons > .section-head:first-child { margin-block:0 10px; }
+.practice-hub-lessons .lesson-entry { min-height:60px; }
+.practice-hub-lessons .lesson-entry > span { min-width:0; overflow-wrap:anywhere; }
+@media(min-width:820px) {
+  .practice-hub { grid-template-columns:minmax(220px,.72fr) minmax(0,1.6fr); gap:28px; }
+}
+@media(max-width:599px) {
+  body[data-route=home] .study-home-layout .practice-feature { min-height:156px; padding:16px 18px; }
+  body[data-route=home] .study-home-layout .practice-prompt { margin-block:13px 10px; text-align:start; }
+  body[data-route=home] .welcome-strip { margin-bottom:13px; }
+}
+@media(max-width:359px) {
+  .today-status { min-width:104px; }
+  .practice-hub .hub-links { gap:0 8px; }
+  .home-section-actions .small-link { padding-inline:2px; }
+}
+
+body[data-theme][data-route=home] .today-plans .section-head { margin-block:28px 6px; }
+body[data-theme][data-route=home] .plan-grid { column-gap:18px; }
+body[data-theme][data-route=home] .plan-step { gap:12px; border-color:var(--line)!important; }
+body[data-theme][data-route=home] .plan-step h3 { color:var(--ink); font-size:1rem; font-weight:650; }
+body[data-theme][data-route=home] .plan-step p { color:var(--muted); }
+body[data-theme][data-route=home] .plan-step svg { display:block; flex:none; color:var(--accent); }
+body[data-theme][data-route=home] .library-shortcuts button > svg { color:var(--accent); }
+@media(max-width:599px) {
+  body[data-theme][data-route=home] .today-plans .section-head { margin-block:20px 4px; }
+}

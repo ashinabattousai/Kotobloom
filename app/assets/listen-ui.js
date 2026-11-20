@@ -74,14 +74,18 @@ function renderListeningHub() {
   const last = recentLesson();
   const packs = [...practicePacks,{id:'classic',title:'短篇听力',description:'原有英日听力与理解题'}];
   $('#main').innerHTML = `${lessonHubFromLibrary?'<button class="small-link" data-action="nav" data-value="words">返回资料库</button>':''}<h1 class="page-title">练习</h1>
-    <div class="practice-links">
-      <button class="btn secondary" data-action="nav" data-value="typing">${icon('book',18)} 拼写和翻译</button>
-      <button class="btn secondary" data-action="today-reading">${icon('sound',18)} 长句精读</button>
-      <button class="btn secondary" data-action="nav" data-value="skill-review">${icon('check',18)} 听读说复习</button>
-      <button class="btn secondary" data-action="nav" data-value="accent">日语声调</button>
-      <button class="btn secondary" data-action="nav" data-value="personal-listening">${icon('headphones',18)} 我的听力材料</button>
-      ${last ? `<button class="btn" data-action="resume-lesson">${icon('play',18)} 继续${state.lastStudy.mode==='shadow'?'跟读':'听力'} · ${esc(last.title)}</button>` : ''}
-    </div>
+    <div class="practice-hub">
+      <section class="practice-hub-tools" aria-label="专项练习">
+        ${last ? `<button class="btn hub-resume" data-action="resume-lesson">${icon('play',20)} <span><strong>${state.lastStudy.mode==='shadow'?'继续跟读':'继续听力'}</strong><small>${esc(last.title)}</small></span>${icon('arrow',17)}</button>` : ''}
+        <div class="practice-links hub-links">
+          <button class="study-shortcut" data-action="nav" data-value="typing">${icon('book',19)}<strong>拼写和翻译</strong></button>
+          <button class="study-shortcut" data-action="today-reading">${icon('lines',19)}<strong>长句精读</strong></button>
+          <button class="study-shortcut" data-action="nav" data-value="skill-review">${icon('check',19)}<strong>听读说复习</strong></button>
+          <button class="study-shortcut" data-action="nav" data-value="accent">${icon('wave',19)}<strong>日语声调</strong></button>
+          <button class="study-shortcut hub-personal" data-action="nav" data-value="personal-listening">${icon('headphones',19)}<strong>我的听力材料</strong>${icon('arrow',17)}</button>
+        </div>
+      </section>
+      <section class="practice-hub-lessons" aria-label="听力与跟读">
     <div class="section-head"><h2>听力与跟读</h2><button class="small-link" data-action="library-tab" data-value="sentences">更多例句 ${icon('arrow',16)}</button></div>
     <div class="practice-packs" role="group" aria-label="资料包">
       ${packs.map(pack=>`<button data-action="lesson-pack" data-value="${pack.id}" aria-pressed="${lessonPack===pack.id}">
@@ -97,7 +101,9 @@ function renderListeningHub() {
       </select></div>
     </div>
     <p class="sub lesson-filter-note">内置音频用于整段离线播放，逐句播放按语音设置朗读。重点读音只标注重点表达。</p>
-    <div id="lesson-results"></div>`;
+    <div id="lesson-results"></div>
+      </section>
+    </div>`;
   $('#lesson-audio-filter').onchange = event=>{lessonAudioFilter=event.target.value;renderLessonResults();};
   $('#lesson-feature-filter').onchange = event=>{lessonFeature=event.target.value;renderLessonResults();};
   renderLessonResults();

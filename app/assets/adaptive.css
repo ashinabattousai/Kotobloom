@@ -52,3 +52,14 @@ body[data-theme] .book-toolbar button{min-height:44px}
 body.keyboard-open:is([data-route=typing],[data-route=chat],[data-route=lookup]) #header{display:none}
 body.keyboard-open:not(.in-reader) main{padding-top:18px;padding-bottom:28px}
 body.keyboard-open .ratings{position:static;margin-bottom:12px}
+
+.settings-field-action { align-self:end; }
+body[data-theme] .settings-field-action .btn { min-height:48px; }
+body[data-theme] :is(#main,#modal) .small-link { min-height:44px; }
+body[data-theme] :is(#main,#modal) .btn { min-height:48px; max-width:100%; }
+body[data-theme] :is(#main,#modal) .btn:disabled { cursor:default; }
+body[data-theme] :is(#main,#modal) :is(.btn,.small-link) > svg { flex:none; }
+body[data-theme] .section-head { column-gap:12px; }
+body[data-theme] .section-head > h2 { min-width:0; overflow-wrap:anywhere; }
+body[data-theme] .section-head > .small-link { flex:0 1 auto; text-align:end; }
+::selection { background:var(--accent-soft); color:var(--ink); }

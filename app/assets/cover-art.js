@@ -1,9 +1,9 @@
 'use strict';
 
 const themeCoverActions={
- studio:['听力与跟读','短篇听力与逐句练习','studio'],
- clubroom:['部室跟读','放学后日语对话','clubroom'],
- 'after-school':['放学闲聊','日语预设场景','after-school'],
+ studio:['听力与跟读','初音未来 · 电子音轨','studio'],
+ clubroom:['部室跟读','轻音少女 · 放学后的乐队','clubroom'],
+ 'after-school':['放学闲聊','幸运星 · 校园日常四格','after-school'],
  original:['工作日语','培训与工作表达','original']
 };
 const coverTypes=['image/jpeg','image/png','image/webp'];
@@ -59,15 +59,32 @@ async function saveThemeCover(theme,cover){
  coverCache.set(theme,cover);
 }
 
-function themeCoverMarkup(theme,{preview=false,compact=false,expression='smile'}={}){
+function themeCoverMarkup(theme,{preview=false,compact=false}={}){
  const [title,subtitle,action]=themeCoverActions[theme];
- const content=`<span class="tape-cover-content">${cassetteMark(24)}<strong>${title}</strong><small>${subtitle}</small></span>
+ const motif=theme==='studio'
+   ? '<span class="tape-signal"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="tape-channel"></span>'
+   : theme==='clubroom'
+     ? '<span class="tape-pick"></span><span class="tape-saucer"></span><span class="tape-cup"></span>'
+     : theme==='after-school'
+       ? '<span class="tape-comic"><i></i><i></i><i></i><i></i></span><span class="tape-comic-star"></span>'
+       : cassetteMark(52);
+ const content=`<span class="tape-cover-content"><strong>${title}</strong><small>${subtitle}</small></span>
    <span class="tape-cover-art" aria-hidden="true">
-     <img class="tape-cover-default" alt="" src="${companion(expression)}" decoding="async">
+     <span class="tape-cover-default">${motif}</span>
      <img class="tape-cover-photo" alt="" decoding="async" hidden>
-   </span>${icon('arrow',17)}`;
- return preview?`<div class="tape-cover cover-preview ${compact?'cover-preview-compact':''}">${content}</div>`:
-   `<button class="study-shortcut tape-cover" data-action="theme-cover-open" data-value="${action}">${content}</button>`;
+   </span>${preview?'':icon('arrow',18)}`;
+ const type=preview?'cover-preview':'study-shortcut';
+ return preview?`<div class="tape-cover ${type} ${compact?'cover-preview-compact':''}" data-cover-theme="${theme}">${content}</div>`:
+   `<button class="tape-cover ${type}" data-action="theme-cover-open" data-value="${action}" data-cover-theme="${theme}">${content}</button>`;
+}
+
+function previewCurrentTheme(){
+ const box=$('#theme-active-preview');
+ if(!box)return;
+ const theme=activeCoverTheme();
+ box.innerHTML=themeCoverMarkup(theme,{preview:true,compact:true});
+ const card=box.firstElementChild;
+ readThemeCover(theme).then(cover=>{if(card.isConnected)paintCover(card,cover);}).catch(()=>{});
 }
 
 function paintCover(card,cover){
@@ -82,7 +99,9 @@ function paintCover(card,cover){
    photo.hidden=false;
    card.classList.add('has-cover-photo');
  };
- photo.onerror=()=>{photo.hidden=true;card.classList.remove('has-cover-photo');};
+ photo.onerror=()=>{
+   if(photo.getAttribute('src')===cover.image){photo.hidden=true;card.classList.remove('has-cover-photo');}
+ };
  photo.src=cover.image;
 }
 
@@ -126,7 +145,7 @@ function updateCoverSettings(){
  if(button.disabled)return;
  readThemeCover(theme).then(cover=>{
    if(status.isConnected&&activeCoverTheme()===theme){
-     status.textContent=coverThemeName(theme)+' · '+(cover?'自选图片':'默认插画');
+     status.textContent=coverThemeName(theme)+' · '+(cover?'自选图片':'内置封面');
    }
  }).catch(()=>{});
 }
@@ -153,7 +172,7 @@ async function openCoverEditor(){
 function closeCoverEditor(){
  coverEditor=null;
  nav('settings');
- document.querySelector('[data-action=cover-edit]')?.focus({preventScroll:true});
+ document.querySelector('[data-action=cover-edit]')?.focus();
 }
 
 function coverEditorMessage(){

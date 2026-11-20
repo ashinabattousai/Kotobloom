@@ -64,7 +64,7 @@ function renderSkillReview() {
   const attempts = cards.reduce((count, card) => count + card.record.attempts, 0);
   const remaining = cards.slice(0, state.goal);
   $('#main').innerHTML = `<div class="study-detail">
-    <button class="small-link" data-action="nav" data-value="listen">${icon('back',18)} 返回练习</button>
+    <button class="small-link" data-action="practice-detail-back">${icon('back',18)} ${returnRoutes[route]==='home'?'返回今天':'返回练习'}</button>
     <h1 class="page-title">听读说复习</h1>
     <div class="practice-links study-detail-switch" role="group" aria-label="复习类型">
       ${Object.entries(skillLabels).map(([key,label])=>`<button class="btn ${key === reviewSkill ? '' : 'secondary'}" data-action="skill-switch" data-value="${key}" aria-pressed="${key === reviewSkill}">${label}</button>`).join('')}

@@ -61,7 +61,7 @@ function renderAccentResults(query) {
 
 function renderAccentSearch() {
   $('#main').innerHTML = `<div class="study-detail">
-    <button class="small-link" data-action="nav" data-value="listen">${icon('back',18)} 返回练习</button>
+    <button class="small-link" data-action="practice-detail-back">${icon('back',18)} ${returnRoutes[route]==='home'?'返回今天':'返回练习'}</button>
     <h1 class="page-title">日语声调</h1>
     <p class="sub">离线查单词声调。每个圆点是一拍，末尾加助词，便于分辨平板型和尾高型。</p>
     <div class="accent-search">

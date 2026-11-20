@@ -11,12 +11,12 @@
 
 0.4.0 轻量 APK 不包含下文旧版制作的预合成音频。朗读使用用户配置的在线 API，或安卓系统语音服务；应用不保存永久语音库。在线 API 返回的临时音频在播放结束、停止时删除，异常退出遗留可在设置中清理。
 
-## 手绘角色
-Hiyori by Potat0Master.
-https://potat0master.itch.io/free-character-sprite-for-visual-novels-hiyori
-来源：作者免费的 Hiyori_1080p_WEBP.zip，2026-10-28 获取。
-作者在页面声明 100% Human-Made (No AI)。应用采用 3 套装扮、各 3 种表情共 9 张原始 WEBP；通过 CSS 排版与裁切展示，未使用生成式图片。
-作者许可个人和商业项目使用、修改；无需署名，但本项目仍署名。禁止将素材作为独立文件或素材包转售、再分发或转授权。图片仅作为本应用组成部分使用；不随交付另附原始素材压缩包。此自定义许可不适用于应用代码或词库。
+## 主题封面
+
+内置封面为应用本地绘制。电子试听室参考初音未来的电子音乐视觉；放学后的乐队参考《轻音少女》里部室的茶点与乐器；校园四格参考《幸运星》的校园日常与四格漫画。三套封面使用自绘图形。
+https://piapro.net/pages/character/
+https://www.tbs.co.jp/anime/k-on/k-on_tv/story/story.html
+https://www.kyotoanimation.co.jp/works/luckystar/
 
 ## CET-4
 3,815 个词条：WordTyper vocabularies，基于 ECDICT，MIT。

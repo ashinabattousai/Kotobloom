@@ -23,6 +23,7 @@ function contrast(a,b){
 
 (async()=>{
   const app=path.resolve(__dirname,'..');
+  assert.equal(fs.readdirSync(path.join(app,'assets/media')).some(name=>/^hiyori_/i.test(name)),false);
   const manifest=fs.readFileSync(path.join(app,'AndroidManifest.xml'),'utf8');
   assert.match(manifest,/package="com\.kotobloom\.app"/);
   assert.match(manifest,/android:label="@string\/app_name"/);
@@ -72,6 +73,11 @@ function contrast(a,b){
           assert.ok(await page.locator('.brand-wordmark').evaluate(element=>element.scrollWidth<=element.clientWidth),style+'/'+theme+'/'+width+' wordmark');
           assert.equal(await page.locator('.tape-cover').isVisible(),true);
         }
+        assert.equal(await page.locator('.tape-cover').getAttribute('data-cover-theme'),style);
+        if(style!=='original'){
+          const motif={studio:'.tape-signal',clubroom:'.tape-cup','after-school':'.tape-comic'}[style];
+          assert.equal(await page.locator('.tape-cover '+motif).isVisible(),true);
+        }
         const colors=await page.evaluate(()=>{
           const body=getComputedStyle(document.body);
           return Object.fromEntries(['--ink','--muted','--panel','--accent','--accent-soft','--action','--on-action'].map(key=>[key,body.getPropertyValue(key).trim()]));
@@ -87,6 +93,30 @@ function contrast(a,b){
         }
       }
     }
+    await page.setViewportSize({width:360,height:720});
+    await page.evaluate(()=>{state.theme='light';state.tapeTheme='studio';nav('home');});
+    const order=await page.evaluate(()=>[...document.querySelector('#main').children].map(el=>el.className));
+    assert.ok(order.indexOf('home-dashboard study-home-layout')<order.indexOf('personal-study-links home-book'));
+    const cover=await page.locator('.study-home-links .tape-cover').boundingBox();
+    const dock=await page.locator('.glass-dock').boundingBox();
+    assert.ok(cover.y+cover.height<dock.y,'Theme shortcut fits above the mobile dock');
+    await go('skill-review');
+    assert.equal(await page.locator('[data-action=practice-detail-back]').innerText(),'返回今天');
+    await page.evaluate(()=>appBack());
+    assert.equal(await page.locator('body').getAttribute('data-route'),'home');
+    await page.locator('[data-action=daily-scene]').first().click();
+    assert.equal(await page.locator('#phrase-list').isVisible(),true);
+    await page.locator('#nav [data-value=home]').click();
+    assert.equal(await page.locator('.study-home-layout').isVisible(),true);
+    await page.locator('#nav [data-value=listen]').click();
+    await page.locator('#lesson-audio-filter').selectOption('offline',{force:true});
+    await go('accent');
+    await page.locator('[data-action=practice-detail-back]').click();
+    assert.equal(await page.locator('#lesson-audio-filter').inputValue(),'offline');
+    await go('settings');
+    assert.equal(await page.locator('#theme-active-preview [data-cover-theme=studio]').isVisible(),true);
+    assert.equal(await page.locator('#outfit').count(),0);
+
     assert.deepEqual(errors,[]);
     console.log('PASS: launcher resources, upgraded backup and theme migration, three palettes plus original, dark/light contrast and 32 responsive appearance states');
   }finally{await browser.close();}
