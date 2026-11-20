@@ -4,6 +4,7 @@
 let lessonPlayback = null;
 let lessonPlayerExpanded = false;
 const lessonPlayerPanel = document.getElementById('lesson-player');
+const lessonPlayerDock = document.querySelector('.glass-dock');
 
 function canKeepLessonPlayback(from, to) {
   return !!lessonPlayback && lessonPlayback.lessonId===lessonId &&
@@ -35,8 +36,12 @@ function syncLessonPlayer() {
   const part = track.line===null ? '整段' : '第 '+(track.line+1)+(lesson.turns?' 轮':' 句');
   const source = track.recording ? '我的录音' : track.line===null && hasBundledAudio(lesson) ? '内置合成音频' : '示范';
   $('#lesson-player-title').textContent = lesson.title;
-  const status = active ? (audioMessage.startsWith('正在准备')?'准备中':'播放中') : audioMessage==='播放完成'?'已播完':audioMessage;
-  $('#lesson-player-caption').textContent = [source,part,status].join(' · ');
+  const preparing=active && audioMessage.startsWith('正在准备');
+  const status=active ? (preparing?'准备中':'播放中') : audioMessage==='播放完成'?'已播完':audioMessage;
+  lessonPlayerPanel.dataset.playback=active?(preparing?'preparing':'playing'):'idle';
+  const caption=$('#lesson-player-caption');
+  const description=[source,part,status].join(' · ');
+  if(caption.textContent!==description)caption.textContent=description;
   $('#lesson-player-text').textContent = track.line===null ? '' : lines[track.line];
   $('#lesson-player-text').lang = lesson.lang;
   $('#lesson-player-text').hidden = track.line===null;
@@ -137,6 +142,11 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
   }
 });
-new ResizeObserver(entries=>{
-  document.body.style.setProperty('--lesson-player-height',Math.ceil(entries[0].contentRect.height)+'px');
-}).observe(lessonPlayerPanel);
+const lessonPlayerResize = new ResizeObserver(entries=>{
+  for(const {target} of entries){
+    const property=target===lessonPlayerDock?'--glass-dock-height':'--lesson-player-height';
+    document.body.style.setProperty(property,target.offsetHeight+'px');
+  }
+});
+lessonPlayerResize.observe(lessonPlayerPanel);
+lessonPlayerResize.observe(lessonPlayerDock);
