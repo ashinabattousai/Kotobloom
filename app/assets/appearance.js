@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const media=matchMedia('(prefers-color-scheme: dark)');
  let nativeTheme=null;
- function apply(){const dark=state.theme==='dark'||(state.theme!=='light'&&media.matches);document.body.dataset.theme=dark?'dark':'light';if(nativeTheme!==dark){window.Android?.setTheme?.(dark);nativeTheme=dark;}document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#151b23':'#e9edf5';}
+ function apply(){const dark=state.theme==='dark'||(state.theme!=='light'&&media.matches);document.body.dataset.theme=dark?'dark':'light';if(nativeTheme!==dark){window.Android?.setTheme?.(dark);nativeTheme=dark;}document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();}
  window.applyTheme=apply;media.addEventListener('change',apply);apply();
  let owner=null,ownerId=null;
  const sheet=document.createElement('dialog');sheet.className='choice-sheet';sheet.id='choice-sheet';document.body.append(sheet);

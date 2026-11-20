@@ -1,0 +1,4 @@
+<resources>
+  <string name="app_name">放課後テープ</string>
+  <color name="tape_icon_background">#D0F1EB</color>
+</resources>
