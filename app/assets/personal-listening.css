@@ -1,0 +1,73 @@
+.personal-listening { max-width:1040px; }
+.personal-listening .page-title { margin:8px 0 18px; }
+.personal-import {
+  max-width:700px;
+  border-block:1px solid var(--line);
+  padding-block:4px;
+}
+.personal-import summary,.personal-timing summary { min-height:48px; align-content:center; cursor:pointer; color:var(--accent); }
+.personal-import-fields { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding-block:0 12px; }
+.personal-import-fields label { margin-top:0; }
+.personal-import-actions,.personal-transport,.personal-adjust { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.personal-import .sub:last-of-type { margin-bottom:12px; }
+#personal-import-status:empty,#personal-play-status:empty { display:none; }
+.personal-materials { display:grid; max-width:700px; margin-top:20px; }
+.personal-material { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; border-bottom:1px solid var(--line); }
+.personal-open {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  min-height:66px;
+  gap:12px;
+  padding:8px;
+  text-align:start;
+  overflow-wrap:anywhere;
+}
+.personal-open small { display:block; margin-top:4px; }
+.personal-open svg { color:var(--accent); }
+.personal-layout { display:grid; gap:20px; align-items:start; }
+.personal-layout > * { min-width:0; }
+.personal-player {
+  padding:14px;
+  border-radius:16px;
+  background:var(--panel);
+}
+.personal-current {
+  min-height:3em;
+  margin-bottom:12px;
+  font-size:1.25rem;
+  line-height:1.6;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+.personal-player label { display:flex; justify-content:space-between; gap:8px; }
+.personal-player output,.personal-cue time { color:var(--muted); font-variant-numeric:tabular-nums; }
+body[data-theme] #personal-position { min-height:48px; margin:0; padding:0; accent-color:var(--accent); background:none; border:0; box-shadow:none; }
+.personal-timing { border-top:1px solid var(--line); margin-top:8px; }
+.personal-timing .sub { margin-top:8px; }
+body[data-theme] #personal-offset { width:84px; text-align:center; font-variant-numeric:tabular-nums; }
+.personal-subtitle-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.personal-subtitle-head h2 { font-size:1.125rem; }
+.personal-subtitle-head button[aria-pressed=true] { background:var(--accent-soft); }
+#personal-cue-list { margin-top:8px; max-height:54dvh; overflow:auto; overscroll-behavior:contain; }
+.personal-cue {
+  display:grid;
+  grid-template-columns:4em minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  min-height:52px;
+  padding:8px;
+  border-bottom:1px solid var(--line);
+  text-align:start;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+}
+.personal-cue time { font-size:.875rem; white-space:nowrap; }
+.personal-cue[aria-current] { background:var(--accent-soft); }
+.personal-cue svg { color:var(--accent); }
+.personal-no-cues { padding:12px 8px; }
+@media(min-width:800px) {
+  .personal-layout { grid-template-columns:minmax(256px,.8fr) minmax(0,1.2fr); gap:24px; }
+  #personal-cue-list { max-height:min(52dvh,560px); }
+}

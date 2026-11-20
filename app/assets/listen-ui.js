@@ -77,6 +77,7 @@ function renderListeningHub() {
     <div class="practice-links">
       <button class="btn secondary" data-action="nav" data-value="typing">${icon('book',18)} 拼写和翻译</button>
       <button class="btn secondary" data-action="today-reading">${icon('sound',18)} 长句精读</button>
+      <button class="btn secondary" data-action="nav" data-value="personal-listening">${icon('headphones',18)} 我的听力材料</button>
       ${last ? `<button class="btn" data-action="resume-lesson">${icon('play',18)} 继续${state.lastStudy.mode==='shadow'?'跟读':'听力'} · ${esc(last.title)}</button>` : ''}
     </div>
     <div class="section-head"><h2>听力与跟读</h2><button class="small-link" data-action="library-tab" data-value="sentences">更多例句 ${icon('arrow',16)}</button></div>

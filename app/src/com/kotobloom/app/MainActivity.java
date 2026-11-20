@@ -41,6 +41,7 @@ public class MainActivity extends Activity {
     private OnlineSpeech onlineSpeech;
     private LessonRecording lessonRecording;
     private CoverPicker coverPicker;
+    private PersonalListening personalListening;
     private boolean ttsReady=false, destroyed=false;
     private String pendingSpeechLang="en-US", pendingSpeechTarget="chat", exportText="";
     private final ExecutorService network=Executors.newSingleThreadExecutor();
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
             event("lessonRecording", obj("token", token, "status", status, "error", error)));
         coverPicker = new CoverPicker(this, (token, image, error) ->
             event("coverPickResult", obj("token", token, "image", image, "error", error)));
+        personalListening = new PersonalListening(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -136,6 +138,24 @@ public class MainActivity extends Activity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public void pickPersonalFile(String token, String kind) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.pick(token, kind); });
+        }
+        @JavascriptInterface public void openPersonalAudio(String id, String token) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.open(id, token); });
+        }
+        @JavascriptInterface public void seekPersonalAudio(String token, int position, int end, boolean play) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.seek(token, position, end, play); });
+        }
+        @JavascriptInterface public void pausePersonalAudio() {
+            runOnUiThread(() -> { if (!destroyed) personalListening.pause(); });
+        }
+        @JavascriptInterface public void releasePersonalAudio() {
+            runOnUiThread(() -> { if (!destroyed) personalListening.release(); });
+        }
+        @JavascriptInterface public void forgetPersonalAudio(String id) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.forget(id); });
+        }
         @JavascriptInterface public void pickCover(String token) {
             runOnUiThread(() -> { if (!destroyed) coverPicker.open(token); });
         }
@@ -313,6 +333,7 @@ public class MainActivity extends Activity {
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
         if (req==CoverPicker.REQUEST) { coverPicker.picked(result, data); return; }
+        if (req==PersonalListening.REQUEST) { personalListening.picked(result, data); return; }
         if(result!=RESULT_OK||data==null)return;
         try{
             if(req==8){ArrayList<String> matches=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(matches!=null&&!matches.isEmpty())event("recognition",obj("target",pendingSpeechTarget,"text",matches.get(0)));}
@@ -338,6 +359,6 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
-    @Override protected void onStop(){lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
+    @Override protected void onDestroy(){destroyed=true;personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }
