@@ -3,6 +3,7 @@
 
 let localDialogueSelected = false;
 let selectedLocalLesson = '';
+let localDialoguePack = '';
 const localDialogueDrafts = new Map();
 
 function usingLocalDialogue() {
@@ -10,6 +11,7 @@ function usingLocalDialogue() {
 }
 
 function localDialogueLessons() {
+  if(localDialoguePack)return packLessons.filter(lesson=>lesson.packId===localDialoguePack);
   const language = pairMode()?null:state.lang;
   return packLessons.filter(lesson=>!language || lesson.lang===language);
 }
@@ -32,8 +34,8 @@ function renderLocalDialogue() {
     const lessons = localDialogueLessons().filter(item=>item.packId===pack.id);
     return lessons.length?`<optgroup label="${esc(pack.title)}">${lessons.map(item=>`<option value="${item.id}" ${item.id===lesson.id?'selected':''}>${esc(item.title)}</option>`).join('')}</optgroup>`:'';
   }).join('');
-  $('#main').innerHTML = `<div class="local-dialogue-header"><h1 class="page-title">情景对话</h1>
-    ${provider()?'<button class="small-link" data-action="chat-online">切换到 AI 对话</button>':'<button class="small-link" data-action="nav" data-value="settings">设置 AI 服务</button>'}</div>
+  $('#main').innerHTML = `<div class="local-dialogue-header"><h1 class="page-title">${localDialoguePack==='daily-ja'?'放学闲聊':'情景对话'}</h1>
+    ${localDialoguePack?'<button class="small-link" data-action="local-all">全部场景</button>':provider()?'<button class="small-link" data-action="chat-online">切换到 AI 对话</button>':'<button class="small-link" data-action="nav" data-value="settings">设置 AI 服务</button>'}</div>
     <section class="local-dialogue" aria-label="预设场景练习">
       <div class="local-scene"><label for="local-dialogue-lesson">对话场景</label>
         <select id="local-dialogue-lesson">${options}</select>
@@ -103,6 +105,11 @@ document.addEventListener('click',event=>{
     return;
   }
   if (!action.startsWith('local-') || !usingLocalDialogue()) return;
+  if(action==='local-all'){
+    localDialoguePack='';
+    stopAudio();
+    return renderLocalDialogue();
+  }
   const lesson=currentLocalLesson();
   const attempt=localDialogueAttempt(lesson);
   if (action==='local-listen') {

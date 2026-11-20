@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private MediaPlayer player;
     private OnlineSpeech onlineSpeech;
     private LessonRecording lessonRecording;
+    private CoverPicker coverPicker;
     private boolean ttsReady=false, destroyed=false;
     private String pendingSpeechLang="en-US", pendingSpeechTarget="chat", exportText="";
     private final ExecutorService network=Executors.newSingleThreadExecutor();
@@ -62,6 +63,8 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         lessonRecording = new LessonRecording(this, (token, status, error) ->
             event("lessonRecording", obj("token", token, "status", status, "error", error)));
+        coverPicker = new CoverPicker(this, (token, image, error) ->
+            event("coverPickResult", obj("token", token, "image", image, "error", error)));
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -133,6 +136,9 @@ public class MainActivity extends Activity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public void pickCover(String token) {
+            runOnUiThread(() -> { if (!destroyed) coverPicker.open(token); });
+        }
         @JavascriptInterface public void setTheme(boolean dark){runOnUiThread(()->{
             int color=dark?Color.rgb(21,27,35):Color.rgb(233,237,245);
             web.setBackgroundColor(color);((View)web.getParent()).setBackgroundColor(color);
@@ -305,7 +311,9 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
-    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(result!=RESULT_OK||data==null)return;
+    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
+        if (req==CoverPicker.REQUEST) { coverPicker.picked(result, data); return; }
+        if(result!=RESULT_OK||data==null)return;
         try{
             if(req==8){ArrayList<String> matches=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(matches!=null&&!matches.isEmpty())event("recognition",obj("target",pendingSpeechTarget,"text",matches.get(0)));}
             if(req==10){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(exportText.getBytes(StandardCharsets.UTF_8));}exportText="";event("notice","学习备份已保存，不包含 API 密钥。");}
@@ -331,5 +339,5 @@ public class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
     @Override protected void onStop(){lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

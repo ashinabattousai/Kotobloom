@@ -51,6 +51,7 @@ function renderStudyHome(){
  const target=preview.lang==='en'?'英语':'日语';
  const source=pairMode()?(preview.lang==='en'?'日语':'英语'):'中文';
  const listening=recentLesson();
+ const coverTheme=activeCoverTheme();
  const resume=last && !(continuing&&recentTyping) && (last.kind!=='lesson'||listening);
  const resumeLabel=listening?(last.mode==='shadow'?'继续跟读':'继续听力'):'继续上次阅读';
  const quickCard=`<button class="typing-entry practice-feature" data-action="typing-quick-start"><div class="practice-head"><strong>${continuing?'继续上组练习':'句子翻译'}</strong><span>${continuing?target:source+' → '+target}</span></div><p class="practice-prompt">${esc(preview.meaning)}</p>${words.length?`<div class="practice-lines" aria-hidden="true">${words.map(word=>`<i style="flex:${Math.min(9,Math.max(3,word.length))}"></i>`).join('')}</div>`:''}<div class="practice-foot"><span>${continuing?'第 '+(typingSession.index+1)+' / '+typingSession.items.length+' 题':words.length?words.length+' 个单词':'整句输入'}</span>${icon('arrow',22)}</div></button>`;
@@ -59,17 +60,15 @@ function renderStudyHome(){
  ${personalStudyLinks("home-book")}
  <div class="home-dashboard study-home-layout"><section class="home-study" aria-label="继续学习">${resume?resumeCard:quickCard}</section>
  <section class="study-home-links" aria-label="常用入口">
-   <button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong><small>选一段，逐句练</small></span>${icon('arrow',17)}</button>
+   ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong><small>选一段，逐句练</small></span>${icon('arrow',17)}</button>`}
    ${resume?`<button class="study-shortcut" data-action="typing-quick-start">${icon('book',21)}<span><strong>${continuing?'继续翻译练习':'练句子翻译'}</strong><small>${continuing?target:source+' → '+target}</small></span>${icon('arrow',17)}</button>`:''}
-   <button class="study-shortcut work-entry tape-cover" data-action="nav" data-value="work">
-     <span class="tape-cover-content">${cassetteMark(24)}<strong>工作日语</strong><small>培训与工作表达</small></span>
-     <img src="${companion(done?'happy':'smile')}" alt="" decoding="async">
-     ${icon('arrow',17)}
-   </button>
+   ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong><small>培训与工作表达</small></span>${icon('arrow',17)}</button>`}
+   ${themeCoverMarkup(coverTheme,{expression:done?'happy':'smile'})}
  </section></div>
  <section class="today-plans"><div class="section-head"><h2>接着练一点</h2><button class="small-link" data-action="nav" data-value="lookup">${icon('search',17)} 查词</button></div><div class="plan-grid"><button class="plan-step" data-action="due-review"><div><h3>复习到期内容</h3><p>${due?due+' 项等你回忆':'暂时没有到期内容'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
  <div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${BOOKS.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
  <div class="section-head"><h2>日常表达</h2><button class="small-link" data-action="library-tab" data-value="daily">全部 120 组</button></div><div class="scene-grid">${DAILY_SCENES.map((s,i)=>`<button class="scene-tile" data-action="daily-scene" data-value="${s.id}"><span class="scene-icon">${icon(['spark','leaf','chat','chat','sound','home','leaf','book','arrow','home','chat','headphones'][i],20)}</span><strong>${s.name}</strong></button>`).join('')}</div>`;
+ hydrateHomeCover();
 }
 
 function renderCatalog(){

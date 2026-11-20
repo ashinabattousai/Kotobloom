@@ -61,6 +61,15 @@ function closeLesson() {
   nav(back);
 }
 
+function openListeningPack(pack, fromLibrary = false) {
+  lessonPack = pack;
+  lessonFeature = lessonAudioFilter = 'all';
+  lessonId = null;
+  lessonReturn = '';
+  lessonHubFromLibrary = fromLibrary;
+  nav('listen');
+}
+
 function renderListeningHub() {
   const last = recentLesson();
   const packs = [...practicePacks,{id:'classic',title:'短篇听力',description:'原有英日听力与理解题'}];
@@ -217,14 +226,7 @@ document.addEventListener('click', e => {
   if (!button || button.disabled) return;
   const {action,value} = button.dataset;
   if (action === 'lesson') return openLesson(value);
-  if (action === 'practice-materials') {
-    lessonPack = 'work-ja';
-    lessonFeature = lessonAudioFilter = 'all';
-    lessonId = null;
-    lessonReturn = '';
-    lessonHubFromLibrary = true;
-    return nav('listen');
-  }
+  if (action === 'practice-materials') return openListeningPack('work-ja',true);
   if (action === 'lesson-pack') {
     lessonPack = value;
     document.querySelectorAll('[data-action=lesson-pack]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
