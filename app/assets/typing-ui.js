@@ -1,6 +1,31 @@
 'use strict';
 let typingSession=null,typingDraft='',typingMode='recall',typingKind='sentence',typingSize=10,typingShow=false,typingResult='',typingSentenceSet='daily';
 let recentTyping = false;
+let typingSetupOpen = false;
+const typingModeNames = {recall:'复原参考表达',copy:'跟打',dictation:'听写',open:'开放翻译'};
+
+function applyTypingPreferences() {
+  const prefs = state.typingPrefs;
+  typingKind = prefs?.kind || 'sentence';
+  typingMode = prefs?.mode || 'recall';
+  typingSize = prefs?.size || 10;
+  typingSentenceSet = prefs?.sentenceSet || 'daily';
+  typingSetupOpen = false;
+}
+
+function saveTypingPreferences() {
+  state.typingPrefs = {kind:typingKind,mode:typingMode,size:typingSize,sentenceSet:typingSentenceSet};
+  save();
+}
+
+function typingSetupSummary() {
+  const label = typingKind==='sentence'
+    ? (typingSentenceSet==='daily'?'日常短句':'长句精读')+' · '+langName()
+    : typingKind==='word'
+      ? BOOKS.find(book=>book.id===library().book)?.name || (library().book==='custom'?'我的自建词卡':'原版精选词卡')
+      : typingKind==='saved'?'收藏词':'错词重练';
+  return label+' · '+typingModeNames[typingMode]+' · '+typingSize+' 项';
+}
 function quickTypingLanguage() {
   return pairMode() ? (state.pairDirection === 'ja-en' ? 'en' : 'ja') : state.lang;
 }
@@ -26,25 +51,33 @@ function typingItems(){
  const b=BOOKS.find(b=>b.id===library().book)||BOOKS[0];return b.ids.map(id=>studyWordMap.get(id));
 }
 function typingNormalize(s){return String(s).normalize('NFKC').trim().replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').toLocaleLowerCase();}
-function startTyping(source=null,quick=false){const items=(source||typingItems()).sort(leastPracticedFirst).slice(0,typingSize);if(!items.length)return toast('这里还没有词，先收藏词条或完成一组练习。');recentTyping=true;typingSession={items,quick,index:0,correct:0,errors:0,started:Date.now(),checked:false,assisted:false,results:[],feedbackFresh:false,finishFresh:false};typingDraft='';typingShow=false;typingResult='';renderTyping();window.scrollTo(0,0);}
+function startTyping(source=null,quick=false){const selfAssessed=typingKind==='sentence'&&typingMode==='open';const items=(source||typingItems()).sort(leastPracticedFirst).slice(0,typingSize);if(!items.length)return toast('这里还没有词，先收藏词条或完成一组练习。');recentTyping=true;typingSession={items,quick,selfAssessed,index:0,correct:0,errors:0,started:Date.now(),checked:false,assisted:false,results:[],feedbackFresh:false,finishFresh:false};typingDraft='';typingShow=false;typingResult='';renderTyping();window.scrollTo(0,0);}
 function focusTypingInput(){(document.querySelector('[data-slot]')||$('#typing-input'))?.focus({preventScroll:true});}
 function syncTypingContext(){
  const tools=$('.header-tools'),switcher=$('#header .switch');if(!tools||!switcher)return;
  const w=route==='typing'&&typingSession?.items[typingSession.index];let label=tools.querySelector('.practice-context');
  if(!label){label=document.createElement('span');label.className='practice-context';tools.append(label);}
- switcher.hidden=!!w;label.hidden=!w;if(w)label.textContent=(w.lang==='en'?'英语':'日语')+' · '+({recall:'翻译练习',copy:'跟打练习',dictation:'听写练习'}[typingMode]);
+ switcher.hidden=!!w;label.hidden=!w;if(w)label.textContent=(w.lang==='en'?'英语':'日语')+' · '+typingModeNames[typingMode];
 }
 function renderTyping(){
  syncTypingContext();const session=typingSession;
- if(!session){const mistakes=Object.values(state.typingStats).filter(s=>s.wrong).length;
- $('#main').innerHTML=`<div class="practice-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button><div><h1 class="page-title">拼写与翻译</h1><p class="sub">选好内容，开始一小组。</p></div></div><section class="card typing-setup"><div class="typing-setup-grid"><div class="typing-field wide"><label for="typing-kind">练什么</label><select id="typing-kind">${[['sentence','句子翻译'],['word','当前词库'],['saved','收藏词'],['mistakes',`错词重练（${mistakes}）`]].map(([v,l])=>`<option value="${v}" ${typingKind===v?'selected':''}>${l}</option>`).join('')}</select></div>${typingKind==='sentence'?`<div class="typing-field wide"><label for="typing-sentence-set">句子内容</label><select id="typing-sentence-set"><option value="daily" ${typingSentenceSet==='daily'?'selected':''}>日常短句 · ${DAILY_PHRASES.length} 句</option><option value="annotated" ${typingSentenceSet==='annotated'?'selected':''}>长句精读 · ${SENTENCES.filter(s=>s.annotated).length} 句</option></select></div><div class="typing-field"><label for="typing-language">练习语言</label><select id="typing-language"><option value="en" ${state.lang==='en'?'selected':''}>英语</option><option value="ja" ${state.lang==='ja'?'selected':''}>日语</option></select></div>`:typingKind==='word'?`<div class="typing-field wide"><label for="typing-book">选择词库</label><select id="typing-book">${BOOKS.map(b=>`<option value="${b.id}" ${library().book===b.id?'selected':''}>${esc(b.name)} · ${b.ids.length} 词</option>`).join('')}<option value="core" ${library().book==='core'?'selected':''}>原版精选词卡 · ${langName()}</option><option value="custom" ${library().book==='custom'?'selected':''}>我的自建词卡 · ${langName()}</option></select></div>`:''}<div class="typing-field ${typingKind==='sentence'?'':'wide'}"><label for="typing-size">每组数量</label><select id="typing-size">${[5,10,20].map(n=>`<option value="${n}" ${typingSize===n?'selected':''}>${n} 项</option>`).join('')}</select></div><div class="typing-field wide"><label for="typing-mode">怎么练</label><select id="typing-mode"><option value="recall" ${typingMode==='recall'?'selected':''}>翻译 · 看中文，写出表达</option><option value="copy" ${typingMode==='copy'?'selected':''}>跟打 · 看着原文输入</option><option value="dictation" ${typingMode==='dictation'?'selected':''}>听写 · 听发音后输入</option></select></div></div><button class="btn full" data-action="typing-start">开始练习 ${icon('arrow',18)}</button><details class="typing-help"><summary>输入与判定方式</summary></details></section>`;
- $('#typing-kind').onchange=e=>{typingKind=e.target.value;renderTyping();};
- if($('#typing-sentence-set'))$('#typing-sentence-set').onchange=e=>typingSentenceSet=e.target.value;
- if($('#typing-book'))$('#typing-book').onchange=e=>{library().book=e.target.value;const book=BOOKS.find(b=>b.id===e.target.value);if(book){state.lang=book.lang;state.studyMode='single';}save();render();};
- if($('#typing-language'))$('#typing-language').onchange=e=>{state.lang=e.target.value;state.studyMode='single';save();render();};
- $('#typing-mode').onchange=e=>typingMode=e.target.value;$('#typing-size').onchange=e=>typingSize=parseInt(e.target.value,10);return;
+ if(!session){if(typingKind!=='sentence'&&typingMode==='open')typingMode='recall';const mistakes=Object.values(state.typingStats).filter(s=>s.wrong).length;
+ $('#main').innerHTML=`<div class="practice-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button><div><h1 class="page-title">拼写与翻译</h1></div></div><section class="card typing-setup"><div class="typing-launch"><p id="typing-setup-summary">${esc(typingSetupSummary())}</p>
+ <button class="btn" data-action="typing-start">开始练习 ${icon('arrow',18)}</button></div>
+ <details class="typing-config" ${typingSetupOpen?'open':''}><summary>更改练习设置</summary><div class="typing-setup-grid"><div class="typing-field wide"><label for="typing-kind">练什么</label><select id="typing-kind">${[['sentence','句子翻译'],['word','当前词库'],['saved','收藏词'],['mistakes',`错词重练（${mistakes}）`]].map(([v,l])=>`<option value="${v}" ${typingKind===v?'selected':''}>${l}</option>`).join('')}</select></div>${typingKind==='sentence'?`<div class="typing-field wide"><label for="typing-sentence-set">句子内容</label><select id="typing-sentence-set"><option value="daily" ${typingSentenceSet==='daily'?'selected':''}>日常短句 · ${DAILY_PHRASES.length} 句</option><option value="annotated" ${typingSentenceSet==='annotated'?'selected':''}>长句精读 · ${SENTENCES.filter(s=>s.annotated).length} 句</option></select></div><div class="typing-field"><label for="typing-language">练习语言</label><select id="typing-language"><option value="en" ${state.lang==='en'?'selected':''}>英语</option><option value="ja" ${state.lang==='ja'?'selected':''}>日语</option></select></div>`:typingKind==='word'?`<div class="typing-field wide"><label for="typing-book">选择词库</label><select id="typing-book">${BOOKS.map(b=>`<option value="${b.id}" ${library().book===b.id?'selected':''}>${esc(b.name)} · ${b.ids.length} 词</option>`).join('')}<option value="core" ${library().book==='core'?'selected':''}>原版精选词卡 · ${langName()}</option><option value="custom" ${library().book==='custom'?'selected':''}>我的自建词卡 · ${langName()}</option></select></div>`:''}<div class="typing-field ${typingKind==='sentence'?'':'wide'}"><label for="typing-size">每组数量</label><select id="typing-size">${[5,10,20].map(n=>`<option value="${n}" ${typingSize===n?'selected':''}>${n} 项</option>`).join('')}</select></div><div class="typing-field wide"><label for="typing-mode">怎么练</label><select id="typing-mode"><option value="recall" ${typingMode==='recall'?'selected':''}>复原参考表达 · 按参考答案核对</option>
+ ${typingKind==='sentence'?`<option value="open" ${typingMode==='open'?'selected':''}>开放翻译 · 对照后自行评估</option>`:''}<option value="copy" ${typingMode==='copy'?'selected':''}>跟打 · 看着原文输入</option><option value="dictation" ${typingMode==='dictation'?'selected':''}>听写 · 听发音后输入</option></select></div></div></details></section>`;
+ const config = $('.typing-config');
+ config.ontoggle = ()=>{if(config.isConnected)typingSetupOpen=config.open;};
+ const refreshSummary = ()=>{$('#typing-setup-summary').textContent=typingSetupSummary();saveTypingPreferences();};
+ $('#typing-kind').onchange=e=>{typingSetupOpen=config.open;typingKind=e.target.value;if(typingKind!=='sentence'&&typingMode==='open')typingMode='recall';saveTypingPreferences();renderTyping();};
+ if($('#typing-sentence-set'))$('#typing-sentence-set').onchange=e=>{typingSentenceSet=e.target.value;refreshSummary();};
+ if($('#typing-book'))$('#typing-book').onchange=e=>{typingSetupOpen=config.open;library().book=e.target.value;const book=BOOKS.find(b=>b.id===e.target.value);if(book){state.lang=book.lang;state.studyMode='single';}saveTypingPreferences();render();};
+ if($('#typing-language'))$('#typing-language').onchange=e=>{typingSetupOpen=config.open;state.lang=e.target.value;state.studyMode='single';saveTypingPreferences();render();};
+ $('#typing-mode').onchange=e=>{typingMode=e.target.value;refreshSummary();};
+ $('#typing-size').onchange=e=>{typingSize=Number(e.target.value);refreshSummary();};return;
  }
  const w=session.items[session.index];if(!w)return renderTypingFinish(session);
+ if(session.selfAssessed)return renderOpenTranslation(session,w);
  const fresh=session.feedbackFresh===true;session.feedbackFresh=false;
  const slots=typingUsesSlots(w),revealed=typingMode==='copy'||typingShow||session.checked;
  const prompt=slots?(typingMode==='dictation'&&!revealed?'':`<h1 class="translation-prompt">${esc(w.meaning)}</h1>${revealed&&!session.checked?`<p class="typing-reference" lang="en">${esc(w.word)}</p>`:''}`):(revealed?`<h1 lang="${w.lang}">${esc(w.word)}</h1>${w.reading?`<p class="sub">${esc(w.reading)}</p>`:''}`:typingMode==='dictation'?'':`<h1 class="translation-prompt">${esc(w.meaning)}</h1>`);
@@ -61,10 +94,16 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
    typingSession=null;typingKind='sentence';typingSentenceSet='daily';typingMode='recall';
    nav('typing');startTyping(quickTypingItems(),true);focusTypingInput();
  }
- if(a==='typing-start'){startTyping();focusTypingInput();}
- if(a==='typing-exit'){stopAudio();typingSession=null;recentTyping=false;renderTyping();}
- if(a==='typing-retry'){const items=typingMissed(typingSession);if(!items.length)return;stopAudio();typingKind='mistakes';startTyping(items);focusTypingInput();}
- if(a==='typing-again'){stopAudio();const quick=typingSession?.quick;startTyping(quick?quickTypingItems():null,quick);focusTypingInput();}
+ if(a==='typing-start'){typingSetupOpen=false;startTyping();focusTypingInput();}
+ if(a==='typing-exit'){stopAudio();if(typingSession?.quick)applyTypingPreferences();typingSession=null;recentTyping=false;renderTyping();}
+ if(a==='typing-retry'){const items=typingMissed(typingSession);if(!items.length)return;stopAudio();if(!typingSession.selfAssessed)typingKind='mistakes';startTyping(items);focusTypingInput();}
+ if(a==='typing-again'){
+   stopAudio();
+   const previous=typingSession;
+   const remaining=previous?.selfAssessed?typingItems().filter(item=>!previous.items.some(old=>old.id===item.id)):null;
+   startTyping(previous?.quick?quickTypingItems():remaining?.length?remaining:null,previous?.quick);
+   focusTypingInput();
+ }
  if(a==='typing-play'){const w=typingSession?.items[typingSession.index];if(w)playStudyAudio(w.word,w.lang,state.playbackSpeed);}
  if(a==='typing-hint'){if($('#typing-input'))typingDraft=$('#typing-input').value;typingShow=!typingShow;if(typingShow)typingSession.assisted=true;renderTyping();}
 });
@@ -108,6 +147,6 @@ function typingMissed(session){return session?session.items.filter(w=>session.re
 function renderTypingFinish(session){
  const total=session.items.length,seconds=Math.max(1,Math.round(((session.finishedAt||Date.now())-session.started)/1000)),duration=seconds<60?seconds+' 秒':Math.floor(seconds/60)+' 分 '+seconds%60+' 秒',missed=typingMissed(session),fresh=session.finishFresh;session.finishFresh=false;
  const action=missed.length?`<button class="btn" data-action="typing-retry">重练本组 ${missed.length} 项 ${icon('arrow',18)}</button>`:typingKind==='mistakes'?'<button class="btn" data-action="typing-exit">返回练习设置</button>':`<button class="btn" data-action="typing-again">再练一组 ${icon('arrow',18)}</button>`;
- $('#main').innerHTML=`<section class="typing-finish ${fresh?'is-fresh':''}" aria-labelledby="typing-finish-title"><div class="finish-mark" aria-hidden="true">${typingCheckIcon(34)}</div><h1 id="typing-finish-title" tabindex="-1">这一组，完成了。</h1><dl class="finish-summary"><div><dt>完成练习</dt><dd>${total}<span> 项</span></dd></div><div><dt>首次答对</dt><dd>${session.correct}<span> / ${total}</span></dd></div><div><dt>本组用时</dt><dd class="finish-duration">${duration}</dd></div></dl>${missed.length?`<details class="finish-review"><summary>看看这组待巩固的 ${missed.length} 项</summary><ul>${missed.map(w=>`<li><strong lang="${w.lang}">${esc(w.word)}</strong><span>${esc(w.meaning)}</span></li>`).join('')}</ul></details>`:''}<div class="finish-actions">${action}<button class="btn secondary" data-action="nav" data-value="home">回到今天</button></div>${missed.length||typingKind!=='mistakes'?'<button class="small-link finish-settings" data-action="typing-exit">调整练习内容</button>':''}</section>`;
+ $('#main').innerHTML=`<section class="typing-finish ${fresh?'is-fresh':''}" aria-labelledby="typing-finish-title"><div class="finish-mark" aria-hidden="true">${typingCheckIcon(34)}</div><h1 id="typing-finish-title" tabindex="-1">这一组，完成了。</h1><dl class="finish-summary"><div><dt>完成练习</dt><dd>${total}<span> 项</span></dd></div><div><dt>${session.selfAssessed?'自评能表达':'首次答对'}</dt><dd>${session.correct}<span> / ${total}</span></dd></div><div><dt>本组用时</dt><dd class="finish-duration">${duration}</dd></div></dl>${missed.length?`<details class="finish-review"><summary>看看这组待巩固的 ${missed.length} 项</summary><ul>${missed.map(w=>`<li><strong lang="${w.lang}">${esc(w.word)}</strong><span>${esc(w.meaning)}</span></li>`).join('')}</ul></details>`:''}<div class="finish-actions">${action}<button class="btn secondary" data-action="nav" data-value="home">回到今天</button></div>${missed.length||typingKind!=='mistakes'?'<button class="small-link finish-settings" data-action="typing-exit">调整练习内容</button>':''}</section>`;
  if(fresh)$('#typing-finish-title').focus({preventScroll:true});
 }

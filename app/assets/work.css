@@ -10,3 +10,13 @@
 .training-case{margin:20px 0;padding:16px 0;border-top:1px solid var(--line)}
 .training-case p{margin:8px 0;overflow-wrap:anywhere}
 .training-case [lang="en"]{color:var(--muted)}
+
+.work-context-terms { margin:18px 0; max-width:900px; }
+.work-context-terms h2 { font-size:1.125rem; margin:0 0 6px; }
+.work-context-terms > div {
+  display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 16px; align-items:center;
+  padding:8px 0; border-bottom:1px solid var(--line);
+}
+.work-context-terms span { min-width:0; flex:1 1 160px; }
+.work-context-terms small { display:block; color:var(--muted); margin-top:4px; overflow-wrap:anywhere; }
+.work-context-terms button { min-height:48px; }

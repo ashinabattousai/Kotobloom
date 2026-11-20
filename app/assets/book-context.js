@@ -37,7 +37,7 @@ function bookContextCard(id) {
 }
 
 function sourceReviewCard(id) {
-  return lessonSentenceCard(id) || bookContextCard(id);
+  return lessonSentenceCard(id) || bookContextCard(id) || workContextCard(id);
 }
 
 function renderBookContextAction(segment) {
@@ -47,27 +47,34 @@ function renderBookContextAction(segment) {
     ${icon('star',17)} ${saved?'已收藏原句':'带原句收藏'}</button>`;
 }
 
-function compactBookContext(card) {
+function readingContextLabel(card) {
+  return card.bookSource ? card.title+' · 第 '+(card.bookSource.page+1)+' 页' : card.title;
+}
+
+function compactReadingContext(card) {
+  const openAction = card.bookSource?'open-book-context':'open-work-context';
+  const saveAction = card.bookSource?'book-save-context':'work-save-context';
   return `<article class="compact-pair compact-book-context">
-    <button class="compact-open" data-action="open-book-context" data-value="${card.id}">
-      <span class="pair-label">${esc(card.title)} · 第 ${card.bookSource.page+1} 页</span>
+    <button class="compact-open" data-action="${openAction}" data-value="${card.id}">
+      <span class="pair-label">${esc(readingContextLabel(card))}</span>
       <strong lang="ja">${esc(card.word)}</strong>
       <p lang="ja">${esc(card.sentence)}</p>
     </button>
-    <button class="icon-btn" data-action="book-save-context" data-value="${card.id}" aria-label="移出语境收藏">${icon('close',18)}</button>
+    <button class="icon-btn" data-action="${saveAction}" data-value="${card.id}" aria-label="移出语境收藏">${icon('close',18)}</button>
   </article>`;
 }
 
-function renderBookContextReview(card, ratings) {
+function renderReadingContextReview(card, ratings) {
+  const openAction = card.bookSource?'open-book-context':'open-work-context';
   $('#main').innerHTML = `<div class="row between"><button class="small-link" data-action="end-review">${icon('back',16)} 结束本轮</button><span class="pill">${review.index+1} / ${review.ids.length}</span></div>
     <section class="card sentence-review book-context-review">
-      <p class="sub">${esc(card.title)} · 第 ${card.bookSource.page+1} 页</p>
+      <p class="sub">${esc(readingContextLabel(card))}</p>
       <h1 class="shadow-current" lang="ja">${esc(card.word)}</h1>
       <blockquote lang="ja">${esc(card.sentence)}</blockquote>
-      ${review.revealed?`<div class="book-context-meaning"><p class="sub">${esc(card.lemma)}${card.reading?' · '+esc(card.reading):''}</p><p>${esc(card.meaning||'可回到原文查看上下文。')}</p></div>`:''}
+      ${review.revealed?`<div class="book-context-meaning"><p class="sub">${esc([card.lemma,card.reading].filter(Boolean).join(' · '))}</p><p>${esc(card.meaning||'可回到原文查看上下文。')}</p></div>`:''}
       <div class="row wrap">
         <button class="btn secondary" data-action="speak-word" data-value="${card.id}">${icon('sound',18)} 朗读词语</button>
-        <button class="small-link" data-action="open-book-context" data-value="${card.id}">回到原文 ${icon('arrow',16)}</button>
+        <button class="small-link" data-action="${openAction}" data-value="${card.id}">回到原文 ${icon('arrow',16)}</button>
       </div>
     </section>
     ${review.revealed?`<div class="ratings">${ratings.map(([value,label,interval])=>`<button data-action="rate" data-value="${value}">${label}<small>${interval}</small></button>`).join('')}</div>`:'<button class="btn full" data-action="reveal">显示释义</button>'}`;

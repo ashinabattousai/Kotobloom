@@ -30,6 +30,12 @@
       clean.lastStudy.line=Number.isSafeInteger(s.lastStudy.line)&&s.lastStudy.line>=0?Math.min(999,s.lastStudy.line):0;
     }
     clean.lookupHistory=(Array.isArray(s.lookupHistory)?s.lookupHistory:[]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.slice(0,160)).slice(0,12);
+    const typing=s.typingPrefs;
+    if(typing&&typeof typing==='object'){
+      const kind=['sentence','word','saved','mistakes'].includes(typing.kind)?typing.kind:'sentence';
+      const modes=kind==='sentence'?['recall','open','copy','dictation']:['recall','copy','dictation'];
+      clean.typingPrefs={kind,mode:modes.includes(typing.mode)?typing.mode:'recall',size:[5,10,20].includes(typing.size)?typing.size:10,sentenceSet:typing.sentenceSet==='annotated'?'annotated':'daily'};
+    }
     clean.typingStats={};for(const [id,v] of Object.entries(s.typingStats||{}))if(id.length<120&&v&&Number.isInteger(v.attempts)&&v.attempts>=0&&Number.isInteger(v.errors)&&v.errors>=0)clean.typingStats[id]={attempts:v.attempts,errors:Math.min(v.errors,v.attempts),wrong:v.wrong===true};
     clean.trainingNotes={};for(const [id,text] of Object.entries(s.trainingNotes||{}))if(/^training-r\d{1,3}$/.test(id)&&typeof text==='string')clean.trainingNotes[id]=text.slice(0,4000);
     clean.books={};

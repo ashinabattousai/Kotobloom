@@ -1,3 +1,7 @@
+async function openTypingSetup(page) {
+  const summary = page.locator('.typing-config:not([open]) summary');
+  if(await summary.count()) await summary.click();
+}
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const{chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(process.env.TEMP,'kotobloom-v0813/qa');fs.mkdirSync(out,{recursive:true});
@@ -24,7 +28,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
  if(failures.length)console.log(JSON.stringify(failures.slice(0,8)));
  // A short window must keep expanded sheets, provider forms and word details reachable.
  await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');await p.keyboard.press('Escape');
- await p.evaluate(()=>{typingKind='word';nav('typing')});await p.locator('#typing-book + .choice-trigger').click();await scaleText(1.3,'#choice-sheet *');await inspect('large text choice sheet');await p.keyboard.press('Escape');
+ await p.evaluate(()=>{typingKind='word';nav('typing')});await openTypingSetup(p);await p.locator('#typing-book + .choice-trigger').click();await scaleText(1.3,'#choice-sheet *');await inspect('large text choice sheet');await p.keyboard.press('Escape');
  await p.evaluate(()=>wordDialog([...studyWordMap.values()].find(w=>w.word==='abandon').id));await p.locator('#modal .word-senses summary').click();await scaleText(1.3,'#modal *');await inspect('expanded vocabulary detail');await p.keyboard.press('Escape');
  // With the software keyboard taking space, the app chrome yields to the input.
  for(const r of ['lookup','chat','typing']){await p.evaluate(r=>{document.body.classList.add('keyboard-open');nav(r)},r);await p.waitForTimeout(50);assert.equal(await p.locator('#header').isVisible(),false);assert.equal(await p.locator('.glass-dock').isVisible(),false);await inspect('keyboard/'+r);}
