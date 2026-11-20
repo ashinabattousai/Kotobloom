@@ -4,6 +4,10 @@ const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT|
 const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]),(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',q.url.endsWith('.js')?'application/javascript':q.url.endsWith('.css')?'text/css':'text/html');r.end(d)}));
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1200,height:950}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
+ await p.evaluate(async()=>{
+  const ready=await Promise.all(Array.from({length:WordKnowledgeStore.partitionCount},(_,index)=>WordKnowledgeStore.load(index)));
+  if(!ready.every(Boolean))throw Error('The fixture could not read all dictionary partitions.');
+ });
  const progress=await p.evaluate(()=>JSON.stringify(state.progress));
  for(const width of [320,390,800,1200])for(const theme of ['light','dark']){
   await p.setViewportSize({width,height:950});await p.evaluate(theme=>{state.theme=theme;applyAppearance();nav('home')},theme);

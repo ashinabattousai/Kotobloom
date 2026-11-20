@@ -6,6 +6,8 @@ param(
   [string]$Output = (Join-Path $PSScriptRoot '../outputs/言芽-Kotobloom-0.8.19.apk')
 )
 $ErrorActionPreference = 'Stop'
+& $Node (Join-Path $PSScriptRoot 'scripts/build_word_knowledge_runtime.cjs')
+if ($LASTEXITCODE -ne 0) { throw 'Word knowledge generation failed' }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_lookup_order.cjs')
 if ($LASTEXITCODE -ne 0) { throw 'Lookup order generation failed' }
 $bt = Join-Path $Sdk 'build-tools/35.0.0'

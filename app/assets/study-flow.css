@@ -234,3 +234,7 @@ body.keyboard-open #lesson-player { bottom:calc(8px + var(--safe-bottom,0px)); }
   .local-dialogue-exchange { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .local-reply { grid-column:1/-1; }
 }
+
+.word-knowledge-status { margin-top:12px; color:var(--muted); }
+.word-knowledge-status p { margin:0; line-height:1.65; }
+.word-knowledge-status button { min-height:48px; }

@@ -12,6 +12,7 @@ public class PackageApk {
             while(entries.hasMoreElements()){
                 ZipEntry original=entries.nextElement();
                 String name=original.getName().replace('\\','/');
+                if(name.equals("assets/word-knowledge-data.js"))continue; // Replaced in the app by the generated parts.
                 if(name.startsWith("assets/audio/"))continue; // Light release keeps original source audio outside APK.
                 if(!seen.add(name))throw new IOException("Duplicate APK entry: "+name);
                 ZipEntry entry=new ZipEntry(name);entry.setTime(0);entry.setMethod(original.getMethod());

@@ -54,3 +54,7 @@ af_heart 英语音色、jf_alpha 日语音色。音频为本地预合成语音�
 ## 0.5.0 Type Words selection
 
 Type Words by zyronon and contributors: https://github.com/zyronon/TypeWords . The CET4 headword selection is derived from commit 1bcc2a2c0a169b37bea26b73f5a46a91d803558f, public/dicts/en/word/CET4_T.json. Selection and derived selection data are provided under GPL-3.0; full license: TYPEWORDS-GPL-3.0.txt. Corresponding editable headword data, build_typewords.py and generated typewords-data.js are included in the source release. This release maps 2,555 entries onto existing separately licensed Kotobloom definitions and supplies original Chinese glosses for 52 additional headwords. Existing data/artwork retain their respective licenses. No Type Words application code, audio, third-party definitions, examples or New Concept English articles were copied. Typing UI was implemented independently for Kotobloom.
+
+## 词典运行时数据
+
+assets/word-card-defaults.js 与 assets/word-knowledge-parts 中的运行时数据由原 word-knowledge-data.js 生成，沿用各条目原素材来源与许可。
