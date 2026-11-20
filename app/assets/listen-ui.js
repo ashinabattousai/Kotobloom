@@ -33,14 +33,16 @@ function preferredLessons() {
 function rememberLesson(lesson) {
   recentTyping = false;
   state.lastStudy = {kind:'lesson', id:lesson.id, title:lesson.title, line:lessonLine, mode:lessonMode};
+  rememberLibraryItem('lesson',lesson.id,{line:lessonLine,mode:lessonMode});
   save();
 }
 
 function openLesson(id, resume = false, sourceLine = null) {
   const lesson = LESSONS.find(item => item.id === id);
   if (!lesson) return;
-  const last = resume && recentLesson()?.id === id ? state.lastStudy : null;
-  lessonReturn = sourceLine !== null && route==='words' ? 'words' : '';
+  const last = resume ? (recentLesson()?.id === id ? state.lastStudy :
+    library().recent?.find(item=>item.kind==='lesson'&&item.id===id)) : null;
+  lessonReturn = route==='words' ? 'words' : '';
   lessonId = id;
   lessonPack = lesson.packId || 'classic';
   lessonLine = Math.min(sourceLine ?? last?.line ?? 0, lessonLines(lesson).length - 1);

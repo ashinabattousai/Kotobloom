@@ -3,6 +3,7 @@ let bookPage=0,bookSegments=[],bookPeek=null,bookSaveTimer=null,bookRestore=fals
 const bookSegmentCache=new Map();
 let currentBook = BOOK_DATA;
 let bookSourceVisit = null;
+let bookReturnRoute = 'books';
 const bookGrammarRules=[
  ['なくてはならない','なくてはなら(?:ない|なかった)','必须；不得不。なくては接动词否定形式，ならない表示不能不做。'],
  ['なければならない','なければなら(?:ない|なかった)','必须；不得不。动词ない形去い后接ければならない。'],
@@ -100,6 +101,7 @@ function rememberBook() {
 }
 function openBook(page = null, book = currentBook, position = null) {
   closeBookPeek(false);
+  if(route!=='book'&&!bookSourceVisit)bookReturnRoute=route==='words'?'words':'books';
   if (route==='book' && book!==currentBook) {
     rememberBook();
     bookSourceVisit = null;
@@ -134,11 +136,11 @@ function openBookSource(card) {
   });
 }
 function closeBook() {
-  nav(bookSourceVisit?'words':'books');
+  nav(bookSourceVisit?'words':bookReturnRoute);
 }
 function renderBook(){
  const r=bookRecord();bookPage=Math.max(0,Math.min(currentBook.pages.length-1,r.page));bookSegments=bookPageSegments(bookPage);const leaf=currentBook.pages[bookPage];
- $('#main').innerHTML=`<div class="book-top"><button class="small-link" data-action="book-back">${icon('back',18)} ${bookSourceVisit?(review?'返回复习':'返回收藏'):'书架'}</button><span lang="ja">${esc(currentBook.title)}</span><button class="icon-btn" data-action="book-contents" aria-label="目录、书签与跳页">${icon('book',20)}</button></div><article class="book-prose" lang="ja" style="--book-size:${r.fontSize}px">${leaf.heading?`<h1 class="book-chapter-title">${esc(leaf.heading)}</h1>`:''}${bookSegments.map((segments,p)=>`<p data-book-paragraph="${p}">${segments.map((s,i)=>['标点','符号','空白'].includes(s.pos)?esc(s.text):`<button type="button" class="book-token" data-action="book-peek" data-paragraph="${p}" data-token="${i}">${esc(s.text)}</button>`).join('')}</p>`).join('')}${leaf.note?`<details class="book-translation" lang="zh-CN"><summary>中文注释</summary><p>${esc(leaf.note)}</p></details>`:''}</article>${leaf.pdfPage?`<div class="book-page-source">PDF ${leaf.pdfPage} · ${leaf.side}页</div>`:''}<div class="book-toolbar" aria-label="阅读工具"><button class="icon-btn" data-action="book-previous" aria-label="上一页" ${bookPage===0?'disabled':''}>${icon('back',20)}</button><button class="book-page-count" data-action="book-contents" aria-label="第 ${bookPage+1} 页，共 ${currentBook.pages.length} 页">${bookPage+1}<span> / ${currentBook.pages.length}</span></button><button class="icon-btn" data-action="book-next" aria-label="下一页" ${bookPage===currentBook.pages.length-1?'disabled':''}>${icon('arrow',20)}</button><span class="book-toolbar-divider"></span><button class="book-font" data-action="book-font" data-value="-2" aria-label="缩小字号" ${r.fontSize<=18?'disabled':''}>A−</button><button class="book-font" data-action="book-font" data-value="2" aria-label="放大字号" ${r.fontSize>=30?'disabled':''}>A＋</button></div>`;
+ $('#main').innerHTML=`<div class="book-top"><button class="small-link" data-action="book-back">${icon('back',18)} ${bookSourceVisit?(review?'返回复习':'返回收藏'):(bookReturnRoute==='words'?'资料库':'书架')}</button><span lang="ja">${esc(currentBook.title)}</span><button class="icon-btn" data-action="book-contents" aria-label="目录、书签与跳页">${icon('book',20)}</button></div><article class="book-prose" lang="ja" style="--book-size:${r.fontSize}px">${leaf.heading?`<h1 class="book-chapter-title">${esc(leaf.heading)}</h1>`:''}${bookSegments.map((segments,p)=>`<p data-book-paragraph="${p}">${segments.map((s,i)=>['标点','符号','空白'].includes(s.pos)?esc(s.text):`<button type="button" class="book-token" data-action="book-peek" data-paragraph="${p}" data-token="${i}">${esc(s.text)}</button>`).join('')}</p>`).join('')}${leaf.note?`<details class="book-translation" lang="zh-CN"><summary>中文注释</summary><p>${esc(leaf.note)}</p></details>`:''}</article>${leaf.pdfPage?`<div class="book-page-source">PDF ${leaf.pdfPage} · ${leaf.side}页</div>`:''}<div class="book-toolbar" aria-label="阅读工具"><button class="icon-btn" data-action="book-previous" aria-label="上一页" ${bookPage===0?'disabled':''}>${icon('back',20)}</button><button class="book-page-count" data-action="book-contents" aria-label="第 ${bookPage+1} 页，共 ${currentBook.pages.length} 页">${bookPage+1}<span> / ${currentBook.pages.length}</span></button><button class="icon-btn" data-action="book-next" aria-label="下一页" ${bookPage===currentBook.pages.length-1?'disabled':''}>${icon('arrow',20)}</button><span class="book-toolbar-divider"></span><button class="book-font" data-action="book-font" data-value="-2" aria-label="缩小字号" ${r.fontSize<=18?'disabled':''}>A−</button><button class="book-font" data-action="book-font" data-value="2" aria-label="放大字号" ${r.fontSize>=30?'disabled':''}>A＋</button></div>`;
  bookRestore=true;requestAnimationFrame(()=>{const node=document.querySelector(`[data-book-paragraph="${r.paragraph}"]`);if(route!=='book'){bookRestore=false;return;}if(node)window.scrollTo(0,scrollY+node.getBoundingClientRect().top+r.offset);else window.scrollTo(0,0);bookRestore=false;});
 }
 function bookContents() {

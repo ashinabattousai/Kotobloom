@@ -60,12 +60,12 @@ document.addEventListener('click',e=>{
  if(a==='word-detail'&&route==='lookup')rememberLookup();
  if(a==='word-practice'){
   const w=studyWordMap.get(v)||state.custom.find(w=>w.id===v);if(!w)return;
-  closeDialog();state.saved[v]=true;library().tab='saved';save();review={ids:[v],cards:[w],index:0,revealed:false};nav('words');
+  closeDialog();state.saved[v]=true;library().tab='saved';catalogOverview=false;save();review={ids:[v],cards:[w],index:0,revealed:false};nav('words');
  }
  if(a==='saved-practice'){
   const cards=Object.keys(state.saved).filter(id=>state.saved[id]).map(findReviewCard).filter(Boolean).filter(w=>!state.progress[w.id]||state.progress[w.id].due<=Date.now()).sort((a,b)=>Number(!!state.progress[b.id])-Number(!!state.progress[a.id])).slice(0,5);
   if(!cards.length){setLibrary('saved');return toast('暂时没有待学或到期收藏，可以先收藏想记住的词。');}
-  library().tab='saved';save();review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');
+  library().tab='saved';catalogOverview=false;save();review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');
  }
  if(el.dataset.action==='lookup-page'){lookupPage+=Number(el.dataset.value);updateLookup();window.scrollTo(0,0);}
  if(el.dataset.action==='lookup-ai')lookupOnline();

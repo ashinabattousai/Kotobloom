@@ -30,6 +30,17 @@
       clean.lastStudy.line=Number.isSafeInteger(s.lastStudy.line)&&s.lastStudy.line>=0?Math.min(999,s.lastStudy.line):0;
     }
     clean.lookupHistory=(Array.isArray(s.lookupHistory)?s.lookupHistory:[]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.slice(0,160)).slice(0,12);
+    clean.library.recent=Array.isArray(s.library?.recent)?s.library.recent.slice(0,8).flatMap(entry=>{
+      if(!entry||!['words','daily','sentence','lesson'].includes(entry.kind)||
+        typeof entry.id!=='string'||!/^[a-z0-9][a-z0-9-]{0,79}$/i.test(entry.id)||
+        !Number.isFinite(entry.updatedAt)||entry.updatedAt<0) return [];
+      const item={kind:entry.kind,id:entry.id,updatedAt:entry.updatedAt};
+      if(entry.kind==='lesson'){
+        item.line=Number.isSafeInteger(entry.line)&&entry.line>=0?Math.min(999,entry.line):0;
+        item.mode=entry.mode==='shadow'?'shadow':'listen';
+      }
+      return [item];
+    }):[];
     const typing=s.typingPrefs;
     if(typing&&typeof typing==='object'){
       const kind=['sentence','word','saved','mistakes'].includes(typing.kind)?typing.kind:'sentence';
