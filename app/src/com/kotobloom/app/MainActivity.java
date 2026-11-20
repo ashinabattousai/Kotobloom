@@ -181,6 +181,10 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public void searchFood(String token, String address) {
+            if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
+            network.execute(() -> event("foodOnline", OnlineFood.request(token, address)));
+        }
         @JavascriptInterface public void chat(String s){network.execute(()->request(s));}
         @JavascriptInterface public void speak(String text,String lang,float speed){speakTracked(text,lang,speed,"system-speech");}
         @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{stopPlayer();if(tts!=null)tts.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}

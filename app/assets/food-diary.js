@@ -33,7 +33,7 @@
   }
 
   function cleanFood(value) {
-    if (!value || !validId(value.id) || !['100g','serving'].includes(value.basis)) return null;
+    if (!value || !validId(value.id) || !['100g','100ml','serving'].includes(value.basis)) return null;
     const zh = textField(value.zh), ja = textField(value.ja), en = textField(value.en);
     if ((!zh && !ja && !en) || !validNumber(value.kcal,0,9000)) return null;
     const macros = {};
@@ -41,9 +41,11 @@
       if (value[key] != null && !validNumber(value[key],0,1000)) return null;
       macros[key] = value[key] ?? null;
     }
-    const source = /^mext-\d{5}$/.test(value.id) && value.source === 'mext' ? 'mext' : value.source === 'label' ? 'label' : 'manual';
+    const sourceIds = {mext:/^mext-\d{5}$/, off:/^off-\d{4,24}$/, usda:/^usda-\d{1,12}$/};
+    const source = Object.hasOwn(sourceIds,value.source) && sourceIds[value.source].test(value.id)
+      ? value.source : value.source === 'label' ? 'label' : 'manual';
     const aliases = Array.isArray(value.aliases) ? value.aliases.slice(0,30).map(alias=>textField(alias)).filter(Boolean) : [];
-    return {id:value.id,zh,ja,en,aliases,basis:value.basis,unit:textField(value.unit,16)||'份',source,kcal:value.kcal,...macros};
+    return {id:value.id,zh,ja,en,aliases,basis:value.basis,unit:textField(value.unit,16)||'份',source,serving:textField(value.serving),kcal:value.kcal,...macros};
   }
 
   function cleanPortion(value) {
@@ -80,7 +82,7 @@
   }
 
   function nutrition({food, amount}) {
-    const multiplier = food.basis === '100g' ? amount/100 : amount;
+    const multiplier = food.basis === 'serving' ? amount : amount/100;
     return Object.fromEntries(nutrients.map(key=>[key,food[key] == null ? null : food[key]*multiplier]));
   }
 
@@ -97,7 +99,7 @@
     return {values,missing};
   }
 
-  const api = {meals,nutrients,optionalNumber,empty,validDate,search,cleanFood,cleanPortion,validate,nutrition,totals};
+  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,7 +6,7 @@ const foodSourcePage = 'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.
 const foodDate = () => foodDay || Core.day();
 const currentFoodEntries = () => state.foodDiary.entries.filter(entry=>entry.day === foodDate());
 const newFoodId = prefix => prefix+'-'+(crypto.randomUUID?.() || (Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)));
-const unitOfFood = food => food.basis === '100g' ? 'g' : food.unit;
+const unitOfFood = food => food.basis === '100g' ? 'g' : food.basis === '100ml' ? 'mL' : food.unit;
 const formatFood = value => foodNumber.format(value);
 
 function updateFoodDiary(next) {
@@ -27,6 +27,8 @@ function foodNames(food) {
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
+    : food.source === 'off' ? 'Open Food Facts · 包装资料'
+    : food.source === 'usda' ? 'USDA FoodData Central · SR Legacy'
     : food.source === 'label' ? '包装营养标签（手填）' : '个人录入';
 }
 
@@ -78,33 +80,10 @@ function renderFoodMeal(meal,label,entries) {
       :'<p class="sub food-meal-empty">还没有记录</p>')+'</section>';
 }
 
-function drawFoodPicker(meal, query='') {
+function drawFoodPicker(meal, query='', initial=null) {
   if ($('#modal').open) closeDialog();
   selectedMeal = meal;
-  const available = [...FOOD_CATALOG,...state.foodDiary.foods];
-  const database = new Map(available.map(food=>[food.id,food]));
-  const recent = [...new Set([...state.foodDiary.entries].reverse().map(entry=>entry.food.id))].map(id=>database.get(id)).filter(Boolean);
-  dialog('<h2>记食物</h2><label for="food-find">查找食物</label>'+
-    '<input type="search" id="food-find" placeholder="鸡蛋 / egg / たまご" maxlength="100" autocomplete="off">'+
-    '<p id="food-result-count" class="sub" role="status"></p><div id="food-results" class="food-search-results"></div>'+
-    '<div class="actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button></div>');
-  const queryInput = $('#food-find');
-  queryInput.value = query;
-  function update() {
-    const q = queryInput.value.trim();
-    const matches = q ? FoodDiary.search(available,q) : [...new Set([...recent.slice(0,8),...available])];
-    const shown = matches.slice(0,20);
-    $('#food-result-count').textContent = q ? (shown.length === matches.length ? matches.length+' 条匹配' : '显示前 '+shown.length+' 条，共 '+matches.length+' 条')
-      : (recent.length ? '最近吃过与常见食物' : '常见食物');
-    $('#food-results').innerHTML = shown.length ? shown.map(food=>'<button class="food-row" data-action="food-select" data-value="'+food.id+'">'+
-      '<span>'+foodNames(food)+'</span><span class="food-row-values"><strong>'+formatFood(food.kcal)+' kcal</strong>'+
-      '<small>每 '+(food.basis==='100g'?'100 g':'1 '+esc(food.unit))+'</small></span></button>').join('')
-      : '<p class="sub">没有搜到。试试其他语言，或手填包装营养表。</p>';
-  }
-  queryInput.addEventListener('input',event=>{if(!event.isComposing)update();});
-  queryInput.addEventListener('compositionend',update);
-  update();
-  if (query) queryInput.focus();
+  mountFoodPicker(query,initial);
 }
 
 function mealOptions(value) {
@@ -124,12 +103,16 @@ function finishFoodSave(next, message) {
 }
 
 function showFoodPortion(food, entry=null) {
-  const query = $('#food-find')?.value || '';
+  const origin = currentFoodPickerState();
   if ($('#modal').open) closeDialog();
   const previous = [...state.foodDiary.entries].reverse().find(item=>item.food.id === food.id && item.food.basis === food.basis);
-  const amount = entry?.amount ?? previous?.amount ?? (food.basis === '100g' ? 100 : 1);
+  const amount = entry?.amount ?? previous?.amount ?? (food.basis === 'serving' ? 1 : 100);
+  const sourceUrl = ['off','usda'].includes(food.source) ? FoodOnline.sourceUrl(food.id) : '';
+  const nutritionAtBase = [['protein','蛋白质'],['fat','脂肪'],['carbs','碳水']].map(([key,label])=>
+    label+' '+(food[key]==null?'—':formatFood(food[key])+' g')).join(' · ');
   dialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
-    '<p class="sub">'+esc(foodSourceLabel(food))+' · 每 '+(food.basis==='100g'?'100 g':'1 '+esc(food.unit))+' '+formatFood(food.kcal)+' kcal</p>'+
+    '<p class="sub">'+esc(foodSourceLabel(food))+' · '+foodReference(food)+' · '+formatFood(food.kcal)+' kcal</p>'+
+    (sourceUrl?'<p class="sub">'+nutritionAtBase+'</p><button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
     '<form id="food-portion-form"><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(entry?.meal||selectedMeal)+'</select>'+
     foodAmountInput(amount)+'<p class="food-form-estimate" id="food-estimate" aria-live="polite"></p>'+
     '<div class="actions"><button type="submit" class="btn">保存记录</button>'+
@@ -143,7 +126,8 @@ function showFoodPortion(food, entry=null) {
   };
   $('#food-amount').addEventListener('input',update);
   update();
-  if (!entry) $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,query);
+  if (sourceUrl) $('#food-portion-original').onclick = ()=>openFoodDatabase(sourceUrl);
+  if (!entry) $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,origin?.query,origin);
   $('#food-portion-form').onsubmit = event=>{
     event.preventDefault();
     const meal = $('#food-meal-select').value;
@@ -156,17 +140,17 @@ function showFoodPortion(food, entry=null) {
   };
 }
 
-function showManualFood() {
-  const query = $('#food-find')?.value.trim() || '';
+function showManualFood(item=null, origin=currentFoodPickerState()) {
+  const title = item?.zh || item?.ja || item?.en || origin?.query.trim() || '';
   closeDialog();
   const numberField = (key,label,required=false) =>
     '<label for="food-manual-'+key+'">'+label+'</label><input id="food-manual-'+key+'" type="number" min="0" max="'+(key==='kcal'?9000:1000)+
     '" step="any" inputmode="decimal" '+(required?'required':'')+'>';
   dialog('<h2>手填食物</h2><form id="food-manual-form">'+
-    '<label for="food-manual-zh">常用名称</label><input id="food-manual-zh" maxlength="100" required value="'+esc(query)+'">'+
-    '<div class="food-form-pair"><div><label for="food-manual-ja">日文名（可留空）</label><input id="food-manual-ja" maxlength="100"></div>'+
-    '<div><label for="food-manual-en">英文名（可留空）</label><input id="food-manual-en" maxlength="100"></div></div>'+
-    '<div class="food-form-pair"><div><label for="food-manual-basis">营养表基准</label><select id="food-manual-basis"><option value="serving">每份</option><option value="100g">每 100 g</option></select></div>'+
+    '<label for="food-manual-zh">常用名称</label><input id="food-manual-zh" maxlength="100" required value="'+esc(title)+'">'+
+    '<div class="food-form-pair"><div><label for="food-manual-ja">日文名（可留空）</label><input id="food-manual-ja" maxlength="100" value="'+esc(item?.ja)+'"></div>'+
+    '<div><label for="food-manual-en">英文名（可留空）</label><input id="food-manual-en" maxlength="100" value="'+esc(item?.en)+'"></div></div>'+
+    '<div class="food-form-pair"><div><label for="food-manual-basis">营养表基准</label><select id="food-manual-basis"><option value="serving">每份</option><option value="100g">每 100 g</option><option value="100ml">每 100 mL</option></select></div>'+
     '<div id="food-unit-group"><label for="food-manual-unit">每份怎么计</label><input id="food-manual-unit" value="份" maxlength="16" placeholder="例如 个、瓶"></div></div>'+
     '<p class="sub">按上面选择的基准填写。包装上没有的营养项可以留空。</p>'+
     '<div class="food-form-pair"><div>'+numberField('kcal','热量 kcal',true)+'</div><div>'+numberField('protein','蛋白质 g')+'</div>'+
@@ -180,17 +164,17 @@ function showManualFood() {
   const basis = $('#food-manual-basis');
   const amount = $('#food-amount');
   function update() {
-    const byWeight = basis.value === '100g';
-    $('#food-unit-group').hidden = byWeight;
-    $('#food-unit').textContent = '（'+(byWeight?'g':get('unit')||'份')+'）';
+    const perHundred = basis.value !== 'serving';
+    $('#food-unit-group').hidden = perHundred;
+    $('#food-unit').textContent = '（'+(basis.value==='100g'?'g':basis.value==='100ml'?'mL':get('unit')||'份')+'）';
     const energy = $('#food-manual-kcal').valueAsNumber;
     $('#food-estimate').textContent = '本次热量 '+(Number.isFinite(energy) && amount.valueAsNumber>0
-      ? formatFood(energy*amount.valueAsNumber/(byWeight?100:1))+' kcal' : '—');
+      ? formatFood(energy*amount.valueAsNumber/(perHundred?100:1))+' kcal' : '—');
   }
   $('#food-manual-form').addEventListener('input',update);
-  basis.addEventListener('change',()=>{amount.value=basis.value === '100g' ? 100 : 1; update();});
+  basis.addEventListener('change',()=>{amount.value=basis.value === 'serving' ? 1 : 100; update();});
   update();
-  $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,query);
+  $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,origin?.query,origin);
   $('#food-manual-form').onsubmit = event=>{
     event.preventDefault();
     const food = FoodDiary.cleanFood({id:newFoodId('custom-food'),zh:get('zh'),ja:get('ja'),en:get('en'),
@@ -259,8 +243,13 @@ document.addEventListener('click',event=>{
     case 'food-goal': return showFoodGoal();
     case 'food-manual': return showManualFood();
     case 'food-select': {
-      const food = [...FOOD_CATALOG,...state.foodDiary.foods].find(item=>item.id === value);
+      const food = foodPicker?.local.get(value);
       if (food) return showFoodPortion(food);
+      break;
+    }
+    case 'food-online-item': {
+      const item = foodPicker?.matches?.find(result=>result.id===value);
+      if (item) return foodPicker.openItem(item);
       break;
     }
     case 'food-edit': {

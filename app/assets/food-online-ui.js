@@ -1,0 +1,231 @@
+'use strict';
+
+const foodOnlinePending = new Map();
+const foodScopes = {local:'本机',off:'包装食品',usda:'基础食材'};
+let foodPicker = null;
+
+function openFoodDatabase(url) {
+  if (native && typeof Android.openExternal === 'function') Android.openExternal(url);
+  else window.open(url,'_blank','noopener,noreferrer');
+}
+
+function receiveFoodOnline(response) {
+  const pending = foodOnlinePending.get(response?.token);
+  if (!pending) return;
+  foodOnlinePending.delete(response.token);
+  clearTimeout(pending.timeout);
+  pending.finish(response);
+}
+
+function requestFoodOnline(kind,query,page,finish) {
+  const url = FoodOnline.requestUrl(kind,query,page);
+  const token = newFoodId('food-search');
+  const timeout = setTimeout(()=>receiveFoodOnline({token,status:0}),22000);
+  foodOnlinePending.set(token,{timeout,finish});
+  if (native && typeof Android.searchFood === 'function') {
+    Android.searchFood(token,url);
+  } else {
+    fetch(url,{credentials:'omit',redirect:'error',cache:'no-store'})
+      .then(async response=>response.ok?{token,data:await response.json()}:{token,status:response.status})
+      .catch(()=>({token,status:0})).then(receiveFoodOnline);
+  }
+}
+
+function foodOnlineError(status) {
+  if (status===429) return '查询次数达到数据源上限。稍后重试，或打开官网查找。';
+  if (status===404) return '这个商品目前无法查看。可以打开原始资料核对。';
+  return '暂时未取得在线结果。请检查网络后重试。';
+}
+
+function foodReference(food) {
+  return food.basis==='serving' ? (food.serving?'每份 '+esc(food.serving):'每 1 '+esc(food.unit))
+    : (food.basis==='100ml'?'每 100 mL':'每 100 g');
+}
+
+function foodSearchRow(food, action, detail, label='') {
+  return '<button class="food-row" data-action="'+action+'" data-value="'+food.id+'"><span>'+
+    (food.zh||food.ja||food.en?foodNames(food):'<strong>商品 '+esc(food.id.slice(4))+'</strong>')+
+    (food.brand?'<small class="food-names">'+esc(food.brand)+'</small>':'')+
+    '</span><span class="food-row-values">'+(label?'<strong>'+label+'</strong>':'')+
+    '<small>'+detail+'</small></span></button>';
+}
+
+function mountFoodPicker(query='', initial=null) {
+  const recentById = new Map();
+  for (const entry of [...state.foodDiary.entries].reverse()) {
+    if (!recentById.has(entry.food.id)) recentById.set(entry.food.id,entry.food);
+  }
+  const recent = [...recentById.values()];
+  const available = [...new Map([...recent,...FOOD_CATALOG,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
+  const local = new Map(available.map(food=>[food.id,food]));
+  const picker = {scope:'local',scopeQuery:'',matches:null,page:1,pageCount:1,...initial,local,
+    request:0,loading:false,error:'',query};
+  foodPicker = picker;
+  dialog('<h2>记食物</h2><div class="food-scopes" role="group" aria-label="食物库">'+
+    Object.entries(foodScopes).map(([key,label])=>'<button type="button" class="btn secondary" data-food-scope="'+key+'" aria-pressed="false">'+label+'</button>').join('')+
+    '</div><form id="food-find-form"><label for="food-find">查找食物</label><div class="food-find-row">'+
+    '<input type="search" id="food-find" maxlength="100" autocomplete="off">'+
+    '<button type="submit" class="btn" id="food-query-submit" hidden>搜索</button></div></form>'+
+    '<p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
+    '<div id="food-results" class="food-search-results"></div><div id="food-page-controls" class="food-search-page"></div>'+
+    '<div class="food-find-actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button>'+
+    '<div class="food-source-links"><button class="small-link" id="food-open-database" hidden>打开数据源</button>'+
+    '<button class="small-link" id="food-open-japan">日本食品成分库</button></div></div>');
+  const input = $('#food-find'), box = $('#food-results'), status = $('#food-result-count'), submit = $('#food-query-submit');
+  const source = $('#food-query-source'), controls = $('#food-page-controls'), official = $('#food-open-database');
+  const isCurrent = version=>foodPicker===picker && box.isConnected && $('#modal').open && version===picker.request;
+  const offAvailable = native && typeof Android.searchFood === 'function';
+  input.value = query;
+
+  function draw() {
+    const scope = picker.scope, isLocal = scope==='local';
+    for (const button of document.querySelectorAll('[data-food-scope]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.foodScope===scope));
+    }
+    input.placeholder = isLocal?'鸡蛋 / egg / たまご':scope==='off'?'输入商品名或品牌':'鸡蛋 / boiled egg / ゆで卵';
+    submit.hidden = isLocal;
+    submit.disabled = !picker.query.trim() || picker.loading || (scope==='off'&&!offAvailable);
+    official.hidden = isLocal;
+    controls.innerHTML = '';
+    source.textContent = isLocal?'':scope==='off'?'Open Food Facts · 支持按商品名或品牌检索'
+      :'USDA FoodData Central · 按英文查询，内置食物的中文和日文别名可自动转换';
+    if (isLocal) {
+      const q = picker.query.trim();
+      const matches = q ? FoodDiary.search(available,q) : available;
+      const shown = matches.slice(0,20);
+      status.textContent = q ? (shown.length===matches.length?matches.length+' 条匹配':'显示前 '+shown.length+' 条，共 '+matches.length+' 条')
+        : (recent.length?'最近吃过与常见食物':'常见食物');
+      box.innerHTML = shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),formatFood(food.kcal)+' kcal')).join('')
+        : '<p class="sub">本机没有搜到。可以切换在线库，或手填包装营养表。</p>';
+      return;
+    }
+
+    status.textContent = picker.loading?'正在查询…':picker.error || (picker.matches
+      ? '第 '+picker.page+' 页'+(picker.scopeQuery!==picker.query.trim()?' · '+picker.scopeQuery:'')
+      : scope==='off'&&!offAvailable?'包装食品的在线检索可在 Android 应用内使用。':'输入食物名称后点搜索。');
+    if (!picker.matches) {box.innerHTML='';return;}
+    box.innerHTML = picker.matches.length ? picker.matches.map(item=>foodSearchRow(item,'food-online-item',
+      item.food?foodReference(item.food):'查看资料',item.food?formatFood(item.food.kcal)+' kcal':'')).join('')
+      : '<p class="sub">这一页没有匹配。可换关键词、语言或数据源。</p>';
+    if (!picker.loading && picker.pageCount>1) {
+      controls.innerHTML = '<button type="button" class="small-link" id="food-prev-page" '+(picker.page<=1?'disabled':'')+'>上一页</button>'+
+        '<button type="button" class="small-link" id="food-next-page" '+(picker.page>=picker.pageCount?'disabled':'')+'>下一页</button>';
+      $('#food-prev-page').onclick = ()=>searchPage(picker.page-1);
+      $('#food-next-page').onclick = ()=>searchPage(picker.page+1);
+    }
+  }
+
+  function resetResults() {
+    ++picker.request;
+    picker.error = '';
+    picker.loading = false;
+    picker.matches = null;
+    picker.pageCount = 1;
+    picker.scopeQuery = '';
+  }
+
+  function searchPage(page) {
+    const original = picker.query.trim();
+    if (!original || picker.loading) return;
+    const scope = picker.scope;
+    if (scope==='local' || (scope==='off' && !offAvailable)) return;
+    const query = scope==='usda'?FoodOnline.usdaQuery(original,FOOD_CATALOG):original;
+    if (!query) {
+      picker.error = '这项食物没有内置英文别名。请试试英文，或打开日本食品成分库。';
+      draw();
+      return;
+    }
+    const version = ++picker.request;
+    picker.loading = true;
+    picker.error = '';
+    draw();
+    requestFoodOnline(scope,query,page,response=>{
+      if (!isCurrent(version)) return;
+      picker.loading = false;
+      if (!response.data) {picker.error=foodOnlineError(response.status);draw();return;}
+      try {
+        const found = FoodOnline.results(scope,response.data);
+        Object.assign(picker,found,{page,scopeQuery:query});
+      } catch {
+        picker.error = '数据源返回暂不可读的结果，请重试。';
+      }
+      draw();
+    });
+  }
+
+  picker.openItem = item=>{
+    if (picker.loading) return;
+    if (!item.id.startsWith('off-')) return showOnlineFood(item);
+    const version = ++picker.request;
+    picker.loading = true;
+    picker.error = '';
+    draw();
+    requestFoodOnline('off-detail',item.id.slice(4),1,response=>{
+      if (!isCurrent(version)) return;
+      picker.loading = false;
+      if (response.status===404) return showOnlineFood(item);
+      if (!response.data) {picker.error=foodOnlineError(response.status);draw();return;}
+      const detail = FoodOnline.offProduct(response.data.product,item.id.slice(4));
+      if (!detail) return showOnlineFood(item);
+      const names = {zh:detail.zh||item.zh,ja:detail.ja||item.ja,en:detail.en||item.en};
+      showOnlineFood({...detail,...names,food:detail.food?{...detail.food,...names}:null});
+    });
+  };
+
+  $('#food-find-form').onsubmit = event=>{event.preventDefault();searchPage(1);};
+  input.addEventListener('input',event=>{
+    if (event.isComposing) return;
+    picker.query = input.value;
+    resetResults();
+    draw();
+  });
+  input.addEventListener('compositionend',()=>{
+    picker.query = input.value;
+    resetResults();
+    draw();
+  });
+  for (const button of document.querySelectorAll('[data-food-scope]')) {
+    button.onclick = ()=>{
+      if (picker.scope===button.dataset.foodScope) return;
+      picker.scope = button.dataset.foodScope;
+      resetResults();
+      draw();
+    };
+  }
+  official.onclick = ()=>{
+    if (picker.scope==='local') return;
+    const query = picker.query.trim();
+    if (picker.scope==='off' && query) {
+      const params = new URLSearchParams({action:'process',search_terms:query});
+      openFoodDatabase(FoodOnline.links.off+'cgi/search.pl?'+params);
+    } else {
+      openFoodDatabase(FoodOnline.links[picker.scope]);
+    }
+  };
+  $('#food-open-japan').onclick = ()=>openFoodDatabase(FoodOnline.links.mext);
+  draw();
+  if (query && !initial) input.focus();
+}
+
+function currentFoodPickerState() {
+  if (!$('#food-find') || !foodPicker) return null;
+  const {scope,scopeQuery,matches,page,pageCount,query} = foodPicker;
+  return {scope,scopeQuery,matches,page,pageCount,query};
+}
+
+function showOnlineFood(item) {
+  if (item.food) {
+    const food = FoodDiary.cleanFood(item.food);
+    if (food) return showFoodPortion(food);
+  }
+  const origin = currentFoodPickerState();
+  closeDialog();
+  dialog('<h2>商品与食物资料</h2><p class="food-form-names">'+foodNames(item)+'</p>'+
+    '<p class="sub">数据源缺少可换算的热量或明确的份量单位。核对原始资料后可手填。</p>'+
+    '<div class="actions"><button class="btn secondary" id="food-view-original">查看原始资料</button>'+
+    '<button class="btn ghost" id="food-manual-from-source">手填并记餐</button>'+
+    '<button class="small-link" id="food-back-to-search">返回搜索</button></div>');
+  $('#food-view-original').onclick = ()=>openFoodDatabase(FoodOnline.sourceUrl(item.id));
+  $('#food-back-to-search').onclick = ()=>drawFoodPicker(selectedMeal,origin?.query,origin);
+  $('#food-manual-from-source').onclick = ()=>showManualFood(item,origin);
+}
