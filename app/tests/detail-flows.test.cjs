@@ -7,7 +7,12 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'../assets'),server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]),(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',q.url.endsWith('.js')?'application/javascript':q.url.endsWith('.css')?'text/css':'text/html');r.end(d)}));
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
- const p=await b.newPage({viewport:{width:390,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
+ const p=await b.newPage({viewport:{width:390,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{window.Android={
+  loadSettings:()=>JSON.stringify({active:'mock',providers:[{id:'mock',name:'示例服务',model:'test',url:'https://example.test/v1'}]}),
+  stopSpeech(){},minimize(){}
+ };});
+ await p.goto('http://127.0.0.1:'+server.address().port);
  const click=(a,v)=>p.locator(`[data-action="${a}"]${v?`[data-value="${v}"]`:''}`).first().click();
  // Saved daily sentences remain visible, reviewable and separate from word/long-sentence readers.
  await p.evaluate(()=>{setLibrary('daily')});const dailyId=await p.locator('[data-action=save-item]').first().getAttribute('data-value');await click('save-item',dailyId);await click('library-tab','saved');assert.equal(await p.locator('.compact-pair').count(),1);await click('start-review');assert.ok(await p.evaluate(()=>review.cards.some(w=>w.pair.id.startsWith('daily-'))));await click('end-review');
