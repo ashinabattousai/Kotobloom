@@ -11,6 +11,11 @@
   const offFields = ['code','lang','product_name','product_name_zh','product_name_ja','product_name_en','brands'];
   const offNutrition = ['nutriments','nutrition_data_per','serving_size','serving_quantity_unit','product_quantity_unit','quantity'];
 
+  function barcodeQuery(query) {
+    const digits = query.normalize('NFKC').replace(/[\s-]+/g,'');
+    return /^(?:\d{8}|\d{12,14})$/.test(digits) ? digits : '';
+  }
+
   function requestUrl(kind, query, page=1) {
     if (kind === 'off-detail' && barcode.test(query))
       return links.off+'api/v2/product/'+query+'.json?'+new URLSearchParams({fields:[...offFields,...offNutrition].join(',')});
@@ -55,8 +60,9 @@
     return '';
   }
 
-  function offProduct(product, code) {
-    if (!product || !barcode.test(code) || String(product.code) !== code) return null;
+  function offProduct(product, requestedCode) {
+    const code = String(product?.code ?? '');
+    if (!barcode.test(code) || !barcode.test(requestedCode) || code.padStart(24,'0') !== requestedCode.padStart(24,'0')) return null;
     const names = offNames(product), id = 'off-'+code;
     const serving = safeText(product.serving_size);
     const nutrients = product.nutriments || {};
@@ -110,7 +116,7 @@
     return localCatalog.find(food=>[food.zh,food.ja,...food.aliases].some(name=>root.FoodDiary.normalize(name)===term))?.en || '';
   }
 
-  const api = {links,requestUrl,sourceUrl,offProduct,results,usdaQuery};
+  const api = {links,requestUrl,sourceUrl,barcodeQuery,offProduct,results,usdaQuery};
   root.FoodOnline = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

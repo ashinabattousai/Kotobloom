@@ -247,11 +247,7 @@ document.addEventListener('click',event=>{
       if (food) return showFoodPortion(food);
       break;
     }
-    case 'food-online-item': {
-      const item = foodPicker?.matches?.find(result=>result.id===value);
-      if (item) return foodPicker.openItem(item);
-      break;
-    }
+    case 'food-online-item': return foodPicker?.openItem(value);
     case 'food-edit': {
       const entry = currentFoodEntries().find(item=>item.id === value);
       if (entry) return showFoodPortion(entry.food,entry);

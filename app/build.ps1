@@ -2,8 +2,8 @@ param(
   [string]$Sdk = 'E:/android-sdk-ascii',
   [string]$Jdk = 'C:/Program Files/Microsoft/jdk-21.0.12.101-hotspot',
   [string]$Node = 'node',
-  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v090/build'),
-  [string]$Output = (Join-Path $PSScriptRoot '../outputs/放課後テープ-0.9.0.apk')
+  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v091/build'),
+  [string]$Output = (Join-Path $PSScriptRoot '../outputs/放課後テープ-0.9.1.apk')
 )
 $ErrorActionPreference = 'Stop'
 & $Node (Join-Path $PSScriptRoot 'scripts/build_word_knowledge_runtime.cjs')

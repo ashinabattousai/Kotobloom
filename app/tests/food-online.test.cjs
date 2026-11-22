@@ -20,6 +20,10 @@ assert.equal(Online.offProduct({...product,nutrition_data_per:'serving',serving_
   nutriments:{'energy-kcal_serving':20}},product.code).food.basis,'serving');
 assert.equal(Online.sourceUrl('off-1234567890123'),'https://world.openfoodfacts.org/product/1234567890123');
 assert.equal(Online.sourceUrl('off-?bad'),'');
+assert.equal(Online.barcodeQuery(' ０３４０ ００４７-０６９３ '),'034000470693');
+assert.equal(Online.barcodeQuery('3 in 1'),'');
+assert.equal(Online.offProduct({...product,code:'0034000470693'},'034000470693').id,'off-0034000470693');
+assert.equal(Online.offProduct(product,'034000470693'),null);
 assert.equal(Online.usdaQuery('鸡蛋',[egg]),'Boiled egg');
 assert.equal(Online.usdaQuery('たまご',[egg]),'Boiled egg');
 assert.equal(Online.usdaQuery('矿泉水',[egg]),'');
@@ -75,6 +79,11 @@ const usda = {fdcId:173424,description:'Egg, whole, cooked, hard-boiled',dataTyp
     assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
     assert.equal((await snapshot()).entries.length,0);
     assert.equal((await snapshot()).foods.length,0);
+    await scope('usda');
+    assert.equal(await page.locator('[data-action=food-online-item]').count(),0);
+    await scope('off');
+    assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
+    assert.equal((await requestList()).at(-1).token,active.token);
 
     await click('food-online-item','off-9876543210');
     await respond((await latest()).token,{status:404});
@@ -120,6 +129,21 @@ const usda = {fdcId:173424,description:'Egg, whole, cooked, hard-boiled',dataTyp
     await page.locator('#food-back-to-search').click();
     assert.equal(await page.locator('[data-food-scope=usda]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('[data-action=food-online-item]').count(),1);
+
+    await scope('off');
+    await fill('００００ ００００');
+    await search();
+    assert.equal(new URL((await latest()).url).pathname,'/api/v2/product/00000000.json');
+    await respond((await latest()).token,{status:404});
+    assert.match(await page.locator('#food-result-count').innerText(),/条码没有查到商品/);
+    await fill('０３４０ ００４７-０６９３');
+    await search();
+    assert.equal(new URL((await latest()).url).pathname,'/api/v2/product/034000470693.json');
+    await respond((await latest()).token,{data:{product:{...product,code:'0034000470693'}}});
+    assert.match(await page.locator('#modal').innerText(),/每 100 mL/);
+    await page.locator('#food-back-to-search').click();
+    assert.equal(await page.locator('[data-action=food-online-item][data-value=off-0034000470693]').count(),1);
+    assert.equal((await snapshot()).entries.length,1);
     await page.setViewportSize({width:320,height:600});
     assert.ok(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     if(process.env.KOTOBLOOM_QA_OUT){
