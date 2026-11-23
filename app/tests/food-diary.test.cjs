@@ -78,14 +78,14 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.match(await page.locator('#food-estimate').innerText(),/270 kcal/);
     await submit('保存食物并记餐');
     assert.equal(await kcal(),'404');
-    assert.match(await page.locator('.food-missing').innerText(),/仅统计已知/);
+    assert.match(await page.locator('.food-missing').innerText(),/只计入已记录/);
     await click('food-save-template','breakfast');
     await fill('food-template-name','常用早餐');
     await submit('保存常用餐');
     await click('food-goal');
     await fill('food-goal','1900');
     await submit('保存');
-    assert.match(await page.locator('.food-energy').innerText(),/1,900 kcal 目标/);
+    assert.match(await page.locator('.intake-card').first().innerText(),/1,900 kcal/);
     await page.setViewportSize({width:1200,height:760});
     await screenshot('food-diary-tablet');
     await page.reload();

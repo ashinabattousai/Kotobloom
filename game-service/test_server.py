@@ -1,0 +1,97 @@
+import asyncio
+from datetime import datetime, timezone
+from http.cookies import SimpleCookie
+import os
+from types import SimpleNamespace as Data
+import unittest
+from unittest.mock import AsyncMock, patch
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import server
+
+
+class PlatformTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.token = "a" * 40
+        self.vault = {}
+        server.pending.clear()
+        self.enterContext(patch.dict(os.environ, KOTO_GAME_ORIGIN="https://games.example.test",
+                                     KOTO_GAME_TOKEN=self.token, STEAM_WEB_API_KEY="fixture"))
+        self.enterContext(patch.object(server, "remember", side_effect=lambda k,v:self.vault.update({k:v})))
+        self.enterContext(patch.object(server, "recall", side_effect=self.vault.get))
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
+                                        base_url="https://games.example.test")
+        self.addAsyncCleanup(self.client.aclose)
+
+    async def call(self, path, **payload):
+        return await self.client.post("/game/"+path, json=payload,
+                                      headers={"Authorization":"Bearer "+self.token})
+
+    async def test_steam_login(self):
+        self.assertEqual((await self.client.post("/game/steam/start")).status_code,401)
+        started=(await self.call("steam/start")).json()
+        query={k:v[0] for k,v in parse_qs(urlsplit(started["url"]).query).items()}
+        callback=query["openid.return_to"]
+        self.assertEqual((await self.client.get(callback,params=query)).status_code,400)
+        uid="76561198000000001"
+        query.update({"openid.mode":"id_res", "openid.op_endpoint":server.steam_login,
+                      "openid.claimed_id":"https://steamcommunity.com/openid/id/"+uid,
+                      "openid.identity":"https://steamcommunity.com/openid/id/"+uid,
+                      "openid.signed":"op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle",
+                      "openid.assoc_handle":"fixture", "openid.sig":"fixture",
+                      "openid.response_nonce":datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZfixture")})
+        verifier=AsyncMock()
+        verifier.__aenter__.return_value.post.return_value=httpx.Response(200,text="is_valid:true\n",
+                                                                          request=httpx.Request("POST",server.steam_login))
+        with patch.object(server.httpx,"AsyncClient",return_value=verifier):
+            self.assertEqual((await self.client.get(callback,params=query)).status_code,200)
+        self.assertIsNone(self.vault.get("steam"))
+        self.assertEqual((await self.client.get(callback,params=query)).status_code,410)
+        self.assertTrue((await self.call("steam/poll",ticket=started["ticket"])).json()["linked"])
+        self.assertEqual(self.vault["steam"],uid)
+        server.pending.clear()
+        upstream=AsyncMock(return_value={"response":{"game_count":1,"games":[{"appid":42,"name":"Example","playtime_forever":91}]}})
+        with patch.object(server,"steam_api",upstream):
+            record=(await self.call("steam/sync")).json()
+            self.assertEqual(record["games"][0]["minutes"],91)
+            upstream.return_value={"response":{}}
+            self.assertFalse((await self.call("steam/sync")).json()["visible"])
+            upstream.return_value={"playerstats":{"success":True,"achievements":[{"achieved":1},{"achieved":0}]}}
+            self.assertEqual((await self.call("steam/achievements",appid=42)).json(),{"done":1,"total":2})
+        await self.call("steam/unlink")
+        self.assertFalse((await self.call("steam/sync")).json()["linked"])
+
+    async def test_cancel_invalidates_only_that_login(self):
+        first = (await self.call("steam/start")).json()["ticket"]
+        second = (await self.call("steam/start")).json()["ticket"]
+        self.assertEqual((await self.call("steam/cancel", ticket=first)).status_code, 410)
+        self.assertEqual((await self.call("steam/cancel", ticket=second)).status_code, 200)
+        self.assertEqual((await self.call("steam/poll", ticket=second)).status_code, 410)
+        self.assertEqual(self.vault, {})
+
+    async def test_miyoushe_consent_and_partial_data(self):
+        provider=AsyncMock()
+        provider._create_qrcode.return_value=Data(url="https://example.test/qr",ticket="upstream")
+        provider._check_qrcode.side_effect=[(Data(name="SCANNED"),SimpleCookie()),
+            (Data(name="CONFIRMED"),SimpleCookie("test_cookie=fixture"))]
+        provider.get_game_accounts.return_value=[Data(uid=123,game=server.genshin.Game.GENSHIN,nickname="旅行者",level=59,server_name="天空岛")]
+        provider.get_genshin_user.return_value=Data(stats=Data(achievements=80,spiral_abyss="10-3"),characters=[1,2])
+        provider.get_genshin_notes.side_effect=ValueError()
+        with patch.object(server.genshin,"Client",return_value=provider):
+            begin=(await self.call("miyoushe/start")).json()
+            self.assertTrue(begin["image"].startswith("iVBOR"))
+            self.assertFalse((await self.call("miyoushe/poll",ticket=begin["ticket"])).json()["linked"])
+            self.assertFalse(self.vault)
+            self.assertTrue((await self.call("miyoushe/poll",ticket=begin["ticket"])).json()["linked"])
+            server.pending.clear()
+            row=(await self.call("miyoushe/sync")).json()["accounts"][0]
+            self.assertEqual(row["characters"],2)
+            self.assertNotIn("resin",row)
+            provider.get_genshin_notes.assert_awaited_once_with(123,autoauth=False)
+            await self.call("miyoushe/unlink")
+            self.assertFalse((await self.call("miyoushe/sync")).json()["linked"])
+
+
+if __name__=="__main__":
+    unittest.main()

@@ -2,10 +2,19 @@ param(
   [string]$Sdk = 'E:/android-sdk-ascii',
   [string]$Jdk = 'C:/Program Files/Microsoft/jdk-21.0.12.101-hotspot',
   [string]$Node = 'node',
-  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v091/build'),
-  [string]$Output = (Join-Path $PSScriptRoot '../outputs/放課後テープ-0.9.1.apk')
+  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v0100/build'),
+  [string]$Output = (Join-Path $PSScriptRoot '../outputs/放課後テープ-0.10.0.apk'),
+  [string]$SigningDirectory
 )
 $ErrorActionPreference = 'Stop'
+if ($SigningDirectory) {
+  $SigningDirectory = (Resolve-Path -LiteralPath $SigningDirectory).Path
+  foreach ($file in @('kotobloom.p12', 'keystore-password.txt')) {
+    if (!(Test-Path -LiteralPath (Join-Path $SigningDirectory $file) -PathType Leaf)) {
+      throw "Missing signing input: $file"
+    }
+  }
+}
 & $Node (Join-Path $PSScriptRoot 'scripts/build_word_knowledge_runtime.cjs')
 if ($LASTEXITCODE -ne 0) { throw 'Word knowledge generation failed' }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_lookup_order.cjs')
@@ -31,7 +40,7 @@ Run (Join-Path $Jdk 'bin/jar.exe') @('cf',(Join-Path $Work 'classes.jar'),'-C',(
 Run (Join-Path $Jdk 'bin/java.exe') @('-cp',(Join-Path $bt 'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'))
 Run (Join-Path $Jdk 'bin/java.exe') @((Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
 Run (Join-Path $bt 'zipalign.exe') @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
-$signing = Join-Path $PSScriptRoot 'signing'
+$signing = if ($SigningDirectory) { $SigningDirectory } else { Join-Path $PSScriptRoot 'signing' }
 New-Item -ItemType Directory -Force -Path $signing | Out-Null
 $keyFile=Join-Path $signing 'kotobloom.p12'
 $passFile=Join-Path $signing 'keystore-password.txt'

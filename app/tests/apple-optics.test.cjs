@@ -10,6 +10,10 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
  assert.equal(await p.locator('.practice-feature').evaluate(e=>getComputedStyle(e).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');await p.keyboard.press('Tab');assert.ok(await p.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return e.matches(':focus-visible')&&s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>=2;}),'Keyboard focus must stay visible');
  // A diagnostic grid makes actual backdrop displacement measurable; it is never shipped as decoration.
  await p.addStyleTag({content:'body{background:repeating-linear-gradient(90deg,#cc6699 0 10px,#bbddff 10px 20px)!important}body::before{content:none!important}#mineral-particles,.ambient-scene{display:none!important}'});
+ await p.evaluate(async()=>{
+  await document.fonts.ready;
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
  const bent=await p.locator('.header-tools').screenshot({animations:'disabled'});const repeat=await p.locator('.header-tools').screenshot({animations:'disabled'});assert.deepEqual(bent,repeat,'Stable render before changing optics');
  await p.evaluate(()=>document.querySelectorAll('feDisplacementMap').forEach(e=>e.setAttribute('scale',0)));
  const flat=await p.locator('.header-tools').screenshot({animations:'disabled'});assert.notDeepEqual(bent,flat,'The filter must actually bend backdrop pixels, rather than only declare a CSS value');fs.writeFileSync(path.join(out,'optical-bent.png'),bent);fs.writeFileSync(path.join(out,'optical-flat.png'),flat);

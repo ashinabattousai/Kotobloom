@@ -6,7 +6,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1200,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>localStorage.getItem('kotobloom.learning')||localStorage.setItem('kotobloom.learning',JSON.stringify({version:1,lang:'en',studyMode:'single',custom:[],visualStyle:'mineradio',theme:'light',nickname:'',saved:{'reading-1':true},progress:{'cet4-1':{due:123,step:1,reviews:1}},typingStats:{}})));
- await p.goto('http://127.0.0.1:'+server.address().port);assert.equal(await p.evaluate(()=>state.theme),'light');assert.equal(await p.evaluate(()=>state.visualStyle),'liquid-apple');assert.equal(await p.evaluate(()=>state.saved['reading-1']),true);assert.ok(await p.evaluate(()=>state.progress['cet4-1']));
+ await p.goto('http://127.0.0.1:'+server.address().port);assert.equal(await p.evaluate(()=>state.theme),'light');assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning')).visualStyle),'mineradio');assert.equal(await p.evaluate(()=>state.saved['reading-1']),true);assert.ok(await p.evaluate(()=>state.progress['cet4-1']));
  const shot=async name=>{await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(600);await p.screenshot({path:path.join(out,'言芽-0.8.9-'+name+'.png'),animations:'disabled'});};
  for(const width of [320,390,800,1200]){await p.setViewportSize({width,height:900});for(const theme of ['dark','light']){
   await p.evaluate(theme=>{state.theme=theme;applyAppearance();nav('home')},theme);await p.waitForTimeout(300);

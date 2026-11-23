@@ -1,0 +1,31 @@
+/*
+ * From Uiverse.io by ElSombrero2 - https://uiverse.io/ElSombrero2/tricky-robin-67
+ * MIT License, Copyright (c) ElSombrero2 (Rakotondrasoa Nirilala)
+ */
+.food-overview { min-width:0; }
+.intake-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
+button.intake-card {
+  width:100%; min-width:0; height:clamp(148px,17vw,195px); position:relative; perspective:800px;
+  border:0; border-radius:6px; background:transparent; padding:0; color:#fff;
+}
+.intake-turn,.intake-face { display:block; position:absolute; inset:0; border-radius:6px; }
+.intake-turn { transform-style:preserve-3d; transition:transform 300ms; box-shadow:0 1px 10px #0004; }
+.intake-face { overflow:hidden; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:#191719; }
+.intake-cover,.intake-inner { display:grid; place-items:center; }
+.intake-cover::before { content:""; position:absolute; height:240%; width:70%; background:linear-gradient(90deg,transparent,#ff9966 36% 64%,transparent); animation:intake-rotate 5s linear infinite; }
+.intake-inner { position:absolute; inset:2px; border-radius:5px; background:#181719; align-content:center; gap:6px; }
+.intake-inner svg { color:#ffb68f; }
+.intake-inner b { font-size:clamp(1.15rem,2.2vw,1.6rem); font-variant-numeric:tabular-nums; }
+.intake-inner small { font-size:.74rem; color:#f3d8c7; }
+.intake-detail { transform:rotateY(180deg); text-align:start; padding:9px; display:flex; flex-direction:column; justify-content:space-between; }
+.intake-detail i { position:absolute; width:90px; height:90px; border-radius:50%; background:#fb6; filter:blur(15px); animation:intake-float 2.6s linear infinite; }
+.intake-detail i:nth-child(2) { right:0; top:24%; width:30px; height:30px; background:#f23; animation-delay:-1.8s; }
+.intake-detail i:nth-child(3) { left:24%; bottom:-50px; width:140px; height:140px; background:#f86; animation-delay:-.8s; }
+.intake-caption,.intake-note { z-index:1; width:fit-content; color:white; background:#181219ce; padding:4px 7px; border-radius:5px; font-size:.78rem; }
+.intake-note { width:100%; padding:8px; line-height:1.45; backdrop-filter:blur(5px); }
+.intake-card[aria-pressed=true] .intake-turn { transform:rotateY(180deg); }
+@media(hover:hover) and (pointer:fine){.intake-card:hover .intake-turn{transform:rotateY(180deg)}}
+@keyframes intake-rotate{to{transform:rotateZ(360deg)}}
+@keyframes intake-float{50%{transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.intake-turn,.intake-cover::before,.intake-detail i{animation:none;transition:none}}
+@media(max-width:350px){button.intake-card{height:166px}.intake-pair{gap:7px}}

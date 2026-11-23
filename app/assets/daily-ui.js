@@ -1,10 +1,6 @@
 'use strict';
-let dailyScene=null,dailyQuery='',phraseId=null,wordPage=0,browserAudio=null;
-const sceneIcons=['☀','🪥','👋','♡','☕','⌂','🍽','🛍','🚃','🧺','💬','☾'];
-function allWords(){return allStudyWords();}
-function selectedWords(){return studyCards();}
+let dailyScene=null,dailyQuery='';
 function stopAudio(){stopStudyAudio();}
-function playAsset(path,text,lang,speed=1,onEnd=null){playStudyAudio(text,lang,speed,onEnd);}
 function renderDailyScene(){
  const scene=DAILY_SCENES.find(s=>s.id===dailyScene),list=DAILY_PHRASES.filter(p=>p.scene===dailyScene&&[p.zh,p.en,p.ja,p.reading].join(' ').toLowerCase().includes(dailyQuery.toLowerCase()));
  $('#main').innerHTML=`<button class="small-link" data-action="daily-home">${icon('back',16)} 返回今天</button>`+heading('EVERYDAY EXPRESSIONS',scene.name,pairMode()?'英日对照 · 中文提示可展开 · 连听后分别跟读':'中文理解 · 英日对照 · 点开一句，听完再跟读')+`<input id="daily-search" aria-label="搜索日常表达" placeholder="搜索这页的表达…" value="${esc(dailyQuery)}"><div id="phrase-list">${phraseRows(list)}</div>`;
@@ -12,13 +8,6 @@ function renderDailyScene(){
 }
 function phraseRows(list){if(pairMode())return pairedRows(list);return list.length?list.map(p=>`<article class="card phrase-row"><button class="phrase-open" data-action="phrase" data-value="${p.id}"><span class="phrase-zh">${p.zh}</span><strong>${p[state.lang]}</strong>${state.lang==='ja'?`<small>${p.reading}</small>`:''}<span class="pill ${state.completed[p.id+'-'+state.lang]?'done':''}">${state.completed[p.id+'-'+state.lang]?'已练过这一句':'听一听 · 跟着说'}</span></button><button class="icon-btn" data-action="phrase-play" data-value="${p.id}" aria-label="朗读 ${esc(p[state.lang])}">${icon('sound',20)}</button></article>`).join(''):'<p class="empty">这一页没有匹配的表达。</p>';}
 function phraseDialog(id){return openReader('daily',id,DAILY_PHRASES.filter(p=>!dailyScene||p.scene===dailyScene).map(p=>p.id));}
-function renderLibrary(){
- if(pairMode())return renderPairLibrary();
- if(review){renderReview();return;}const deck=state.studyDeck||'daily';
- $('#main').innerHTML=heading('MY EXPRESSION COLLECTION','把会说的话，收进口袋。',`${langName()} · 日常为主，考试词汇可选学`)+`<div class="chips">${[['daily','日常 120 句'],['exam',state.lang==='en'?'CET-4 词库':'N2 词库'],['core','精选词卡'],['custom','我的词卡']].map(([id,name])=>`<button data-action="deck" data-value="${id}" class="${deck===id?'active':''}">${name}</button>`).join('')}</div><div class="toolbar"><button class="btn" data-action="start-review">${icon('book',18)} 开始复习</button><button class="btn secondary" data-action="add-word">${icon('plus',18)} 添加</button><button class="icon-btn" data-action="generate" aria-label="AI 主题词卡">${icon('spark')}</button></div><input id="word-search" aria-label="搜索单词" placeholder="搜索表达、释义或假名…" value="${esc(query)}"><div class="section-head"><h2>${deck==='exam'?'选学词库':'我的表达'}</h2><span class="pill">${words().length} 条 · ${dueWords().length} 待学 / 到期</span></div>${deck==='exam'&&state.lang==='ja'?'<p class="notice">N2 等级是学习参考；390 条暂用英文释义，例句翻译为英文。原始来源见设置中的素材署名。</p>':''}<div id="word-list"></div><div id="word-pager"></div>`;
- updateWordList();$('#word-search').oninput=e=>{query=e.target.value;wordPage=0;updateWordList();};
-}
-function updateWordList(){if(pairMode())return updatePairList();const list=words().filter(w=>[w.word,w.meaning,w.reading].join(' ').toLowerCase().includes(query.toLowerCase())),pages=Math.max(1,Math.ceil(list.length/40));wordPage=Math.min(wordPage,pages-1);$('#word-list').innerHTML=wordRows(list.slice(wordPage*40,(wordPage+1)*40));$('#word-pager').innerHTML=`<div class="row between"><button class="btn ghost" data-action="word-page" data-value="-1" ${wordPage===0?'disabled':''}>上一页</button><small>${wordPage+1} / ${pages} · ${list.length} 条</small><button class="btn ghost" data-action="word-page" data-value="1" ${wordPage>=pages-1?'disabled':''}>下一页</button></div>`;}
 function personalSettings(){
  return `<div class="section-head"><h2>个人称呼</h2></div><section class="card settings-fields">
    <div class="settings-field"><label for="nickname">学习首页的昵称</label><input id="nickname" maxlength="16" value="${esc(state.nickname||'')}" placeholder="不填时显示「今天」"></div>
@@ -29,15 +18,8 @@ function showCredits(){dialog(`<h2>素材与署名</h2><p class="sub">资料与�
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action,v=el.dataset.value;
  if(a==='daily-scene'){dailyScene=v;dailyQuery='';nav('home');}
  if(a==='daily-home'){dailyScene=null;dailyQuery='';nav('home');}
- if(a==='daily-review'){state.library.tab='daily';state.studyDeck='daily';save();startReview();}
- if(a==='deck'){state.studyDeck=v;query='';wordPage=0;save();renderWords();}
- if(a==='word-page'){wordPage+=Number(v);updateWordList();window.scrollTo(0,0);}
  if(a==='phrase')phraseDialog(v);
- if(a==='phrase-play'){const p=DAILY_PHRASES.find(p=>p.id===v);playAsset(`audio/${v}-${state.lang}.ogg`,p[state.lang],state.lang);}
- if(a==='phrase-lang-play'||a==='phrase-slow'){const p=DAILY_PHRASES.find(p=>p.id===phraseId),lang=a==='phrase-slow'?state.lang:v;playAsset(`audio/${p.id}-${lang}.ogg`,p[lang],lang,a==='phrase-slow'?.8:1);}
- if(a==='record-daily'){listen('daily');}
- if(a==='compare-daily'){const p=DAILY_PHRASES.find(p=>p.id===phraseId),score=Core.compare(p[pairMode()?state.shadowLang:state.lang],$('#daily-shadow').value.slice(0,2000));$('#daily-result').textContent=score===null?'先说一句，或输入跟读内容。':`文本相似度 ${score}%。对照原句看看漏词和识别差异；这不是发音评分。`;}
- if(a==='phrase-done'){const id=pairMode()?'pair-'+phraseId:phraseId+'-'+state.lang;if(!state.completed[id]){state.completed[id]=true;activity();save();}closeDialog();render();toast('这一句，已经走进你的日常。');}
- if(a==='save-personal'){state.nickname=$('#nickname').value.trim();save();toast('称呼已保存。');}
+ if(a==='phrase-play'){const p=DAILY_PHRASES.find(p=>p.id===v);if(p)playStudyAudio(p[state.lang],state.lang);}
+ if(a==='save-personal'){const previous=state.nickname;state.nickname=$('#nickname').value.trim();if(save())toast('称呼已保存。');else state.nickname=previous;}
  if(a==='credits')showCredits();
 });

@@ -3,9 +3,8 @@ const studyWordMap=new Map(WORDS.concat(LEXICON,EXT_WORDS,TYPEWORDS_WORDS,WORK_W
 const sentenceMap=new Map(SENTENCES.map(s=>[s.id,s]));
 const grammarMap=new Map(GRAMMAR.map(g=>[g.id,g]));
 let catalogQuery='',catalogPage=0,catalogResultIds=[],reader=null,readerTranslation=true,readerAnalysis=false,readerShadow=false;
-let activeAudioToken='',audioSerial=0,audioMessage='点播放，开始听一句',audioLanguage='',audioTimer=null;
+let activeAudioToken='',audioSerial=0,audioAfter=null,audioMessage='点播放，开始听一句',audioLanguage='',audioTimer=null;
 function library(){return state.library;}
-function allStudyWords(){return [...studyWordMap.values(),...state.custom,...DAILY_CARDS,...pairedCards(),...selectedSentenceCards()];}
 function sentenceSelection(){const l=library();return SENTENCES.filter(s=>(l.sentenceSet==='all'||l.sentenceSet==='annotated'&&s.annotated||l.sentenceSet==='long'&&s.long)&&(l.level==='all'||s.levels.includes(l.level)));}
 function sentenceCard(p,direction=state.pairDirection){const from=direction==='ja-en'?'ja':'en',to=from==='en'?'ja':'en';return {id:'pair-'+direction+'-'+p.id,lang:from,from,to,word:p[from],reading:from==='ja'?p.reading||'':'',meaning:p[to],example:p[to],translation:p.zh||'',pair:p};}
 function selectedSentenceCards(){return library().tab==='sentences'?sentenceSelection().map(p=>sentenceCard(p)):[];}
@@ -38,13 +37,13 @@ function personalStudyLinks(locationClass){
       ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length} 本读物</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="training-library">
-      ${icon('leaf',20)}<span><strong>私人培训资料</strong><span>课程、作业和学习笔记</span><small>${TRAINING.courses.length} 项</small></span>${icon('arrow',16)}
+      ${icon('leaf',20)}<span><strong>私人培训资料</strong><small>${TRAINING.courses.length} 项</small></span>${icon('arrow',16)}
     </button>
   </section>`;
 }
 function renderStudyHome(){
  if(dailyScene)return renderDailyScene();
- const done=state.daily[Core.day()]||0,due=overdueCards().length,last=state.lastStudy,b=BOOKS.find(b=>b.id===library().book)||BOOKS[0];
+ const due=overdueCards().length,last=state.lastStudy,b=BOOKS.find(b=>b.id===library().book)||BOOKS[0];
  const continuing=typingSession?.items[typingSession.index];
  const preview=continuing||quickTypingItems().sort(leastPracticedFirst)[0];
  const words=typingUsesSlots(preview)?typingSlotWords(preview):[];
@@ -58,21 +57,21 @@ function renderStudyHome(){
  const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p><div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
  $('#main').innerHTML=`<section class="welcome-strip">
    <h1>${state.nickname?esc(state.nickname)+'，':''}今天</h1>
-   <div class="today-status"><p>已练 <strong>${done} / ${state.goal}</strong> 项</p><div class="daily-progress" role="progressbar" aria-label="今日学习进度" aria-valuemin="0" aria-valuemax="${state.goal}" aria-valuenow="${Math.min(done,state.goal)}"><i style="width:${Math.min(100,done/state.goal*100)}%"></i></div></div>
  </section>
  <div class="home-dashboard study-home-layout">
    <section class="home-study" aria-label="继续学习">${resume?resumeCard:quickCard}</section>
+   ${studyLogMarkup()}
    <section class="study-home-links" aria-label="常用入口">
      ${themeCoverMarkup(coverTheme)}
      <div class="home-tools">
        ${homeFoodDiary()}
        ${resume?`<button class="study-shortcut" data-action="typing-quick-start">${icon('book',21)}<span><strong>${continuing?'继续翻译练习':'练句子翻译'}</strong><small>${continuing?target:source+' → '+target}</small></span>${icon('arrow',17)}</button>`:''}
-       ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong><small>选一段，逐句练</small></span>${icon('arrow',17)}</button>`}
-       ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong><small>培训与工作表达</small></span>${icon('arrow',17)}</button>`}
+       ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong></span>${icon('arrow',17)}</button>`}
+       ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong></span>${icon('arrow',17)}</button>`}
      </div>
    </section>
  </div>
- <section class="today-plans"><div class="section-head"><h2>接着练一点</h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-action="due-review"><div><h3>复习到期内容</h3><p>${due?due+' 项等你回忆':'暂时没有到期内容'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
+ <section class="today-plans"><div class="section-head"><h2>今日练习</h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-action="due-review"><div><h3>复习到期内容</h3><p>${due?due+' 项等你回忆':'暂时没有到期内容'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
  <div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${BOOKS.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
  <div class="section-head"><h2>我的阅读与培训</h2></div>
  ${personalStudyLinks("home-book")}
@@ -139,8 +138,10 @@ function resumeCatalogReading(id){
 function currentReading(){if(!reader)return null;const id=reader.ids[reader.index];return reader.kind==='daily'?DAILY_PHRASES.find(p=>p.id===id):sentenceMap.get(id);}
 function closeReader(){const back=reader?.returnRoute||'words',position=reader?.returnScroll||0;reader=null;nav(back);requestAnimationFrame(()=>window.scrollTo(0,position));}
 function moveReader(delta){const n=reader.index+delta;if(n<0||n>=reader.ids.length)return;stopAudio();reader.index=n;reader.drafts={en:'',ja:''};readerAnalysis=false;readerShadow=false;rememberReading(currentReading());renderReader();window.scrollTo(0,0);}
-function playReading(p,sequence=false,lang=state.shadowLang){
- const speed=state.playbackSpeed;playAsset('',p[sequence?'en':lang],sequence?'en':lang,speed,sequence?()=>playAsset('',p.ja,'ja',speed):null);
+function playReading(p,sequence=false,lang=state.shadowLang,speed=state.playbackSpeed){
+ const firstLanguage=sequence?'en':lang;
+ const next=sequence?()=>playStudyAudio(p.ja,'ja',speed):null;
+ playStudyAudio(p[firstLanguage],firstLanguage,speed,next);
 }
 function renderReader(){
  const p=currentReading();if(!p)return closeReader();const g=grammarMap.get(p.grammarId),primary=p.module?'ja':pairMode()?'en':state.lang,secondary=primary==='en'?'ja':'en';
@@ -160,7 +161,7 @@ function grammarDialog(id){const g=grammarMap.get(id);if(!g)return;dialog(`<span
 function updateAudioStatus(message){audioMessage=message;document.body.classList.toggle('playing-audio',!!activeAudioToken);document.querySelectorAll('[data-audio-status]').forEach(el=>el.textContent=message);syncLessonPlayer();}
 function stopStudyAudio(message='已停止',replacingLesson=false){if(!replacingLesson)lessonPlayerExpanded=false;setLessonPlayback(null);clearTimeout(audioTimer);audioTimer=null;audioAfter=null;activeAudioToken='';if(browserAudio){browserAudio.pause();browserAudio=null;}if(native)Android.stopSpeech();if(window.speechSynthesis)speechSynthesis.cancel();if(!replacingLesson)updateAudioStatus(message);}
 function playStudyAudio(text,lang,speed=1,onEnd=null,lessonTrack=null,systemOnly=false){
- stopStudyAudio('已停止',!!lessonTrack&&lessonPlayback?.lessonId===lessonTrack.lessonId);if(!text)return;const token='speech-'+(++audioSerial);setLessonPlayback(lessonTrack,token);activeAudioToken=token;audioLanguage=lang==='en'?'英语':'日语';if(onEnd)audioAfter={path:token,next:onEnd};updateAudioStatus('正在准备'+audioLanguage+'…');
+ stopStudyAudio('已停止',!!lessonTrack&&lessonPlayback?.lessonId===lessonTrack.lessonId);if(!text)return;const token='speech-'+(++audioSerial);setLessonPlayback(lessonTrack,token);activeAudioToken=token;audioLanguage=lang==='en'?'英语':'日语';audioAfter=onEnd;updateAudioStatus('正在准备'+audioLanguage+'…');
  audioTimer=setTimeout(()=>{if(activeAudioToken===token)handleAudioEvent('audioError',{token,error:systemOnly?'系统朗读超时，请检查设备的语音包。':'朗读超时，可切换系统朗读或检查语音 API。'});},70000);
  if(native){if(!systemOnly&&settings.speech?.mode==='api')Android.speakOnline(JSON.stringify({token,text,lang,speed}));else if(Android.speakTracked)Android.speakTracked(text,lang==='en'?'en-US':'ja-JP',speed,token);else{Android.speak(text,lang==='en'?'en-US':'ja-JP',speed);updateAudioStatus('系统朗读中');}return;}
  if(!window.speechSynthesis){stopStudyAudio('浏览器没有语音引擎');return;}
@@ -173,7 +174,9 @@ function handleAudioEvent(name,value){
    const track=lessonPlayback;
    if(track?.token===token&&Number.isInteger(track.line)&&!track.recording&&track.countPractice!==false)
      recordSkillPractice('listen',lessonSentenceId(track.lessonId,track.line));
-   clearTimeout(audioTimer);activeAudioToken='';updateAudioStatus('播放完成');audioFinished(token);
+   clearTimeout(audioTimer);activeAudioToken='';
+   const next=audioAfter;audioAfter=null;
+   updateAudioStatus('播放完成');next?.();
  }
  if(name==='audioError'){
    const failedTrack=lessonPlayback;

@@ -35,9 +35,9 @@ function foodSourceLabel(food) {
 function homeFoodDiary() {
   const recorded = state.foodDiary.entries.filter(entry=>entry.day === Core.day());
   const detail = recorded.length ? '今日 '+formatFood(FoodDiary.totals(recorded).values.kcal)+' kcal'
-    : '搜索食物、算份量、记一餐';
+    : '';
   return '<button class="study-shortcut" data-action="nav" data-value="food-diary">'+icon('leaf',21)+
-    '<span><strong>饮食记录</strong><small>'+detail+'</small></span>'+icon('arrow',17)+'</button>';
+    '<span><strong>饮食记录</strong>'+(detail?'<small>'+detail+'</small>':'')+'</span>'+icon('arrow',17)+'</button>';
 }
 
 function renderFoodDiary() {
@@ -45,19 +45,17 @@ function renderFoodDiary() {
   const goal = state.foodDiary.goal;
   const macros = [['protein','蛋白质','Protein','たんぱく質'],['fat','脂肪','Fat','脂質'],['carbs','碳水','Carbohydrates','炭水化物']];
   $('#main').innerHTML = '<div class="food-page">'+
-    '<button class="small-link" data-action="nav" data-value="home">'+icon('back',18)+' 返回今天</button>'+
     '<div class="food-heading"><h1 class="page-title">饮食记录</h1>'+
-    '<label class="food-date">记录日期 <input id="food-date" type="date" aria-label="记录日期" value="'+day+'"></label></div>'+
-    '<div class="food-layout"><section class="food-summary" aria-labelledby="food-summary-heading">'+
-    '<div class="food-summary-top"><h2 id="food-summary-heading">当天摄入</h2>'+
+    '<label class="food-date"><span>记录日期</span><input id="food-date" type="date" aria-label="记录日期" value="'+day+'"></label></div>'+
+    '<div class="food-layout"><div class="food-overview"><section class="food-summary" aria-labelledby="food-summary-heading">'+
+    '<div class="food-summary-top"><h2 id="food-summary-heading">营养合计</h2>'+
     '<button class="small-link" data-action="food-goal">'+(goal===null?'设置热量目标':'编辑热量目标')+'</button></div>'+
-    '<p class="food-energy"><strong id="food-kcal">'+formatFood(values.kcal)+'</strong> <span>kcal'+(goal===null?'':' / '+formatFood(goal)+' kcal 目标')+'</span></p>'+
     '<dl class="food-macros">'+macros.map(([key,zh,en,ja])=>'<div><dt>'+zh+'<small><span lang="ja">'+ja+'</span> · <span lang="en">'+en+'</span></small></dt>'+
       '<dd>'+(entries.some(entry=>entry.food[key]!=null)?formatFood(values[key])+' g':'—')+
       (missing.has(key) && entries.some(entry=>entry.food[key]!=null)?' <small>已知部分</small>':'')+'</dd></div>').join('')+'</dl>'+
-    (missing.size?'<p class="sub food-missing">部分食物只记录了热量，营养合计仅统计已知数值。</p>':'')+
+    (missing.size?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
-    '<button class="btn secondary" data-action="food-templates">常用餐</button></div></section>'+
+    '<button class="btn secondary" data-action="food-templates">常用餐</button></div></section>'+intakeCards(values.kcal,goal,entries.length)+'</div>'+
     '<div class="food-ledger">'+Object.entries(FoodDiary.meals).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
     '<button class="small-link food-credit" data-action="food-credit">食物成分表来源</button></div>';
 
@@ -77,7 +75,7 @@ function renderFoodMeal(meal,label,entries) {
       '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+formatFood(FoodDiary.nutrition(entry).kcal)+' kcal</strong>'+
       '<small>'+formatFood(entry.amount)+' '+esc(unitOfFood(entry.food))+'</small></span></button></li>').join('')+'</ul>'+
       '<button class="small-link food-save-template" data-action="food-save-template" data-value="'+meal+'">存为常用餐</button>'
-      :'<p class="sub food-meal-empty">还没有记录</p>')+'</section>';
+      :'')+'</section>';
 }
 
 function drawFoodPicker(meal, query='', initial=null) {
@@ -189,9 +187,9 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
 }
 
 function showFoodGoal() {
-  dialog('<h2>每日热量目标</h2><form id="food-goal-form"><label for="food-goal">自己设定的目标（kcal）</label>'+
+  dialog('<h2>每日热量目标</h2><form id="food-goal-form"><label for="food-goal">目标（kcal）</label>'+
     '<input id="food-goal" value="'+(state.foodDiary.goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
-    '<p class="sub">留空只看实际摄入。</p><button class="btn" type="submit">保存</button></form>');
+    '<p class="sub">留空使用标签参考量。</p><button class="btn" type="submit">保存</button></form>');
   $('#food-goal-form').onsubmit = event=>{
     event.preventDefault();
     finishFoodSave({...state.foodDiary,goal:FoodDiary.optionalNumber($('#food-goal').value)},'热量目标已更新。');

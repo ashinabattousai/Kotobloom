@@ -145,6 +145,11 @@ async function shot(page,name,locator){
    await shot(desktop,'lesson-glass-tablet');
    for(const [width,height]of [[320,570],[400,510],[1000,390],[1280,820]]){
      await desktop.setViewportSize({width,height});
+     await desktop.waitForFunction(()=>{
+       const dock=document.querySelector('.glass-dock').getBoundingClientRect();
+       const player=document.querySelector('#lesson-player').getBoundingClientRect();
+       return dock.top-player.bottom>=9;
+     });
      const capsule=await player.boundingBox(),dock=await desktop.locator('.glass-dock').boundingBox();
      assert.ok(capsule.y>=0&&capsule.x>=0&&capsule.x+capsule.width<=width);
      assert.ok(dock.y-capsule.y-capsule.height>=9,`Capsule clears dock at ${width} × ${height}`);

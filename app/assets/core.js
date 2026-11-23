@@ -11,8 +11,55 @@
     return {step:next,due:now+days*86400000,reviews:(previous?.reviews||0)+1};
   }
   function day(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+  const maxStudyDayMs=26*60*60*1000;
+  function validateStudyLog(source){
+    const clean={};
+    for(const [key,value] of Object.entries(source||{})){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!value||!Number.isFinite(Date.parse(key))||
+        new Date(key).toISOString().slice(0,10)!==key)continue;
+      const ms=Number.isSafeInteger(value.ms)&&value.ms>0?Math.min(value.ms,maxStudyDayMs):0;
+      const checkedIn=value.checkedIn===true;
+      if(ms||checkedIn)clean[key]={ms,checkedIn};
+    }
+    return clean;
+  }
+  function addStudyTime(log,start,end){
+    let changed=false;
+    while(start<end){
+      const date=new Date(start),key=day(date);
+      const stop=Math.min(end,date.setHours(24,0,0,0));
+      const previous=log[key];
+      const ms=Math.min(maxStudyDayMs,(previous?.ms||0)+stop-start);
+      if(ms!==previous?.ms){log[key]={ms,checkedIn:previous?.checkedIn===true};changed=true;}
+      start=stop;
+    }
+    return changed;
+  }
+  function studyStreak(log,today=new Date()){
+    const date=new Date(today);
+    date.setHours(12,0,0,0);
+    if(!log[day(date)]?.checkedIn)date.setDate(date.getDate()-1);
+    let streak=0;
+    while(log[day(date)]?.checkedIn){streak++;date.setDate(date.getDate()-1);}
+    return streak;
+  }
   function normalize(s){return String(s).normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');}
-  function compare(a,b){a=normalize(a);b=normalize(b);if(!a||!b)return null;let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return Math.round((1-row[b.length]/Math.max(a.length,b.length))*100);}
+  function compare(a,b) {
+    a=normalize(a);
+    b=normalize(b);
+    if(!a||!b)return null;
+    if(a===b)return 100;
+    if(a.length<b.length)[a,b]=[b,a];
+    let row=Int32Array.from({length:b.length+1},(_,i)=>i);
+    let next=new Int32Array(row.length);
+    for(let i=1;i<=a.length;i++){
+      next[0]=i;
+      for(let j=1;j<=b.length;j++)
+        next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));
+      [row,next]=[next,row];
+    }
+    return Math.round((1-row[b.length]/a.length)*100);
+  }
   function emptySkillProgress(){return {listen:{},read:{},speak:{}};}
   function validateSkillProgress(source){
     const progress=emptySkillProgress();
@@ -28,11 +75,15 @@
     }
     return progress;
   }
+  function emptyLearning() {
+    return validateImport({version:1,lang:'en',custom:[],progress:{}});
+  }
   function validateImport(s){
     if(!s||s.version!==1||!['en','ja'].includes(s.lang)||!Array.isArray(s.custom)||s.custom.length>5000||!s.progress||typeof s.progress!=='object'||Array.isArray(s.progress))throw Error('不是有效的言芽学习备份');
     const clean={version:1,lang:s.lang,progress:{},daily:{},custom:[],chats:{en:[],ja:[],pair:[]},scenarios:{en:'daily',ja:'daily',pair:'daily'},completed:{},levels:{en:'CET-4 / B1',ja:'JLPT N2'},goal:10};
     clean.skillProgress=validateSkillProgress(s.skillProgress);
     clean.foodDiary=foodDiary?.validate(s.foodDiary);
+    clean.studyLog=validateStudyLog(s.studyLog);
     for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews};}
     for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
@@ -95,5 +146,5 @@
     clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }
-  const api={schedule,day,compare,validateImport,emptySkillProgress};root.Core=api;if(typeof module!=='undefined')module.exports=api;
+  const api={schedule,day,compare,emptyLearning,validateImport,emptySkillProgress,addStudyTime,studyStreak};root.Core=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

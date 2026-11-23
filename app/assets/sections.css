@@ -1,0 +1,50 @@
+/*
+ * From Uiverse.io by chase2k25 - https://uiverse.io/chase2k25/slimy-chipmunk-97
+ * MIT License, Copyright (c) chase2k25 (chandu.exe)
+ */
+#app-sections {
+  display:flex; position:relative; isolation:isolate; overflow:hidden;
+  margin:12px auto 0; width:min(26rem,calc(100% - 32px)); border-radius:1rem;
+  background:rgba(255,255,255,.12); color:var(--ink); backdrop-filter:blur(12px);
+  box-shadow:inset 1px 1px 4px #ffffff42,inset -1px -1px 6px #0003,0 4px 12px #0002;
+}
+body.reduce-transparency #app-sections { background:var(--panel); backdrop-filter:none; }
+#app-sections input { position:absolute; width:1px; height:1px; opacity:0; }
+#app-sections label {
+  position:relative; z-index:2; flex:1 1 0; min-width:0; min-height:48px; display:grid; place-items:center;
+  margin:0; padding:.6rem .25rem; cursor:pointer; font-weight:650; font-size:.92rem;
+  letter-spacing:.3px; transition:color .3s;
+}
+#app-sections input:checked + label { color:#192535; }
+#app-sections input:focus-visible + label { outline:2px solid currentColor; outline-offset:-4px; border-radius:1rem; }
+.section-glider {
+  position:absolute; inset:0 auto 0 0; width:25%; z-index:1; border-radius:1rem; pointer-events:none;
+  transition:transform .5s cubic-bezier(.37,1.95,.66,.56),background .4s ease-in-out,box-shadow .4s ease-in-out;
+}
+#section-home:checked ~ .section-glider { background:linear-gradient(135deg,#c0c0c0a8,#e0e0e0); box-shadow:0 0 18px #c0c0c080,inset 0 0 10px #fff7; }
+#section-food-diary:checked ~ .section-glider { transform:translateX(100%); background:linear-gradient(135deg,#ffd700aa,#fc0); box-shadow:0 0 18px #ffd70080,inset 0 0 10px #ffeb96aa; }
+#section-music:checked ~ .section-glider { transform:translateX(200%); background:linear-gradient(135deg,#d0e7ffaa,#a0d8ff); box-shadow:0 0 18px #a0d8ff80,inset 0 0 10px #c8f0ffaa; }
+#section-games:checked ~ .section-glider { transform:translateX(300%); background:linear-gradient(135deg,#e0ceffaa,#cbb7f5); box-shadow:0 0 18px #cbb7f580,inset 0 0 10px #efe6ffaa; }
+body.in-reader #app-sections, body.keyboard-open #app-sections { display:none; }
+body[data-section]:not([data-section=home]) #header { position:relative; top:auto; }
+body[data-section]:not([data-section=home]) .glass-dock { display:none; }
+body[data-section]:not([data-section=home]) main { padding-bottom:calc(32px + var(--safe-bottom,0px)); }
+@media(prefers-reduced-motion:reduce){#app-sections *{transition:none}}
+@media(hover:hover){#app-sections label:hover{text-decoration:underline;text-underline-offset:4px}}
+
+@media (max-width:699px) {
+  body[data-theme][data-section] #header {
+    position:relative; top:auto; margin-block:6px 0;
+  }
+  body[data-theme][data-section]:not([data-section=home]) #header {
+    display:flex; justify-content:space-between; align-items:center; min-height:44px;
+  }
+  body[data-section]:not([data-section=home]) #header .header-tools { display:none; }
+  body[data-section]:not([data-section=home]) #header .brand-wordmark { display:inline; }
+  #app-sections { margin-top:6px; }
+  body[data-route=food-diary] main { padding-top:20px; }
+  .food-heading { display:grid; gap:8px; margin-bottom:14px; align-items:start; }
+  .food-heading .page-title { margin:0; }
+  .food-heading .food-date { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .food-heading .food-date input { margin:0; width:9.5rem; min-height:44px; }
+}

@@ -72,7 +72,7 @@ function openListeningPack(pack, fromLibrary = false) {
 
 function renderListeningHub() {
   const last = recentLesson();
-  const packs = [...practicePacks,{id:'classic',title:'短篇听力',description:'原有英日听力与理解题'}];
+  const packs = [...practicePacks,{id:'classic',title:'短篇听力'}];
   $('#main').innerHTML = `${lessonHubFromLibrary?'<button class="small-link" data-action="nav" data-value="words">返回资料库</button>':''}<h1 class="page-title">练习</h1>
     <div class="practice-hub">
       <section class="practice-hub-tools" aria-label="专项练习">
@@ -89,7 +89,7 @@ function renderListeningHub() {
     <div class="section-head"><h2>听力与跟读</h2><button class="small-link" data-action="library-tab" data-value="sentences">更多例句 ${icon('arrow',16)}</button></div>
     <div class="practice-packs" role="group" aria-label="资料包">
       ${packs.map(pack=>`<button data-action="lesson-pack" data-value="${pack.id}" aria-pressed="${lessonPack===pack.id}">
-        <strong>${esc(pack.title)}</strong><small>${esc(pack.description)}</small>
+        <strong>${esc(pack.title)}</strong>${pack.description?`<small>${esc(pack.description)}</small>`:''}
       </button>`).join('')}
     </div>
     <div class="lesson-filters">
@@ -100,7 +100,6 @@ function renderListeningHub() {
         ${lessonFilterOptions(lessonFeature,[['all','全部材料'],['reading','有重点读音'],['translation','有逐句中文'],['equivalent','有日语对应表达']])}
       </select></div>
     </div>
-    <p class="sub lesson-filter-note">内置音频用于整段离线播放，逐句播放按语音设置朗读。重点读音只标注重点表达。</p>
     <div id="lesson-results"></div>
       </section>
     </div>`;

@@ -96,3 +96,39 @@ https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/
 https://fdc.nal.usda.gov/api-guide/
 
 在线结果按请求读取。饮食日记保存用户选定条目的份量和数值，食物库中显示的其余条目不写入本机。
+
+## 学习量卡片与日夜切换
+
+From Uiverse.io by NK2552003 - https://uiverse.io/NK2552003/silly-moth-73
+
+MIT License, Copyright (c) NK2552003 (Nitish)
+
+From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/strong-squid-82
+
+MIT License, Copyright (c) https://youtu.be/S6T6hrc8cQo, Galahhad (Galahad)
+
+From Uiverse.io by chase2k25 - https://uiverse.io/chase2k25/slimy-chipmunk-97
+
+MIT License, Copyright (c) chase2k25 (chandu.exe)
+
+From Uiverse.io by ElSombrero2 - https://uiverse.io/ElSombrero2/tricky-robin-67
+
+MIT License, Copyright (c) ElSombrero2 (Rakotondrasoa Nirilala)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

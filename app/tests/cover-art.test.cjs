@@ -92,7 +92,7 @@ async function screenshot(page,name){
    const studioPhoto=await homePhoto.getAttribute('src');
    assert.ok(studioPhoto.startsWith('data:image/webp;base64,'));
    assert.equal(await homePhoto.evaluate(el=>el.style.getPropertyValue('--cover-x')),crop+'%');
-   assert.equal(await page.evaluate(()=>localStorage.getItem('kotobloom.learning').includes('data:image/')),false);
+   assert.equal(await page.evaluate(()=>(localStorage.getItem('kotobloom.learning')||'').includes('data:image/')),false);
    const before=await page.evaluate(()=>[state.lang,state.studyMode]);
    await click('theme-cover-open','studio');
    assert.equal(await page.evaluate(()=>lessonPack),'classic');

@@ -11,9 +11,6 @@
 .food-summary-top,.food-meal-head { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
 .food-summary-top { justify-content:space-between; }
 .food-summary-top h2,.food-meal-head h2 { margin:0; font-size:1.06rem; }
-.food-energy { margin:4px 0 14px; font-variant-numeric:tabular-nums; }
-.food-energy strong { font-size:1.65rem; font-weight:700; }
-.food-energy span { color:var(--muted); }
 .food-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding-top:12px; border-top:1px solid var(--line); }
 .food-macros > div { display:grid; grid-template-rows:subgrid; grid-row:span 2; row-gap:5px; }
 .food-macros dt { font-size:.88rem; }
@@ -26,7 +23,6 @@
 .food-meal { padding-block:4px 8px; border-block-end:1px solid var(--line); }
 .food-meal-head .small-link { margin-inline-start:auto; }
 .food-meal-total { font-variant-numeric:tabular-nums; }
-.food-meal-empty { margin:0 0 8px; }
 .food-meal-entries,.food-template-list { list-style:none; padding:0; margin:0; }
 .food-row {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; width:100%;

@@ -9,7 +9,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 final class OnlineFood {
-    private static final String USER_AGENT = "Kotobloom/0.9.1 (https://github.com/ashinabattousai/Kotobloom)";
+    private static final String USER_AGENT = "Kotobloom/0.10.0 (https://github.com/ashinabattousai/Kotobloom)";
     private static final int MAX_RESPONSE = 760 * 1024;
 
     static JSONObject request(String token, String address) {

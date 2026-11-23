@@ -4,11 +4,27 @@ const root=path.resolve(__dirname,'../assets');
 const server=http.createServer((req,res)=>{const p=path.join(root,req.url==='/'?'index.html':req.url.split('?')[0]);fs.readFile(p,(e,data)=>{if(e)return res.writeHead(404).end();res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':p.endsWith('.ogg')?'audio/ogg':'text/html');res.end(data);});});
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
  const p=await b.newPage({viewport:{width:390,height:844}});const errors=[],external=[];p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>{if(new URL(r.url()).hostname!=='127.0.0.1')external.push(r.url());});await p.goto('http://127.0.0.1:'+server.address().port);
- await p.locator('[data-action="daily-scene"][data-value="scene-1"]').first().click();await p.locator('[data-action="phrase"]').first().click();await p.locator('[data-action="phrase-lang-play"][data-value="en"]').click();await p.waitForFunction(()=>browserAudio&&browserAudio.currentTime>.1);assert.equal(await p.evaluate(()=>browserAudio.error),null);await p.locator('[data-action="phrase-lang-play"][data-value="ja"]').click();await p.waitForFunction(()=>browserAudio&&browserAudio.currentTime>.1);assert.equal(await p.evaluate(()=>browserAudio.error),null);
- await p.locator('[data-action="stop"]').click();assert.equal(await p.evaluate(()=>browserAudio),null);
- await p.locator('[data-action="pair-sequence"]').click();await p.waitForFunction(()=>browserAudio&&browserAudio.src.endsWith('daily-10-en.ogg')&&browserAudio.currentTime>.1);await p.waitForFunction(()=>browserAudio&&browserAudio.src.endsWith('daily-10-ja.ogg')&&browserAudio.currentTime>.1);await p.locator('[data-action="stop"]').click();
- await p.screenshot({animations:'disabled',path:path.resolve(__dirname,'../../outputs/言芽-0.3.0-日常表达.png')});await p.locator('[data-action="phrase-done"]').click();const s=await p.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning')));assert.equal(s.completed['pair-daily-10'],true);assert.equal(Object.values(s.daily)[0],1);
- await p.locator('[data-action="phrase"]').first().click();await p.locator('[data-action="phrase-done"]').click();assert.equal(Object.values(await p.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning')).daily))[0],1);
- for(const width of [320,390,800]){await p.setViewportSize({width,height:844});await p.locator('[data-action="phrase"]').first().click();assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.ok(await p.locator('#modal').evaluate(e=>e.scrollWidth<=e.clientWidth));await p.locator('[data-action="close"]').click();}
- assert.deepEqual(external,[]);assert.deepEqual(errors,[]);console.log('PASS: browser decodes and plays both bundled daily Oggs; stop, progress deduplication, scene/modal widths, and zero external asset requests. Not Android playback acceptance.');
+ const action=(name,id)=>p.locator(`[data-action="${name}"]${id?'[data-value="'+id+'"]':''}`).first();
+ for(const id of ['ja-work','en-coffee']){
+   await action('nav','listen').click();
+   await action('lesson',id).click();
+   await action('slow-lesson').click();
+   await p.waitForFunction(name=>browserAudio?.src.endsWith(name+'.ogg')&&browserAudio.currentTime>.1,id);
+   assert.equal(await p.evaluate(()=>browserAudio.error),null);
+   await p.locator('#lesson-player [data-action=lesson-player-stop]').click();
+   assert.equal(await p.evaluate(()=>browserAudio),null);
+ }
+ await action('nav','home').click();
+ await action('daily-scene','scene-1').click();
+ await action('phrase').click();
+ for(const width of [320,390,800]){
+   await p.setViewportSize({width,height:844});
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await action('reader-done').click();
+ await action('reader-done').click();
+ assert.equal(await p.evaluate(()=>Object.values(state.daily)[0]),1);
+ assert.deepEqual(external,[]);
+ assert.deepEqual(errors,[]);
+ console.log('PASS offline: bundled EN/JA audio decodes and stops, responsive reader, deduplicated progress, no external assets.');
 }finally{await b.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

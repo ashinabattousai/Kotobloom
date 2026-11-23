@@ -42,9 +42,30 @@ public class MainActivity extends Activity {
     private LessonRecording lessonRecording;
     private CoverPicker coverPicker;
     private PersonalListening personalListening;
-    private boolean ttsReady=false, destroyed=false;
-    private String pendingSpeechLang="en-US", pendingSpeechTarget="chat", exportText="";
-    private final ExecutorService network=Executors.newSingleThreadExecutor();
+    private boolean ttsReady=false;
+    private volatile boolean destroyed;
+    private volatile boolean studyForeground;
+    private String pendingSpeechLang="en-US", pendingSpeechTarget="chat";
+    private String pendingBackupText;
+    private int pendingBackupPicker;
+    private final ExecutorService backupFiles=Executors.newSingleThreadExecutor();
+    private final ExecutorService gameNetwork=networkPool();
+    private final ExecutorService foodNetwork=networkPool();
+    private final ExecutorService chatNetwork=networkPool();
+
+    private static ExecutorService networkPool() {
+        return new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
+    }
+
+    private boolean submitNetwork(ExecutorService executor, Runnable work) {
+        if (destroyed) return false;
+        try {
+            executor.execute(work);
+            return true;
+        } catch (RejectedExecutionException busy) {
+            return false;
+        }
+    }
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private SharedPreferences prefs;
     private int safeLeft,safeTop,safeRight,safeBottom;
@@ -125,7 +146,10 @@ public class MainActivity extends Activity {
         return (javax.crypto.SecretKey)ks.getKey("kotobloom.api",null);
     }
     private synchronized String readSettings() throws Exception {
-        String value=prefs.getString("settings",null);if(value==null)return "{\"providers\":[],\"active\":\"\"}";
+        return readSecret("settings","{\"providers\":[],\"active\":\"\"}");
+    }
+    private synchronized String readSecret(String field,String fallback) throws Exception {
+        String value=prefs.getString(field,null);if(value==null)return fallback;
         String[] p=value.split(":",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(p[0],Base64.NO_WRAP)));
         return new String(c.doFinal(Base64.decode(p[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
     }
@@ -133,8 +157,11 @@ public class MainActivity extends Activity {
         if(value.length()>100000)throw new Exception("配置过大");JSONObject settings=new JSONObject(value);JSONArray ps=settings.getJSONArray("providers");
         if(ps.length()>20)throw new Exception("最多保存 20 家服务");
         for(int i=0;i<ps.length();i++){JSONObject p=ps.getJSONObject(i);URL u=new URL(p.getString("url"));if(!u.getProtocol().equals("https")||u.getHost().isEmpty()||u.getUserInfo()!=null||u.getQuery()!=null||u.getRef()!=null)throw new Exception("请填写不含查询参数的 HTTPS API 地址");}
+        writeSecret("settings",value);
+    }
+    private synchronized void writeSecret(String field,String value) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
-        if(!prefs.edit().putString("settings",encrypted).commit())throw new Exception("保存失败，请检查存储空间");
+        if(!prefs.edit().putString(field,encrypted).commit())throw new Exception("保存失败，请检查存储空间");
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
@@ -172,10 +199,49 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public void haptic(){runOnUiThread(()->web.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK));}
         @JavascriptInterface public void minimize(){runOnUiThread(()->moveTaskToBack(true));}
+        @JavascriptInterface public String gameOrigin() {
+            try { return new JSONObject(readSecret("gameService","{}")).optString("url"); }
+            catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public String pairGames(String url,String token) {
+            try {
+                if (!token.matches("[A-Za-z0-9_-]{32,128}")) return "配对密钥应为 32 至 128 位字母、数字、下划线或连字符。";
+                writeSecret("gameService",obj("url",GameService.origin(url),"token",token).toString());
+                return "";
+            } catch(Exception e) { return "请填写有效的 HTTPS 服务地址，并检查设备存储。"; }
+        }
+        @JavascriptInterface public void gameCall(String id,String action,String body) {
+            if (id==null || !id.matches("game-[0-9]{1,14}")) return;
+            final JSONObject config;
+            try { config=new JSONObject(readSecret("gameService","{}")); }
+            catch(Exception e) {
+                event("gameResult",obj("id",id,"error","请重新配对游戏同步服务。"));
+                return;
+            }
+            boolean accepted=submitNetwork(gameNetwork,()->{
+                JSONObject value;
+                try { value=GameService.request(config,action,body); }
+                catch(Exception e) { value=obj("error","无法连接游戏服务，请检查地址、证书和网络。"); }
+                try { value.put("id",id); } catch(JSONException ignored) {}
+                event("gameResult",value);
+            });
+            if(!accepted)event("gameResult",obj("id",id,"error","游戏服务正在同步，请稍后重试。"));
+        }
+        @JavascriptInterface public void gameBrowser(String address) { runOnUiThread(()->{
+            try {
+                Uri u=Uri.parse(address);
+                if (!"https".equals(u.getScheme()) || !"steamcommunity.com".equals(u.getAuthority())
+                    || !"/openid/login".equals(u.getPath())) throw new IllegalArgumentException();
+                startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));
+            } catch(Exception e) { event("notice","无法打开 Steam 官方登录页面。"); }
+        }); }
+        @JavascriptInterface public boolean isStudyForeground(){return studyForeground;}
         @JavascriptInterface public void openExternal(String value){runOnUiThread(()->{
             try{
                 Uri uri=Uri.parse(value);String host=uri.getHost();
-                if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getUserInfo()!=null||!("fw-robot.feishu.cn".equals(host)||"pan.baidu.com".equals(host)||"mastergo.com".equals(host)))throw new IllegalArgumentException();
+                if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getUserInfo()!=null||!("fw-robot.feishu.cn".equals(host)||"pan.baidu.com".equals(host)||"mastergo.com".equals(host)
+                    ||"www.mext.go.jp".equals(host)||"fooddb.mext.go.jp".equals(host)
+                    ||"world.openfoodfacts.org".equals(host)||"fdc.nal.usda.gov".equals(host)))throw new IllegalArgumentException();
                 Intent intent=new Intent(Intent.ACTION_VIEW,uri);intent.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(intent);
             }catch(Exception e){event("notice","无法打开资料，请检查链接或安装浏览器。");}
         });}
@@ -183,9 +249,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
         @JavascriptInterface public void searchFood(String token, String address) {
             if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
-            network.execute(() -> event("foodOnline", OnlineFood.request(token, address)));
+            boolean accepted=submitNetwork(foodNetwork,()->event("foodOnline",OnlineFood.request(token,address)));
+            if(!accepted)event("foodOnline",obj("token",token,"status","0"));
         }
-        @JavascriptInterface public void chat(String s){network.execute(()->request(s));}
+        @JavascriptInterface public void chat(String payload) {
+            final JSONObject request;
+            try { request=new JSONObject(payload); }
+            catch(JSONException e) { return; }
+            String id=request.optString("id");
+            if(!id.matches("req-[0-9]{1,14}"))return;
+            if(!submitNetwork(chatNetwork,()->request(request,id)))
+                event("api",obj("id",id,"error","已有请求正在处理，请稍后重试。"));
+        }
         @JavascriptInterface public void speak(String text,String lang,float speed){speakTracked(text,lang,speed,"system-speech");}
         @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{stopPlayer();if(tts!=null)tts.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
         @JavascriptInterface public void clearSpeechCache(){runOnUiThread(()->onlineSpeech.clearCache());}
@@ -241,8 +316,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
-        @JavascriptInterface public void exportBackup(String text){runOnUiThread(()->{exportText=text;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("application/json");i.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date())+".json");try{startActivityForResult(i,10);}catch(Exception e){event("notice","未找到系统文件保存器。");}});}
-        @JavascriptInterface public void importBackup(){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");try{startActivityForResult(i,11);}catch(Exception e){event("notice","未找到系统文件选择器。");}});}
+        @JavascriptInterface public void exportBackup(String text) {
+            runOnUiThread(()->openBackupPicker(true,text));
+        }
+        @JavascriptInterface public void importBackup() {
+            runOnUiThread(()->openBackupPicker(false,null));
+        }
         @JavascriptInterface public void ttsSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){event("notice","请在系统设置中搜索“文字转语音”。");}});}
     }
     private void startListening(){
@@ -335,20 +414,71 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
-    @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);
-        if (req==CoverPicker.REQUEST) { coverPicker.picked(result, data); return; }
-        if (req==PersonalListening.REQUEST) { personalListening.picked(result, data); return; }
-        if(result!=RESULT_OK||data==null)return;
-        try{
-            if(req==8){ArrayList<String> matches=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(matches!=null&&!matches.isEmpty())event("recognition",obj("target",pendingSpeechTarget,"text",matches.get(0)));}
-            if(req==10){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){out.write(exportText.getBytes(StandardCharsets.UTF_8));}exportText="";event("notice","学习备份已保存，不包含 API 密钥。");}
-            if(req==11)event("import",readLimited(getContentResolver().openInputStream(data.getData()),5*1024*1024));
-        }catch(Exception e){event("notice","文件操作失败：请检查文件格式、大小和存储空间。");}
+    private void openBackupPicker(boolean export, String text) {
+        if (destroyed) return;
+        if (pendingBackupPicker != 0) {
+            event("notice","请先完成当前文件选择。");
+            return;
+        }
+        int request = export ? 10 : 11;
+        Intent intent = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(export ? "application/json" : "*/*");
+        if (export) {
+            String date = new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date());
+            intent.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+date+".json");
+        }
+        try {
+            startActivityForResult(intent,request);
+            pendingBackupPicker=request;
+            pendingBackupText=text;
+        } catch (RuntimeException e) {
+            event("notice","未找到系统文件选择器。");
+        }
     }
-    private void request(String s){
-        String id="";HttpsURLConnection conn=null;
+
+    private void backupPicked(int request, int result, Intent data) {
+        if (pendingBackupPicker != request) return;
+        String text=pendingBackupText;
+        pendingBackupPicker=0;
+        pendingBackupText=null;
+        Uri uri=data==null?null:data.getData();
+        if (result!=RESULT_OK || uri==null) return;
+        boolean accepted=submitNetwork(backupFiles,()->{
+            try {
+                if (request==10) {
+                    try (OutputStream out=getContentResolver().openOutputStream(uri)) {
+                        if (out==null) throw new IOException();
+                        out.write(text.getBytes(StandardCharsets.UTF_8));
+                    }
+                    event("notice","学习备份已保存。");
+                } else {
+                    InputStream input=getContentResolver().openInputStream(uri);
+                    if (input==null) throw new IOException();
+                    event("import",readLimited(input,5*1024*1024));
+                }
+            } catch (Exception e) {
+                event("notice","文件操作失败，请检查文件大小和存储空间。");
+            }
+        });
+        if (!accepted) event("notice","无法处理备份，请重试。");
+    }
+
+    @Override protected void onActivityResult(int req,int result,Intent data) {
+        super.onActivityResult(req,result,data);
+        if (req==CoverPicker.REQUEST) { coverPicker.picked(result,data); return; }
+        if (req==PersonalListening.REQUEST) { personalListening.picked(result,data); return; }
+        if (req==10 || req==11) { backupPicked(req,result,data); return; }
+        if (req==8 && result==RESULT_OK && data!=null) {
+            ArrayList<String> matches=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (matches!=null&&!matches.isEmpty())
+                event("recognition",obj("target",pendingSpeechTarget,"text",matches.get(0)));
+        }
+    }
+    private void request(JSONObject req,String id){
+        HttpsURLConnection conn=null;
         try{
-            JSONObject req=new JSONObject(s);id=req.getString("id");JSONObject settings=new JSONObject(readSettings());JSONArray ps=settings.getJSONArray("providers");JSONObject provider=null;
+            JSONObject settings=new JSONObject(readSettings());JSONArray ps=settings.getJSONArray("providers");JSONObject provider=null;
             for(int i=0;i<ps.length();i++)if(ps.getJSONObject(i).getString("id").equals(req.getString("provider")))provider=ps.getJSONObject(i);
             if(provider==null)throw new IOException("请先在设置中添加并选择 API 服务。");
             String endpoint=provider.getString("url").replaceAll("/+$","");if(!endpoint.endsWith("/chat/completions"))endpoint+="/chat/completions";
@@ -363,6 +493,8 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
+    @Override protected void onResume(){super.onResume();studyForeground=true;event("studyForeground","true");}
+    @Override protected void onPause(){studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}network.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}gameNetwork.shutdownNow();foodNetwork.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

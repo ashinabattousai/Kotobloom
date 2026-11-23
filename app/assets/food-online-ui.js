@@ -1,6 +1,6 @@
 'use strict';
 
-const foodOnlinePending = new Map();
+const foodOnlineRequests=requestQueue(22000);
 const foodScopes = {local:'本机',off:'包装食品',usda:'基础食材'};
 let foodPicker = null;
 
@@ -10,25 +10,20 @@ function openFoodDatabase(url) {
 }
 
 function receiveFoodOnline(response) {
-  const pending = foodOnlinePending.get(response?.token);
-  if (!pending) return;
-  foodOnlinePending.delete(response.token);
-  clearTimeout(pending.timeout);
-  pending.finish(response);
+  foodOnlineRequests.receive(response?.token,response);
 }
 
 function requestFoodOnline(kind,query,page,finish) {
   const url = FoodOnline.requestUrl(kind,query,page);
   const token = newFoodId('food-search');
-  const timeout = setTimeout(()=>receiveFoodOnline({token,status:0}),22000);
-  foodOnlinePending.set(token,{timeout,finish});
-  if (native && typeof Android.searchFood === 'function') {
-    Android.searchFood(token,url);
-  } else {
-    fetch(url,{credentials:'omit',redirect:'error',cache:'no-store'})
+  const failure = {token,status:0};
+  const sent = foodOnlineRequests.send(token,finish,failure,()=>{
+    if (native && typeof Android.searchFood === 'function') Android.searchFood(token,url);
+    else fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout?.(22000)})
       .then(async response=>response.ok?{token,data:await response.json()}:{token,status:response.status})
-      .catch(()=>({token,status:0})).then(receiveFoodOnline);
-  }
+      .catch(()=>failure).then(receiveFoodOnline);
+  });
+  if(!sent)finish(failure);
 }
 
 function foodOnlineError(status) {

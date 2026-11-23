@@ -97,7 +97,9 @@ function contrast(a,b){
     await page.evaluate(()=>{state.theme='light';state.tapeTheme='studio';nav('home');});
     const order=await page.evaluate(()=>[...document.querySelector('#main').children].map(el=>el.className));
     assert.ok(order.indexOf('home-dashboard study-home-layout')<order.indexOf('personal-study-links home-book'));
-    const cover=await page.locator('.study-home-links .tape-cover').boundingBox();
+    const coverButton=page.locator('.study-home-links .tape-cover');
+    await coverButton.scrollIntoViewIfNeeded();
+    const cover=await coverButton.boundingBox();
     const dock=await page.locator('.glass-dock').boundingBox();
     assert.ok(cover.y+cover.height<dock.y,'Theme shortcut fits above the mobile dock');
     await go('skill-review');

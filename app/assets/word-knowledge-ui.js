@@ -82,5 +82,5 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action="knowledge-audio"]');if(!el)return;
  const w=findReviewCard(el.dataset.word);if(!w)return;
  const list=el.dataset.bilingual? (wordKnowledge(w).bilingual||[]).filter(e=>!w.excludedExamples?.includes(e.text)&&!wordExamples(w).some(x=>x.text===e.text)):wordExamples(w);
- const example=list[Number(el.dataset.example)];if(example)playAsset('',example.text,w.lang);
+ const example=list[Number(el.dataset.example)];if(example)playStudyAudio(example.text,w.lang);
 });

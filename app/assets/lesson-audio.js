@@ -1,6 +1,7 @@
 
 'use strict';
 
+let browserAudio=null;
 const bundledLessonIds = new Set([
   'en-coffee','en-meeting','en-travel','en-opinion','en-return','en-study',
   'ja-reservation','ja-work','ja-housing','ja-learning','ja-culture','ja-boundary'

@@ -62,8 +62,8 @@ function renderPersonalListening(){
    return;
  }
  $('#main').innerHTML=`<div class="personal-listening">
-   <button class="small-link" data-action="personal-back">${icon('back',18)} 练习</button>
-   <h1 class="page-title">我的听力材料</h1>
+   ${audioFromMusic?'':`<button class="small-link" data-action="personal-back">${icon('back',18)} 练习</button>`}
+   <h1 class="page-title">${audioFromMusic?'音乐与听力':'我的听力材料'}</h1>
    <details class="personal-import" ${!personalItems.length||personalDraft||personalRequest||personalImporting?'open':''}>
      <summary>${icon('plus',17)} 导入音频与字幕</summary>
      <div class="personal-import-fields">
@@ -77,8 +77,8 @@ function renderPersonalListening(){
          <button class="btn" data-action="personal-file" data-value="audio" ${!personalDraft||personalRequest||personalImporting?'disabled':''}>选择音频并导入</button>
        </div>
      </div>
-     <p class="sub">${personalDraft?`${esc(personalDraft.name)} · ${personalDraft.cues.length} 句`:'先选 SRT 或 WebVTT 字幕，再选对应的音频。'}</p>
-     <p class="sub">材料保存在此设备，Android 上请保留原音频文件。</p>
+     <p class="sub">${personalDraft?`${esc(personalDraft.name)} · ${personalDraft.cues.length} 句`:'先选字幕（SRT 或 VTT）。'}</p>
+     <p class="sub">请保留原音频文件。</p>
      <input id="personal-subtitle-file" type="file" accept=".srt,.vtt" hidden>
      <input id="personal-audio-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
    </details>
@@ -316,7 +316,7 @@ function closePersonalPlayer(){
 
 function backPersonalListening(){
  if(personalSession){closePersonalPlayer();renderPersonalListening();}
- else nav('listen');
+ else nav(audioFromMusic?'home':'listen');
 }
 
 function leavePersonalListening(next){

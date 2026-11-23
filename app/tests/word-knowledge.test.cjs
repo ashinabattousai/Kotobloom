@@ -19,7 +19,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
    await p.locator('#modal .word-senses summary').click();assert.ok(await p.locator('#modal .word-senses li').count());
    const more=p.locator('#modal .word-more summary');if(await more.count())await more.click();
    assert.equal(await p.locator('#modal').evaluate(e=>e.scrollWidth>e.clientWidth),false,`${width}/${theme}/${lang}`);
-   await p.locator('#modal [data-action=knowledge-audio]').first().evaluate(el=>{window.lastSpoken=null;window.originalPlayAsset=playAsset;playAsset=(asset,text,lang)=>window.lastSpoken={text,lang};el.click();playAsset=window.originalPlayAsset});
+   await p.locator('#modal [data-action=knowledge-audio]').first().evaluate(el=>{window.lastSpoken=null;window.originalPlayStudyAudio=playStudyAudio;playStudyAudio=(text,lang)=>window.lastSpoken={text,lang};el.click();playStudyAudio=window.originalPlayStudyAudio});
    assert.equal(await p.evaluate(()=>lastSpoken.lang),lang);
    if(width===1200&&theme==='dark'&&lang==='en')await p.screenshot({path:path.join(out,'word-senses.png'),animations:'disabled'});
    await p.evaluate(()=>closeDialog());

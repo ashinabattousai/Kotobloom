@@ -1,0 +1,61 @@
+/*
+ * From Uiverse.io by NK2552003 - https://uiverse.io/NK2552003/silly-moth-73
+ * MIT License, Copyright (c) NK2552003 (Nitish)
+ */
+.study-log-card { min-width:0; padding:14px 16px 10px; border-radius:20px; background:var(--panel); color:var(--ink); }
+@media (min-width:900px) {
+  body[data-route=home] .study-home-layout { grid-template-areas:"practice log" "tools log"; row-gap:12px; align-items:start; }
+  .study-home-layout > .home-study { grid-area:practice; }
+  .study-home-layout > .study-log-card { grid-area:log; }
+  .study-home-layout > .study-home-links { grid-area:tools; }
+}
+.study-log-card-head,.study-log-chart-meta,.study-log-check { display:flex; align-items:center; justify-content:space-between; gap:4px 12px; flex-wrap:wrap; }
+.study-log-card-head h2 { margin:0; font-size:1rem; }
+.study-log-full-stats {
+  display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0 8px;
+  border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font-size:.78rem; font-weight:650;
+  transition:background-color .2s;
+}
+.study-log-full-stats:hover,.study-log-full-stats:focus-visible { background:var(--surface-soft); }
+.study-log-minutes { margin:0 0 8px; font-variant-numeric:tabular-nums; line-height:1.2; }
+.study-log-minutes strong { font-size:1.7rem; }
+.study-log-minutes span { font-size:1rem; color:var(--muted); }
+.study-log-chart-meta { align-items:baseline; margin-bottom:8px; color:var(--muted); font-size:.78rem; }
+.study-log-average { padding:3px 7px; border-radius:5px; background:var(--ink); color:var(--panel); font-weight:650; }
+.study-log-plot { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); position:relative; margin:0 0 10px; }
+.study-log-plot-rule { position:absolute; inset:0 0 auto; height:72px; pointer-events:none; }
+.study-log-plot-rule span { position:absolute; inset-inline:0; border-bottom:1px solid var(--line); }
+.study-log-column { display:grid; gap:6px; text-align:center; z-index:1; }
+.study-log-bar-frame { height:72px; display:flex; align-items:end; justify-content:center; }
+.study-log-bar {
+  width:min(20px,65%); height:var(--study-value); position:relative;
+  border-radius:10px; background:linear-gradient(to bottom,#ff5a76,#ff8fa3); transition:transform .3s ease;
+}
+.study-log-bar[data-empty=true] { height:2px; background:var(--line); }
+@media (hover:hover) { .study-log-bar:hover { transform:scale(1.05); } }
+.study-log-dot {
+  width:8px; height:8px; border-radius:50%; border:1.5px solid #df4462; background:var(--panel);
+  position:absolute; inset-inline-start:50%; transform:translateX(-50%);
+}
+.study-log-dot-top { inset-block-start:-3px; }
+.study-log-dot-bottom { inset-block-end:-3px; }
+.study-log-weekday { color:var(--muted); font-size:.78rem; }
+.study-log-column[data-today=true] .study-log-weekday { color:var(--ink); font-weight:700; }
+.study-log-readings,.study-log-history { padding-top:8px; border-top:1px solid var(--line); }
+.study-log-readings .today-status p { margin:0; color:var(--muted); font-size:.84rem; }
+.study-log-check { margin-top:4px; font-size:.84rem; color:var(--muted); }
+.study-log-check .btn { min-height:44px; padding-inline:12px; font-size:.85rem; }
+.study-log-check .btn[aria-disabled=true] { cursor:default; }
+.study-log-history h3 { margin:0 0 4px; font-size:1rem; }
+.study-log-history ul { list-style:none; padding:0; margin:8px 0; }
+.study-log-history li {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);
+  align-items:center; gap:0 8px; padding:7px 0; border-bottom:1px solid var(--line);
+}
+.study-log-history data { font-variant-numeric:tabular-nums; }
+.study-log-history li span:last-child { justify-self:end; text-align:end; color:var(--muted); }
+.study-log-history li span[data-checked=true] { color:var(--accent); }
+.study-log-note { color:var(--muted); margin:8px 0 0; font-size:.84rem; }
+@media (prefers-reduced-motion:reduce) {
+  .study-log-full-stats,.study-log-bar { transition:none; }
+}

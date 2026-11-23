@@ -2,9 +2,11 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-当前版本为 **0.9.1**。可在 GitHub 下载个人签名安装包。[v0.9.1 Release](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.9.1)
+本分支对应 **v0.10.0 预发行版**。[下载签名 APK](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.10.0) · [新会话开发交接](docs/handoff-v0.10.0.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
+
+首页默认进入「学习」，顶部可切换学习、饮食、音乐和游戏。饮食页按所选日期对照摄入量和目标；音乐可直接打开个人音频与字幕。游戏支持配对自用服务，连接 Steam 和国服米游社。[游戏同步服务设置](game-service/README.md)
 
 ## 从哪里开始
 
@@ -47,7 +49,7 @@
 pwsh -File app/build.ps1 -Sdk 'C:/Android/sdk' -Jdk 'C:/Java/jdk-21'
 ```
 
-默认产物为 `outputs/放課後テープ-0.9.1.apk`。构建脚本会生成运行时词库索引、编译应用并校验签名。首次构建时，如果 `app/signing/` 中没有签名文件，脚本会生成一套本地签名。要覆盖升级现有个人版，构建前须使用原来的签名文件及密码文件。
+默认产物为 `outputs/放課後テープ-0.10.0.apk`。构建脚本会生成运行时词库索引、编译应用并校验签名。首次构建时，如果 `app/signing/` 中没有签名文件，脚本会生成一套本地签名。要覆盖升级现有个人版，使用 `-SigningDirectory` 指向原签名目录，或将原签名文件放入默认签名目录。
 
 在 Chromium 中打开 [app/assets/index.html](app/assets/index.html) 可预览页面。系统选档、原生录音和设备语音等路径在 Android 中运行。核心数据与复习逻辑可用下面的命令自检。
 

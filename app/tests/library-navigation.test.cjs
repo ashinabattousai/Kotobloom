@@ -120,6 +120,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
        if(width===1280&&theme==='light')await saveShot('library-wide');
        if(width===390&&theme==='dark')await saveShot('library-phone');
        await click('catalog-book','n2');
+       await page.locator('#book-select + .choice-trigger').waitFor();
        const fits=await page.evaluate(()=>{
          const layout=['.library-detail h1','.library-word-tools .btn','#book-select + .choice-trigger','#catalog-search'];
          const elements=[...document.querySelectorAll(layout.join(','))];
