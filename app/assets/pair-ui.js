@@ -10,7 +10,7 @@ function pairMessageAudio(index){return `<div class="row wrap"><button class="sm
 function pairChatLanguage(){return `<label for="chat-language">语音输入语言</label><select id="chat-language"><option value="en" ${state.shadowLang==='en'?'selected':''}>英语 English</option><option value="ja" ${state.shadowLang==='ja'?'selected':''}>日语 日本語</option></select>`;}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action,v=el.dataset.value;
  if(a==='pair-mode'){if(busy||generating)return toast('请等待当前 AI 请求结束。');state.studyMode='pair';review=null;lessonId=null;scenario=state.scenarios.pair;chatError='';save();nav(route);}
- if(a==='pair-direction'){stopAudio();state.pairDirection=v;review=null;save();renderWords();}
+ if(a==='pair-direction'){stopAudio();state.pairDirection=v;review=null;save();renderCatalog();}
  if(a==='pair-row-audio'){const [id,lang]=v.split(':'),p=DAILY_PHRASES.find(x=>x.id===id);if(p)playStudyAudio(p[lang],lang);}
  if(a==='pair-row-sequence'){const phrase=DAILY_PHRASES.find(item=>item.id===v);if(phrase)playReading(phrase,true,'en',1);}
  if(a==='pair-message-audio'){const [index,lang]=v.split(':'),text=state.chats.pair[Number(index)]?.content||'',m=text.match(lang==='en'?/^EN:\s*(.+)$/im:/^JA:\s*(.+)$/im);if(!m)return toast('回复缺少标准语言标签，可手动选读或重新生成。');playStudyAudio(m[1],lang);}

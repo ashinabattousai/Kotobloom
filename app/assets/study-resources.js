@@ -1,6 +1,6 @@
 'use strict';
 
-const studyResources = ['lexicon','library-data','book-data','word-card-defaults'];
+const studyResources = ['lexicon','library-data','book-data','word-card-defaults','lookup-order'];
 const studyResourceFiles = new Map();
 let studyResourcesReady=false,studyResourceLoad=null;
 

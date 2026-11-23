@@ -46,9 +46,7 @@
   background-position-y: -5.625em;
   border-radius: var(--radius);
   position: relative;
-  -webkit-transition: var(--transition);
-  -o-transition: var(--transition);
-  transition: var(--transition);
+  transition: background-position var(--transition);
 }
 
 .zh-bb8 {

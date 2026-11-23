@@ -1,8 +1,25 @@
 /* Shared, accessible choice sheets and persistent light/dark appearance. */
 (()=>{'use strict';
  const media=matchMedia('(prefers-color-scheme: dark)');
- let nativeTheme=null;
- function apply(){const dark=state.theme==='dark'||(state.theme!=='light'&&media.matches);document.body.dataset.theme=dark?'dark':'light';document.querySelector('[data-action="theme-flip"]')?.setAttribute('aria-checked',String(dark));const mode=state.theme||'system';if(nativeTheme!==mode+':'+dark){window.Android?.setTheme?.(dark,mode);nativeTheme=mode+':'+dark;}document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();}
+ let nativeTheme=null, appliedTape=null;
+ function apply(){
+  const mode=state.theme||'system';
+  const dark=mode==='dark'||(mode!=='light'&&media.matches);
+  const theme=dark?'dark':'light';
+  const {dataset}=document.body;
+  if(dataset.theme!==theme||appliedTape!==dataset.tapeTheme){
+   dataset.theme=theme;
+   document.documentElement.style.colorScheme=theme;
+   document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
+   appliedTape=dataset.tapeTheme;
+  }
+  const toggle=document.querySelector('[data-action="theme-flip"]');
+  if(toggle&&toggle.getAttribute('aria-checked')!==String(dark))toggle.setAttribute('aria-checked',String(dark));
+  if(nativeTheme!==mode+':'+dark){
+   window.Android?.setTheme?.(dark,mode);
+   nativeTheme=mode+':'+dark;
+  }
+ }
  window.applyTheme=apply;media.addEventListener('change',apply);apply();
  document.addEventListener('click',event=>{
   const toggle=event.target.closest('[data-action="theme-flip"]');

@@ -1,8 +1,10 @@
 'use strict';
 
 function applyStudyFonts(){
- document.body.dataset.jaFont=state.studyFonts?.ja||'system';
- document.body.dataset.enFont=state.studyFonts?.en||'system';
+ const {dataset}=document.body;
+ const ja=state.studyFonts?.ja||'system', en=state.studyFonts?.en||'system';
+ if(dataset.jaFont!==ja)dataset.jaFont=ja;
+ if(dataset.enFont!==en)dataset.enFont=en;
 }
 
 function studyFontSettings(){

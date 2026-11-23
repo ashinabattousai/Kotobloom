@@ -6,7 +6,11 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
  const p=await b.newPage({viewport:{width:390,height:844}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{window.requests=[];window.Android={loadSettings:()=>JSON.stringify({active:'one',providers:[{id:'one',name:'test',url:'https://example.test/v1',key:'test',model:'test'}]}),stopSpeech:()=>{},chat:s=>{requests.push(JSON.parse(s));}};});
  await p.goto('http://127.0.0.1:'+server.address().port);await p.locator('.header-search').click();
- const search=async s=>{await p.locator('#lookup-input').fill(s);await p.locator('#lookup-form').evaluate(f=>f.requestSubmit());};
+ const search=async s=>{
+  await p.locator('#lookup-input').fill(s);
+  await p.locator('#lookup-form').evaluate(f=>f.requestSubmit());
+  await p.locator('#lookup-results .lookup-word-list').waitFor();
+ };
  await search('abandon');assert.ok(await p.locator('.compact-word').count());assert.equal(await p.evaluate(()=>lookupMatches('abandon')[0].word.toLowerCase()),'abandon');
  const japanese=await p.evaluate(()=>[...studyWordMap.values()].find(w=>w.lang==='ja'&&w.reading&&/^[ぁ-ん]+$/.test(w.reading)));
  await search(japanese.word);assert.ok(await p.locator('.compact-word').count());assert.ok(await p.evaluate(q=>lookupMatches(q).some(w=>w.lang==='ja'),japanese.reading));
