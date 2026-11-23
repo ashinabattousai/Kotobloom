@@ -32,7 +32,7 @@ function quickTypingLanguage() {
 function quickTypingItems() {
   return DAILY_PHRASES.map(phrase => {
     const item = typingSentenceItem(phrase,quickTypingLanguage());
-    if (pairMode()) item.meaning = phrase[item.lang==='ja'?'en':'ja'];
+    if (pairMode()) { item.meaning = item.promptSource.alternate; item.meaningLanguage=item.lang==='ja'?'en':'ja'; }
     return item;
   });
 }
@@ -41,7 +41,11 @@ function leastPracticedFirst(a,b) {
 }
 function typingKey(w){return 'type-'+w.id;}
 function typingSentenceSource(id){return sentenceMap.get(id)||DAILY_PHRASES.find(p=>p.id===id);}
-function typingSentenceItem(s,lang=state.lang){return {id:'sentence-'+lang+'-'+s.id,lang,word:s[lang],meaning:s.zh||s[lang==='en'?'ja':'en'],reading:lang==='ja'?s.reading||'':''};}
+function typingSentenceItem(s,lang=state.lang){
+ const alternate=s[lang==='en'?'ja':'en'];
+ return {id:'sentence-'+lang+'-'+s.id,lang,word:s[lang],meaning:state.showChinese&&s.zh?s.zh:alternate,
+  promptSource:{zh:s.zh||alternate,alternate},reading:lang==='ja'?s.reading||'':''};
+}
 function typingItems(){
  if(typingKind==='sentence')return (typingSentenceSet==='daily'?DAILY_PHRASES:SENTENCES.filter(s=>s.annotated)).map(s=>typingSentenceItem(s));
  if(typingKind==='mistakes')return Object.entries(state.typingStats).filter(([,s])=>s.wrong).map(([id])=>{id=id.replace(/^type-/,'');if(id.startsWith('sentence-')){const m=id.match(/^sentence-(en|ja)-(.+)$/),s=m&&typingSentenceSource(m[2]);return s?typingSentenceItem(s,m[1]):null;}return studyWordMap.get(id)||state.custom.find(w=>w.id===id);}).filter(Boolean);

@@ -3,29 +3,22 @@
  * MIT License, Copyright (c) ElSombrero2 (Rakotondrasoa Nirilala)
  */
 .food-overview { min-width:0; }
-.intake-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:12px; }
-button.intake-card {
-  width:100%; min-width:0; height:clamp(148px,17vw,195px); position:relative; perspective:800px;
-  border:0; border-radius:6px; background:transparent; padding:0; color:#fff;
-}
-.intake-turn,.intake-face { display:block; position:absolute; inset:0; border-radius:6px; }
-.intake-turn { transform-style:preserve-3d; transition:transform 300ms; box-shadow:0 1px 10px #0004; }
-.intake-face { overflow:hidden; backface-visibility:hidden; -webkit-backface-visibility:hidden; background:#191719; }
-.intake-cover,.intake-inner { display:grid; place-items:center; }
-.intake-cover::before { content:""; position:absolute; height:240%; width:70%; background:linear-gradient(90deg,transparent,#ff9966 36% 64%,transparent); animation:intake-rotate 5s linear infinite; }
-.intake-inner { position:absolute; inset:2px; border-radius:5px; background:#181719; align-content:center; gap:6px; }
-.intake-inner svg { color:#ffb68f; }
-.intake-inner b { font-size:clamp(1.15rem,2.2vw,1.6rem); font-variant-numeric:tabular-nums; }
-.intake-inner small { font-size:.74rem; color:#f3d8c7; }
-.intake-detail { transform:rotateY(180deg); text-align:start; padding:9px; display:flex; flex-direction:column; justify-content:space-between; }
-.intake-detail i { position:absolute; width:90px; height:90px; border-radius:50%; background:#fb6; filter:blur(15px); animation:intake-float 2.6s linear infinite; }
-.intake-detail i:nth-child(2) { right:0; top:24%; width:30px; height:30px; background:#f23; animation-delay:-1.8s; }
-.intake-detail i:nth-child(3) { left:24%; bottom:-50px; width:140px; height:140px; background:#f86; animation-delay:-.8s; }
-.intake-caption,.intake-note { z-index:1; width:fit-content; color:white; background:#181219ce; padding:4px 7px; border-radius:5px; font-size:.78rem; }
-.intake-note { width:100%; padding:8px; line-height:1.45; backdrop-filter:blur(5px); }
-.intake-card[aria-pressed=true] .intake-turn { transform:rotateY(180deg); }
-@media(hover:hover) and (pointer:fine){.intake-card:hover .intake-turn{transform:rotateY(180deg)}}
-@keyframes intake-rotate{to{transform:rotateZ(360deg)}}
-@keyframes intake-float{50%{transform:translateY(10px)}}
-@media(prefers-reduced-motion:reduce){.intake-turn,.intake-cover::before,.intake-detail i{animation:none;transition:none}}
-@media(max-width:350px){button.intake-card{height:166px}.intake-pair{gap:7px}}
+.food-summary { padding:0; background:var(--panel); overflow:hidden; }
+.intake-card { display:block; width:100%; border:0; background:transparent; text-align:start; color:var(--ink); padding:0; perspective:900px; }
+.intake-card:focus-visible { outline:2px solid var(--accent); outline-offset:-4px; }
+.intake-turn { position:relative; display:grid; transform-style:preserve-3d; transition:transform .52s cubic-bezier(.22,1,.36,1); }
+.intake-face { grid-area:1/1; display:grid; align-content:center; gap:10px; padding:14px 18px; backface-visibility:hidden; }
+.intake-detail { background:var(--panel); transform:rotateX(180deg); }
+.intake-card[aria-pressed=true] .intake-turn { transform:rotateX(180deg); }
+.intake-title { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:650; }
+.intake-title svg { color:var(--accent); }
+.intake-amounts { font-variant-numeric:tabular-nums; color:var(--muted); }
+.intake-amounts b { color:var(--ink); font-size:clamp(1.65rem,4vw,2.3rem); }
+.intake-meter { height:6px; border-radius:6px; background:var(--line); overflow:hidden; }
+.intake-meter i { display:block; height:100%; background:var(--accent); border-radius:inherit; }
+.intake-note,.intake-macro-head { color:var(--muted); font-size:.82rem; }
+.intake-macro { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap:6px; align-items:baseline; font-size:.87rem; overflow-wrap:anywhere; }
+.intake-macro > :not(:first-child) { text-align:end; }
+.food-goal-row { display:flex; justify-content:flex-end; padding-inline:12px; border-top:1px solid var(--line); }
+.food-summary-actions { justify-content:space-between; gap:16px; }
+@media(prefers-reduced-motion:reduce) { .intake-turn { transition:none; } }

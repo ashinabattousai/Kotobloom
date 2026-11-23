@@ -90,6 +90,7 @@
     for(const lang of ['en','ja','pair']){clean.chats[lang]=(Array.isArray(s.chats?.[lang])?s.chats[lang]:[]).filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-80).map(m=>({role:m.role,content:m.content.slice(0,12000)}));if(typeof s.levels?.[lang]==='string')clean.levels[lang]=s.levels[lang].slice(0,100);}
     for(const lang of ['en','ja','pair'])if(['cafe','work','travel','opinion','daily'].includes(s.scenarios?.[lang]))clean.scenarios[lang]=s.scenarios[lang];
     for(const [k,v] of Object.entries(s.completed||{}))if(k.length<100&&v===true)clean.completed[k]=true;
+    clean.showChinese=s.showChinese!==false;
     clean.studyMode=s.studyMode==='single'?'single':'pair';clean.pairDirection=s.pairDirection==='ja-en'?'ja-en':'en-ja';clean.shadowLang=s.shadowLang==='ja'?'ja':'en';
     clean.studyDeck=['daily','exam','core','custom'].includes(s.studyDeck)?s.studyDeck:'daily';clean.nickname=typeof s.nickname==='string'?s.nickname.slice(0,16):'';
     clean.library={tab:['words','sentences','grammar','daily','saved'].includes(s.library?.tab)?s.library.tab:'words',book:typeof s.library?.book==='string'?s.library.book.slice(0,40):'cet4',sentenceSet:['all','long','annotated'].includes(s.library?.sentenceSet)?s.library.sentenceSet:'annotated',level:['all','N5','N4','N3','N2','N1'].includes(s.library?.level)?s.library.level:'all',grammarLevel:['all','N5','N4','N3','N2','N1'].includes(s.library?.grammarLevel)?s.library.grammarLevel:'all'};

@@ -14,9 +14,14 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
   await document.fonts.ready;
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  });
- const bent=await p.locator('.header-tools').screenshot({animations:'disabled'});const repeat=await p.locator('.header-tools').screenshot({animations:'disabled'});assert.deepEqual(bent,repeat,'Stable render before changing optics');
+ const header=await p.locator('.header-tools').boundingBox();
+ // Leave the fractional clipping edge outside the area used to measure the backdrop.
+ const clip={x:Math.ceil(header.x)+2,y:Math.ceil(header.y)+2,width:Math.floor(header.width)-5,height:Math.floor(header.height)-5};
+ const capture=()=>p.screenshot({clip,animations:'disabled'});
+ const bent=await capture(), repeat=await capture();
+ assert.deepEqual(bent,repeat,'Stable interior render before changing optics');
  await p.evaluate(()=>document.querySelectorAll('feDisplacementMap').forEach(e=>e.setAttribute('scale',0)));
- const flat=await p.locator('.header-tools').screenshot({animations:'disabled'});assert.notDeepEqual(bent,flat,'The filter must actually bend backdrop pixels, rather than only declare a CSS value');fs.writeFileSync(path.join(out,'optical-bent.png'),bent);fs.writeFileSync(path.join(out,'optical-flat.png'),flat);
+ const flat=await capture();assert.notDeepEqual(bent,flat,'The filter must actually bend backdrop pixels, rather than only declare a CSS value');fs.writeFileSync(path.join(out,'optical-bent.png'),bent);fs.writeFileSync(path.join(out,'optical-flat.png'),flat);
  await p.reload();await p.waitForFunction(()=>window.LiquidGlass);await p.emulateMedia({reducedMotion:'no-preference'});
  for(const width of[390,1200]){await p.setViewportSize({width,height:844});await p.evaluate(()=>nav('home'));await p.waitForFunction(()=>document.querySelector('#nav').dataset.fluidState==='idle');
   const a=await p.locator('#nav [data-value=home]').boundingBox(),b=await p.locator('#nav [data-value=listen]').boundingBox();await p.mouse.move(a.x+a.width/2,a.y+a.height/2);await p.mouse.down();await p.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:8});assert.equal(await p.locator('#nav').getAttribute('data-fluid-state'),'pressed');await p.mouse.up();assert.equal(await p.evaluate(()=>route),'listen');await p.waitForFunction(()=>document.querySelector('#nav').dataset.fluidState==='idle');

@@ -7,7 +7,7 @@
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
   const optionalNumber = value => value === '' || value == null ? null : Number(value);
-  const empty = () => ({entries:[], foods:[], templates:[], goals:{}});
+  const empty = () => ({entries:[], foods:[], templates:[], goals:{}, macroGoals:{}});
 
   function validDate(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -63,13 +63,15 @@
     }) : [];
   }
 
-  function goalOn(diary, day) {
+  function goalOnDate(goals, day) {
     let effective = '';
-    for (const date of Object.keys(diary.goals)) {
+    for (const date of Object.keys(goals)) {
       if (date > effective && date <= day) effective = date;
     }
-    return effective ? diary.goals[effective] : null;
+    return effective ? goals[effective] : null;
   }
+  const goalOn = (diary, day) => goalOnDate(diary.goals,day);
+  const macroGoalOn = (diary, day) => goalOnDate(diary.macroGoals,day);
 
   function validate(value, today) {
     const result = empty();
@@ -80,6 +82,13 @@
       }
     } else if (validNumber(value.goal,1,20000) && validDate(today)) {
       result.goals[today] = value.goal;
+    }
+    for (const [day, targets] of Object.entries(value.macroGoals || {})) {
+      if (validDate(day) && targets && typeof targets === 'object') {
+        result.macroGoals[day] = Object.fromEntries(nutrients.slice(1).map(key=>[
+          key,validNumber(targets[key],0,2000)?targets[key]:null
+        ]));
+      }
     }
     result.foods = uniqueList(value.foods, candidate=>candidate?.id?.startsWith?.('custom-food-') ? cleanFood(candidate) : null);
     result.entries = uniqueList(value.entries, entry=>{
@@ -113,7 +122,7 @@
     return {values,missing};
   }
 
-  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,validate,nutrition,totals};
+  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

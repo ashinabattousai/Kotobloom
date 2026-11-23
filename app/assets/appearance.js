@@ -2,7 +2,7 @@
 (()=>{'use strict';
  const media=matchMedia('(prefers-color-scheme: dark)');
  let nativeTheme=null;
- function apply(){const dark=state.theme==='dark'||(state.theme!=='light'&&media.matches);document.body.dataset.theme=dark?'dark':'light';document.querySelector('[data-action="theme-flip"]')?.setAttribute('aria-checked',String(dark));if(nativeTheme!==dark){window.Android?.setTheme?.(dark);nativeTheme=dark;}document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();}
+ function apply(){const dark=state.theme==='dark'||(state.theme!=='light'&&media.matches);document.body.dataset.theme=dark?'dark':'light';document.querySelector('[data-action="theme-flip"]')?.setAttribute('aria-checked',String(dark));const mode=state.theme||'system';if(nativeTheme!==mode+':'+dark){window.Android?.setTheme?.(dark,mode);nativeTheme=mode+':'+dark;}document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();}
  window.applyTheme=apply;media.addEventListener('change',apply);apply();
  document.addEventListener('click',event=>{
   const toggle=event.target.closest('[data-action="theme-flip"]');
@@ -49,3 +49,4 @@
  new MutationObserver(scheduleSync).observe(document.querySelector('#modal'),{subtree:true,childList:true});enhance();
  const back=window.appBack;window.appBack=()=>{if(sheet.open){close();return true;}return back();};
 })();
+document.body.classList.remove('app-booting');

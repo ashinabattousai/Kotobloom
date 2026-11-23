@@ -1,0 +1,66 @@
+/*
+ * Calendar card adapted from Uiverse.io by juyi_2230 - https://uiverse.io/juyi_2230/hot-moth-33
+ * MIT License, Copyright (c) Camille Ferros
+ */
+.food-heading .food-date {
+  display:inline-flex; justify-self:start; width:auto; margin:0; min-height:48px; align-items:center; gap:9px;
+  padding:0 14px; border:1px solid var(--line); border-radius:14px;
+  background:var(--panel-raised); color:var(--ink); font-weight:600;
+}
+.food-date svg { color:var(--accent); flex:none; }
+#modal:has(.food-calendar) { width:min(440px,calc(100% - 20px)); padding:16px 20px 12px; }
+#modal:has(.food-calendar) .dialog-audio { display:none; }
+.food-calendar { padding-top:8px; }
+.food-calendar h2 { margin:0 42px 12px 0; font-size:1.2rem; }
+.food-calendar-head {
+  display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center;
+  margin-bottom:12px; border-radius:14px; background:var(--accent-soft); text-align:center;
+}
+.food-calendar-grid {
+  display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px;
+  align-items:center; text-align:center; font-variant-numeric:tabular-nums;
+}
+.food-calendar-grid > span { padding:4px 0; color:var(--muted); font-size:.8rem; }
+.food-calendar-day {
+  border:0; border-radius:10px; min-height:44px; padding:2px 0; color:var(--ink);
+  background:transparent; font-weight:600;
+}
+.food-calendar-day[data-outside=true] { color:var(--muted); }
+.food-calendar-day[aria-current=date] { box-shadow:inset 0 0 0 1px var(--accent); }
+.food-calendar-day[aria-pressed=true] { color:var(--ink); background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent); }
+.food-calendar-day:focus-visible,.food-date:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.food-calendar-body > .small-link { margin-top:5px; }
+.food-goal-macros { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr)); column-gap:12px; }
+.food-goal-macros input { min-width:0; }
+#section-food-diary:checked ~ .section-glider { background:linear-gradient(135deg,#b7a8e2,#d8cbf8); box-shadow:0 4px 12px #25223d22,inset 0 0 10px #fff7; }
+body[data-route=home] .welcome-strip { margin-bottom:12px; padding:0; }
+body[data-route=home] .study-home-layout { align-items:stretch; gap:14px 20px; }
+body[data-route=home] .study-home-layout .practice-feature { min-height:180px; text-align:start; padding:16px 19px; }
+body[data-route=home] .study-home-layout .practice-prompt {
+  text-align:start; margin-block:12px; font-size:clamp(1.18rem,2.5vw,1.85rem); max-width:38ch; line-height:1.45;
+}
+.study-home-layout .study-home-links {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.7fr); align-items:center; gap:10px 22px;
+}
+.study-home-layout .home-tools { grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); }
+.study-home-layout .home-tools .study-shortcut { min-height:48px; }
+@media(min-width:710px) {
+  body[data-route=home] .study-home-layout {
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-areas:"practice log" "tools tools";
+  }
+  .study-home-layout > .home-study { grid-area:practice; }
+  .study-home-layout > .study-log-card { grid-area:log; }
+  .study-home-layout > .study-home-links { grid-area:tools; }
+}
+@media(max-width:709px) {
+  .study-home-layout .study-home-links { grid-template-columns:1fr; }
+  .study-home-layout .home-tools { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
+  body[data-route=home] .study-home-layout .practice-feature { min-height:142px; }
+  body[data-route=home] main { padding-top:16px; }
+  .study-home-layout .study-log-chart { min-height:0; }
+  .study-home-layout :is(.study-log-bar-frame,.study-log-plot-rule) { height:47px; }
+}
+@media(max-width:390px) {
+  #modal:has(.food-calendar) { padding-inline:12px; }
+  .food-calendar-day { min-height:44px; }
+}

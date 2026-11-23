@@ -153,7 +153,7 @@ function renderListen() {
 function renderWholeLesson(lesson) {
   return `<section class="card lesson-body">
       <div class="row wrap"><button class="btn" data-action="play-lesson">${icon('play',18)} 播放整段</button><button class="btn secondary" data-action="slow-lesson">0.8× 慢速</button><button class="icon-btn" data-action="stop" aria-label="停止朗读">${icon('stop',16)}</button></div>
-      <div class="row wrap lesson-tools"><button class="small-link" data-action="transcript">${showTranscript?'隐藏':'显示'}原文</button><button class="small-link" data-action="translation">${showTranslation?'隐藏':'显示'}翻译</button></div>
+      <div class="row wrap lesson-tools"><button class="small-link" data-action="transcript">${showTranscript?'隐藏':'显示'}原文</button><button class="small-link" data-action="translation" data-chinese-hint>${showTranslation?'隐藏':'显示'}翻译</button></div>
       <p class="sub lesson-source">${hasBundledAudio(lesson)?'内置合成音频 · 可离线播放':'按所选语音服务朗读'}</p>
       ${lesson.turns ? renderPackTranscript(lesson) : `${showTranscript?`<p class="lesson-text" lang="${lesson.lang}">${esc(lesson.text)}</p>`:''}
       ${showTranslation?`<p class="translation-block">${esc(lesson.translation)}</p>`:''}`}
@@ -169,7 +169,7 @@ function renderPackTranscript(lesson) {
   return `<div class="pack-transcript">${lesson.turns.map(turn=>`<div>
     <span class="sub">${esc(turn.role)}</span>
     ${showTranscript?`<p lang="${lesson.lang}">${esc(turn.text)}</p>`:''}
-    ${showTranslation?`<p lang="zh-CN">${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}`:''}
+    ${showTranslation?`<p lang="zh-CN" data-chinese-hint>${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}`:''}
   </div>`).join('')}</div>`;
 }
 
@@ -184,7 +184,7 @@ function renderPackPrompt(lesson) {
 }
 function renderTurnNotes(turn) {
   return turn?`<details class="pack-turn-notes"><summary>中文对照${turn.equivalent?'与日语表达':''}</summary>
-    <p lang="zh-CN">${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}
+    <p lang="zh-CN" data-chinese-hint>${esc(turn.translation)}</p>${turn.equivalent?`<p class="sub">日语表达</p><p lang="ja">${esc(turn.equivalent)}</p>`:''}
   </details>`:'';
 }
 

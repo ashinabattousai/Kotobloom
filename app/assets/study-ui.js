@@ -53,7 +53,7 @@ function renderStudyHome(){
  const preview=continuing||quickTypingItems().sort(leastPracticedFirst)[0];
  const words=typingUsesSlots(preview)?typingSlotWords(preview):[];
  const target=preview.lang==='en'?'英语':'日语';
- const source=pairMode()?(preview.lang==='en'?'日语':'英语'):'中文';
+ const source=pairMode()||!state.showChinese?(preview.lang==='en'?'日语':'英语'):'中文';
  const listening=recentLesson();
  const coverTheme=activeCoverTheme();
  const resume=last && !(continuing&&recentTyping) && (last.kind!=='lesson'||listening);
@@ -115,7 +115,7 @@ function renderCatalog(){
 }
 function catalogItems(){const l=library();return l.tab==='sentences'?sentenceSelection():l.tab==='grammar'?GRAMMAR.filter(g=>l.grammarLevel==='all'||g.level===l.grammarLevel):l.tab==='daily'?DAILY_PHRASES:l.tab==='saved'?Object.keys(state.saved).filter(k=>state.saved[k]).map(k=>studyWordMap.get(k)||state.custom.find(w=>w.id===k)||sourceReviewCard(k)||savedPhrase(k)).filter(Boolean):studyCards();}
 function compactSentence(p){return `<article class="compact-pair"><button class="compact-open" data-action="open-sentence" data-value="${p.id}">${p.title?`<span class="pair-label">${esc(p.title)}</span>`:''}<strong lang="en">${esc(p.en)}</strong><p lang="ja">${esc(p.ja)}</p><small>${p.annotated?'中文拆解精读':esc((p.levels||[]).join(' / '))}</small></button><div class="compact-tools">${savedButton(p.id)}<button class="icon-btn" data-action="sentence-quick-play" data-value="${p.id}" aria-label="播放英语和日语">${icon('play',18)}</button></div></article>`;}
-function compactWord(w,showLanguage=false){return `<article class="compact-word"><button class="compact-open" data-action="word-detail" data-value="${esc(w.id)}">${showLanguage?`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span>`:''}<strong lang="${w.lang}">${esc(w.word)}</strong><small lang="${w.lang}">${esc(w.reading)}</small><p lang="${w.meaningLang==='en'?'en':'zh-CN'}">${esc(w.meaning)}</p></button><div class="compact-tools">${savedButton(w.id)}<button class="icon-btn" data-action="speak-word" data-value="${esc(w.id)}" aria-label="朗读 ${esc(w.word)}">${icon('sound',18)}</button></div></article>`;}
+function compactWord(w,showLanguage=false){return `<article class="compact-word"><button class="compact-open" data-action="word-detail" data-value="${esc(w.id)}">${showLanguage?`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span>`:''}<strong lang="${w.lang}">${esc(w.word)}</strong><small lang="${w.lang}">${esc(w.reading)}</small>${wordDefinition(w)}</button><div class="compact-tools">${savedButton(w.id)}<button class="icon-btn" data-action="speak-word" data-value="${esc(w.id)}" aria-label="朗读 ${esc(w.word)}">${icon('sound',18)}</button></div></article>`;}
 function updateCatalog(){
  const q=catalogQuery.trim().toLowerCase(),l=library(),list=catalogItems().filter(p=>[p.word,p.reading,p.meaning,p.en,p.ja,p.zh,p.title,p.sentence,p.pattern,p.formation].join(' ').toLowerCase().includes(q)),pages=Math.max(1,Math.ceil(list.length/30));catalogPage=Math.max(0,Math.min(catalogPage,pages-1));
  catalogResultIds=list.map(p=>p.id);$('#catalog-summary').innerHTML=`<h2>${l.tab==='words'?'词条':'学习列表'}</h2><span class="pill">${list.length.toLocaleString()} 条${q?'匹配结果':''}</span>`;
@@ -126,7 +126,7 @@ function updateCatalog(){
 function openReader(kind,id,ids){
  const p=kind==='daily'?DAILY_PHRASES.find(p=>p.id===id):sentenceMap.get(id);if(!p)return;
  const previous=reader;reader={kind,drafts:{en:'',ja:''},ids:(ids||[id]).filter(key=>kind==='daily'?DAILY_PHRASES.some(p=>p.id===key):sentenceMap.has(key)),index:0,returnRoute:route==='reader'?(previous?.returnRoute||'words'):route,returnScroll:route==='reader'?(previous?.returnScroll||0):scrollY};
- reader.index=Math.max(0,reader.ids.indexOf(id));readerTranslation=true;readerAnalysis=false;readerShadow=false;rememberReading(p);nav('reader');updateAudioStatus('点播放，开始听一句');
+ reader.index=Math.max(0,reader.ids.indexOf(id));readerTranslation=pairMode()||state.showChinese;readerAnalysis=false;readerShadow=false;rememberReading(p);nav('reader');updateAudioStatus('点播放，开始听一句');
 }
 function rememberReading(p){
  recentTyping=false;state.lastStudy={kind:reader.kind,id:p.id,title:p.title||p.en};
@@ -149,16 +149,16 @@ function playReading(p,sequence=false,lang=state.shadowLang,speed=state.playback
  playStudyAudio(p[firstLanguage],firstLanguage,speed,next);
 }
 function renderReader(){
- const p=currentReading();if(!p)return closeReader();const g=grammarMap.get(p.grammarId),primary=p.module?'ja':pairMode()?'en':state.lang,secondary=primary==='en'?'ja':'en';
- $('#main').innerHTML=`<div class="reader-top"><button class="small-link" data-action="reader-back">${icon('back',18)} 返回列表</button><span>${reader.index+1} / ${reader.ids.length}</span>${savedButton(p.id)}</div><h1 class="reader-title">${esc(p.title|| (reader.kind==='daily'?p.zh:'英日逐句阅读'))}</h1>
+ const p=currentReading();if(!p)return closeReader();const g=grammarMap.get(p.grammarId),primary=p.module?'ja':pairMode()?(state.pairDirection==='ja-en'?'ja':'en'):state.lang,secondary=primary==='en'?'ja':'en';
+ $('#main').innerHTML=`<div class="reader-top"><button class="small-link" data-action="reader-back">${icon('back',18)} 返回列表</button><span>${reader.index+1} / ${reader.ids.length}</span>${savedButton(p.id)}</div><h1 class="reader-title">${esc(state.showChinese?(p.title||(reader.kind==='daily'?p.zh:'英日逐句阅读')):(primary==='ja'?'精読':'Close reading'))}</h1>
  <div class="reader-options"><button class="btn ghost" data-action="reader-translation">${readerTranslation?'隐藏':'显示'}对照</button>${p.annotated||g?`<button class="btn ghost" data-action="reader-analysis" aria-pressed="${readerAnalysis}">${readerAnalysis?'收起':'查看'}结构讲解</button>`:''}<button class="btn ghost" data-action="reader-shadow">${readerShadow?'收起':'开始'}跟读</button></div>
  <div class="reading-columns ${readerTranslation?'':'single-column'}">${[primary,...(readerTranslation?[secondary]:[])].map(lang=>`<section class="reading-panel" data-reading-lang="${lang}"><div class="row between"><span class="pair-label">${lang==='en'?'ENGLISH':'日本語'}</span><button class="small-link" data-action="reader-play" data-value="${lang}">${icon('sound',18)} 听${lang==='en'?'英语':'日语'}</button></div><p class="reading-text" lang="${lang}">${readerAnalysis&&p[lang+'Parts']?p[lang+'Parts'].map((text,i)=>`<span class="sentence-chunk"><sup>${i+1}</sup>${esc(text)}</span>`).join(lang==='en'?' ':''):esc(p[lang])}</p>${lang==='ja'&&p.reading?`<details class="reading-kana"><summary>假名</summary><p>${esc(p.reading)}</p></details>`:''}</section>`).join('')}</div>
  ${p.module?renderWorkContextTerms(p):''}
- ${readerAnalysis&&p.annotated?`<section class="analysis-panel"><h2>英语怎么拆</h2><p>${esc(p.enNote)}</p><h2>日语怎么理解</h2><p>${esc(p.jaNote)}</p></section>`:''}
+ ${readerAnalysis&&p.annotated?`<section class="analysis-panel" data-chinese-hint><h2>英语怎么拆</h2><p>${esc(p.enNote)}</p><h2>日语怎么理解</h2><p>${esc(p.jaNote)}</p></section>`:''}
  ${readerAnalysis&&g?`<section class="analysis-panel"><h2>${esc(g.pattern)} · ${g.level}</h2><p>${esc(g.meaning)}</p><h3>接续</h3><p>${esc(g.formation)}</p><p>${esc(g.notes||'')}</p></section>`:''}
- ${p.zh?`<details class="zh-hint"><summary>中文含义${p.note?'与用法':''}</summary><p>${esc(p.zh)}</p><p>${esc(p.note||'')}</p></details>`:''}
+ ${p.zh?`<details class="zh-hint" ${state.showChinese&&!pairMode()?'open':''}><summary>中文含义${p.note?'与用法':''}</summary><p>${esc(p.zh)}</p><p>${esc(p.note||'')}</p></details>`:''}
  ${readerShadow?`<section class="shadow-panel"><label for="reader-shadow-language">跟读语言</label><select id="reader-shadow-language"><option value="en" ${state.shadowLang==='en'?'selected':''}>英语 English</option><option value="ja" ${state.shadowLang==='ja'?'selected':''}>日语 日本語</option></select><textarea id="reader-shadow-text" maxlength="4000" placeholder="听一遍再说一遍，识别后可以修改文字">${esc(reader.drafts[state.shadowLang]||'')}</textarea><div class="row wrap"><button class="btn secondary" data-action="reader-record">${icon('mic',18)} 语音识别</button><button class="btn ghost" data-action="reader-compare">比较文字</button></div><p id="reader-shadow-result" class="status">文本比较用于检查漏词，不是发音评分。</p></section>`:''}
- <p class="source-note">${esc(p.source||'言芽日常表达')}${p.sourceUrl?' · '+esc(p.sourceUrl):''}</p>
+ ${p.sourceUrl||p.source&&!['言芽原创学习材料','言芽日常表达'].includes(p.source)?`<p class="source-note">${esc(p.source||'')}${p.sourceUrl?' · '+esc(p.sourceUrl):''}</p>`:''}
  <div class="reader-player"><div class="row wrap player-main"><button class="btn" data-action="reader-sequence">${icon('play',18)} 英 → 日连听</button><button class="icon-btn" data-action="stop" aria-label="停止播放">${icon('stop',18)}</button><select id="reader-speed" aria-label="播放速度">${[.8,1,1.2].map(s=>`<option value="${s}" ${state.playbackSpeed===s?'selected':''}>${s}×</option>`).join('')}</select><span data-audio-status role="status">${esc(audioMessage)}</span></div><div class="row between reader-navigation"><button class="btn ghost" data-action="reader-move" data-value="-1" ${reader.index===0?'disabled':''}>上一条</button><button class="btn secondary" data-action="reader-done">${state.completed['read-'+p.id]?'记下这次阅读':'这句学会了'}</button><button class="btn ghost" data-action="reader-move" data-value="1" ${reader.index===reader.ids.length-1?'disabled':''}>下一条</button></div></div>`;
  $('#reader-speed').onchange=e=>{stopAudio();state.playbackSpeed=Number(e.target.value);save();};if($('#reader-shadow-text'))$('#reader-shadow-text').oninput=e=>reader.drafts[state.shadowLang]=e.target.value;if($('#reader-shadow-language'))$('#reader-shadow-language').onchange=e=>{stopAudio();state.shadowLang=e.target.value;$('#reader-shadow-text').value=reader.drafts[state.shadowLang]||'';save();};
 }

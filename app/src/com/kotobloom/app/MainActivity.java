@@ -82,6 +82,35 @@ public class MainActivity extends Activity {
             "window.dispatchEvent(new Event('resize'));})()",null);
     }
 
+    private boolean startupDark() {
+        String mode = prefs.getString("appearanceTheme", "system");
+        return mode.equals("dark") || (!mode.equals("light") &&
+            (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    private int startupColor(boolean dark) {
+        return dark ? Color.rgb(21,27,35) : Color.rgb(233,237,245);
+    }
+
+    private void applyWindowTheme(boolean dark) {
+        int color = startupColor(dark);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
+        web.setBackgroundColor(color);
+        ((View) web.getParent()).setBackgroundColor(color);
+        int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+        if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
+                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(dark ? 0 : light, light);
+            }
+        }
+    }
+
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         lessonRecording = new LessonRecording(this, (token, status, error) ->
@@ -93,7 +122,7 @@ public class MainActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(Color.rgb(233,237,245));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             int ime;
             if(android.os.Build.VERSION.SDK_INT>=30){
@@ -109,11 +138,12 @@ public class MainActivity extends Activity {
             v.setPadding(0,0,0,ime);publishInsets();
             return android.os.Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
         });
-        web=new WebView(this);root.addView(web,new LinearLayout.LayoutParams(-1,-1));setContentView(root);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        web=new WebView(this);
+        root.addView(web,new LinearLayout.LayoutParams(-1,-1));
+        applyWindowTheme(startupDark());
+        setContentView(root);
         WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
         ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
-        web.setBackgroundColor(Color.rgb(233,237,245));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView v,String url){publishInsets();}
@@ -187,17 +217,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pickCover(String token) {
             runOnUiThread(() -> { if (!destroyed) coverPicker.open(token); });
         }
-        @JavascriptInterface public void setTheme(boolean dark){runOnUiThread(()->{
-            int color=dark?Color.rgb(21,27,35):Color.rgb(233,237,245);
-            web.setBackgroundColor(color);((View)web.getParent()).setBackgroundColor(color);
-            int flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
-            if(!dark)flags|=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            getWindow().getDecorView().setSystemUiVisibility(flags);
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                android.view.WindowInsetsController controller=getWindow().getInsetsController();
-                if(controller!=null){int light=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;controller.setSystemBarsAppearance(dark?0:light,light);}
+        @JavascriptInterface public boolean startupDark() { return MainActivity.this.startupDark(); }
+        @JavascriptInterface public void setTheme(boolean dark, String mode) {
+            if (mode.equals("dark") || mode.equals("light") || mode.equals("system")) {
+                if (!mode.equals(prefs.getString("appearanceTheme", "system"))) {
+                    prefs.edit().putString("appearanceTheme", mode).apply();
+                }
             }
-        });}
+            runOnUiThread(() -> { if (!destroyed) applyWindowTheme(dark); });
+        }
         @JavascriptInterface public void haptic(){runOnUiThread(()->web.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK));}
         @JavascriptInterface public void minimize(){runOnUiThread(()->moveTaskToBack(true));}
         @JavascriptInterface public String gameOrigin() {

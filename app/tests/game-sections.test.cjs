@@ -58,7 +58,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
         await first.tap();
         assert.equal(await first.getAttribute('aria-pressed'),'false');
         const cover=await page.locator('.food-summary').boundingBox(), card=await first.boundingBox(), ledger=await page.locator('.food-ledger').boundingBox();
-        assert.ok(card.y>=cover.y+cover.height-1);
+        assert.ok(card.y>=cover.y && card.y+card.height<=cover.y+cover.height,'the nutrition flip is contained in one summary card');
         assert.ok(width>=800?ledger.x>card.x+card.width:ledger.y>=card.y+card.height-1);
         if(process.env.KOTO_SHOTS && theme==='light' && [390,1200].includes(width)){
           await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));

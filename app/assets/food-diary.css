@@ -5,12 +5,10 @@
 }
 .food-heading .page-title { margin-block:6px 0; }
 .food-date { margin:0; min-width:0; color:var(--muted); font-size:.85rem; }
-.food-date input { display:block; min-height:46px; margin-top:4px; width:min(170px,100%); }
 .food-layout { display:grid; align-items:start; gap:22px; }
 .food-summary { min-width:0; padding:16px 18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); }
-.food-summary-top,.food-meal-head { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
-.food-summary-top { justify-content:space-between; }
-.food-summary-top h2,.food-meal-head h2 { margin:0; font-size:1.06rem; }
+.food-meal-head { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
+.food-meal-head h2 { margin:0; font-size:1.06rem; }
 .food-macros { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding-top:12px; border-top:1px solid var(--line); }
 .food-macros > div { display:grid; grid-template-rows:subgrid; grid-row:span 2; row-gap:5px; }
 .food-macros dt { font-size:.88rem; }

@@ -1,0 +1,44 @@
+/*
+ * From Uiverse.io by MuhammadHasann - https://uiverse.io/MuhammadHasann/mean-bird-62
+ * MIT License, Copyright (c) Jhey - https://twitter.com/jh3yy/status/1639001228985225228,
+ * MuhammadHasann (Muhammad Hasan)
+ */
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger) {
+  --sparkle-base:#312843;
+  --sparkle-hover:#644c91;
+  position:relative; isolation:isolate; color:#fff; background:var(--sparkle-base);
+  border:1px solid #b9a6d352; border-radius:999px;
+  box-shadow:inset 0 1px #ffffff34,inset 0 -2px 3px #100c18a0,0 4px 11px -5px #100c18a8;
+  transition:background .3s ease,box-shadow .3s ease,scale .3s ease;
+}
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn.secondary:not(.ghost) { --sparkle-base:#46405c; }
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger):not(:disabled):is(:focus-visible,:hover) {
+  background:radial-gradient(ellipse at bottom,#765da0,var(--sparkle-hover) 70%);
+  box-shadow:inset 0 1px #ffffff52,0 0 0 2px #967ad8a8,0 5px 10px #22193755;
+}
+@property --action-border-angle {
+  syntax:"<angle>"; initial-value:0deg; inherits:false;
+}
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger):not(:disabled):is(:focus-visible,:hover)::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; padding:1px; pointer-events:none;
+  background:conic-gradient(from var(--action-border-angle),transparent 54%,#c5a9f9 87%,#fff 98%,transparent);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  animation:action-border 2s linear infinite;
+}
+@keyframes action-border { to { --action-border-angle:360deg; } }
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger):not(.icon-btn)::after {
+  content:""; display:inline-block; width:1rem; height:1rem; flex:none; margin-inline-start:.42em; vertical-align:-.15em;
+  background:url("ui-sparkle.svg") center/contain no-repeat;
+  pointer-events:none;
+}
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger):not(:disabled):is(:focus-visible,:hover)::after {
+  animation:action-sparkle 1.5s linear .2s infinite;
+}
+@keyframes action-sparkle { 0%, 34%, 71%, 100% { scale:1; } 17%,49%,83% { scale:1.25; } }
+@media(hover:hover) {
+  body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger):not(:disabled):hover { scale:1.035; }
+}
+@media(prefers-reduced-motion:reduce) {
+  button.btn::before,button.btn::after { animation:none!important; }
+}

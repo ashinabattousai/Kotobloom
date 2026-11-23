@@ -115,6 +115,18 @@ From Uiverse.io by ElSombrero2 - https://uiverse.io/ElSombrero2/tricky-robin-67
 
 MIT License, Copyright (c) ElSombrero2 (Rakotondrasoa Nirilala)
 
+From Uiverse.io by juyi_2230 - https://uiverse.io/juyi_2230/hot-moth-33
+
+MIT License, Copyright (c) Camille Ferros
+
+From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/silent-robin-40
+
+MIT License, Copyright (c) Galahhad (Galahad)
+
+From Uiverse.io by MuhammadHasann - https://uiverse.io/MuhammadHasann/mean-bird-62
+
+MIT License, Copyright (c) Jhey - https://twitter.com/jh3yy/status/1639001228985225228, MuhammadHasann (Muhammad Hasan)
+
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights

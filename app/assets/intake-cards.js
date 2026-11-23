@@ -3,29 +3,40 @@
  * MIT License, Copyright (c) ElSombrero2 (Rakotondrasoa Nirilala)
  */
 'use strict';
-function intakeCards(kcal,goal,count) {
-  const reference=goal ?? 2000;
-  const delta=reference-kcal;
-  const targetName=goal==null?'标签参考量':'个人目标';
-  const difference=goal==null?'相当于标签参考量的 '+formatFood(kcal/reference*100)+'%':delta===0?'已达到'+targetName:delta>0
-    ?'距'+targetName+'还差 '+formatFood(delta)+' kcal'
-    :'超出'+targetName+' '+formatFood(-delta)+' kcal';
-  const card=(title,value,translation,detail,symbol,valueId='')=>`<button type="button" class="intake-card"
-    aria-pressed="false" aria-label="${title} ${formatFood(value)} 千卡，${detail}">
-    <span class="intake-turn">
-      <span class="intake-face intake-cover"><span class="intake-inner">
-        ${icon(symbol,25)}<span>${title}</span><b><span${valueId}>${formatFood(value)}</span> <small>kcal</small></b>
-      </span></span>
-      <span class="intake-face intake-detail"><i></i><i></i><i></i>
-        <span class="intake-caption">${translation}</span><span class="intake-note">${detail}</span>
+
+const foodMacroLabels = {protein:'蛋白质',fat:'脂肪',carbs:'碳水'};
+
+function intakeCards(values, goal, targets, known, missing) {
+  const target=goal??2000;
+  const delta=target-values.kcal;
+  const progress=Math.min(100,values.kcal/target*100);
+  const rows=Object.entries(foodMacroLabels).map(([key,label])=>{
+    const intake=known.has(key)?formatFood(values[key])+' g'+(missing.has(key)?'（已知）':''):'—';
+    return `<span class="intake-macro"><strong>${label}</strong><span>${intake}</span><span>${targets?.[key]!=null?formatFood(targets[key])+' g':'未设目标'}</span></span>`;
+  }).join('');
+  return `<div class="intake-pair"><section class="food-summary" aria-label="营养合计">
+    <button type="button" class="intake-card" aria-pressed="false" aria-label="翻转营养卡，查看三大营养素" data-action="food-flip">
+      <span class="intake-turn">
+        <span class="intake-face intake-cover" aria-hidden="false">
+          <span class="intake-title">当日摄入 ${icon('arrow',18)}</span>
+          <span class="intake-amounts"><b id="food-kcal">${formatFood(values.kcal)}</b><span> / ${formatFood(target)} kcal</span></span>
+          <span class="intake-meter" aria-hidden="true"><i style="width:${progress}%"></i></span>
+          <span class="intake-note">${goal==null?'标签参考量':delta===0?'已达到目标':delta>0?'距目标 '+formatFood(delta)+' kcal':'超出目标 '+formatFood(-delta)+' kcal'}</span>
+        </span>
+        <span class="intake-face intake-detail" aria-hidden="true">
+          <span class="intake-title">三大营养素 ${icon('arrow',18)}</span>
+          <span class="intake-macro intake-macro-head"><span></span><span>已摄入</span><span>目标</span></span>${rows}
+        </span>
       </span>
-    </span></button>`;
-  return '<div class="intake-pair">'+
-    card(goal==null?'每日参考摄入':'个人目标摄入',reference,'目安量 · Reference intake',
-      goal==null?'成人营养标签参考值':'自定目标','leaf')+
-    card('当天已摄入',kcal,'摂取量 · Energy intake',count+' 条饮食记录 · '+difference,'check',' id="food-kcal"')+'</div>';
+    </button>
+    <div class="food-goal-row"><button type="button" class="small-link" data-action="food-goal">编辑营养目标</button></div>
+  </section></div>`;
 }
-document.addEventListener('click',event=>{
-  const card=event.target.closest('.intake-card');
-  if(card)card.setAttribute('aria-pressed',String(card.getAttribute('aria-pressed')!=='true'));
-});
+
+function flipIntakeCard(card) {
+  const flipped=card.getAttribute('aria-pressed')!=='true';
+  card.setAttribute('aria-pressed',String(flipped));
+  card.setAttribute('aria-label',flipped?'翻转营养卡，查看热量':'翻转营养卡，查看三大营养素');
+  card.querySelector('.intake-cover').setAttribute('aria-hidden',String(flipped));
+  card.querySelector('.intake-detail').setAttribute('aria-hidden',String(!flipped));
+}

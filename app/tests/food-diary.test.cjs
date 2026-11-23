@@ -55,7 +55,7 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
       if(process.env.KOTOBLOOM_QA_OUT){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,name+'.png'),animations:'disabled',style:'#toast{visibility:hidden}'});}
     };
     await open();
-    const day = await page.locator('#food-date').inputValue();
+    const day = await page.locator('#food-date').getAttribute('value');
     assert.equal(await kcal(),'0');
     await click('food-add','breakfast');
     for (const q of ['鸡蛋','egg','たまご','雞蛋','ＥＧＧ']){
@@ -92,20 +92,30 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     await submit('保存常用餐');
     await click('food-goal');
     await fill('food-goal','1900');
+    await fill('food-goal-protein','100');
+    await fill('food-goal-fat','60');
+    await fill('food-goal-carbs','210');
     await submit('保存');
     assert.match(await page.locator('.intake-card').first().innerText(),/1,900 kcal/);
+    await click('food-flip');
+    assert.match(await page.locator('.intake-detail').innerText(),/100 g/);
+    assert.match(await page.locator('.intake-detail').innerText(),/210 g/);
+    await click('food-flip');
     await page.setViewportSize({width:1200,height:760});
     await screenshot('food-diary-tablet');
     await page.reload();
     await open();
     assert.equal(await kcal(),'404');
-    await fill('food-date','2026-11-22');
+    await click('food-calendar');
+    await page.locator('.food-calendar-day[data-calendar-day="2026-11-22"]').click();
+    assert.equal(await page.locator('#food-date').getAttribute('value'),'2026-11-22');
     assert.equal(await kcal(),'0');
     await click('food-templates');
     await click('food-repeat');
     assert.equal(await kcal(),'404');
     const exported = await backup();
     assert.deepEqual(Core.validateImport(exported).foodDiary,exported.foodDiary);
+    assert.equal(Diary.macroGoalOn(exported.foodDiary,day).protein,100);
     assert.equal(exported.foodDiary.entries.filter(e=>e.day===day).length,2);
     assert.equal(exported.foodDiary.entries.filter(e=>e.day==='2026-11-22').length,2);
 

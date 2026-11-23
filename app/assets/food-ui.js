@@ -43,28 +43,19 @@ function homeFoodDiary() {
 function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
   const goal = FoodDiary.goalOn(state.foodDiary,day);
-  const macros = [['protein','蛋白质','Protein','たんぱく質'],['fat','脂肪','Fat','脂質'],['carbs','碳水','Carbohydrates','炭水化物']];
+  const known=new Set(FoodDiary.nutrients.filter(key=>entries.some(entry=>entry.food[key]!=null)));
+  const targets=FoodDiary.macroGoalOn(state.foodDiary,day);
   $('#main').innerHTML = '<div class="food-page">'+
     '<div class="food-heading"><h1 class="page-title">饮食记录</h1>'+
-    '<label class="food-date"><span>记录日期</span><input id="food-date" type="date" aria-label="记录日期" value="'+day+'"></label></div>'+
-    '<div class="food-layout"><div class="food-overview"><section class="food-summary" aria-labelledby="food-summary-heading">'+
-    '<div class="food-summary-top"><h2 id="food-summary-heading">营养合计</h2>'+
-    '<button class="small-link" data-action="food-goal">'+(goal===null?'设置热量目标':'编辑热量目标')+'</button></div>'+
-    '<dl class="food-macros">'+macros.map(([key,zh,en,ja])=>'<div><dt>'+zh+'<small><span lang="ja">'+ja+'</span> · <span lang="en">'+en+'</span></small></dt>'+
-      '<dd>'+(entries.some(entry=>entry.food[key]!=null)?formatFood(values[key])+' g':'—')+
-      (missing.has(key) && entries.some(entry=>entry.food[key]!=null)?' <small>已知部分</small>':'')+'</dd></div>').join('')+'</dl>'+
+    '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="记录日期 '+day+'">'+
+    icon('calendar',18)+'<span>'+foodDateFormatter.format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
+    '<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
     (missing.size?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
-    '<button class="btn secondary" data-action="food-templates">常用餐</button></div></section>'+intakeCards(values.kcal,goal,entries.length)+'</div>'+
+    '<button class="btn secondary" data-action="food-templates">常用餐</button></div></div>'+
     '<div class="food-ledger">'+Object.entries(FoodDiary.meals).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
     '<button class="small-link food-credit" data-action="food-credit">食物成分表来源</button></div>';
 
-  $('#food-date').addEventListener('change',event=>{
-    if (!FoodDiary.validDate(event.target.value)) {event.target.value=foodDate(); return;}
-    foodDay = event.target.value;
-    renderFoodDiary();
-    $('#food-date').focus({preventScroll:true});
-  });
 }
 
 function renderFoodMeal(meal,label,entries) {
@@ -189,13 +180,17 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
 function showFoodGoal() {
   const effectiveDay=foodDate();
   const goal=FoodDiary.goalOn(state.foodDiary,effectiveDay);
-  dialog('<h2>每日热量目标</h2><form id="food-goal-form"><label for="food-goal">目标（kcal）</label>'+
+  const targets=FoodDiary.macroGoalOn(state.foodDiary,effectiveDay);
+  dialog('<h2>每日营养目标</h2><form id="food-goal-form"><label for="food-goal">热量（kcal）</label>'+
     '<input id="food-goal" value="'+(goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
-    '<p class="sub">从 '+effectiveDay+' 起生效，直到下一次目标调整。留空使用标签参考量。</p><button class="btn" type="submit">保存</button></form>');
+    '<div class="food-goal-macros">'+Object.entries(foodMacroLabels).map(([key,label])=>`<div><label for="food-goal-${key}">${label}（g）</label><input id="food-goal-${key}" type="number" min="0" max="2000" step="any" inputmode="decimal" value="${targets?.[key]??''}"></div>`).join('')+'</div>'+
+    '<p class="sub">从 '+effectiveDay+' 起生效。留空的营养素显示未设目标。</p><button class="btn" type="submit">保存</button></form>');
   $('#food-goal-form').onsubmit = event=>{
     event.preventDefault();
     const goal=FoodDiary.optionalNumber($('#food-goal').value);
-    finishFoodSave({...state.foodDiary,goals:{...state.foodDiary.goals,[effectiveDay]:goal}},'热量目标已更新。');
+    const macros=Object.fromEntries(Object.keys(foodMacroLabels).map(key=>[key,FoodDiary.optionalNumber($('#food-goal-'+key).value)]));
+    finishFoodSave({...state.foodDiary,goals:{...state.foodDiary.goals,[effectiveDay]:goal},
+      macroGoals:{...state.foodDiary.macroGoals,[effectiveDay]:macros}},'营养目标已更新。');
   };
 }
 
@@ -242,6 +237,8 @@ document.addEventListener('click',event=>{
   switch (action) {
     case 'food-add': return drawFoodPicker(value || selectedMeal);
     case 'food-goal': return showFoodGoal();
+    case 'food-calendar': return openFoodCalendar();
+    case 'food-flip': return flipIntakeCard(button);
     case 'food-manual': return showManualFood();
     case 'food-select': {
       const food = foodPicker?.local.get(value);
