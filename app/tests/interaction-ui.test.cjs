@@ -8,7 +8,7 @@ const server=http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index
  await p.goto('http://127.0.0.1:'+server.address().port);await p.locator('.welcome-strip').waitFor();
  await p.evaluate(()=>{nav('work');nav('home');nav('words');});
  assert.equal(await p.evaluate(()=>document.querySelector('#main').getAnimations().length),1,'Rapid navigation leaves only one transition');
- await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>document.querySelector('#main').getAnimations().length),0,'Transition clears its compositor animation');
+ await p.waitForFunction(()=>studyResourcesReady&&!document.querySelector('#main').getAnimations().length,null,{timeout:5000});
  await p.evaluate(()=>window.scrollTo(0,650));const y=await p.evaluate(()=>scrollY);await p.locator('.header-search').click();assert.equal(await p.locator('#lookup-input').evaluate(e=>e===document.activeElement),true);await p.evaluate(()=>appBack());await p.waitForTimeout(300);assert.ok(Math.abs(await p.evaluate(()=>scrollY)-y)<2);
  await p.evaluate(()=>nav('home'));await p.waitForTimeout(300);
  const link=p.locator('.saved-practice-row .small-link').first();await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();await p.mouse.move(box.x+20,box.y+20);await p.mouse.down();await p.waitForTimeout(110);assert.notEqual(await link.evaluate(e=>getComputedStyle(e).scale),'none');await p.mouse.move(box.x+50,box.y-20);await p.mouse.up();await p.waitForTimeout(270);assert.equal(await link.evaluate(e=>e.getAnimations().length),0,'Scroll/cancel clears pressed state');assert.equal(await p.evaluate(()=>route),'home');

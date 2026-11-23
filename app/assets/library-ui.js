@@ -22,6 +22,7 @@ function catalogBookOptions(selected){
 }
 
 function openCatalogBook(id){
+ if(!studyResourcesReady)return withStudyResources(()=>openCatalogBook(id));
  const book=BOOKS.find(item=>item.id===id);
  if(!book&&id!=='core'&&id!=='custom')return;
  if(book&&(state.lang!==book.lang||pairMode())){

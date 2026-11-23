@@ -25,6 +25,9 @@ function receiveGameResult(value) {
 function gameButton(action,id,label,disabled=false) {
   return `<button class="small-link" data-game-action="${action}" data-platform="${id}" ${disabled?'disabled':''}>${label}</button>`;
 }
+function gameUpdated(label,time) {
+  return Number.isFinite(time)?' <small class="sub">'+label+' '+esc(new Date(time).toLocaleString())+'</small>':'';
+}
 function platformView(id) {
   const row=gameState(id), data=row.snapshot;
   const connected=data?.linked;
@@ -44,15 +47,15 @@ function platformView(id) {
     }
   } else if(connected){
     content=(data.accounts||[]).map(a=>`<div class="game-role"><h3>${esc(a.name)}</h3><p class="sub">${esc(a.server)} · UID ${esc(a.uid)} · 冒险等阶 ${esc(a.level)}</p>
-      <p>${a.resin==null?'实时便笺暂不可读':'树脂 '+esc(a.resin)+' / '+esc(a.capacity)+' · 派遣 '+esc(a.expeditions)+' 支'}</p>
-      <p>${a.abyss==null?'角色战绩暂不可读':'角色 '+esc(a.characters)+' · 成就 '+esc(a.achievements)+' · 深渊 '+esc(a.abyss)}</p></div>`).join('') || '<p>此米游社账号下没有找到原神角色。</p>';
+      <p>${a.resin==null?'实时便笺暂不可读':'树脂 '+esc(a.resin)+' / '+esc(a.capacity)+' · 派遣 '+esc(a.expeditions)+' 支'+gameUpdated('便笺更新',a.notesUpdated)}</p>
+      <p>${a.abyss==null?'角色战绩暂不可读':'角色 '+esc(a.characters)+' · 成就 '+esc(a.achievements)+' · 深渊 '+esc(a.abyss)+gameUpdated('战绩更新',a.statsUpdated)}</p></div>`).join('') || '<p>此米游社账号下没有找到原神角色。</p>';
   }
   return `<section class="game-platform"><div class="game-heading"><h2>${gamePlatforms[id]}</h2>
     <div>${connected ? gameButton('sync',id,'刷新',row.busy)+gameButton('unlink',id,'解除连接',row.busy)
       : gameOrigin() ? gameButton('start',id,'连接账号',row.busy||!!row.ticket)+
         (row.message&&!row.ticket?gameButton('sync',id,'重试同步',row.busy):'') : ''}</div></div>
     ${row.image?`<img class="game-qr" alt="用米游社应用扫码并确认登录" src="data:image/png;base64,${row.image}">`:''}
-    <p class="sub" role="status">${esc(row.message || (row.busy?'正在同步…':connected?'上次同步 '+new Date(data.updated).toLocaleString():''))}</p>
+    <p class="sub" role="status">${esc(row.message || (row.busy?'正在同步…':connected?(id==='steam'?'上次同步 ':'角色列表更新 ')+new Date(data.updated).toLocaleString():''))}</p>
     ${row.ticket?gameButton('cancel',id,'取消本次等待'):''}${content}</section>`;
 }
 function drawGames() {

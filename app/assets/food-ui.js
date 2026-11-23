@@ -42,7 +42,7 @@ function homeFoodDiary() {
 
 function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
-  const goal = state.foodDiary.goal;
+  const goal = FoodDiary.goalOn(state.foodDiary,day);
   const macros = [['protein','蛋白质','Protein','たんぱく質'],['fat','脂肪','Fat','脂質'],['carbs','碳水','Carbohydrates','炭水化物']];
   $('#main').innerHTML = '<div class="food-page">'+
     '<div class="food-heading"><h1 class="page-title">饮食记录</h1>'+
@@ -187,12 +187,15 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
 }
 
 function showFoodGoal() {
+  const effectiveDay=foodDate();
+  const goal=FoodDiary.goalOn(state.foodDiary,effectiveDay);
   dialog('<h2>每日热量目标</h2><form id="food-goal-form"><label for="food-goal">目标（kcal）</label>'+
-    '<input id="food-goal" value="'+(state.foodDiary.goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
-    '<p class="sub">留空使用标签参考量。</p><button class="btn" type="submit">保存</button></form>');
+    '<input id="food-goal" value="'+(goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
+    '<p class="sub">从 '+effectiveDay+' 起生效，直到下一次目标调整。留空使用标签参考量。</p><button class="btn" type="submit">保存</button></form>');
   $('#food-goal-form').onsubmit = event=>{
     event.preventDefault();
-    finishFoodSave({...state.foodDiary,goal:FoodDiary.optionalNumber($('#food-goal').value)},'热量目标已更新。');
+    const goal=FoodDiary.optionalNumber($('#food-goal').value);
+    finishFoodSave({...state.foodDiary,goals:{...state.foodDiary.goals,[effectiveDay]:goal}},'热量目标已更新。');
   };
 }
 

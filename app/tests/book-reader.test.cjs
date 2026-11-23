@@ -5,7 +5,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1200,height:950}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
  const click=a=>p.locator(`[data-action="${a}"]`).first().click();
- assert.equal(await p.locator('.home-book [data-action=book-open]').count(),1);await click('book-open');await p.waitForTimeout(100);
+ assert.equal(await p.locator('.home-book [data-action=book-open]').count(),1);await click('book-open');await p.locator('.book-prose').waitFor();
  assert.equal(await p.evaluate(()=>bookPage),3);assert.equal(await p.locator('.glass-dock').isVisible(),false);assert.equal(await p.locator('.book-prose').getAttribute('lang'),'ja');
  const progress=await p.evaluate(()=>JSON.stringify(state.progress));
  const original=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../resources/books/pancreas-text.json'),'utf8')).leaves.map(p=>p.paragraphs);

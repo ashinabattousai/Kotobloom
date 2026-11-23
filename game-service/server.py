@@ -116,9 +116,10 @@ async def hoyo_snapshot(cookies):
         stats, notes = results
         if not isinstance(stats, BaseException):
             row.update(achievements=stats.stats.achievements, abyss=stats.stats.spiral_abyss,
-                       characters=len(stats.characters))
+                       characters=len(stats.characters), statsUpdated=int(time.time()*1000))
         if not isinstance(notes, BaseException):
-            row.update(resin=notes.current_resin, capacity=notes.max_resin, expeditions=len(notes.expeditions))
+            row.update(resin=notes.current_resin, capacity=notes.max_resin, expeditions=len(notes.expeditions),
+                       notesUpdated=int(time.time()*1000))
         rows.append(row)
     return {"accounts": rows}
 

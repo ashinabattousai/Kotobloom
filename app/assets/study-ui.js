@@ -1,7 +1,7 @@
 'use strict';
-const studyWordMap=new Map(WORDS.concat(LEXICON,EXT_WORDS,TYPEWORDS_WORDS,WORK_WORDS,BOOK_WORDS).map(w=>[w.id,w]));
-const sentenceMap=new Map(SENTENCES.map(s=>[s.id,s]));
-const grammarMap=new Map(GRAMMAR.map(g=>[g.id,g]));
+const studyWordMap=new Map(WORDS.map(w=>[w.id,w]));
+const sentenceMap=new Map();
+const grammarMap=new Map();
 let catalogQuery='',catalogPage=0,catalogResultIds=[],reader=null,readerTranslation=true,readerAnalysis=false,readerShadow=false;
 let activeAudioToken='',audioSerial=0,audioAfter=null,audioMessage='点播放，开始听一句',audioLanguage='',audioTimer=null;
 function library(){return state.library;}
@@ -27,14 +27,15 @@ function setLibrary(tab,book){catalogOverview=false;library().tab=tab;if(book)li
 function savedPhrase(id){return sentenceMap.get(id)||DAILY_PHRASES.find(p=>p.id===id);}
 function savedButton(id){return `<button class="icon-btn save-btn" data-action="save-item" data-value="${esc(id)}" aria-label="${state.saved[id]?'取消收藏':'收藏'}" aria-pressed="${!!state.saved[id]}">${icon('star',20)}</button>`;}
 function personalStudyLinks(locationClass){
-  const reading=state.books?.[BOOK_DATA.id];
-  const readingLabel=reading?`第 ${Math.min(reading.page+1,BOOK_DATA.pages.length)} / ${BOOK_DATA.pages.length} 页`:`共 ${BOOK_DATA.pages.length} 页`;
+  const novel=STUDY_RESOURCES_PREVIEW.novel;
+  const reading=state.books?.[novel.id];
+  const readingLabel=reading?`第 ${Math.min(reading.page+1,novel.pages)} / ${novel.pages} 页`:`共 ${novel.pages} 页`;
   return `<section class="personal-study-links ${locationClass}" aria-label="我的阅读与培训">
     <button type="button" class="personal-study-link" data-action="book-open">
-      ${icon('book',20)}<span><strong>日语小说</strong><span lang="ja">${esc(BOOK_DATA.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
+      ${icon('book',20)}<span><strong>日语小说</strong><span lang="ja">${esc(novel.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="nav" data-value="books">
-      ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length} 本读物</small></span>${icon('arrow',16)}
+      ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length+(studyResourcesReady?0:1)} 本读物</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="training-library">
       ${icon('leaf',20)}<span><strong>私人培训资料</strong><small>${TRAINING.courses.length} 项</small></span>${icon('arrow',16)}
@@ -43,7 +44,11 @@ function personalStudyLinks(locationClass){
 }
 function renderStudyHome(){
  if(dailyScene)return renderDailyScene();
- const due=overdueCards().length,last=state.lastStudy,b=BOOKS.find(b=>b.id===library().book)||BOOKS[0];
+ const hasDue=Object.values(state.progress).some(progress=>progress.due<=Date.now());
+ const due=studyResourcesReady?overdueCards().length:hasDue?null:0;
+ const last=state.lastStudy;
+ const books=STUDY_RESOURCES_PREVIEW.books;
+ const b=books.find(b=>b.id===library().book)||books[0];
  const continuing=typingSession?.items[typingSession.index];
  const preview=continuing||quickTypingItems().sort(leastPracticedFirst)[0];
  const words=typingUsesSlots(preview)?typingSlotWords(preview):[];
@@ -71,8 +76,8 @@ function renderStudyHome(){
      </div>
    </section>
  </div>
- <section class="today-plans"><div class="section-head"><h2>今日练习</h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-action="due-review"><div><h3>复习到期内容</h3><p>${due?due+' 项等你回忆':'暂时没有到期内容'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
- <div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${BOOKS.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
+ <section class="today-plans"><div class="section-head"><h2>今日练习</h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-action="due-review"><div><h3>复习到期内容</h3><p>${due===null?'查看待复习内容':due?due+' 项等你回忆':'暂时没有到期内容'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
+ <div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${books.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
  <div class="section-head"><h2>我的阅读与培训</h2></div>
  ${personalStudyLinks("home-book")}
  <div class="section-head"><h2>日常表达</h2><button class="small-link" data-action="library-tab" data-value="daily">全部 120 组</button></div><div class="scene-grid">${DAILY_SCENES.map((s,i)=>`<button class="scene-tile" data-action="daily-scene" data-value="${s.id}"><span class="scene-icon">${icon(['spark','leaf','chat','chat','sound','home','leaf','book','arrow','home','chat','headphones'][i],20)}</span><strong>${s.name}</strong></button>`).join('')}</div>`;
@@ -196,9 +201,9 @@ document.addEventListener('click',e=>{
  if(a==='sentence-quick-play'){const p=sentenceMap.get(v)||DAILY_PHRASES.find(p=>p.id===v);if(p)playReading(p,true);}
  if(a==='grammar-detail')return grammarDialog(v);
  if(a==='today-words'){library().tab='words';save();startReview();}
- if(a==='due-review'){const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');}
- if(a==='today-reading'){const list=SENTENCES.filter(s=>s.annotated),p=list.find(s=>!state.completed['read-'+s.id])||list[0];openReader('sentence',p.id,list.map(s=>s.id));}
- if(a==='resume-study'&&state.lastStudy)return resumeCatalogReading(state.lastStudy.id);
+ if(a==='due-review')return withStudyResources(()=>{const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');});
+ if(a==='today-reading')return withStudyResources(()=>{const list=SENTENCES.filter(s=>s.annotated),p=list.find(s=>!state.completed['read-'+s.id])||list[0];openReader('sentence',p.id,list.map(s=>s.id));});
+ if(a==='resume-study'&&state.lastStudy)return withStudyResources(()=>resumeCatalogReading(state.lastStudy.id));
  if(a==='reader-back')return closeReader();
  if(a==='reader-move')return moveReader(Number(v));
  if(a==='reader-translation'){readerTranslation=!readerTranslation;renderReader();}

@@ -46,7 +46,8 @@ public class MainActivity extends Activity {
     private volatile boolean destroyed;
     private volatile boolean studyForeground;
     private String pendingSpeechLang="en-US", pendingSpeechTarget="chat";
-    private String pendingBackupText;
+    private static final int BACKUP_SIZE_LIMIT = 16 * 1024 * 1024;
+    private byte[] pendingBackupContents;
     private int pendingBackupPicker;
     private final ExecutorService backupFiles=Executors.newSingleThreadExecutor();
     private final ExecutorService gameNetwork=networkPool();
@@ -317,7 +318,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
         @JavascriptInterface public void exportBackup(String text) {
-            runOnUiThread(()->openBackupPicker(true,text));
+            byte[] contents=text.getBytes(StandardCharsets.UTF_8);
+            if(contents.length>BACKUP_SIZE_LIMIT){event("notice","备份超过 16 MB，无法创建文件。");return;}
+            runOnUiThread(()->openBackupPicker(true,contents));
         }
         @JavascriptInterface public void importBackup() {
             runOnUiThread(()->openBackupPicker(false,null));
@@ -414,7 +417,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
-    private void openBackupPicker(boolean export, String text) {
+    private void openBackupPicker(boolean export, byte[] contents) {
         if (destroyed) return;
         if (pendingBackupPicker != 0) {
             event("notice","请先完成当前文件选择。");
@@ -431,7 +434,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent,request);
             pendingBackupPicker=request;
-            pendingBackupText=text;
+            pendingBackupContents=contents;
         } catch (RuntimeException e) {
             event("notice","未找到系统文件选择器。");
         }
@@ -439,9 +442,9 @@ public class MainActivity extends Activity {
 
     private void backupPicked(int request, int result, Intent data) {
         if (pendingBackupPicker != request) return;
-        String text=pendingBackupText;
+        byte[] contents=pendingBackupContents;
         pendingBackupPicker=0;
-        pendingBackupText=null;
+        pendingBackupContents=null;
         Uri uri=data==null?null:data.getData();
         if (result!=RESULT_OK || uri==null) return;
         boolean accepted=submitNetwork(backupFiles,()->{
@@ -449,13 +452,13 @@ public class MainActivity extends Activity {
                 if (request==10) {
                     try (OutputStream out=getContentResolver().openOutputStream(uri)) {
                         if (out==null) throw new IOException();
-                        out.write(text.getBytes(StandardCharsets.UTF_8));
+                        out.write(contents);
                     }
                     event("notice","学习备份已保存。");
                 } else {
                     InputStream input=getContentResolver().openInputStream(uri);
                     if (input==null) throw new IOException();
-                    event("import",readLimited(input,5*1024*1024));
+                    event("import",readLimited(input,BACKUP_SIZE_LIMIT));
                 }
             } catch (Exception e) {
                 event("notice","文件操作失败，请检查文件大小和存储空间。");

@@ -6,12 +6,14 @@ const native=typeof Android!=='undefined';
 const learningKey='kotobloom.learning';
 const damagedLearningMessage='学习记录无法读取。导入有效备份后才能保存新记录。';
 let state=Core.emptyLearning(), learningReadFailed=false, storageWarning='';
-let unreadableLearning=null;
+let unreadableLearning=null, migratedFoodGoal=false;
 try {
  const raw=localStorage.getItem(learningKey);
  if(raw!==null){
   unreadableLearning=raw;
-  state=Core.validateImport(JSON.parse(raw));
+  const stored=JSON.parse(raw);
+  state=Core.validateImport(stored);
+  migratedFoodGoal=stored.foodDiary?.goals===undefined&&Object.keys(state.foodDiary.goals).length>0;
   unreadableLearning=null;
  }
 } catch {
@@ -56,6 +58,7 @@ function activity(){const d=Core.day();state.daily[d]=(state.daily[d]||0)+1;save
 function speak(text,speed=1){playStudyAudio(text,state.lang,speed);}
 function listen(target){stopAudio();const lang=target.startsWith('shadow:')?(LESSONS.find(l=>l.id===lessonId)?.lang||state.lang):pairMode()?(target==='chat'?$('#chat-language')?.value||state.shadowLang:state.shadowLang):state.lang;if(native)Android.listen(lang==='en'?'en-US':'ja-JP',target);else toast('语音输入请在安卓 APK 中使用。');}
 let settingsOrigin='home', settingsScroll=0;
+const studyResourceRoutes=new Set(['words','reader','lookup','typing','work','training','books','book','skill-review']);
 const returnRoutes={lookup:'home',typing:'words','skill-review':'listen',accent:'listen'},returnScrolls={lookup:0,typing:0};
 function closePracticeDetail(){
  const back=returnRoutes[route]||'listen',position=returnScrolls[route]||0;
@@ -86,14 +89,19 @@ function nav(to, restoring=false){
  if(to!=='reader'&&to!=='settings'&&to!=='cover')reader=null;
  route=to;
  document.body.classList.toggle('in-reader',to==='reader'||to==='book');
- render();
+ const rendered=render();
  window.scrollTo(0,0);
  if(to==='lookup'){
-  $('#lookup-input')?.focus({preventScroll:true});
-  window.LiquidGlass?.morphSearch(searchOrigin);
+  const focusSearch=()=>{
+   if(route!=='lookup')return;
+   $('#lookup-input')?.focus({preventScroll:true});
+   window.LiquidGlass?.morphSearch(searchOrigin);
+  };
+  if(rendered)rendered.then(focusSearch);else focusSearch();
  }
  window.AppMotion?.navigate(from,to);
  syncLessonPlayer();
+ return rendered;
 }
 function applyAppearance(){applyStudyFonts();document.body.dataset.tapeTheme=state.tapeTheme||'studio';window.applyTheme?.();const solid=state.appearance==='solid',changed=document.body.classList.contains('reduce-transparency')!==solid;document.body.classList.toggle('reduce-transparency',solid);if(changed)window.LiquidGlass?.refresh(true);}
 function render(){
@@ -107,13 +115,22 @@ function render(){
  for(const b of $('#header').querySelectorAll('.switch button')){const selected=b.dataset.action==='pair-mode'?pairMode():!pairMode()&&state.lang===b.dataset.value;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));}
  if(!$('#nav').querySelector('button'))$('#nav').innerHTML=[['home','home','今天'],['words','book','资料库'],['listen','headphones','练习'],['chat','chat','对话']].map(([r,i,n])=>`<button data-action="nav" data-value="${r}" class="${activeRoute===r?'active':''}" ${activeRoute===r?'aria-current="page"':''}>${icon(i)}<span>${n}</span></button>`).join('');
  for(const b of $('#nav').querySelectorAll('button')){const active=b.dataset.value===activeRoute;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
+ if(studyResourceRoutes.has(route)&&!studyResourcesReady){
+  const loadingRoute=route;
+  $('#main').innerHTML='<p class="sub" role="status">正在读取本机资料…</p>';
+  syncTypingContext();
+  syncStudyClock();
+  return loadStudyResources().then(()=>{if(route===loadingRoute)render();},()=>{
+   if(route===loadingRoute)$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
+  });
+ }
  ({home:renderHome,games:renderGames,words:renderWords,chat:renderChat,listen:renderListen,settings:renderSettings,reader:renderReader,lookup:renderLookup,typing:renderTyping,work:renderWork,training:renderTraining,books:renderBooks,book:renderBook,cover:renderCoverEditor,'personal-listening':renderPersonalListening,'skill-review':renderSkillReview,accent:renderAccentSearch,'food-diary':renderFoodDiary}[route]||renderHome)();
  syncTypingContext();syncStudyClock();window.LiquidGlass?.refresh();
 }
 function heading(eyebrow,title,sub){return `<h1 class="page-title">${title}</h1>`;}
 function renderHome(){renderStudyHome();}
 function renderWords(){renderCatalog();}
-function startReview(){const list=dueWords().slice(0,state.goal);review={ids:list.map(w=>w.id),cards:list,index:0,revealed:false};nav('words');}
+function startReview(){if(!studyResourcesReady)return withStudyResources(startReview);const list=dueWords().slice(0,state.goal);review={ids:list.map(w=>w.id),cards:list,index:0,revealed:false};nav('words');}
 function renderReview(){
  const w=(review.cards||studyCards()).find(w=>w.id===review.ids[review.index]);
  if(!w){$('#main').innerHTML=heading('A SMALL WIN','这一轮，完成了。','记住一点，再用起来。')+`<section class="card empty" style="margin-top:25px">${icon('check')}<h2>${review.ids.length?`已完成 ${review.ids.length} 个词条`:'暂时没有到期词条'}</h2><button class="btn full" data-action="end-review">${review.returnRoute==='work'?'返回工作手册':'返回词库'}</button><button class="btn secondary full" style="margin-top:10px" data-action="nav" data-value="chat">去对话里用一用</button></section>`;return;}
@@ -146,9 +163,10 @@ function cassetteMark(size=24) {
 function confirmDialog(title,detail,onConfirm){dialog(`<h2>${esc(title)}</h2><p class="sub">${esc(detail)}</p><div class="actions"><button class="btn ghost" data-action="close">取消</button><button class="btn" id="confirm-action">确认</button></div>`);$('#confirm-action').onclick=()=>{closeDialog();onConfirm();};}
 function generateDialog(){if(generating)return toast('主题词卡正在生成。');dialog(`<h2>把兴趣变成词卡</h2><p class="sub">用当前 API 为${langName()}生成 8 个表达。生成后先预览，再加入词库。</p><label for="topic">你想学习什么话题？</label><input id="topic" maxlength="100" placeholder="例如：健身、旅行、工作会议"><div class="actions"><button class="btn ghost" data-action="close">取消</button><button class="btn" id="generate-go">生成词卡</button></div>`);$('#generate-go').onclick=()=>{const topic=$('#topic').value.trim();if(!topic)return toast('先填写一个话题。');const lang=state.lang;const ok=api([{role:'system',content:`Create 8 accurate ${lang==='en'?'English':'Japanese'} learning cards for a Chinese speaker at ${state.levels[lang]}. Return ONLY a JSON array of objects with string fields word, reading (${lang==='ja'?'hiragana':'IPA, or empty if unsure'}), meaning (Chinese), example (target language), translation (Chinese). Use natural, correct examples. No markdown.`},{role:'user',content:'Topic: '+topic}],res=>{generating=false;if(res.error)return toast(res.error);try{const start=res.text.indexOf('['),end=res.text.lastIndexOf(']');const arr=JSON.parse(res.text.slice(start,end+1));if(!Array.isArray(arr)||arr.length<1||arr.length>20||!arr.every(w=>w&&['word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].trim()&&w[k].length<=2000)))throw Error();dialog(`<h2>预览 AI 词卡 · ${arr.length} 个</h2><p class="notice">这是 AI 生成内容，请确认释义和例句后保存。</p>${arr.map(w=>`<div class="card"><h3>${esc(w.word)}</h3><p class="sub">${esc(w.reading||'')}</p><p style="margin-top:8px">${esc(w.meaning)}</p><p class="sub">${esc(w.example)}<br>${esc(w.translation)}</p></div>`).join('')}<div class="actions"><button class="btn ghost" data-action="close">放弃</button><button class="btn" id="save-generated">全部加入词库</button></div>`);$('#save-generated').onclick=()=>{const custom=[...state.custom];let count=0;for(const [i,w] of arr.entries()){if(WORDS.concat(custom).some(x=>x.lang===lang&&x.word.toLowerCase()===w.word.trim().toLowerCase()))continue;custom.push({id:'custom-'+Date.now()+'-'+i,lang,word:w.word.trim(),reading:String(w.reading||'').slice(0,200),meaning:w.meaning,example:w.example,translation:w.translation});count++;}if(count&&!updateLearning({custom}))return;closeDialog();if(route==='words')renderWords();toast(`已加入 ${count} 个新词条，重复词条已跳过。`);};}catch(e){toast('AI 返回的词卡格式不正确，请重试或换一个模型。');}});if(ok){generating=true;closeDialog();toast('正在生成 8 个主题词卡…');}};}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action,v=el.dataset.value;
+ if(a==='study-resources-retry')return render();
  if(a==='practice-detail-back')return closePracticeDetail();
  if(a==='nav'){if(v==='skill-review'||v==='accent'){returnRoutes[v]=route==='home'?'home':'listen';returnScrolls[v]=scrollY;}if(v==='words')return showLibraryOverview();if(v==='home')dailyScene=null;if(v==='chat')localDialoguePack='';if(v==='training')trainingReturnRoute='work';if(v==='listen'){lessonId=null;lessonReturn='';lessonHubFromLibrary=false;}return nav(v);}if(a==='app-back')return window.appBack();
- if(a==='lang'){if(!pairMode()&&state.lang===v)return;if(busy||generating)return toast('请等待当前 AI 请求完成后再切换语言。');state.studyMode='single';state.lang=v;if(state.library.tab==='words'&&BOOKS.find(b=>b.id===state.library.book)?.lang!==v)state.library.book=v==='en'?'cet4':'n2';scenario=state.scenarios[v];review=null;lessonId=null;chatError='';save();nav(route);return;}
+ if(a==='lang'){if(!pairMode()&&state.lang===v)return;if(busy||generating)return toast('请等待当前 AI 请求完成后再切换语言。');state.studyMode='single';state.lang=v;if(state.library.tab==='words'&&STUDY_RESOURCES_PREVIEW.books.find(b=>b.id===state.library.book)?.lang!==v)state.library.book=v==='en'?'cet4':'n2';scenario=state.scenarios[v];review=null;lessonId=null;chatError='';save();nav(route);return;}
  if(a==='start-review')return startReview();if(a==='end-review'){const back=review?.returnRoute;review=null;return back?nav(back):renderWords();}if(a==='reveal'){review.revealed=true;return renderReview();}
  if(a==='rate'){
   const id=review.ids[review.index];
@@ -197,18 +215,15 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   return;
  }
  if(a==='tts-settings'){if(native)Android.ttsSettings();else toast('请在安卓设备上配置语音。');return;}
- if(a==='export'){if(!native)return toast('APK 中可将学习备份保存到系统文件夹。');if(learningReadFailed){if(unreadableLearning!==null)Android.exportBackup(unreadableLearning);else toast(damagedLearningMessage);return;}syncStudyClock(false,true);Android.exportBackup(JSON.stringify(state,null,2));return;}
- if(a==='import'){if(busy||generating)return toast('请等待当前 AI 请求完成后再导入备份。');return confirmDialog('用备份替换学习记录？','建议先导出当前记录。API 配置不受影响。下一步选择 JSON 文件。',()=>{if(native)Android.importBackup();else toast('请在 APK 中使用文件导入。');});}
-});
-function restoreLearning(raw) {
- if(busy||generating)return toast('请等待当前 AI 请求完成后再导入备份。');
- let imported;
- try {
-  imported=Core.validateImport(JSON.parse(raw));
- } catch(error) {
-  return toast('导入失败：'+error.message);
+ if(a==='export')return exportLearningBackup();
+ if(a==='import'){
+  if(backupBusy||busy||generating)return toast('请等待当前操作完成后再导入备份。');
+  if(native)Android.importBackup();else toast('请在 APK 中使用文件导入。');
+  return;
  }
- if(!writeLearning(imported))return;
+ if(a==='undo-learning-restore')return undoLearningRestore();
+});
+function useRestoredLearning(imported) {
  state=imported;
  unreadableLearning=null;
  learningReadFailed=false;
@@ -230,14 +245,13 @@ function restoreLearning(raw) {
  bookSourceVisit=null;
  if(route==='reader')nav('words');
  else render();
- toast('学习记录已恢复。');
 }
 window.NativeEvent=(name,value)=>{
- if(['audioStarted','audioEnded','audioError'].includes(name))handleAudioEvent(name,value);
+ if(['audioStarted','audioEnded','audioError'].includes(name)){handleAudioEvent(name,value);syncStudyClock();}
  if(name==='notice')toast(value);
  if(name==='studyForeground')setStudyForeground(value==='true');
  if(name==='audioSuspended')stopStudyAudio();
- if(name==='lessonRecording')handleLessonRecording(value);
+ if(name==='lessonRecording'){handleLessonRecording(value);syncStudyClock();}
  if(name==='coverPickResult')acceptNativeCover(value);
  if(name==='personalFile')receivePersonalFile(value);
  if(name==='personalPlayback')receivePersonalPlayback(value);
@@ -245,8 +259,8 @@ window.NativeEvent=(name,value)=>{
  if(name==='foodOnline')return receiveFoodOnline(value);
  if(name==='api')return aiRequests.receive(value?.id,value);
  if(name==='recognition'){if(value.target.startsWith('local-chat:'))return acceptLocalRecognition(value.target,value.text);if(value.target.startsWith('shadow:')&&(route!=='listen'||lessonMode!=='shadow'||value.target!=='shadow:'+currentLessonDraftKey()))return toast('识别已结束，当前句已切换。');const el=value.target==='reader'?$('#reader-shadow-text'):value.target==='chat'?$('#chat-input'):$('#shadow-text');if(el){if(el.closest('details'))el.closest('details').open=true;el.value=value.text;el.dispatchEvent(new Event('input',{bubbles:true}));if(value.target==='reader'&&reader)reader.drafts[state.shadowLang]=value.text;el.focus();toast('识别完成，可以编辑文字。');}else toast('识别已结束，请回到对应练习重新输入。');}
- if(name==='import')restoreLearning(value);
+ if(name==='import')return previewLearningBackup(value);
 };
 window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route===personalRoute)return backPersonalListening();if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
-render();initStudyLog();if(storageWarning)toast(storageWarning);if(settings.error)toast(settings.error);
+render();initStudyLog();if(migratedFoodGoal)save();if(storageWarning)toast(storageWarning);if(settings.error)toast(settings.error);

@@ -87,7 +87,9 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
             server.pending.clear()
             row=(await self.call("miyoushe/sync")).json()["accounts"][0]
             self.assertEqual(row["characters"],2)
+            self.assertIn("statsUpdated",row)
             self.assertNotIn("resin",row)
+            self.assertNotIn("notesUpdated",row)
             provider.get_genshin_notes.assert_awaited_once_with(123,autoauth=False)
             await self.call("miyoushe/unlink")
             self.assertFalse((await self.call("miyoushe/sync")).json()["linked"])

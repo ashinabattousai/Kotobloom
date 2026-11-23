@@ -12,11 +12,6 @@ function fillLookupIndex(limit=Infinity){
  while(lookupWarmCursor<end)lookupIndex.push(lookupRecord(lookupWarmWords[lookupWarmCursor++]));
  return lookupWarmCursor===lookupWarmWords.length;
 }
-function warmLookupIndex(){
- const start=performance.now();while(performance.now()-start<6)if(fillLookupIndex(96))return;
- setTimeout(warmLookupIndex,8);
-}
-window.addEventListener('load',()=>setTimeout(warmLookupIndex,80),{once:true});
 function lookupMatches(q){
  const term=lookupNorm(q);if(!term)return [];
  fillLookupIndex();
@@ -62,11 +57,11 @@ document.addEventListener('click',e=>{
   const w=studyWordMap.get(v)||state.custom.find(w=>w.id===v);if(!w)return;
   closeDialog();state.saved[v]=true;library().tab='saved';catalogOverview=false;save();review={ids:[v],cards:[w],index:0,revealed:false};nav('words');
  }
- if(a==='saved-practice'){
+ if(a==='saved-practice')return withStudyResources(()=>{
   const cards=Object.keys(state.saved).filter(id=>state.saved[id]).map(findReviewCard).filter(Boolean).filter(w=>!state.progress[w.id]||state.progress[w.id].due<=Date.now()).sort((a,b)=>Number(!!state.progress[b.id])-Number(!!state.progress[a.id])).slice(0,5);
   if(!cards.length){setLibrary('saved');return toast('暂时没有待学或到期收藏，可以先收藏想记住的词。');}
   library().tab='saved';catalogOverview=false;save();review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');
- }
+ });
  if(el.dataset.action==='lookup-page'){lookupPage+=Number(el.dataset.value);updateLookup();window.scrollTo(0,0);}
  if(el.dataset.action==='lookup-ai')lookupOnline();
  if(el.dataset.action==='lookup-save'&&lookupAnswer){

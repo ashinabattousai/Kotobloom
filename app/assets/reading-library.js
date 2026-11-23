@@ -54,7 +54,7 @@ const handoffReading = (() => {
   };
 })();
 
-const readingBooks = [BOOK_DATA,handoffReading];
+const readingBooks = [handoffReading];
 function findReadingBook(id) {
   return readingBooks.find(book=>book.id===id);
 }

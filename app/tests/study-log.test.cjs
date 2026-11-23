@@ -77,25 +77,28 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await advance(10000);
     assert.equal((await snapshot())[dayOne].ms,0);
     await go('typing');
+    await advance(15000);
+    assert.equal((await snapshot())[dayOne].ms,0);
+    await page.evaluate(()=>syncStudyClock(true));
     await advance(65000);
     let log = await snapshot();
-    assert.equal(log[dayOne].ms,55000);
-    assert.equal(log[dayTwo].ms,10000);
+    assert.equal(log[dayOne].ms,40000);
+    assert.equal(log[dayTwo].ms,20000);
     await page.evaluate(()=>NativeEvent('studyForeground','false'));
     await advance(120000);
     assert.deepEqual(await snapshot(),log);
     await page.evaluate(()=>NativeEvent('studyForeground','true'));
     await advance(360000);
     log = await snapshot();
-    assert.equal(log[dayTwo].ms,310000);
+    assert.equal(log[dayTwo].ms,20000);
     await page.keyboard.press('Shift');
     await advance(10000);
-    assert.equal((await snapshot())[dayTwo].ms,320000);
+    assert.equal((await snapshot())[dayTwo].ms,20000);
     await page.evaluate(()=>advanceTestTime(90000,{withoutSampling:true}));
-    assert.equal((await snapshot())[dayTwo].ms,320000);
+    assert.equal((await snapshot())[dayTwo].ms,20000);
     await page.evaluate(()=>{activeAudioToken='study-test';audioMessage='正在朗读英语';syncStudyClock();});
     await advance(310000);
-    assert.equal((await snapshot())[dayTwo].ms,630000);
+    assert.equal((await snapshot())[dayTwo].ms,330000);
     await go('home');
     assert.equal(await checkIn.getAttribute('aria-disabled'),'false');
     assert.equal(await page.locator('#study-log-streak').textContent(),'连续打卡 1 天');
@@ -105,7 +108,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await byAction('study-history').click();
     assert.equal(await byAction('study-history').getAttribute('aria-expanded'),'true');
     assert.equal(await page.locator('#study-log-history li').count(),7);
-    assert.match(await page.locator('#study-log-history li').first().innerText(),/10 分钟\s+已打卡/);
+    assert.match(await page.locator('#study-log-history li').first().innerText(),/5 分钟\s+已打卡/);
 
     for (const [width,height,color] of [[320,568,'dark'],[390,820,'light'],[1280,800,'light']]) {
       await page.setViewportSize({width,height});
@@ -129,10 +132,13 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     }
     await go('settings');
     await byAction('export').click();
+    await page.waitForFunction(()=>window.exportedLearning);
     const backup = await page.evaluate(()=>exportedLearning);
     assert.equal(backup.studyLog[dayTwo].checkedIn,true);
-    assert.equal(backup.studyLog[dayTwo].ms,630000);
+    assert.equal(backup.studyLog[dayTwo].ms,330000);
     await page.evaluate(()=>NativeEvent('import',JSON.stringify(exportedLearning)));
+    await page.locator('#confirm-action').click();
+    await page.waitForFunction(()=>!backupBusy);
     assert.deepEqual(await snapshot(),backup.studyLog);
     await page.reload();
     assert.deepEqual(await snapshot(),backup.studyLog);
@@ -145,13 +151,19 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotobloom.learning')),damaged);
     const recovery=JSON.stringify({version:1,lang:'ja',custom:[],progress:{}});
     await page.evaluate(value=>{
-      const original=Storage.prototype.setItem;
+      window.originalStorageSet=Storage.prototype.setItem;
       Storage.prototype.setItem=()=>{throw new DOMException('Fixture','QuotaExceededError');};
-      try { NativeEvent('import',value); }
-      finally { Storage.prototype.setItem=original; }
+      NativeEvent('import',value);
     },recovery);
+    await page.locator('#confirm-action').click();
+    await page.waitForFunction(()=>!backupBusy);
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotobloom.learning')),damaged);
-    await page.evaluate(value=>NativeEvent('import',value),recovery);
+    await page.evaluate(value=>{
+      Storage.prototype.setItem=window.originalStorageSet;
+      NativeEvent('import',value);
+    },recovery);
+    await page.locator('#confirm-action').click();
+    await page.waitForFunction(()=>!backupBusy);
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning')).lang),'ja');
     assert.deepEqual(errors,[]);
     console.log('PASS study duration, rollover, inactive and background exclusion, check-in, chart, theme switch and backup.');

@@ -1,13 +1,16 @@
 'use strict';
-const directEnglishKnowledge = new Set(WORD_KNOWLEDGE_DIRECT_EN);
-for(const word of [...WORDS,...LEXICON,...EXT_WORDS,...TYPEWORDS_WORDS,...WORK_WORDS]){
- const defaults = WORD_CARD_DEFAULTS[word.id];
- if(defaults)Object.assign(word,defaults);
- const checked=n2Reviewed[word.id];
- if(checked)Object.assign(word,checked,{meaningLang:'zh'},checked.example?{translationLang:'zh',exampleAudio:''}:{});
+let directEnglishKnowledge = new Set();
+function loadWordCardDefaults() {
+ directEnglishKnowledge = new Set(WORD_KNOWLEDGE_DIRECT_EN);
+ for(const word of [...WORDS,...LEXICON,...EXT_WORDS,...TYPEWORDS_WORDS,...WORK_WORDS]){
+  const defaults = WORD_CARD_DEFAULTS[word.id];
+  if(defaults)Object.assign(word,defaults);
+  const checked=n2Reviewed[word.id];
+  if(checked)Object.assign(word,checked,{meaningLang:'zh'},checked.example?{translationLang:'zh',exampleAudio:''}:{});
+ }
+ delete window.WORD_CARD_DEFAULTS;
+ delete window.WORD_KNOWLEDGE_DIRECT_EN;
 }
-delete window.WORD_CARD_DEFAULTS;
-delete window.WORD_KNOWLEDGE_DIRECT_EN;
 
 function wordKnowledgeKey(w) {
  return w.lang==='en'&&!directEnglishKnowledge.has(w.id)?'en|'+w.word.toLowerCase():w.id;

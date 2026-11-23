@@ -6,7 +6,7 @@
 
 const studyRoutes = new Set(['words','listen','reader','typing','chat','lookup','work','training',
   'books','book','personal-listening','skill-review','accent']);
-const studyIdleMs = 5*60*1000;
+const studyIdleMs = 60000;
 const studyHeartbeatMs = 5000;
 const studySaveMs = 15000;
 const studyDateFormat = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',weekday:'short'});
@@ -25,7 +25,7 @@ function studyDuration(ms=0) {
 function studyLogMarkup() {
   return `<section class="study-log-card" aria-labelledby="study-log-title">
     <div class="study-log-card-head">
-      <h2 id="study-log-title">今日学习量</h2>
+      <h2 id="study-log-title">今日学习时长（估算）</h2>
       <button type="button" class="study-log-full-stats" data-action="study-history" aria-expanded="false" aria-controls="study-log-history">学习记录 ${icon('arrow',13)}</button>
     </div>
     <p class="study-log-minutes"></p>
@@ -133,15 +133,17 @@ function syncStudyClock(interaction=false,flush=false) {
     const elapsed = wall-previous.wall;
     // Discard time across process suspension or a change to the device clock.
     if (elapsed>0 && elapsed<=3*studyHeartbeatMs && Math.abs(elapsed-(mono-previous.mono))<2000) {
-      const available = previous.playing?elapsed:Math.min(elapsed,Math.floor(studyActiveUntil-previous.mono));
+      const available = previous.mediaActive?elapsed:Math.min(elapsed,Math.floor(studyActiveUntil-previous.mono));
       if (available>0 && Core.addStudyTime(state.studyLog,previous.wall,previous.wall+available)) studyDirty = true;
     }
   }
   const active = studyForeground && !learningReadFailed && !document.hidden &&
     (studyRoutes.has(route) || route==='home' && !!dailyScene);
-  if (active && (interaction || !previous)) studyActiveUntil = mono+studyIdleMs;
-  const playing = !!personalSession?.playing || (!!activeAudioToken && !audioMessage.startsWith('正在准备'));
-  studySample = active?{mono,wall,playing}:null;
+  if (!active || previous?.route!==route) studyActiveUntil = 0;
+  if (active && interaction) studyActiveUntil = mono+studyIdleMs;
+  const mediaActive = recordingPhase==='recording' || !!personalSession?.playing ||
+    (!!activeAudioToken && !audioMessage.startsWith('正在准备'));
+  studySample = active?{mono,wall,mediaActive,route}:null;
   if (studyDirty && (flush || previous && !active || mono-lastStudySave>=studySaveMs)) {
     lastStudySave = mono;
     if (save()) studyDirty = false;
@@ -167,9 +169,12 @@ function initStudyLog() {
     studyForeground = !native || typeof Android.isStudyForeground!=='function' || Android.isStudyForeground();
     syncStudyClock();
   });
-  for (const event of ['pointerdown','keydown','input','wheel','click']) {
+  for (const event of ['keydown','input','wheel','click','touchmove']) {
     document.addEventListener(event,e=>{
-      if (e.isTrusted && studySample) syncStudyClock(true);
+      if (!e.isTrusted||!studySample||!e.target.closest?.('#main, #modal'))return;
+      if (event==='keydown'&&['Shift','Control','Alt','Meta','CapsLock','Tab','Escape'].includes(e.key))return;
+      if (e.target.closest('[data-action="nav"],[data-action="close"]'))return;
+      syncStudyClock(true);
     },{capture:true,passive:true});
   }
   document.addEventListener('click',event=>{

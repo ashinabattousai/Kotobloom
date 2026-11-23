@@ -7,7 +7,7 @@ const server=http.createServer((req,res)=>{const f=path.join(root,req.url==='/'?
  await p.addInitScript(()=>{window.audio=[];window.Android={loadSettings:()=>JSON.stringify({providers:[],active:''}),stopSpeech:()=>{},speakTracked:(...x)=>audio.push(x)};});
  await p.goto('http://127.0.0.1:'+server.address().port);
  const click=async(a,v)=>p.locator(`[data-action="${a}"]${v===undefined?'':`[data-value="${v}"]`}`).first().click();
- await click('nav','work');assert.equal(await p.locator('#work-module option').count(),16);assert.equal(await p.locator('.work-expression').count(),6);
+ await click('nav','work');await p.locator('#work-module').waitFor();assert.equal(await p.locator('#work-module option').count(),16);assert.equal(await p.locator('.work-expression').count(),6);
  const counts=await p.evaluate(()=>({words:WORK_WORDS.length,pairs:WORK_PAIRS.length,ja:WORK_WORDS.filter(w=>w.lang==='ja').length,annotated:WORK_PAIRS.filter(p=>p.annotated).length,books:BOOKS.length}));assert.deepEqual(counts,{words:512,pairs:176,ja:256,annotated:16,books:14});
  assert.ok(await p.evaluate(()=>WORK_MODULES.every(m=>m.wordIds.length===32&&m.phraseIds.length===6&&m.dialogueIds.length===4&&sentenceMap.has(m.readingId))));
  assert.ok(await p.evaluate(()=>WORK_WORDS.every(w=>studyWordMap.has(w.id)&&w.meaning&&w.counterpart&&(w.lang!=='ja'||w.reading))));

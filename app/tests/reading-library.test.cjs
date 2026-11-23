@@ -26,6 +26,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const word = page.getByRole('button',{name:'最新版',exact:true}).first();
 
     await click('nav','books');
+    await page.locator('.bookshelf').waitFor();
     assert.equal(await page.locator('.bookshelf .book-shelf-row').count(),2);
     await click('book-open','work-handoff');
     assert.match(await page.locator('.book-chapter-title').innerText(),/最新版を確認する/);

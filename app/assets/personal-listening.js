@@ -1,14 +1,17 @@
 'use strict';
 
 let personalDb,personalItems=null,personalSession=null,personalDraft=null,personalRequest=null;
-let personalSerial=0,personalImporting=false,personalMessage='';
+let personalSerial=0,personalImporting=false,personalMessage='',personalRelink=null;
 const personalRoute='personal-listening';
 const usesAndroidPersonal=()=>typeof Android!=='undefined'&&typeof Android.pickPersonalFile==='function';
 
 function personalDatabase(){
  if(!personalDb)personalDb=new Promise((resolve,reject)=>{
-   const request=indexedDB.open('kotobloom.personal-listening',1);
-   request.onupgradeneeded=()=>request.result.createObjectStore('materials',{keyPath:'id'});
+   const request=indexedDB.open('kotobloom.personal-listening',2);
+   request.onupgradeneeded=event=>{
+     if(event.oldVersion<1)request.result.createObjectStore('materials',{keyPath:'id'});
+     request.result.createObjectStore('recovery');
+   };
    request.onsuccess=()=>resolve(request.result);
    request.onerror=()=>reject(request.error);
  }).catch(error=>{personalDb=null;throw error;});
@@ -87,7 +90,7 @@ function renderPersonalListening(){
      ${personalItems.map(material=>`<div class="personal-material">
        <button data-action="personal-open" data-value="${esc(material.id)}" class="personal-open">
          ${icon('headphones',22)}<span><strong>${esc(material.title)}</strong>
-         <small>${material.lang==='ja'?'日语':'英语'} · ${material.cues.length} 句${material.position>0?' · 续听 '+personalClock(material.position):''}</small></span>${icon('arrow',17)}
+         <small>${material.lang==='ja'?'日语':'英语'} · ${material.cues.length} 句${material.needsAudio?' · 待关联音频':''}${material.position>0?' · 续听 '+personalClock(material.position):''}</small></span>${icon('arrow',17)}
        </button>
        <button class="icon-btn" data-action="personal-remove" data-value="${esc(material.id)}" aria-label="移除 ${esc(material.title)}">${icon('close',18)}</button>
      </div>`).join('')}
@@ -220,6 +223,7 @@ function rememberPersonal(session=personalSession){
 function receivePersonalPlayback(result){
  const session=personalSession;
  if(!session||session.token!==result.token)return;
+ const wasPlaying=session.playing;
  if(result.status==='error'){
    session.error=result.error;
    session.playing=session.ready=false;
@@ -234,6 +238,7 @@ function receivePersonalPlayback(result){
    }
    if(result.status==='paused'||result.status==='ended')rememberPersonal(session);
  }
+ if(session.playing!==wasPlaying)syncStudyClock();
  paintPersonalPlayer();
 }
 
@@ -243,7 +248,7 @@ function openPersonalPlayer(material){
  personalSession=session;
  renderPersonalPlayer();
  if(usesAndroidPersonal()){
-   Android.openPersonalAudio(material.id,session.token);
+   Android.openPersonalAudio(material.audioId||material.id,session.token);
    return;
  }
  const player=new Audio();
@@ -322,25 +327,34 @@ function backPersonalListening(){
 function leavePersonalListening(next){
  if(route===personalRoute&&next!==personalRoute){
    personalRequest=null;
+   personalRelink=null;
    closePersonalPlayer();
  }
 }
 
 async function addPersonalAudio(audio,draft){
- if(!draft){
+ const relink=personalRelink;
+ personalRelink=null;
+ if(!draft&&!relink){
    if(usesAndroidPersonal()&&audio.id)Android.forgetPersonalAudio(audio.id);
    return;
  }
  personalImporting=true;
  personalMessage='正在保存材料…';
  renderPersonalListening();
- const material={...audio,title:audio.name.replace(/\.[^.]+$/,'').slice(0,120)||'个人音频',
+ const material=relink?{...relink,name:audio.name,audioId:audio.id,blob:audio.blob,needsAudio:false}:
+   {...audio,title:audio.name.replace(/\.[^.]+$/,'').slice(0,120)||'个人音频',
    lang:draft.lang,cues:draft.cues,position:0,offset:0,marked:[],created:Date.now()};
  try{
    await writePersonal(material);
-   personalItems.unshift(material);
-   personalDraft=null;
-   personalMessage='已导入 '+draft.cues.length+' 句字幕。';
+   if(relink){
+     personalItems=personalItems.map(item=>item.id===material.id?material:item);
+     personalMessage='已重新关联音频。';
+   }else{
+     personalItems.unshift(material);
+     personalDraft=null;
+     personalMessage='已导入 '+draft.cues.length+' 句字幕。';
+   }
  }catch{
    if(usesAndroidPersonal())Android.forgetPersonalAudio(audio.id);
    personalMessage='材料保存失败，请检查设备存储再试。';
@@ -360,7 +374,7 @@ function usePersonalSubtitles(name,text,lang){
 
 async function receiveBrowserPersonal(kind,file,lang){
  if(kind==='audio'){
-   if(file.size>100*1024*1024){personalMessage='浏览器音频超过 100 MB，请选择较小的文件。';return renderPersonalListening();}
+   if(file.size>100*1024*1024){personalRelink=null;personalMessage='浏览器音频超过 100 MB，请选择较小的文件。';return renderPersonalListening();}
    return addPersonalAudio({id:crypto.randomUUID(),name:file.name,blob:file},personalDraft);
  }
  if(file.size>1024*1024){personalMessage='字幕超过 1 MB。';return renderPersonalListening();}
@@ -381,11 +395,20 @@ function receivePersonalFile(result){
    return;
  }
  personalRequest=null;
- if(result.error){personalMessage=result.error;return renderPersonalListening();}
+ if(result.error){personalRelink=null;personalMessage=result.error;return renderPersonalListening();}
  personalMessage='';
  if(result.kind==='audio'&&result.id)return addPersonalAudio({id:result.id,name:result.name},personalDraft);
  if(result.kind==='subtitle'&&result.name)return usePersonalSubtitles(result.name,result.text,request.lang);
+ personalRelink=null;
  renderPersonalListening();
+}
+
+function pickPersonalFile(kind){
+ if(!usesAndroidPersonal())return $('#personal-'+kind+'-file').click();
+ personalRequest={token:'pick-personal-'+(++personalSerial),lang:$('#personal-language').value};
+ personalMessage='正在选择文件…';
+ renderPersonalListening();
+ Android.pickPersonalFile(personalRequest.token,kind);
 }
 
 document.addEventListener('click',event=>{
@@ -395,15 +418,18 @@ document.addEventListener('click',event=>{
  const session=personalSession;
  if(action==='personal-back')return backPersonalListening();
  if(action==='personal-file'){
-   if(!usesAndroidPersonal())return $('#personal-'+value+'-file').click();
-   personalRequest={token:'pick-personal-'+(++personalSerial),lang:$('#personal-language').value};
-   personalMessage='正在选择文件…';
-   renderPersonalListening();
-   Android.pickPersonalFile(personalRequest.token,value);
-   return;
+   personalRelink=null;
+   return pickPersonalFile(value);
  }
  if(action==='personal-open'){
    const material=personalItems.find(item=>item.id===value);
+   if(material?.needsAudio){
+     if(personalRequest||personalImporting)return;
+     return confirmDialog('重新关联音频？','请选择原来的音频文件。已恢复的字幕、收藏和播放位置会保留。',()=>{
+       personalRelink=material;
+       pickPersonalFile('audio');
+     });
+   }
    if(material)openPersonalPlayer(material);
    return;
  }
@@ -414,7 +440,7 @@ document.addEventListener('click',event=>{
      try{
        await writePersonal(material,true);
        personalItems=personalItems.filter(item=>item!==material);
-       if(usesAndroidPersonal())Android.forgetPersonalAudio(material.id);
+       if(usesAndroidPersonal()&&!material.needsAudio)Android.forgetPersonalAudio(material.audioId||material.id);
        if(route===personalRoute)renderPersonalListening();
      }catch{toast('未能移除这份材料。');}
    });

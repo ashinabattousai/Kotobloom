@@ -5,6 +5,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1200,height:950}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
  await p.evaluate(async()=>{
+  await loadStudyResources();
   const ready=await Promise.all(Array.from({length:WordKnowledgeStore.partitionCount},(_,index)=>WordKnowledgeStore.load(index)));
   if(!ready.every(Boolean))throw Error('The fixture could not read all dictionary partitions.');
  });

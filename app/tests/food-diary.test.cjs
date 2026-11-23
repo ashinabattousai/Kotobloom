@@ -22,6 +22,14 @@ assert.equal(Diary.validDate('2024-02-29'),true);
 assert.equal(Diary.nutrition({food:firstMatch('鸡蛋'),amount:75}).kcal,100.5);
 const legacy = {version:1,lang:'ja',custom:[],progress:{keep:{due:1,step:0,reviews:1}}};
 assert.deepEqual(Core.validateImport(legacy).foodDiary,Diary.empty());
+const historical=Diary.validate({goal:1900},'2026-11-23');
+assert.equal(Diary.goalOn(historical,'2026-11-22'),null);
+assert.equal(Diary.goalOn(historical,'2026-11-23'),1900);
+historical.goals['2026-11-25']=2100;
+historical.goals['2026-11-27']=null;
+assert.equal(Diary.goalOn(historical,'2026-11-24'),1900);
+assert.equal(Diary.goalOn(historical,'2026-11-26'),2100);
+assert.equal(Diary.goalOn(historical,'2026-11-27'),null);
 const label = Diary.cleanFood({id:'custom-food-1',zh:'鲑鱼饭团',ja:'鮭おにぎり',en:'Salmon rice ball',basis:'serving',unit:'个',source:'label',kcal:180,protein:null,fat:0});
 assert.equal(Diary.nutrition({food:label,amount:1.5}).kcal,270);
 assert.equal(Diary.nutrition({food:label,amount:1.5}).fat,0);
@@ -124,6 +132,8 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(await page.locator('#modal').isVisible(),true);
     await page.evaluate(()=>{Storage.prototype.setItem = window.testSetItem;window.appBack();});
     await page.evaluate(exported=>NativeEvent('import',JSON.stringify(exported)),exported);
+    await page.locator('#confirm-action').click();
+    await page.waitForFunction(()=>!backupBusy);
     assert.equal(await kcal(),'404');
 
 

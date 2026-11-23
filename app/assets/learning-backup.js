@@ -1,0 +1,165 @@
+'use strict';
+
+const learningRecoverySlot='previous-learning';
+let backupBusy=false;
+
+function portableListening(material) {
+ return {
+  id:material.id, title:material.title, name:material.name, lang:material.lang,
+  cues:material.cues, position:material.position, offset:material.offset,
+  marked:material.marked, created:material.created
+ };
+}
+
+function validateListeningBackup(records) {
+ if(!Array.isArray(records))throw Error('听力资料格式无效。');
+ const ids=new Set();
+ return records.map(record=>{
+  if(!record||typeof record.id!=='string'||!/^[a-z0-9-]{1,100}$/i.test(record.id)||ids.has(record.id)||
+     typeof record.title!=='string'||typeof record.name!=='string'||!['en','ja'].includes(record.lang)||
+     !Array.isArray(record.cues)||!record.cues.length||record.cues.length>4000||
+     !Array.isArray(record.marked)||!Number.isFinite(record.created)||
+     !Number.isFinite(record.position)||record.position<0||!Number.isFinite(record.offset)||Math.abs(record.offset)>300000)
+   throw Error('听力资料格式无效。');
+  ids.add(record.id);
+  let previous=-1;
+  const cues=record.cues.map(cue=>{
+   if(!cue||!Number.isSafeInteger(cue.start)||cue.start<0||cue.start<previous||
+      !Number.isSafeInteger(cue.end)||cue.end<=cue.start||typeof cue.text!=='string'||!cue.text)
+    throw Error('听力字幕格式无效。');
+   previous=cue.start;
+   return {start:cue.start,end:cue.end,text:cue.text};
+  });
+  if(record.marked.some(index=>!Number.isInteger(index)||index<0||index>=cues.length))
+   throw Error('听力标记格式无效。');
+  return {...portableListening(record),title:record.title.slice(0,120),name:record.name.slice(0,1024),
+   cues,marked:[...new Set(record.marked)],needsAudio:true};
+ });
+}
+
+async function readLearningRecovery() {
+ const db=await personalDatabase();
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction('recovery').objectStore('recovery').get(learningRecoverySlot);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+async function saveLearningRecovery(raw) {
+ const db=await personalDatabase();
+ return new Promise((resolve,reject)=>{
+  const transaction=db.transaction('recovery','readwrite');
+  transaction.oncomplete=resolve;
+  transaction.onabort=()=>reject(transaction.error);
+  transaction.objectStore('recovery').put({raw:raw??JSON.stringify(Core.emptyLearning())},learningRecoverySlot);
+ });
+}
+
+async function mergeListeningBackup(records) {
+ if(!records.length)return 0;
+ const db=await personalDatabase();
+ const added=await new Promise((resolve,reject)=>{
+  const transaction=db.transaction('materials','readwrite');
+  const store=transaction.objectStore('materials');
+  const request=store.getAllKeys();
+  let count=0;
+  transaction.oncomplete=()=>resolve(count);
+  transaction.onabort=()=>reject(transaction.error);
+  request.onsuccess=()=>{
+   const existing=new Set(request.result);
+   for(const record of records) {
+    if(existing.has(record.id))continue;
+    store.add(record);
+    count++;
+   }
+  };
+ });
+ personalItems=null;
+ return added;
+}
+
+async function exportLearningBackup() {
+ if(!native)return toast('APK 中可将学习备份保存到系统文件夹。');
+ if(backupBusy)return;
+ if(learningReadFailed) {
+  if(unreadableLearning!==null)Android.exportBackup(unreadableLearning);
+  else toast(damagedLearningMessage);
+  return;
+ }
+ backupBusy=true;
+ try {
+  rememberPersonal();
+  const materials=await personalRecords();
+  syncStudyClock(false,true);
+  Android.exportBackup(JSON.stringify({...state,exportedAt:Date.now(),personalListening:materials.map(portableListening)}));
+ } catch {
+  toast('无法读取听力资料，未导出备份。');
+ } finally {
+  backupBusy=false;
+ }
+}
+
+function previewLearningBackup(raw) {
+ if(backupBusy||busy||generating)return toast('请等待当前操作完成后再导入备份。');
+ let imported,materials,data;
+ try {
+  data=JSON.parse(raw);
+  imported=Core.validateImport(data);
+  materials=data.personalListening===undefined?[]:validateListeningBackup(data.personalListening);
+ } catch(error) {
+  return toast('导入失败：'+error.message);
+ }
+ const timestamp=Number.isFinite(data.exportedAt)?new Date(data.exportedAt):null;
+ const date=timestamp&&!isNaN(timestamp)?timestamp.toLocaleString():'旧版备份（未记录导出时间）';
+ const summary=date+'。学习记录 '+Object.keys(imported.studyLog).length+' 天，自建词卡 '+imported.custom.length+
+  ' 张，饮食 '+imported.foodDiary.entries.length+' 项，听力 '+materials.length+' 份。学习和饮食将被替换，原数据可撤回。已有听力材料会保留。';
+ return confirmDialog('恢复这份备份？',summary,()=>applyLearningBackup(imported,materials));
+}
+
+async function applyLearningBackup(imported,materials=[]) {
+ if(backupBusy||busy||generating)return toast('请等待当前操作完成后再恢复备份。');
+ backupBusy=true;
+ let learningSaved=false;
+ try {
+  const current=localStorage.getItem(learningKey);
+  if(current!==JSON.stringify(imported)) {
+   await saveLearningRecovery(current);
+   if(localStorage.getItem(learningKey)!==current)
+    return toast('学习记录已更新，请重新确认恢复。');
+   if(!writeLearning(imported))return;
+   useRestoredLearning(imported);
+  }
+  learningSaved=true;
+  const added=await mergeListeningBackup(materials);
+  if(route==='settings')renderSettings();
+  if(route===personalRoute&&!personalSession)renderPersonalListening();
+  toast(added?'备份已恢复。'+added+' 份听力材料待关联音频。':'学习记录已恢复。');
+ } catch {
+  toast(learningSaved?'学习记录已恢复，听力资料导入失败。可重新导入同一份备份。':'无法保存恢复点，当前记录未被替换。');
+ } finally {
+  backupBusy=false;
+ }
+}
+
+async function undoLearningRestore() {
+ if(backupBusy)return;
+ try {
+  const recovery=await readLearningRecovery();
+  if(!recovery)return toast('没有可撤回的恢复记录。');
+  const previous=Core.validateImport(JSON.parse(recovery.raw));
+  confirmDialog('撤销上次导入？','恢复导入前的学习和饮食记录。听力材料会保留。',()=>applyLearningBackup(previous));
+ } catch {
+  toast('无法读取上次恢复点。');
+ }
+}
+
+async function showLearningRecoveryButton(button) {
+ try {
+  const recovery=await readLearningRecovery();
+  if(recovery) {
+   Core.validateImport(JSON.parse(recovery.raw));
+   button.hidden=false;
+  }
+ } catch {}
+}

@@ -7,7 +7,7 @@
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
   const optionalNumber = value => value === '' || value == null ? null : Number(value);
-  const empty = () => ({entries:[], foods:[], templates:[], goal:null});
+  const empty = () => ({entries:[], foods:[], templates:[], goals:{}});
 
   function validDate(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -63,10 +63,24 @@
     }) : [];
   }
 
-  function validate(value) {
+  function goalOn(diary, day) {
+    let effective = '';
+    for (const date of Object.keys(diary.goals)) {
+      if (date > effective && date <= day) effective = date;
+    }
+    return effective ? diary.goals[effective] : null;
+  }
+
+  function validate(value, today) {
     const result = empty();
     if (!value || typeof value !== 'object') return result;
-    result.goal = validNumber(value.goal,1,20000) ? value.goal : null;
+    if (value.goals && typeof value.goals === 'object' && !Array.isArray(value.goals)) {
+      for (const [day, goal] of Object.entries(value.goals)) {
+        if (validDate(day) && (goal===null || validNumber(goal,1,20000))) result.goals[day] = goal;
+      }
+    } else if (validNumber(value.goal,1,20000) && validDate(today)) {
+      result.goals[today] = value.goal;
+    }
     result.foods = uniqueList(value.foods, candidate=>candidate?.id?.startsWith?.('custom-food-') ? cleanFood(candidate) : null);
     result.entries = uniqueList(value.entries, entry=>{
       if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;
@@ -99,7 +113,7 @@
     return {values,missing};
   }
 
-  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,validate,nutrition,totals};
+  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

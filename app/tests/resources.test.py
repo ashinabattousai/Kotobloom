@@ -1,29 +1,63 @@
-"""Validate packaged datasets and decode every bundled Ogg; no Android-runtime claim."""
+"""Validate packaged study datasets and fully decode every bundled Ogg."""
+import json
 from pathlib import Path
-import json,subprocess,re,hashlib
-import soundfile as sf
+import re
+import subprocess
+
 import numpy as np
-root=Path(__file__).resolve().parents[1]
-jobs=json.loads((root/'resources/audio-jobs.json').read_text(encoding='utf-8'))+json.loads((root/'resources/daily-audio-jobs.json').read_text(encoding='utf-8'))
-assert len(jobs)==len({j['path'] for j in jobs})==7604
-errors=[];seconds=0
-for job in jobs:
- try:
-  assert re.fullmatch(r'audio/[a-zA-Z0-9_-]+\.ogg',job['path'])
-  samples,rate=sf.read(root/'assets'/job['path'])
-  assert rate==24000 and samples.ndim==1 and len(samples)>rate*.15
-  assert np.isfinite(samples).all() and np.abs(samples).max()>.001
-  seconds+=len(samples)/rate
- except Exception as e:errors.append({'id':job['id'],'error':str(e)})
-data=json.loads(subprocess.check_output(['node','-e',"const fs=require('fs'),vm=require('vm'),s={window:{}};for(const f of ['data.js','daily.js','lexicon.js'])vm.runInNewContext(fs.readFileSync(process.argv[1]+'/'+f,'utf8'),s);console.log(JSON.stringify(s.window))",str(root/'assets')],encoding='utf-8'))
-assert len(data['DAILY_SCENES'])==12 and len(data['DAILY_PHRASES'])==120 and len(data['DAILY_CARDS'])==240
-assert len(data['LEXICON'])==5593
-cards=data['DAILY_CARDS']+data['WORDS']+data['LEXICON'];assert len(cards)==len({c['id'] for c in cards})
-for scene in data['DAILY_SCENES']:assert len([p for p in data['DAILY_PHRASES'] if p['scene']==scene['id']])==10
-for p in data['DAILY_PHRASES']:assert all(p.get(k) for k in ['zh','en','ja','reading','note'])
-for w in cards:
- if w.get('audio'):assert (root/'assets'/w['audio']).is_file()
- if w.get('exampleAudio'):assert (root/'assets'/w['exampleAudio']).is_file()
-result={'status':'PASS' if not errors else 'FAIL','audioFiles':len(jobs),'audioHours':round(seconds/3600,2),'audioBytes':sum((root/'assets'/j['path']).stat().st_size for j in jobs if (root/'assets'/j['path']).is_file()),'phrasePairs':120,'cards':len(cards),'errors':errors,'scope':'Complete Ogg decode / non-silence checks and dataset integrity; not pronunciation or Android runtime acceptance.'}
-(root/'resources/verification.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(result,ensure_ascii=False,indent=2))
-assert not errors
+import soundfile as sf
+
+
+assets = Path(__file__).resolve().parents[1] / "assets"
+read_study_resources = """
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const context = vm.createContext({window: {}});
+for (const file of ['data.js', 'daily.js', 'lexicon.js', 'lesson-audio.js']) {
+  vm.runInContext(fs.readFileSync(path.join(process.argv[1], file), 'utf8'), context);
+}
+const {LESSONS, DAILY_SCENES, DAILY_PHRASES, DAILY_CARDS, WORDS, LEXICON} = context.window;
+console.log(JSON.stringify({
+  LESSONS, DAILY_SCENES, DAILY_PHRASES, DAILY_CARDS, WORDS, LEXICON,
+  bundled: vm.runInContext('[...bundledLessonIds]', context)
+}));
+"""
+data = json.loads(subprocess.check_output(
+    ["node", "-e", read_study_resources, str(assets)], encoding="utf-8"
+))
+
+lesson_ids = [lesson["id"] for lesson in data["LESSONS"]]
+bundled_ids = data["bundled"]
+assert len(lesson_ids) == len(set(lesson_ids)) == 12, lesson_ids
+assert set(bundled_ids) == set(lesson_ids), bundled_ids
+assert all(re.fullmatch(r"(en|ja)-[a-z0-9-]+", name) for name in bundled_ids)
+
+expected_audio = {assets / "lesson-audio" / f"{name}.ogg" for name in bundled_ids}
+packaged_audio = set(assets.rglob("*.ogg"))
+assert packaged_audio == expected_audio, {
+    "missing": sorted(str(path.relative_to(assets)) for path in expected_audio - packaged_audio),
+    "unreferenced": sorted(str(path.relative_to(assets)) for path in packaged_audio - expected_audio),
+}
+
+for clip in sorted(packaged_audio):
+    with sf.SoundFile(clip) as audio:
+        assert audio.format == "OGG" and audio.samplerate == 24000 and audio.channels == 1, clip.name
+        samples = audio.read()
+        assert len(samples) > audio.samplerate * 0.15, clip.name
+        assert np.isfinite(samples).all() and np.abs(samples).max() > 0.001, clip.name
+
+assert len(data["DAILY_SCENES"]) == 12
+assert len(data["DAILY_PHRASES"]) == 120
+assert len(data["DAILY_CARDS"]) == 240
+assert len(data["LEXICON"]) == 5593
+cards = data["DAILY_CARDS"] + data["WORDS"] + data["LEXICON"]
+assert len(cards) == len({card["id"] for card in cards})
+for scene in data["DAILY_SCENES"]:
+    assert sum(phrase["scene"] == scene["id"] for phrase in data["DAILY_PHRASES"]) == 10, scene["id"]
+for phrase in data["DAILY_PHRASES"]:
+    assert all(phrase.get(key) for key in ("zh", "en", "ja", "reading", "note")), phrase["id"]
+
+print(f"PASS: {len(packaged_audio)} fully decoded Ogg files, {len(cards)} unique cards, "
+      f"and {len(data['DAILY_PHRASES'])} daily phrases")

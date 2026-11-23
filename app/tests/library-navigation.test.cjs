@@ -23,7 +23,10 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
    const button=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first();
    const click=(action,value)=>button(action,value).click();
-   const library=()=>page.locator('#nav [data-value=words]').click();
+   const library=async()=>{
+     await page.locator('#nav [data-value=words]').click();
+     await page.locator('.library-overview').waitFor();
+   };
    const saveShot=async name=>{
      if(process.env.KOTOBLOOM_QA_OUT){
        await page.evaluate(()=>scrollTo(0,0));

@@ -22,7 +22,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
   });states++;if(bad.length)failures.push({label,bad});
  }
  for(const[width,height]of[[320,568],[390,380],[600,700],[800,450],[1280,800]]){await p.setViewportSize({width,height});for(const theme of ['light','dark'])for(const scale of [1,1.3])for(const r of ['home','words','work','training','typing','lookup','chat','listen','settings','books','book']){
-  await p.evaluate(({theme,r})=>{state.theme=theme;review=null;typingSession=null;nav(r);},{theme,r});await p.waitForTimeout(30);await scaleText(scale);await p.waitForTimeout(45);await inspect(`${width}x${height}/${theme}/${scale}/${r}`);
+  await p.evaluate(({theme,r})=>{state.theme=theme;review=null;typingSession=null;return nav(r);},{theme,r});await p.waitForTimeout(30);await scaleText(scale);await p.waitForTimeout(45);await inspect(`${width}x${height}/${theme}/${scale}/${r}`);
   if(scale===1&&theme==='light'&&width===800&&['home','settings','typing'].includes(r))await p.screenshot({path:path.join(out,`adaptive-${r}-landscape.png`),animations:'disabled'});
  }}
  if(failures.length)console.log(JSON.stringify(failures.slice(0,8)));
