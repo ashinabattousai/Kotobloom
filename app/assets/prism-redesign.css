@@ -1,0 +1,1953 @@
+/* ==========================================================================
+   Kotobloom · 放課後テープ — Prism Air Glass Design System (v2.0)
+   Clean, airy, visually fluid architecture with layered translucency,
+   refractive specular rims, atmospheric depth, and tactile calm.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Atmospheric & Theme Tokens (4 Anime Themes × Light / Dark)
+   -------------------------------------------------------------------------- */
+body {
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 20px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+
+  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.12);
+
+  /* Default fallback (Original / Mist Sky) — Light */
+  --bg: #eef3f9;
+  --surface: rgba(255, 255, 255, 0.97);
+  --surface-soft: rgba(232, 240, 250, 0.72);
+  --panel: #f9fbff;
+  --panel-raised: #ffffff;
+  --card: rgba(255, 255, 255, 0.72);
+  --stage-bg: rgba(255, 255, 255, 0.74);
+  --stage-border: rgba(255, 255, 255, 0.88);
+
+  --ink: #142230;
+  --muted: #4b5c6e;
+  --line: rgba(24, 46, 72, 0.09);
+  --line-strong: rgba(24, 46, 72, 0.15);
+
+  --accent: #0b6bcb;
+  --accent-soft: #e2eefc;
+  --action: #0b6bcb;
+  --on-action: #ffffff;
+  --green: var(--accent);
+  --lime: var(--accent-soft);
+
+  --success: #1d6f4a;
+  --success-soft: #dff2e8;
+  --error: #b42b44;
+  --danger-soft: #fce8ec;
+
+  --tool-bg: rgba(255, 255, 255, 0.56);
+  --lens-bg: rgba(255, 255, 255, 0.78);
+  --lens-edge: rgba(255, 255, 255, 0.94);
+  --lens-shadow: rgba(22, 42, 68, 0.10);
+  --glass-tint: rgba(255, 255, 255, 0.48);
+
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.92),
+         inset 1px 0 0 rgba(255, 255, 255, 0.55),
+         inset 0 -1px 0 rgba(25, 48, 74, 0.07);
+  --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.88),
+              0 1px 2px rgba(18, 36, 58, 0.03),
+              0 12px 32px -12px rgba(20, 44, 72, 0.09);
+  --float-shadow: 0 18px 44px -14px rgba(18, 38, 64, 0.16),
+                  0 4px 12px -2px rgba(18, 38, 64, 0.06);
+  --glass-shadow: var(--float-shadow);
+
+  --wash-left: rgba(164, 212, 246, 0.45);
+  --wash-right: rgba(214, 198, 244, 0.38);
+  --wash-bottom: rgba(176, 228, 224, 0.34);
+
+  font-family: "Inter", system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body[data-theme="dark"] {
+  --bg: #0f1720;
+  --surface: rgba(26, 37, 49, 0.97);
+  --surface-soft: rgba(36, 50, 66, 0.72);
+  --panel: #17222e;
+  --panel-raised: #1f2d3c;
+  --card: rgba(25, 36, 48, 0.68);
+  --stage-bg: rgba(25, 36, 48, 0.72);
+  --stage-border: rgba(220, 236, 255, 0.12);
+
+  --ink: #eef4fa;
+  --muted: #a6b7c9;
+  --line: rgba(220, 236, 255, 0.10);
+  --line-strong: rgba(220, 236, 255, 0.18);
+
+  --accent: #8cc8ff;
+  --accent-soft: #213c57;
+  --action: #8cc8ff;
+  --on-action: #09223a;
+
+  --success: #8ce3b5;
+  --success-soft: #1b4032;
+  --error: #ff9fb1;
+  --danger-soft: #4a232e;
+
+  --tool-bg: rgba(28, 40, 54, 0.58);
+  --lens-bg: rgba(225, 240, 255, 0.14);
+  --lens-edge: rgba(235, 245, 255, 0.34);
+  --lens-shadow: rgba(3, 8, 15, 0.46);
+  --glass-tint: rgba(225, 240, 255, 0.08);
+
+  --rim: inset 0 1px 0 rgba(240, 248, 255, 0.22),
+         inset 1px 0 0 rgba(240, 248, 255, 0.10),
+         inset 0 -1px 0 rgba(0, 0, 0, 0.32);
+  --card-rim: inset 0 1px 0 rgba(235, 245, 255, 0.13),
+              0 1px 2px rgba(0, 0, 0, 0.22),
+              0 16px 38px -14px rgba(0, 0, 0, 0.42);
+  --float-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.56),
+                  0 4px 14px rgba(0, 0, 0, 0.28);
+
+  --wash-left: rgba(32, 84, 128, 0.36);
+  --wash-right: rgba(78, 52, 108, 0.32);
+  --wash-bottom: rgba(26, 78, 86, 0.28);
+}
+
+/* Studio — Hatsune Miku / Future Mint */
+body[data-tape-theme="studio"] {
+  --bg: #eaf5f3;
+  --surface: rgba(252, 255, 254, 0.97);
+  --surface-soft: rgba(220, 241, 236, 0.72);
+  --panel: #f7fcfa;
+  --panel-raised: #ffffff;
+  --card: rgba(255, 255, 255, 0.72);
+  --stage-bg: rgba(255, 255, 255, 0.75);
+  --ink: #12332e;
+  --muted: #44625d;
+  --line: rgba(18, 58, 52, 0.09);
+  --line-strong: rgba(18, 58, 52, 0.15);
+  --accent: #096a5e;
+  --accent-soft: #dcf1ec;
+  --action: #096a5e;
+  --on-action: #ffffff;
+  --tool-bg: rgba(250, 255, 253, 0.56);
+  --lens-bg: rgba(255, 255, 255, 0.80);
+  --wash-left: rgba(138, 226, 210, 0.44);
+  --wash-right: rgba(214, 194, 242, 0.38);
+  --wash-bottom: rgba(170, 232, 224, 0.32);
+  --cover-start: #cceee7;
+  --cover-end: #e2d5f4;
+  --cover-ink: #123833;
+  --cover-muted: #385b55;
+  --cover-detail: #a14d70;
+}
+body[data-tape-theme="studio"][data-theme="dark"] {
+  --bg: #0f1f1e;
+  --surface: rgba(24, 45, 43, 0.97);
+  --surface-soft: rgba(34, 60, 57, 0.72);
+  --panel: #172b29;
+  --panel-raised: #1f3835;
+  --card: rgba(23, 43, 41, 0.68);
+  --stage-bg: rgba(23, 43, 41, 0.72);
+  --ink: #ebf8f5;
+  --muted: #adc8c2;
+  --line: rgba(206, 246, 236, 0.10);
+  --line-strong: rgba(206, 246, 236, 0.17);
+  --accent: #7ce6d3;
+  --accent-soft: #1d443e;
+  --action: #7ce6d3;
+  --on-action: #0a2c26;
+  --tool-bg: rgba(24, 46, 44, 0.58);
+  --lens-bg: rgba(196, 255, 242, 0.14);
+  --wash-left: rgba(22, 92, 82, 0.40);
+  --wash-right: rgba(68, 50, 104, 0.34);
+  --wash-bottom: rgba(20, 74, 70, 0.30);
+  --cover-start: #1a4b43;
+  --cover-end: #383252;
+  --cover-ink: #effcf8;
+  --cover-muted: #cbe2dc;
+  --cover-detail: #f5b2ce;
+}
+
+/* Clubroom — K-ON! / Warm Tea & Amber */
+body[data-tape-theme="clubroom"] {
+  --bg: #f6efe6;
+  --surface: rgba(255, 252, 247, 0.97);
+  --surface-soft: rgba(242, 230, 215, 0.74);
+  --panel: #fdf9f2;
+  --panel-raised: #ffffff;
+  --card: rgba(255, 252, 247, 0.74);
+  --stage-bg: rgba(255, 252, 247, 0.76);
+  --ink: #342318;
+  --muted: #684f3e;
+  --line: rgba(72, 44, 24, 0.09);
+  --line-strong: rgba(72, 44, 24, 0.15);
+  --accent: #8c4620;
+  --accent-soft: #f5e2cf;
+  --action: #8c4620;
+  --on-action: #fffaf3;
+  --tool-bg: rgba(255, 250, 242, 0.58);
+  --lens-bg: rgba(255, 252, 246, 0.82);
+  --wash-left: rgba(238, 196, 152, 0.44);
+  --wash-right: rgba(232, 198, 196, 0.38);
+  --wash-bottom: rgba(240, 214, 180, 0.32);
+  --cover-start: #f6dfbf;
+  --cover-end: #ecc4b0;
+  --cover-ink: #3f281b;
+  --cover-muted: #684734;
+  --cover-detail: #964922;
+}
+body[data-tape-theme="clubroom"][data-theme="dark"] {
+  --bg: #201814;
+  --surface: rgba(46, 35, 29, 0.97);
+  --surface-soft: rgba(60, 46, 38, 0.74);
+  --panel: #2c211b;
+  --panel-raised: #372a22;
+  --card: rgba(44, 33, 27, 0.70);
+  --stage-bg: rgba(44, 33, 27, 0.74);
+  --ink: #fbf0e4;
+  --muted: #d4beaa;
+  --line: rgba(255, 228, 200, 0.10);
+  --line-strong: rgba(255, 228, 200, 0.17);
+  --accent: #f6be92;
+  --accent-soft: #4c3325;
+  --action: #f6be92;
+  --on-action: #3b2012;
+  --tool-bg: rgba(48, 36, 29, 0.60);
+  --lens-bg: rgba(255, 234, 210, 0.14);
+  --wash-left: rgba(108, 66, 38, 0.40);
+  --wash-right: rgba(86, 46, 62, 0.34);
+  --wash-bottom: rgba(88, 58, 36, 0.30);
+  --cover-start: #543927;
+  --cover-end: #523140;
+  --cover-ink: #fff5e6;
+  --cover-muted: #e6d2bd;
+  --cover-detail: #ffc29a;
+}
+
+/* After-School — Lucky Star / Periwinkle & Blossom */
+body[data-tape-theme="after-school"] {
+  --bg: #edf0fa;
+  --surface: rgba(252, 252, 255, 0.97);
+  --surface-soft: rgba(226, 231, 248, 0.74);
+  --panel: #f8f9ff;
+  --panel-raised: #ffffff;
+  --card: rgba(255, 255, 255, 0.73);
+  --stage-bg: rgba(255, 255, 255, 0.76);
+  --ink: #222544;
+  --muted: #525578;
+  --line: rgba(38, 42, 88, 0.09);
+  --line-strong: rgba(38, 42, 88, 0.15);
+  --accent: #494ca4;
+  --accent-soft: #e6e7fa;
+  --action: #494ca4;
+  --on-action: #ffffff;
+  --tool-bg: rgba(248, 249, 255, 0.58);
+  --lens-bg: rgba(255, 255, 255, 0.82);
+  --wash-left: rgba(182, 198, 250, 0.46);
+  --wash-right: rgba(242, 198, 230, 0.40);
+  --wash-bottom: rgba(198, 216, 252, 0.32);
+  --cover-start: #dbe4ff;
+  --cover-end: #efd8f4;
+  --cover-ink: #2a2c50;
+  --cover-muted: #505276;
+  --cover-detail: #8a5080;
+}
+body[data-tape-theme="after-school"][data-theme="dark"] {
+  --bg: #181a2c;
+  --surface: rgba(36, 39, 62, 0.97);
+  --surface-soft: rgba(48, 52, 80, 0.74);
+  --panel: #23263d;
+  --panel-raised: #2d314d;
+  --card: rgba(35, 38, 60, 0.70);
+  --stage-bg: rgba(35, 38, 60, 0.74);
+  --ink: #f0f1fc;
+  --muted: #b8bce0;
+  --line: rgba(218, 222, 255, 0.10);
+  --line-strong: rgba(218, 222, 255, 0.17);
+  --accent: #b8c0ff;
+  --accent-soft: #31355c;
+  --action: #b8c0ff;
+  --on-action: #1a1d3a;
+  --tool-bg: rgba(38, 42, 66, 0.60);
+  --lens-bg: rgba(220, 226, 255, 0.14);
+  --wash-left: rgba(58, 68, 134, 0.42);
+  --wash-right: rgba(102, 56, 98, 0.36);
+  --wash-bottom: rgba(48, 64, 112, 0.30);
+  --cover-start: #323862;
+  --cover-end: #4c3356;
+  --cover-ink: #f3f4ff;
+  --cover-muted: #cfd2ee;
+  --cover-detail: #f4b6e2;
+}
+
+/* Reduced Transparency Mode (Solid Accessible Fallback) */
+body.reduce-transparency {
+  --surface: var(--panel);
+  --card: var(--panel);
+  --stage-bg: var(--panel);
+  --tool-bg: var(--panel-raised);
+  --lens-bg: var(--surface-soft);
+}
+
+/* --------------------------------------------------------------------------
+   2. Ambient Canvas & Root Geometry
+   -------------------------------------------------------------------------- */
+body {
+  background: var(--bg);
+  color: var(--ink);
+  transition: background-color 0.28s var(--ease-fluid), color 0.22s ease;
+}
+
+body::before {
+  content: none !important;
+}
+
+.ambient-scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.ambient-photo {
+  position: absolute;
+  inset: 0;
+  animation: none !important;
+  transform: none !important;
+  background:
+    radial-gradient(ellipse 85% 60% at 6% 0%, var(--wash-left), transparent 72%),
+    radial-gradient(ellipse 78% 68% at 96% 32%, var(--wash-right), transparent 76%),
+    radial-gradient(ellipse 75% 58% at 48% 100%, var(--wash-bottom, var(--wash-left)), transparent 78%);
+  opacity: 1 !important;
+}
+
+.ambient-light {
+  position: absolute;
+  inset: 0;
+  animation: none !important;
+  transform: none !important;
+  background: radial-gradient(circle at 50% -10%, rgba(255, 255, 255, 0.42), transparent 58%);
+}
+
+body[data-theme="dark"] .ambient-light {
+  background: radial-gradient(circle at 50% -12%, rgba(255, 255, 255, 0.06), transparent 55%);
+}
+
+body.reduce-transparency .ambient-scene {
+  display: none;
+}
+
+.app {
+  max-width: 1120px;
+  margin-inline: auto;
+  overflow-x: clip;
+}
+
+main {
+  padding: 20px clamp(16px, 4vw, 32px) calc(122px + var(--safe-bottom, 0px));
+}
+
+/* Focus Ring — Crisp & Accessible */
+:is(button, input, textarea, select, summary, a[href]):focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   3. Top Bar (#header) & Harmonized Glass Controls
+   -------------------------------------------------------------------------- */
+#header {
+  position: sticky;
+  top: calc(var(--safe-top, 0px) + 10px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 10px clamp(12px, 3.5vw, 28px) 0;
+  padding: 6px 8px;
+  min-height: 52px;
+  border-radius: 26px;
+  background: var(--tool-bg);
+  box-shadow: var(--rim), 0 10px 28px -14px var(--lens-shadow);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+}
+
+body.reduce-transparency #header {
+  background: var(--panel-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--line);
+}
+
+body[data-theme][data-section].in-reader #header,
+body.in-reader #app-sections {
+  display: none;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px 2px 4px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.brand-icon {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent) !important;
+  flex-shrink: 0;
+}
+
+.brand strong.brand-wordmark {
+  font-size: clamp(0.92rem, 2.2vw, 1.08rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-inline-start: auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+/* Language segmented capsule */
+.header-tools {
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: rgba(128, 142, 160, 0.10);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.header-tools::before,
+.header-tools::after {
+  backdrop-filter: none;
+}
+
+body.reduce-transparency .header-tools::before {
+  backdrop-filter: none !important;
+}
+
+.header-tools .switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.header-tools .switch button {
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  transition: background-color 0.22s var(--ease-fluid), color 0.2s ease, box-shadow 0.22s ease;
+  white-space: nowrap;
+}
+
+.header-tools .switch button.active {
+  background: var(--panel-raised);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(15, 30, 50, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+body[data-theme="dark"] .header-tools .switch button.active {
+  background: var(--surface-soft);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* Refined Chinese Toggle — Clean Horizontal Glass Pill */
+.header-chinese-switch.zh-bb8-toggle {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-height: 36px;
+  padding: 3px 9px 3px 5px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: rgba(128, 142, 160, 0.10);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: background-color 0.22s var(--ease-fluid), box-shadow 0.22s ease;
+}
+
+.header-chinese-switch.zh-bb8-toggle:has(.zh-bb8-toggle__checkbox:checked) {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(128, 160, 180, 0.18);
+}
+
+.header-chinese-switch .zh-bb8-toggle__container {
+  width: 26px !important;
+  height: 16px !important;
+  border-radius: var(--radius-pill) !important;
+  background: rgba(120, 134, 150, 0.28) !important;
+  box-shadow: none !important;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: background-color 0.22s var(--ease-fluid);
+}
+
+.header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container {
+  background: var(--action) !important;
+}
+
+.header-chinese-switch .zh-bb8-toggle__scenery,
+.header-chinese-switch .zh-artificial__hidden,
+.header-chinese-switch .zh-bb8__head-container {
+  display: none !important;
+}
+
+.header-chinese-switch .zh-bb8 {
+  position: absolute !important;
+  top: 2px !important;
+  left: 2px !important;
+  width: 12px !important;
+  height: 12px !important;
+  margin: 0 !important;
+  transform: translateX(0) !important;
+  transition: transform 0.22s var(--ease-spring);
+}
+
+.header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .zh-bb8 {
+  left: 2px !important;
+  transform: translateX(10px) !important;
+}
+
+.header-chinese-switch .zh-bb8__body {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
+  border: 0 !important;
+}
+
+.header-chinese-switch .zh-bb8__body::before,
+.header-chinese-switch .zh-bb8__body::after {
+  content: none !important;
+}
+
+.header-chinese-switch .chinese-switch-label,
+body[data-theme] .header-chinese-switch .chinese-switch-label,
+body[data-theme] .header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .chinese-switch-label {
+  font-size: 0.74rem !important;
+  font-weight: 650 !important;
+  line-height: 1 !important;
+  color: var(--ink) !important;
+  margin: 0 !important;
+  white-space: nowrap;
+}
+
+.header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .chinese-switch-label {
+  color: var(--accent) !important;
+}
+
+body:not([data-section=home]) #header .header-chinese-switch {
+  display: none !important;
+}
+
+/* Refined Day/Night Switch — Soft Atmospheric Sun/Moon Pill
+   (Preserves .header-day-night__moon display:block & m41===0 in dark mode) */
+.header-day-night {
+  --toggle-size: 9px;
+  --container-light-bg: rgba(124, 174, 214, 0.85);
+  --container-night-bg: rgba(24, 34, 52, 0.92);
+  --sun-bg: #f6d56b;
+  --moon-bg: #eef4fc;
+  --spot-color: #b7c4d6;
+  --clouds-color: rgba(255, 255, 255, 0.92);
+  --back-clouds-color: rgba(226, 240, 252, 0.78);
+  min-height: 36px;
+  min-width: 48px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.header-day-night__container {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Settings button in header */
+.header-settings {
+  width: 48px !important;
+  min-width: 48px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  padding: 0 !important;
+  aspect-ratio: 1 / 1;
+  border-radius: 50% !important;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: rgba(128, 142, 160, 0.10);
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-fluid);
+}
+
+.header-settings:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   4. Top Section Switcher (#app-sections: 学习 / 饮食 / 音乐 / 游戏)
+   -------------------------------------------------------------------------- */
+#app-sections {
+  margin: 12px auto 4px;
+  width: min(25rem, calc(100% - 28px));
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--tool-bg);
+  box-shadow: var(--rim), 0 8px 22px -12px var(--lens-shadow);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+body.reduce-transparency #app-sections {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#app-sections label {
+  min-height: 48px;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.01em;
+  transition: color 0.22s ease;
+}
+
+#app-sections input:checked + label {
+  color: var(--ink) !important;
+  font-weight: 680;
+}
+
+.section-glider {
+  top: 4px !important;
+  bottom: 4px !important;
+  left: 4px !important;
+  width: calc((100% - 8px) / 4) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--lens-bg) !important;
+  box-shadow: 0 3px 12px rgba(15, 30, 52, 0.10),
+              inset 0 1px 0 var(--lens-edge) !important;
+  transition: transform 0.36s var(--ease-fluid), background-color 0.25s ease;
+}
+
+body[data-theme="dark"] .section-glider {
+  background: var(--surface-soft) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34),
+              inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+#section-home:checked ~ .section-glider { transform: translateX(0%) !important; }
+#section-food-diary:checked ~ .section-glider { transform: translateX(100%) !important; }
+#section-music:checked ~ .section-glider { transform: translateX(200%) !important; }
+#section-games:checked ~ .section-glider { transform: translateX(300%) !important; }
+
+/* --------------------------------------------------------------------------
+   5. Floating Bottom Glass Dock (.glass-dock, #nav, .dock-search)
+   -------------------------------------------------------------------------- */
+body[data-theme] .glass-dock {
+  --dock-tint: 94%;
+  z-index: 35;
+}
+
+body[data-theme] #nav {
+  background: var(--surface);
+  box-shadow: var(--rim), var(--float-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border-radius: 30px;
+}
+
+body.reduce-transparency #nav {
+  background: var(--panel-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--line-strong);
+}
+
+body[data-theme] #nav button {
+  font-size: 0.74rem;
+  font-weight: 600;
+  gap: 3px;
+  color: var(--ink);
+}
+
+body[data-theme] #nav button.active {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+body[data-theme] .dock-search {
+  background: var(--tool-bg);
+  color: var(--ink);
+  box-shadow: var(--rim), var(--float-shadow);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  transition: transform 0.22s var(--ease-spring), color 0.2s ease, background-color 0.2s ease;
+}
+
+body[data-theme] .dock-search:hover,
+body[data-theme] .dock-search[aria-current="page"] {
+  color: var(--accent);
+}
+
+body.reduce-transparency .dock-search {
+  background: var(--panel-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--line-strong);
+}
+
+/* --------------------------------------------------------------------------
+   6. Unified Buttons, Links, Pills, Chips & Inputs (Replaces Dark Sparkle)
+   -------------------------------------------------------------------------- */
+/* Neutralize dark purple Uiverse sparkle override cleanly */
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger)::before,
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger)::after {
+  content: none !important;
+  display: none !important;
+}
+
+body[data-theme] button.btn,
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 11px 22px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: var(--action);
+  color: var(--on-action);
+  font-size: 0.94rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
+              0 8px 20px -8px rgba(10, 40, 60, 0.28);
+  transition: transform 0.2s var(--ease-fluid), filter 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+body[data-theme] button.btn:not(:disabled):hover {
+  filter: brightness(1.05);
+}
+
+body[data-theme] button.btn.secondary,
+body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn.secondary:not(.ghost) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(128, 160, 180, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+body[data-theme] button.btn.ghost {
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--line-strong);
+  box-shadow: none;
+}
+
+body[data-theme] button.btn.ghost:not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+body[data-theme] button.btn.danger {
+  background: var(--danger-soft);
+  color: var(--error);
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+body[data-theme] .small-link,
+body[data-theme] a[href]:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.86rem;
+  font-weight: 620;
+  text-decoration: none !important;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body[data-theme] .small-link:hover {
+  filter: brightness(0.97);
+}
+
+body[data-theme] .icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: var(--ink);
+  background: var(--surface-soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body[data-theme] .icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+/* Inputs, Textareas, Choice Triggers */
+body[data-theme] :is(input:where(:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [data-slot])), textarea, select) {
+  width: 100%;
+  color: var(--ink);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 15px;
+  min-height: 48px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+body[data-theme] :is(input:where(:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color], [data-slot])), textarea):focus {
+  background: var(--panel-raised);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+body[data-theme] .choice-trigger {
+  min-height: 48px;
+  padding: 10px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 560;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+body[data-theme] .choice-trigger:hover {
+  border-color: var(--line-strong);
+}
+
+/* Chips & Segmented Filter Bars */
+.chips,
+.lookup-filters,
+.catalog-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.chips button,
+.lookup-filters > button:not(.small-link),
+.catalog-tabs button {
+  min-height: 40px;
+  padding: 7px 15px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.reduce-transparency :is(.chips button, .lookup-filters > button:not(.small-link), .catalog-tabs button) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.chips button.active,
+.chips button[aria-pressed="true"],
+.lookup-filters > button[aria-pressed="true"],
+.catalog-tabs button.active,
+.catalog-tabs button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: transparent;
+  box-shadow: 0 6px 16px -6px rgba(10, 40, 60, 0.28);
+}
+
+/* --------------------------------------------------------------------------
+   7. Typography & Surface Hierarchy (.card, .section-head, .page-title)
+   -------------------------------------------------------------------------- */
+.page-title,
+body[data-route="home"] .welcome-strip h1 {
+  font-size: clamp(1.68rem, 3.6vw, 2.25rem);
+  font-weight: 740;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 28px 0 14px;
+}
+
+.section-head h2 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+body[data-theme] .card:not(.typing-card) {
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  border-radius: var(--radius-lg);
+  padding: clamp(18px, 3vw, 24px);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+body.reduce-transparency .card:not(.typing-card) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.empty {
+  text-align: center;
+  padding: 32px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+   8. Home Dashboard (今天) — Airy Bento Grid & Elevated Glass Cards
+   -------------------------------------------------------------------------- */
+body[data-route="home"] .welcome-strip {
+  margin: 4px 0 18px;
+}
+
+.home-dashboard.study-home-layout {
+  display: grid;
+  gap: 16px;
+}
+
+/* Primary Translation / Resume Hero Card */
+body[data-theme] .practice-feature.typing-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 224px;
+  padding: 22px 24px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--stage-border);
+  background: linear-gradient(145deg, var(--lens-bg), var(--card));
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  transition: transform 0.24s var(--ease-fluid), box-shadow 0.24s var(--ease-fluid);
+}
+
+body.reduce-transparency .practice-feature.typing-entry {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme] .practice-feature.typing-entry:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--float-shadow);
+}
+
+.practice-head {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px;
+  width: 100%;
+}
+
+.practice-head strong {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.practice-head span {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 640;
+}
+
+.practice-prompt {
+  font-size: clamp(1.38rem, 3.2vw, 1.85rem);
+  font-weight: 680;
+  line-height: 1.42;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-align: start;
+  margin-block: 18px 14px;
+}
+
+.practice-lines {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  opacity: 0.7;
+}
+
+.practice-lines i {
+  height: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0.35;
+}
+
+.practice-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 560;
+}
+
+.practice-foot svg {
+  color: var(--accent);
+}
+
+/* Study Log Card on Home */
+body[data-theme] .study-log-card {
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+body.reduce-transparency .study-log-card {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.study-log-average {
+  border-radius: var(--radius-pill) !important;
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+  padding: 3px 10px !important;
+  font-weight: 650 !important;
+}
+
+body[data-theme] .study-log-check {
+  background: transparent !important;
+  color: inherit !important;
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+body[data-theme] .study-log-check > button.btn,
+body[data-theme] button.study-log-check {
+  background: var(--action) !important;
+  color: var(--on-action) !important;
+  border-color: transparent !important;
+}
+
+body[data-theme] .study-log-check > button.btn[aria-disabled="true"],
+body[data-theme] button.study-log-check[aria-disabled="true"] {
+  background: var(--success-soft) !important;
+  color: var(--success) !important;
+  box-shadow: none !important;
+}
+
+/* Theme Cover & Quick Shortcuts */
+body[data-theme] :is(.study-home-links .tape-cover, .cover-preview) {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  min-height: 124px;
+  padding: 18px 20px;
+  transition: transform 0.24s var(--ease-fluid), box-shadow 0.24s ease;
+}
+
+body[data-theme] .study-home-links .tape-cover:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--float-shadow);
+}
+
+.home-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+
+body[data-theme] .home-tools .study-shortcut,
+body[data-theme] .hub-links .study-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 16px;
+  min-height: 60px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stage-border);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.2s var(--ease-fluid), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body.reduce-transparency :is(.home-tools .study-shortcut, .hub-links .study-shortcut) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme] :is(.home-tools .study-shortcut, .hub-links .study-shortcut):hover {
+  transform: translateY(-1.5px);
+  border-color: var(--line-strong);
+}
+
+.study-shortcut > svg:first-child {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.study-shortcut > svg:last-child {
+  margin-inline-start: auto;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* Today Plans (今日练习) & Library Shortcuts (资料库) & Personal Links */
+.plan-grid,
+.library-shortcuts,
+.personal-study-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
+body[data-theme] :is(.plan-step, .library-shortcuts > button, .personal-study-link) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  min-height: 74px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stage-border);
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.22s var(--ease-fluid), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+body.reduce-transparency :is(.plan-step, .library-shortcuts > button, .personal-study-link) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme] :is(.plan-step, .library-shortcuts > button, .personal-study-link):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--float-shadow);
+}
+
+.plan-step h3,
+.library-shortcuts strong,
+.personal-study-link strong {
+  display: block;
+  font-size: 0.98rem;
+  font-weight: 680;
+  color: var(--ink);
+}
+
+.plan-step p,
+.library-shortcuts span,
+.personal-study-link span {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.library-shortcuts > button > svg:first-child,
+.personal-study-link > svg:first-child {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.library-shortcuts > button > div,
+.personal-study-link > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Daily Expression Scene Grid (日常表达 12 tiles) */
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 142px), 1fr));
+  gap: 10px;
+}
+
+body[data-theme] .scene-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  min-height: 58px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stage-border);
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 0.2s var(--ease-fluid), background-color 0.2s ease;
+}
+
+body.reduce-transparency .scene-tile {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme] .scene-tile:hover {
+  transform: translateY(-1.5px);
+  background: var(--surface);
+}
+
+.scene-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scene-tile strong {
+  font-size: 0.88rem;
+  font-weight: 640;
+}
+
+/* --------------------------------------------------------------------------
+   9. Library (资料库), Word Lists, Bookshelf & Lookup (随手查词)
+   -------------------------------------------------------------------------- */
+.library-overview {
+  display: grid;
+  gap: 24px;
+}
+
+.library-rows {
+  border-top: 0;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  overflow: hidden;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.reduce-transparency .library-rows {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.library-row,
+.library-picker {
+  padding: 12px 18px;
+  min-height: 62px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.18s ease;
+}
+
+.library-rows > :last-child {
+  border-bottom: 0;
+}
+
+.library-row:hover,
+.library-picker:hover {
+  background: var(--accent-soft);
+}
+
+.library-picker > svg {
+  inset-inline-start: 18px;
+}
+
+body[data-theme] .library-picker select,
+body[data-theme] .library-picker .choice-trigger {
+  min-height: 50px;
+  height: 50px;
+  padding-block: 0;
+  padding-inline: 34px 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Lookup & Word Rows */
+.lookup-heading,
+.practice-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.lookup-heading > div,
+.practice-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.lookup-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.reduce-transparency .lookup-form {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+body[data-theme] .lookup-form input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding-inline: 16px 8px;
+  min-height: 44px;
+}
+
+body[data-theme] .lookup-form input:focus {
+  box-shadow: none;
+  background: transparent;
+}
+
+.lookup-word-list,
+.bookshelf {
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  overflow: hidden;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body.reduce-transparency :is(.lookup-word-list, .bookshelf) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+.lookup-online {
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+}
+
+.book-shelf-row {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 0.18s ease;
+}
+
+.book-shelf-row:last-child {
+  border-bottom: 0;
+}
+
+/* --------------------------------------------------------------------------
+   10. Practice Hub (练习), Typing Stage (拼写与翻译) & Reader
+   -------------------------------------------------------------------------- */
+.practice-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+body[data-theme] .practice-packs > button {
+  padding: 15px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stage-border);
+  background: var(--card);
+  color: var(--ink);
+  text-align: start;
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: transform 0.2s var(--ease-fluid), border-color 0.2s ease, background-color 0.2s ease;
+}
+
+body.reduce-transparency .practice-packs > button {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+body[data-theme] .practice-packs > button[aria-pressed="true"],
+body[data-theme] .practice-packs > button.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* Typing Card — Important test contract: .typing-card background stays rgba(0,0,0,0) */
+body[data-theme] .typing-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding-inline: 4px;
+}
+
+.progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--action);
+  transition: width 0.36s var(--ease-fluid);
+}
+
+.typing-explanation,
+.typing-finish {
+  margin-top: 20px;
+  padding: 20px 22px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.reduce-transparency :is(.typing-explanation, .typing-finish) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Reader & Book Prose — Calm Reading Paper + Floating Glass Toolbar */
+body[data-theme] :is(.reading-panel, .book-prose) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: clamp(20px, 4vw, 32px);
+  box-shadow: var(--card-rim);
+}
+
+body[data-theme] :is(.reader-player, .book-toolbar) {
+  background: var(--tool-bg);
+  box-shadow: var(--rim), var(--float-shadow);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-radius: var(--radius-pill);
+}
+
+body[data-theme] .book-toolbar .icon-btn,
+body[data-theme] .reader-player .icon-btn {
+  width: 48px;
+  min-width: 36px;
+  height: 48px;
+  min-height: 48px;
+  flex: 0 1 48px;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 380px) {
+  body[data-theme] .book-toolbar {
+    max-width: calc(100vw - 16px);
+    padding: 4px 6px;
+    gap: 2px;
+  }
+  body[data-theme] .book-toolbar .icon-btn,
+  body[data-theme] .book-font {
+    flex: 0 1 36px;
+    width: 36px;
+    min-width: 32px;
+    padding: 4px;
+  }
+  body[data-theme] .book-page-count {
+    min-width: 52px;
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+}
+
+body.reduce-transparency :is(.reader-player, .book-toolbar) {
+  background: var(--panel-raised);
+  border: 1px solid var(--line-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* --------------------------------------------------------------------------
+   11. Conversation (情景对话)
+   -------------------------------------------------------------------------- */
+#messages {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+
+body[data-theme] .bubble {
+  max-width: min(86%, 620px);
+  padding: 14px 18px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--panel-raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 20px -10px rgba(15, 30, 50, 0.12);
+  line-height: 1.65;
+}
+
+body[data-theme] .bubble.user {
+  justify-self: end;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--accent-soft);
+  border-color: rgba(128, 160, 180, 0.22);
+}
+
+body[data-theme] .composer {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.reduce-transparency .composer {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Local Dialogue Card */
+body[data-theme] .local-line {
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  padding: 18px 20px;
+}
+
+/* --------------------------------------------------------------------------
+   12. Food Diary (饮食记录), Work / Training & Games (游戏)
+   -------------------------------------------------------------------------- */
+body[data-theme] .food-heading .food-date {
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  padding: 0 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+body[data-theme] .food-summary {
+  padding: 0 !important;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  overflow: hidden;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+body.reduce-transparency .food-summary {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+body[data-theme] .food-meal {
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body.reduce-transparency .food-meal {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Work & Training */
+body[data-theme] :is(.training-entry, .work-brief, .work-expression, .work-task, .training-row, .training-requirement, .training-source, .training-guide, .training-practice) {
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  padding: 16px 18px;
+  margin-block: 10px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+body.reduce-transparency :is(.training-entry, .work-brief, .work-expression, .work-task, .training-row, .training-requirement, .training-source, .training-guide, .training-practice) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Games Hub */
+body[data-theme] .game-platform {
+  border-top: 0;
+  padding: 18px 20px;
+  margin-top: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.reduce-transparency .game-platform {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Personal Listening */
+body[data-theme] :is(.personal-import, .personal-player, .personal-subtitles, .personal-material) {
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+#training-search {
+  margin-top: 12px;
+}
+
+body.reduce-transparency :is(.personal-import, .personal-player, .personal-subtitles, .personal-material) {
+  background: var(--panel);
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+/* Settings Providers */
+body[data-theme] .provider {
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--card-rim);
+  padding: 18px 20px;
+}
+
+body[data-theme] .provider.selected {
+  border-color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   13. Modals (#modal), Choice Sheets (#choice-sheet), Toast & Global Players
+   -------------------------------------------------------------------------- */
+body[data-theme] #modal {
+  border: 1px solid var(--stage-border);
+  border-radius: var(--radius-xl);
+  background: var(--panel-raised);
+  color: var(--ink);
+  box-shadow: var(--float-shadow);
+  padding: 24px;
+}
+
+body[data-theme] #modal::backdrop,
+body[data-theme] #choice-sheet::backdrop {
+  background: rgba(10, 18, 28, 0.34);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+body.reduce-transparency #modal::backdrop,
+body.reduce-transparency #choice-sheet::backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(10, 18, 28, 0.52);
+}
+
+/* Choice sheet preserves blur(20px) optical contract */
+body[data-theme] #choice-sheet {
+  border: 1px solid var(--stage-border);
+  border-radius: 26px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--float-shadow);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+}
+
+body.reduce-transparency #choice-sheet {
+  background: var(--panel-raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body[data-theme] #toast {
+  border-radius: var(--radius-pill);
+  background: var(--panel-raised);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--float-shadow);
+  padding: 10px 18px;
+  font-weight: 560;
+}
+
+body[data-theme] :is(#global-player, #lesson-player) {
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--stage-border);
+  box-shadow: var(--rim), var(--float-shadow);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+body.reduce-transparency :is(#global-player, #lesson-player) {
+  background: var(--panel-raised);
+  border-color: var(--line-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Keep the playback controls in document flow alongside a review's ratings. */
+body.playing-audio:has(#main .review):not(.in-reader,.modal-open,.has-lesson-player) main {
+  padding-bottom: 12px;
+}
+
+body.playing-audio:has(#main .review):not(.in-reader,.modal-open,.has-lesson-player) #global-player {
+  position: relative;
+  inset: auto;
+  transform: none;
+  margin: 0 auto calc(122px + var(--safe-bottom, 0px));
+}
+
+/* --------------------------------------------------------------------------
+   14. Responsive Refinements (Narrow Mobile 320px–420px & Tablet 840px+)
+   -------------------------------------------------------------------------- */
+@media (max-width: 560px) {
+  body[data-theme]:not(.keyboard-open,.in-reader) #header,
+  body[data-theme][data-section=home]:not(.keyboard-open,.in-reader) #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-inline: 10px;
+    padding: 5px 7px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    min-height: 46px;
+  }
+  .brand {
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+  .brand-icon {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+  .brand strong.brand-wordmark {
+    display: none;
+  }
+  .header-actions {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .header-tools {
+    padding: 2px;
+  }
+  .header-tools .switch button {
+    padding: 0 7px;
+    min-height: 48px;
+    font-size: 0.72rem;
+  }
+  #header .header-chinese-switch.zh-bb8-toggle {
+    min-width: 0 !important;
+    width: auto !important;
+    padding: 2px 7px 2px 4px !important;
+    min-height: 48px !important;
+    gap: 4px !important;
+  }
+  #header .header-chinese-switch .zh-bb8-toggle__container {
+    width: 22px !important;
+    height: 14px !important;
+  }
+  #header .header-chinese-switch .zh-bb8,
+  #header .header-chinese-switch .zh-bb8__body {
+    width: 10px !important;
+    height: 10px !important;
+  }
+  #header .header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .zh-bb8 {
+    transform: translateX(8px) !important;
+  }
+  #header .header-day-night {
+    --toggle-size: 8px;
+    min-height: 48px;
+    min-width: 40px;
+  }
+  #header .header-settings {
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+}
+
+@media (max-width: 359px) {
+  .brand {
+    display: none;
+  }
+}
+
+@media (min-width: 780px) {
+  .home-dashboard.study-home-layout {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    align-items: stretch;
+  }
+  .study-home-links {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(280px, 0.95fr) minmax(0, 1.05fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+  .settings-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-field.full {
+    grid-column: 1 / -1;
+  }
+}

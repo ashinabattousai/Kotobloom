@@ -2,7 +2,7 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-本分支对应 **v0.10.2 界面内测**。[下载 v0.10.2 签名 APK](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.10.2) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
+当前主分支为 **v0.10.3 界面重构版**。[下载 v0.10.2 签名 APK](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.10.2) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 

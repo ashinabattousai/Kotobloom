@@ -54,6 +54,16 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
       assert.equal(await page.locator('#modal').evaluate(modal=>modal.scrollWidth<=modal.clientWidth+1),true,width);
       await page.keyboard.press('Escape');
     }
+    await page.setViewportSize({width:390,height:820});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.evaluate(()=>nav('home'));
+    const duration=await page.locator('.section-glider').evaluate(el=>getComputedStyle(el).transitionDuration);
+    assert.ok(duration.split(',').every(value=>parseFloat(value)===0),'Respect reduced motion on section changes');
+    const settings=await page.locator('.header-settings').boundingBox();
+    assert.ok(settings.width>=48 && settings.height>=48,'Keep settings reachable by touch');
+    await select('today-reading').click();
+    await page.locator('.reading-panel').first().waitFor();
+    assert.equal(await page.locator('#header').isVisible(),false,'Keep the narrow reader focused on the text');
     assert.deepEqual(failures,[]);
     console.log('PASS responsive calendar, native-sized controls, Chinese annotations, primary language and preferences');
   } finally {

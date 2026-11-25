@@ -14,10 +14,9 @@
   const main=document.querySelector('#main');if(!main)return;
   const tabSwitch=tabs.includes(from)&&tabs.includes(to);
   // Keep IME/focus and the sticky frame stable; animate only the new content.
-  // A transformed main becomes the containing block for fixed reading controls.
-  // Fade the page without moving its viewport-anchored toolbar or IME focus.
-  const frames=[{opacity:tabSwitch?.35:.25},{opacity:1}];
-  pageAnimation=main.animate(frames,{duration:tabSwitch?180:240,easing:'cubic-bezier(.2,.8,.2,1)'});
+  // A transformed/filtered main becomes the containing block for fixed reading controls.
+  const frames=[{opacity:tabSwitch?.3:.18},{opacity:1}];
+  pageAnimation=main.animate(frames,{duration:tabSwitch?180:240,easing:'cubic-bezier(.22,1,.36,1)'});
   const current=pageAnimation;current.onfinish=()=>{current.cancel();if(pageAnimation===current)pageAnimation=null;};
  }};
  const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return back();}finally{AppMotion.back=false;}};

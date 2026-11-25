@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
     }
 
     private int startupColor(boolean dark) {
-        return dark ? Color.rgb(21,27,35) : Color.rgb(233,237,245);
+        return dark ? Color.rgb(15,31,30) : Color.rgb(234,245,243);
     }
 
     private void applyWindowTheme(boolean dark) {
