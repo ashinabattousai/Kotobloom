@@ -17,5 +17,14 @@ function syncSections() {
   const section = route==='personal-listening' && audioFromMusic ? 'music'
     : appSections.some(([id]) => id===route) ? route : 'home';
   document.getElementById('section-'+section).checked=true;
+  const previous=document.body.dataset.section;
+  if(previous&&previous!==section&&!document.body.classList.contains('reduce-transparency')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    const scene=document.querySelector('.ambient-scene');
+    scene.querySelector('.room-departure')?.remove();
+    const layer=document.createElement('div');
+    layer.className='room-departure';layer.style.backgroundImage=getComputedStyle(scene.querySelector('.aurora')).backgroundImage;
+    scene.append(layer);const fade=layer.animate([{opacity:.82},{opacity:0}],{duration:600,easing:'ease-out'});
+    fade.onfinish=()=>layer.remove();fade.oncancel=()=>layer.remove();
+  }
   document.body.dataset.section=section;
 }

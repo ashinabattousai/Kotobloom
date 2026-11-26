@@ -39,6 +39,7 @@ const Core = require('../assets/core.js');
 
     await click('nav','listen');
     await click('nav','accent');
+    await page.locator('.accent-result').first().waitFor();
     assert.equal(await page.locator('.accent-result').count(),5);
     const query = page.locator('#accent-query');
     await query.fill('ハシ');

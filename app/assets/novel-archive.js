@@ -1,0 +1,265 @@
+'use strict';
+
+const archiveSelection = {shelf:'',discover:''};
+const archiveModes = {shelf:'archive',discover:'archive'};
+const archiveSlots = 13;
+let activeArchive = null, archivePointer = null, ignoreArchiveClickUntil = 0;
+
+function archiveMode() {
+  return bookShelfTab==='discover' && bookSearch.trim() ? 'list' : archiveModes[bookShelfTab];
+}
+
+function archiveRow(book,discovering) {
+  if (discovering) return discoverBookRow(book);
+  return Array.isArray(book.pages) ? bookShelfRow(book) : onlineShelfRow(book);
+}
+
+function archiveIndex(index,length) {
+  return (index % length + length) % length;
+}
+
+function stopArchiveAnimation(view) {
+  if (view.motion) cancelAnimationFrame(view.motion);
+  view.motion = 0;
+  view.target = null;
+}
+
+function renderArchiveCollection(container,books,discovering) {
+  const view = activeArchive;
+  const current = view?.container===container && view.stage.isConnected;
+  if (!books.length || archiveMode()==='list') {
+    if (current) stopArchiveAnimation(view);
+    container.innerHTML = books.length ? '<div class="archive-result-list">'+books.map(book=>archiveRow(book,discovering)).join('')+'</div>' : '';
+    activeArchive = null;
+    return;
+  }
+  if (current) {
+    if (view.motion || archivePointer?.view===view) {
+      view.pendingBooks = books;
+    } else {
+      setArchiveBooks(view,books);
+    }
+    return;
+  }
+
+  stopArchiveAnimation(activeArchive || {});
+  container.innerHTML = `<div class="archive-carousel">
+    <button type="button" class="archive-stage" data-action="book-archive-cover">
+      <span class="archive-deck" aria-hidden="true"></span>
+    </button>
+    <div class="archive-caption"></div>
+    <div class="archive-flip" aria-label="切换书籍">
+      <button type="button" class="archive-icon" data-action="book-archive-step" data-value="-1" aria-label="上一本">${icon('back',18)}</button>
+      <output aria-live="polite"></output>
+      <button type="button" class="archive-icon" data-action="book-archive-step" data-value="1" aria-label="下一本">${icon('arrow',18)}</button>
+    </div>
+  </div>`;
+  const stage=container.querySelector('.archive-stage'), deck=stage.firstElementChild;
+  const parts=document.createElement('template');
+  parts.innerHTML = `<span class="archive-volume">
+    <span class="archive-volume-spine"><span class="archive-volume-spine-title" lang="ja"></span><span class="archive-spine-mark"></span></span>
+    <span class="archive-volume-leaves"></span>
+    <span class="archive-volume-cover">
+      <span class="archive-volume-code"></span><span class="archive-volume-label">
+        <span class="archive-volume-title" lang="ja"></span><span class="archive-volume-author" lang="ja"></span>
+      </span>
+    </span>
+  </span>`;
+  const nodes=Array.from({length:archiveSlots},()=>{
+    const element=parts.content.firstElementChild.cloneNode(true);
+    deck.append(element);
+    return {
+      element,spine:element.querySelector('.archive-volume-spine-title'),
+      code:element.querySelector('.archive-volume-code'),title:element.querySelector('.archive-volume-title'),
+      author:element.querySelector('.archive-volume-author'),id:'',layer:null
+    };
+  });
+  activeArchive = {container,stage,deck,nodes,discovering,books:[],position:0,
+    caption:container.querySelector('.archive-caption'),flip:container.querySelector('.archive-flip'),
+    count:container.querySelector('output'),motion:0,target:null,infoIndex:-1};
+  setArchiveBooks(activeArchive,books);
+}
+
+function setArchiveBooks(view,books) {
+  const changed=books.length!==view.books.length||books.some((book,i)=>book.id!==view.books[i]?.id);
+  view.books=books;
+  if (changed) {
+    view.position=Math.max(0,books.findIndex(book=>book.id===archiveSelection[bookShelfTab]));
+    view.infoIndex=-1;
+  }
+  view.flip.hidden=books.length<2;
+  paintArchive(view,true);
+}
+
+function archivePitch() {
+  return Math.max(24,Math.min(39,innerWidth*.074));
+}
+
+function archiveCaption(view,near,force=false) {
+  const index=archiveIndex(near,view.books.length);
+  if (!force&&view.infoIndex===index) return;
+  view.infoIndex=index;
+  const book=view.books[index];
+  archiveSelection[bookShelfTab]=book.id;
+  view.stage.setAttribute('aria-label',book.title+'，'+(view.discovering?'查看作品':'打开阅读'));
+  view.caption.innerHTML=archiveRow(book,view.discovering);
+  view.count.textContent=String(index+1).padStart(2,'0')+' / '+String(view.books.length).padStart(2,'0');
+}
+
+function paintArchive(view,force=false) {
+  const center=Math.round(view.position), one=view.books.length===1;
+  const radius=(archiveSlots-1)/2;
+  const pitch=archivePitch();
+  for (let lane=center-radius;lane<=center+radius;lane++) {
+    const node=view.nodes[archiveIndex(lane,archiveSlots)], element=node.element;
+    const hidden=one&&lane!==center;
+    if (element.hidden!==hidden) element.hidden=hidden;
+    if (hidden) continue;
+    const book=view.books[archiveIndex(lane,view.books.length)];
+    if (node.id!==book.id) {
+      node.id=book.id;
+      node.spine.textContent=book.title;
+      node.title.textContent=book.title;
+      node.author.textContent=book.author||'';
+      const number=book.id.match(/\d+$/)?.[0];
+      node.code.textContent=number?'N° '+number.padStart(5,'0'):'';
+    }
+    const distance=lane-view.position;
+    const lift=Math.max(0,1-Math.abs(distance));
+    const weight=lift*lift*(3-2*lift);
+    const x=distance*pitch-weight*30, y=distance*distance*.55-weight*48;
+    element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+    const layer=lane===center?30:12-Math.abs(lane-center);
+    if (node.layer!==layer) {
+      node.layer=layer;
+      element.style.zIndex=layer;
+      element.classList.toggle('archive-volume-front',lane===center);
+    }
+  }
+  archiveCaption(view,center,force);
+}
+
+function finishArchiveAnimation(view,position) {
+  stopArchiveAnimation(view);
+  view.position=position;
+  if (view.pendingBooks) {
+    const books=view.pendingBooks;
+    view.pendingBooks=null;
+    setArchiveBooks(view,books);
+  } else {
+    paintArchive(view);
+  }
+}
+
+function glideArchive(view,velocity,target=null) {
+  stopArchiveAnimation(view);
+  const start=view.position, friction=5, directed=Math.abs(velocity)>=1.1;
+  const speed=directed?Math.max(-16,Math.min(16,velocity)):0;
+  const coast=speed?Math.max(0,Math.min(.24,Math.log(Math.abs(speed)/4)/friction)):0;
+  const coastAt=time=>start+speed/friction*(1-Math.exp(-friction*time));
+  const handoff=coastAt(coast), incoming=speed*Math.exp(-friction*coast);
+  let lane=target??Math.round(start+speed/friction);
+  if (speed && (lane-handoff)*Math.sign(speed)<.18) {
+    lane=speed>0?Math.ceil(handoff+.18):Math.floor(handoff-.18);
+  }
+  const distance=lane-handoff;
+  const settle=Math.abs(distance)<.01?.02:incoming?Math.min(.55,Math.max(.12,3*Math.abs(distance/incoming))):.22;
+  const slope=distance ? Math.max(0,Math.min(3,incoming*settle/distance)) : 0;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches||(!speed&&Math.abs(lane-start)<.01)) {
+    finishArchiveAnimation(view,lane);
+    return;
+  }
+  view.target=lane;
+  const started=performance.now();
+  const frame=stamp=>{
+    if (!view.stage.isConnected) { stopArchiveAnimation(view); return; }
+    const time=Math.max(0,(stamp-started)/1000);
+    if (time>=coast+settle) { finishArchiveAnimation(view,lane); return; }
+    if (time<coast) view.position=coastAt(time);
+    else {
+      const t=(time-coast)/settle;
+      view.position=handoff+distance*(t*t*(3-2*t)+slope*t*(1-t)*(1-t));
+    }
+    paintArchive(view);
+    view.motion=requestAnimationFrame(frame);
+  };
+  view.motion=requestAnimationFrame(frame);
+}
+
+function moveArchive(step,focus) {
+  const view=activeArchive;
+  if (!view?.stage.isConnected||view.books.length<2) return;
+  glideArchive(view,0,(view.target??Math.round(view.position))+step);
+  if (focus) document.querySelector(focus)?.focus({preventScroll:true});
+}
+
+function openArchiveSelection() {
+  if (performance.now()<ignoreArchiveClickUntil) return;
+  const view=activeArchive;
+  if (!view?.stage.isConnected) return;
+  const selected=view.books[archiveIndex(Math.round(view.position),view.books.length)];
+  if (view.discovering) {
+    dialog(`<div class="archive-book-detail">${discoverBookRow(selected)}</div>`);
+    return;
+  }
+  const action=Array.isArray(selected.pages)?'book-open':'open-online-book';
+  view.caption.querySelector(`[data-action="${action}"]`)?.click();
+}
+
+document.addEventListener('pointerdown',event=>{
+  const stage=event.target.closest('.archive-stage'), view=activeArchive;
+  if (!stage||stage!==view?.stage||event.button!==0||view.books.length<2) return;
+  stopArchiveAnimation(view);
+  ignoreArchiveClickUntil=0;
+  archivePointer={view,id:event.pointerId,x:event.clientX,y:event.clientY,position:view.position,
+    samples:[{x:event.clientX,time:event.timeStamp}],dragging:false,frame:0};
+});
+document.addEventListener('pointermove',event=>{
+  const pointer=archivePointer;
+  if (!pointer||pointer.id!==event.pointerId) return;
+  const {view}=pointer;
+  if (!view.stage.isConnected) { archivePointer=null; return; }
+  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
+  if (!pointer.dragging&&(Math.abs(dx)<7||Math.abs(dx)<Math.abs(dy))) return;
+  if (!pointer.dragging) {
+    pointer.dragging=true;
+    view.stage.setPointerCapture(pointer.id);
+  }
+  view.position=pointer.position-dx/archivePitch();
+  pointer.samples.push({x:event.clientX,time:event.timeStamp});
+  while(pointer.samples.length>2&&event.timeStamp-pointer.samples[0].time>85) pointer.samples.shift();
+  if (!pointer.frame) pointer.frame=requestAnimationFrame(()=>{
+    pointer.frame=0;
+    if (view.stage.isConnected) paintArchive(view);
+  });
+});
+function finishArchiveSwipe(event,cancelled) {
+  const pointer=archivePointer;
+  if (!pointer||pointer.id!==event.pointerId) return;
+  archivePointer=null;
+  cancelAnimationFrame(pointer.frame);
+  const {view,samples}=pointer;
+  if (!view.stage.isConnected) return;
+  if (!pointer.dragging) {
+    if (view.position!==Math.round(view.position)) glideArchive(view,0);
+    return;
+  }
+  ignoreArchiveClickUntil=performance.now()+350;
+  if (!cancelled) view.position=pointer.position-(event.clientX-pointer.x)/archivePitch();
+  paintArchive(view);
+  const earliest=samples.find(sample=>event.timeStamp-sample.time<=85);
+  const elapsed=event.timeStamp-(earliest?.time||0);
+  const velocity=!cancelled&&earliest&&elapsed>5 ?
+    (earliest.x-event.clientX)*1000/(elapsed*archivePitch()) : 0;
+  glideArchive(view,velocity);
+}
+document.addEventListener('pointerup',event=>finishArchiveSwipe(event,false));
+document.addEventListener('pointercancel',event=>finishArchiveSwipe(event,true));
+document.addEventListener('keydown',event=>{
+  if (!event.target.closest('.archive-stage')||!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+  event.preventDefault();
+  moveArchive(event.key==='ArrowLeft'?-1:1,'.archive-stage');
+});
+window.addEventListener('resize',()=>{
+  if (activeArchive?.stage.isConnected) paintArchive(activeArchive);
+});

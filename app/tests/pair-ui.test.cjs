@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'../assets');
@@ -7,13 +8,13 @@ const server=http.createServer((req,res)=>{const p=path.join(root,req.url==='/'?
  await page.addInitScript(()=>{window.calls=[];window.Android={loadSettings:()=>JSON.stringify({active:'test',providers:[{id:'test',name:'Test',model:'test'}]}),stopSpeech:()=>{},speakTracked:(...v)=>calls.push(['speak',...v]),listen:(...v)=>calls.push(['listen',...v]),chat:s=>{const r=JSON.parse(s);calls.push(['chat',r]);setTimeout(()=>NativeEvent('api',{id:r.id,text:'EN: Good morning!\nJA: おはようございます。\n提示: 早上问候。'}),20);}};});
  const base='http://127.0.0.1:'+server.address().port;await page.goto(base);
  assert.equal(await page.locator('[data-action="pair-mode"]').getAttribute('aria-pressed'),'true');
- await page.locator('[data-action="daily-scene"][data-value="scene-1"]').first().click();
+ await clickAction(page.locator('[data-action="daily-scene"][data-value="scene-1"]').first());
  assert.equal(await page.locator('.paired-row').count(),10);
  assert.match(await page.locator('.paired-row').first().textContent(),/brush my teeth/);
  assert.match(await page.locator('.paired-row').first().textContent(),/歯/);
  assert.equal(await page.locator('.zh-hint').first().evaluate(e=>e.open),false);
  await page.locator('[data-action="phrase"]').first().click();
- const click=(action,value)=>page.locator(`[data-action="${action}"]${value?'[data-value="'+value+'"]':''}`).first().click();
+ const click=(action,value)=>clickAction(page.locator(`[data-action="${action}"]${value?'[data-value="'+value+'"]':''}`).first());
  const spoken=()=>page.evaluate(()=>calls.filter(c=>c[0]==='speak').at(-1));
  const finish=token=>page.evaluate(value=>NativeEvent('audioEnded',value),token);
  await click('reader-sequence');
@@ -46,6 +47,6 @@ const server=http.createServer((req,res)=>{const p=path.join(root,req.url==='/'?
  await page.locator('[data-action="lang"][data-value="en"]').click();assert.equal(await page.locator('.bubble').count(),0);await page.locator('[data-action="pair-mode"]').click();assert.equal(await page.locator('.bubble').count(),2);await page.reload();assert.equal(await page.locator('[data-action="pair-mode"]').getAttribute('aria-pressed'),'true');
  // Upgrading a pre-pair backup must preserve old progress, custom cards and chats.
  await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('kotobloom.learning'));delete s.studyMode;delete s.pairDirection;delete s.shadowLang;delete s.chats.pair;delete s.scenarios.pair;s.progress['daily-0-en']={due:42,step:1,reviews:7};s.chats.en=[{role:'user',content:'old conversation'}];s.custom=[{id:'custom-old',lang:'ja',word:'挨拶',meaning:'问候',example:'挨拶します。',translation:'打招呼。'}];localStorage.setItem('kotobloom.learning',JSON.stringify(s));});await page.reload();assert.equal(await page.evaluate(()=>state.studyMode),'pair');assert.equal(await page.evaluate(()=>state.progress['daily-0-en'].reviews),7);assert.equal(await page.evaluate(()=>state.chats.en[0].content),'old conversation');assert.equal(await page.evaluate(()=>state.custom[0].word),'挨拶');
- for(const width of [320,390,800]){await page.setViewportSize({width,height:844});for(const route of ['home','words','chat','listen','settings']){await page.locator(`[data-action="nav"][data-value="${route}"]`).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${width}/${route}`);}}
+ for(const width of [320,390,800]){await page.setViewportSize({width,height:844});for(const route of ['home','words','chat','listen','settings']){await clickAction(page.locator(`[data-action="nav"][data-value="${route}"]`));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,`${width}/${route}`);}}
  assert.deepEqual(errors,[]);console.log('PASS: paired default and migration, EN/JA display, hidden Chinese, sequential native callback/cancel, language-specific shadowing, two independent recall directions, paired AI request/reply TTS, isolated chat history, persistence and responsive layouts. Android bridge/API simulated.');
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

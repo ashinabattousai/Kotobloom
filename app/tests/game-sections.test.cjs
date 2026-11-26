@@ -12,12 +12,17 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.addInitScript(()=>{
       window.Android={loadSettings:()=>'{"providers":[],"active":""}',stopSpeech(){},setTheme(){},
         gameOrigin:()=>'https://example.test',gameBrowser(){window.steamOpened=true;},
+        openMiyousheTools(){window.officialOpened=true;},
         gameCall(key,path){
           const [id,action]=path.split('/');
           let data={linked:false};
-          if(action==='start')data={ticket:'fixture',url:'https://steamcommunity.com/openid/login'};
-          if(action==='poll'){window.steamBound=true;data={linked:true};}
+          if(action==='start')data=id==='steam'?{ticket:'fixture',url:'https://steamcommunity.com/openid/login'}:
+            {ticket:'fixture-cn',image:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FEAAAAASUVORK5CYII='};
+          if(action==='poll'&&id==='steam'){window.steamBound=true;data={linked:true};}
           if(action==='sync'&&id==='steam'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[{id:42,name:'語彙の旅',minutes:90,recent:30}]};
+          if(action==='sync'&&id==='miyoushe')data={linked:true,updated:Date.now(),accounts:[
+            {uid:'123456789',name:'Fixture',server:'Test',notesStatus:'verification_required',characters:2,
+             abyss:'10-3',achievements:80,statsUpdated:Date.now()}]};
           if(action==='achievements')data={total:12,done:3};
           if(action==='unlink')window.steamBound=false;
           setTimeout(()=>NativeEvent('gameResult',{...data,id:key}),10);
@@ -66,12 +71,13 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
           await page.screenshot({path:path.join(process.env.KOTO_SHOTS,'sections-'+width+'.png')});
         }
       }
+      await page.locator('.quick-tools summary').click();
       await page.locator('#header .header-settings').click();
       await page.evaluate(()=>window.appBack());
       await page.waitForSelector('#section-food-diary:checked',{timeout:1000});
       await section('music');
       await page.waitForSelector('#section-music:checked');
-      await page.getByRole('heading',{name:'音乐与听力'}).waitFor();
+      await page.getByRole('heading',{name:/夕暮れレコード/}).waitFor();
       await page.locator('#personal-subtitle-file').waitFor({state:'attached'});
       await page.evaluate(()=>window.appBack());
       await page.waitForSelector('#section-home:checked');
@@ -82,16 +88,33 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.evaluate(()=>window.appBack());
     assert.equal(await page.evaluate(()=>route),'listen');
     await section('games');
+    await page.getByText('实时便笺需要米游社验证',{exact:true}).waitFor();
+    await page.getByText('深渊 10-3 · 角色 2 · 成就 80',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'查看授权选项'}).click();
+    const mi=page.locator('.game-platform').filter({hasText:'米游社 · 原神'});
+    await mi.getByRole('button',{name:'打开米游社官方工具'}).click();
+    await page.waitForFunction(()=>window.officialOpened);
+    await mi.getByRole('button',{name:'重新扫码授权'}).click();
+    await mi.locator('.game-qr').waitFor();
+    assert.match(await mi.innerText(),/原绑定仍有效/);
+    await mi.getByRole('button',{name:'取消本次等待'}).click();
+    await mi.getByRole('button',{name:'重新扫码授权'}).waitFor();
+    assert.match(await mi.innerText(),/账号已绑定/);
     const link=page.locator('[data-platform="steam"][data-game-action=start]');
+    await page.locator('.room-nav [data-room-view=accounts]').click();
     await link.click();
     await page.waitForFunction(()=>window.steamOpened);
+    await page.waitForSelector('[data-platform=steam][data-game-action=sync]');
+    await page.locator('.room-nav [data-room-view=library]').click();
     await page.getByText('語彙の旅').waitFor();
-    await page.getByRole('button',{name:'成就',exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('3 / 12'));
+    await page.locator('[data-game-app="42"]').click();
+    await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();
+    await page.locator('.room-nav [data-room-view=accounts]').click();
+    await page.locator('.game-platform').filter({hasText:'② Steam'}).locator('details summary').click();
     await page.locator('[data-platform="steam"][data-game-action=unlink]').click();
     await page.locator('#confirm-action').click();
     await link.waitFor();
     assert.deepEqual(errors,[]);
-    console.log('PASS responsive sections, intake touch, study/audio navigation and simulated Steam binding, sync, achievements, unlink');
+    console.log('PASS responsive sections, intake touch, study/audio navigation and simulated Steam binding, sync, achievements, unlink, and Miyoushe authorization recovery');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

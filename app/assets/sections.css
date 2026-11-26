@@ -39,7 +39,6 @@ body[data-section]:not([data-section=home]) main { padding-bottom:calc(32px + va
   body[data-theme][data-section]:not([data-section=home]) #header {
     display:flex; justify-content:space-between; align-items:center; min-height:44px;
   }
-  body[data-section]:not([data-section=home]) #header .header-tools { display:none; }
   body[data-section]:not([data-section=home]) #header .brand-wordmark { display:inline; }
   #app-sections { margin-top:6px; }
   body[data-route=food-diary] main { padding-top:20px; }

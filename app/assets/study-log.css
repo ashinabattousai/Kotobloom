@@ -29,12 +29,12 @@
 .study-log-bar-frame { height:72px; display:flex; align-items:end; justify-content:center; }
 .study-log-bar {
   width:min(20px,65%); height:var(--study-value); position:relative;
-  border-radius:10px; background:linear-gradient(to bottom,#ff5a76,#ff8fa3); transition:transform .3s ease;
+  border-radius:10px; background:linear-gradient(180deg,var(--cover-a),var(--cover-b)); transition:transform .3s ease;
 }
 .study-log-bar[data-empty=true] { height:2px; background:var(--line); }
 @media (hover:hover) { .study-log-bar:hover { transform:scale(1.05); } }
 .study-log-dot {
-  width:8px; height:8px; border-radius:50%; border:1.5px solid #df4462; background:var(--panel);
+  width:8px; height:8px; border-radius:50%; border:1.5px solid var(--accent); background:var(--panel);
   position:absolute; inset-inline-start:50%; transform:translateX(-50%);
 }
 .study-log-dot-top { inset-block-start:-3px; }

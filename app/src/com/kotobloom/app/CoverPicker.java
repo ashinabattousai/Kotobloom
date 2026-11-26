@@ -38,7 +38,7 @@ final class CoverPicker {
     }
 
     void open(String token) {
-        if (!token.matches("[0-9]{1,12}")) return;
+        if (!token.matches("(music-cover-)?[0-9]{1,12}")) return;
         if (pendingToken != null) {
             result.send(token, "", "图片选择器已打开。请关闭后再试。");
             return;

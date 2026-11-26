@@ -2,11 +2,18 @@ param(
   [string]$Sdk = 'E:/android-sdk-ascii',
   [string]$Jdk = 'C:/Program Files/Microsoft/jdk-21.0.12.101-hotspot',
   [string]$Node = 'node',
-  [string]$Work = (Join-Path $env:TEMP 'kotobloom-v0103/build'),
-  [string]$Output = (Join-Path $PSScriptRoot '../outputs/放課後テープ-0.10.3.apk'),
-  [string]$SigningDirectory
+  [string]$Work,
+  [string]$Output,
+  [string]$SigningDirectory,
+  [switch]$NovelTest
 )
 $ErrorActionPreference = 'Stop'
+$buildName = if ($NovelTest) { 'kotobloom-v0122-noveltest' } else { 'kotobloom-v0122' }
+if (!$Work) { $Work = Join-Path $env:TEMP ($buildName + '/build') }
+if (!$Output) {
+  $apkName = if ($NovelTest) { 'Kotobloom-0.12.2-洛雪音源测试.apk' } else { '放課後テープ-0.12.2.apk' }
+  $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
+}
 if ($SigningDirectory) {
   $SigningDirectory = (Resolve-Path -LiteralPath $SigningDirectory).Path
   foreach ($file in @('kotobloom.p12', 'keystore-password.txt')) {
@@ -33,7 +40,19 @@ function Run([string]$Exe,[string[]]$Arguments) {
 $Work = [IO.Path]::GetFullPath($Work)
 New-Item -ItemType Directory -Force -Path $Work,(Join-Path $Work 'gen'),(Join-Path $Work 'classes'),(Join-Path $Work 'dex'),(Split-Path $Output) | Out-Null
 Run (Join-Path $bt 'aapt2.exe') @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',(Join-Path $Work 'resources.zip'))
-Run (Join-Path $bt 'aapt2.exe') @('link','-0','ogg','-I',$androidJar,'--manifest',(Join-Path $PSScriptRoot 'AndroidManifest.xml'),'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))
+$manifest = Join-Path $PSScriptRoot 'AndroidManifest.xml'
+$resourcePackage = @()
+if ($NovelTest) {
+  $testPackage = Join-Path $Work 'AndroidManifest.noveltest.xml'
+  $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"','package="com.kotobloom.app.noveltest"')
+  $xml = $xml.Replace('android:name=".MainActivity"','android:name="com.kotobloom.app.MainActivity"')
+  $xml = $xml.Replace('android:label="@string/app_name"','android:label="放課後テープ · 洛雪音源测试"')
+  $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
+  [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))
+  $manifest = $testPackage
+  $resourcePackage = @('--custom-package','com.kotobloom.app')
+}
+Run (Join-Path $bt 'aapt2.exe') (@('link','-0','ogg','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'),(Join-Path $Work 'gen') -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' })
 $sourceList = Join-Path $Work 'sources.txt'
 [IO.File]::WriteAllLines($sourceList,$sources,[Text.UTF8Encoding]::new($false))
@@ -42,7 +61,7 @@ Run (Join-Path $Jdk 'bin/jar.exe') @('cf',(Join-Path $Work 'classes.jar'),'-C',(
 Run (Join-Path $Jdk 'bin/java.exe') @('-cp',(Join-Path $bt 'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'))
 Run (Join-Path $Jdk 'bin/java.exe') @((Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
 Run (Join-Path $bt 'zipalign.exe') @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
-$signing = if ($SigningDirectory) { $SigningDirectory } else { Join-Path $PSScriptRoot 'signing' }
+$signing = if ($SigningDirectory) { $SigningDirectory } elseif ($NovelTest) { Join-Path $Work 'signing' } else { Join-Path $PSScriptRoot 'signing' }
 New-Item -ItemType Directory -Force -Path $signing | Out-Null
 $keyFile=Join-Path $signing 'kotobloom.p12'
 $passFile=Join-Path $signing 'keystore-password.txt'

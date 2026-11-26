@@ -9,8 +9,8 @@ const studyRoutes = new Set(['words','listen','reader','typing','chat','lookup',
 const studyIdleMs = 60000;
 const studyHeartbeatMs = 5000;
 const studySaveMs = 15000;
-const studyDateFormat = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',weekday:'short'});
-const studyRangeFormat = new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric'});
+const studyDateFormat = () => new Intl.DateTimeFormat(interfaceLang(),{month:'numeric',day:'numeric',weekday:'short'});
+const studyRangeFormat = () => new Intl.DateTimeFormat(interfaceLang(),{month:'numeric',day:'numeric'});
 const studyWeekdays = ['日','一','二','三','四','五','六'];
 let studyForeground = true;
 let studySample = null, studyActiveUntil = 0, studyDirty = false, lastStudySave = 0;
@@ -31,12 +31,12 @@ function studyLogMarkup() {
     <p class="study-log-minutes"></p>
     <div class="study-log-chart" aria-hidden="true"></div>
     <div class="study-log-readings">
-      <div class="today-status">
+      <div class="today-status goal-ring">
         <p>已练 <strong id="study-log-practice"></strong> 项</p>
         <div class="daily-progress" role="progressbar" aria-label="今日学习进度" aria-valuemin="0"><i></i></div>
       </div>
       <div class="study-log-check">
-        <span id="study-log-streak"></span>
+        <span class="stamp" id="study-log-streak"></span>
         <button type="button" class="btn secondary" data-action="study-check-in"><span>今日打卡</span></button>
       </div>
     </div>
@@ -58,7 +58,7 @@ function recentStudyDays(today) {
 
 function studyChart(days,total) {
   const ceiling = Math.max(60000,...days.map(item=>item.ms));
-  return `<div class="study-log-chart-meta"><span>${studyRangeFormat.format(days[0].day)} – ${studyRangeFormat.format(days[6].day)}</span>
+  return `<div class="study-log-chart-meta"><span>${studyRangeFormat().format(days[0].day)} – ${studyRangeFormat().format(days[6].day)}</span>
     <span class="study-log-average">日均 ${studyDuration(total/7)}</span></div>
     <div class="study-log-plot">
       <div class="study-log-plot-rule"><span style="bottom:${100*total/(7*ceiling)}%"></span></div>
@@ -66,14 +66,14 @@ function studyChart(days,total) {
         <div class="study-log-bar-frame"><div class="study-log-bar" data-empty="${!ms}" style="--study-value:${100*ms/ceiling}%">
           ${index===6&&ms?'<span class="study-log-dot study-log-dot-top"></span>':''}
           ${checkedIn?'<span class="study-log-dot study-log-dot-bottom"></span>':''}
-        </div></div><span class="study-log-weekday">${studyWeekdays[day.getDay()]}</span>
+        </div></div><span class="study-log-weekday">${state.showChinese?studyWeekdays[day.getDay()]:new Intl.DateTimeFormat(interfaceLang(),{weekday:'short'}).format(day)}</span>
       </div>`).join('')}
     </div>`;
 }
 
 function studyWeek(days,total) {
   const rows = [...days].reverse().map(({key,day,ms,checkedIn},index)=>{
-    return `<li><time datetime="${key}">${index===0?'今天':studyDateFormat.format(day)}</time>
+    return `<li><time datetime="${key}">${index===0?'今天':studyDateFormat().format(day)}</time>
       <data value="${ms}">${studyDuration(ms)}</data><span data-checked="${checkedIn}">${checkedIn?'已打卡':'未打卡'}</span></li>`;
   }).join('');
   return `<h3>最近 7 天</h3><p class="sub">累计学习 ${studyDuration(total)}</p><ul>${rows}</ul>
@@ -84,7 +84,7 @@ function refreshStudyLog() {
   const time = $('.study-log-minutes');
   if (!time) return;
   const today = new Date(), key = Core.day(today), record = state.studyLog[key];
-  const duration = studyDuration(record?.ms);
+  const duration = studyDuration(record?.ms||0);
   if (time.dataset.duration!==duration) {
     time.dataset.duration = duration;
     const parts = duration.match(/^(.*?)\b(\d+)\b(.*)$/);
@@ -97,6 +97,7 @@ function refreshStudyLog() {
     practice.textContent = practiceLabel;
     progress.setAttribute('aria-valuemax',String(goal));
     progress.setAttribute('aria-valuenow',String(Math.min(done,goal)));
+    progress.parentElement.style.setProperty('--goal',Math.min(100,100*done/goal)+'%');
     progress.firstElementChild.style.width = Math.min(100,100*done/goal)+'%';
   }
   const streak = $('#study-log-streak');
@@ -197,6 +198,12 @@ function initStudyLog() {
       }
       studyDirty = false;
       refreshStudyLog();
+      const stamp=$('#study-log-streak');
+      if(stamp&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.body.classList.contains('reduce-transparency')){
+        stamp.classList.add('celebrate');
+        for(let n=0;n<8;n++){const petal=document.createElement('i');petal.className='petal';petal.ariaHidden='true';petal.textContent='✦';petal.style.setProperty('--dx',Math.round(45*Math.cos(n*Math.PI/4))+'px');petal.style.setProperty('--dy',Math.round(40*Math.sin(n*Math.PI/4))+'px');stamp.append(petal);}
+        setTimeout(()=>{stamp.querySelectorAll('.petal').forEach(node=>node.remove());stamp.classList.remove('celebrate');},680);
+      }
       toast('今日已打卡。');
     }
   });

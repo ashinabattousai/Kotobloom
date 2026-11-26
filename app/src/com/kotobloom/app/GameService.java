@@ -17,7 +17,7 @@ final class GameService {
     }
 
     static JSONObject request(JSONObject config, String action, String body) throws Exception {
-        if (!action.matches("(steam|miyoushe)/(sync|start|poll|cancel|unlink|achievements)") || body.length() > 512)
+        if (!action.matches("(steam|miyoushe)/(sync|start|poll|cancel|unlink|achievements|cover)") || body.length() > 512)
             throw new IOException();
         HttpsURLConnection connection = (HttpsURLConnection)new URI(origin(config.getString("url"))
                 + "/game/" + action).toURL().openConnection();

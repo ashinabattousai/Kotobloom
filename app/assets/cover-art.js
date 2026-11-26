@@ -106,11 +106,11 @@ function paintCover(card,cover){
 }
 
 function hydrateHomeCover(){
- const card=$('.study-home-links .tape-cover'),theme=activeCoverTheme();
- if(!card)return;
- readThemeCover(theme).then(cover=>{
-   if(card.isConnected&&activeCoverTheme()===theme)paintCover(card,cover);
- }).catch(()=>{/* The built-in cover stays available even when local storage is unavailable. */});
+ for(const card of document.querySelectorAll('.study-home-links .tape-cover')){
+   readThemeCover(card.dataset.coverTheme).then(cover=>{
+     if(card.isConnected)paintCover(card,cover);
+   }).catch(()=>{});
+ }
 }
 
 function openThemeCover(theme){
@@ -278,6 +278,12 @@ async function acceptCoverFile(editor,file){
  editor.waiting=true;
  editor.error='';
  coverEditorMessage();
+ try{finishCoverPick(editor,await localCoverImage(file));}
+ catch{finishCoverPick(editor,'','无法处理这张图片，请换一张较小的图片。');}
+}
+
+async function localCoverImage(file){
+ if(!coverTypes.includes(file.type)||file.size>coverLimit)throw Error('请选择 16 MB 以内的 JPEG、PNG 或 WebP 图片。');
  let bitmap;
  try{
    bitmap=await createImageBitmap(file);
@@ -289,9 +295,8 @@ async function acceptCoverFile(editor,file){
    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
    const image=canvas.toDataURL('image/webp',.85);
    if(!isCoverImage(image))throw Error();
-   finishCoverPick(editor,image);
- }catch{
-   finishCoverPick(editor,'','无法处理这张图片，请换一张较小的图片。');
+   return image;
+
  }finally{bitmap?.close();}
 }
 

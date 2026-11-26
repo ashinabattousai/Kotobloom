@@ -41,6 +41,7 @@ function sourceReviewCard(id) {
 }
 
 function renderBookContextAction(segment) {
+  if (currentBook.online) return '';
   const id = bookContextId(segment);
   const saved = !!state.saved[id];
   return `<button class="btn secondary" data-action="book-save-context" data-value="${id}" aria-pressed="${saved}">

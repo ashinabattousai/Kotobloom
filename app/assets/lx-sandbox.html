@@ -1,0 +1,175 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; frame-src 'self' about:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Music source runtime</title>
+<script>
+'use strict';
+// This document runs in a dedicated WebView with no JavaScript interface.
+// The imported program runs in a terminable Worker inside an opaque-origin iframe.
+function workerMain() {
+ const send=self.postMessage.bind(self);
+ const waiting=new Map();
+ let serial=0, boot=false, capabilities, handler, request;
+ const events=Object.freeze({inited:'inited',request:'request',updateAlert:'updateAlert'});
+ const qualities=['128k','320k','flac','flac24bit'];
+ function finish(error,value) { send({type:'result',error,value}); }
+ function run(){
+  if(!boot||!capabilities)return;
+  const allow=request.source&&capabilities[request.source];
+  if(request.action==='inspect'){
+   const result={};
+   for(const [key,entry] of Object.entries(capabilities)){
+    if(!['kw','kg','tx','wy','mg'].includes(key)||!entry||!Array.isArray(entry.actions))continue;
+    if(!entry.actions.includes('musicUrl'))continue;
+    result[key]={qualitys:qualities.filter(q=>Array.isArray(entry.qualitys)&&entry.qualitys.includes(q)),
+     lyric:entry.actions.includes('lyric')};
+   }
+   finish(null,result);
+   return;
+  }
+  if(!allow||!Array.isArray(allow.actions)||!allow.actions.includes(request.action)||typeof handler!=='function'){
+   finish(request.action==='lyric'?'unsupported':'platform'); return;
+  }
+  const supported=qualities.filter(q=>Array.isArray(allow.qualitys)&&allow.qualitys.includes(q));
+  const onTrack=Array.isArray(request.qualities)?supported.filter(q=>request.qualities.includes(q)):supported;
+  const choices=onTrack.length?onTrack:supported;
+  const quality=choices.includes('320k')?'320k':choices.includes('128k')?'128k':choices[0]||'128k';
+  Promise.resolve().then(()=>handler({
+   source:request.source,action:request.action,info:{type:quality,musicInfo:request.musicInfo}
+  })).then(value=>{
+   if(typeof value==='string')finish(null,value.slice(0,215000));
+   else if(request.action==='musicUrl'&&typeof value?.url==='string')finish(null,value.url.slice(0,2200));
+   else if(value&&typeof value==='object'&&request.action==='lyric'){
+    const data={};
+    for(const key of ['lyric','tlyric','rlyric','lxlyric'])
+     if(typeof value[key]==='string')data[key]=value[key].slice(0,48000);
+    finish(null,data);
+   }else finish('result');
+  },()=>finish('script'));
+ }
+ function bufferFrom(input,format='utf8'){
+  let bytes;
+  if(typeof input!=='string')bytes=new Uint8Array(input);
+  else if(format==='base64')bytes=Uint8Array.from(atob(input),c=>c.charCodeAt(0));
+  else if(format==='hex')bytes=Uint8Array.from(input.match(/.{1,2}/g)||[],c=>parseInt(c,16));
+  else bytes=new TextEncoder().encode(input);
+  Object.defineProperty(bytes,'toString',{value:(encoding='utf8')=>{
+   if(encoding==='hex')return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+   if(encoding==='base64'){
+    let result='';for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return btoa(result);
+   }
+   return new TextDecoder().decode(bytes);
+  }});
+  return bytes;
+ }
+ function md5(input){
+  const bytes=typeof input==='string'?new TextEncoder().encode(input):new Uint8Array(input);
+  const block=new Uint8Array(Math.ceil((bytes.length+9)/64)*64);
+  block.set(bytes);block[bytes.length]=128;
+  const view=new DataView(block.buffer);
+  view.setUint32(block.length-8,bytes.length*8,true);
+  view.setUint32(block.length-4,Math.floor(bytes.length/0x20000000),true);
+  const offsets=[[7,12,17,22],[5,9,14,20],[4,11,16,23],[6,10,15,21]];
+  const constants=Array.from({length:64},(_,i)=>Math.floor(Math.abs(Math.sin(i+1))*4294967296)|0);
+  let h0=0x67452301,h1=0xefcdab89,h2=0x98badcfe,h3=0x10325476;
+  for(let base=0;base<block.length;base+=64){
+   let a=h0,b=h1,c=h2,d=h3;
+   for(let i=0;i<64;i++){
+    const round=i>>4;
+    const value=round===0?(b&c)|(~b&d):round===1?(d&b)|(~d&c):round===2?b^c^d:c^(b|~d);
+    const word=round===0?i:round===1?(5*i+1)%16:round===2?(3*i+5)%16:7*i%16;
+    const step=(a+value+constants[i]+view.getInt32(base+word*4,true))|0,shift=offsets[round][i%4];
+    [a,b,c,d]=[d,(b+((step<<shift)|(step>>>(32-shift))))|0,b,c];
+   }
+   h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;
+  }
+  const out=new DataView(new ArrayBuffer(16));
+  [h0,h1,h2,h3].forEach((v,i)=>out.setInt32(i*4,v,true));
+  return bufferFrom(out.buffer).toString('hex');
+ }
+ function http(url,options,callback){
+  if(typeof options==='function'){callback=options;options={};}
+  if(typeof callback!=='function')return ()=>{};
+  const id=++serial;
+  waiting.set(id,callback);
+  const opt=options||{};
+  let body=opt.body??opt.form??null;
+  if(opt.form&&typeof body==='object')body=new URLSearchParams(body).toString();
+  else if(body&&typeof body==='object')body=JSON.stringify(body);
+  send({type:'http',id,url:String(url),method:String(opt.method||'GET'),headers:opt.headers||{},body});
+  return ()=>{waiting.delete(id);send({type:'cancel',id});};
+ }
+ self.onmessage=event=>{
+  const data=event.data;
+  if(data.type==='response'){
+   const callback=waiting.get(data.id);
+   if(!callback)return;
+   waiting.delete(data.id);
+   try{
+    if(data.error){callback(new Error(data.error));return;}
+    let body=data.body;
+    try{body=JSON.parse(body);}catch{}
+    const metadata={statusCode:data.status,headers:data.headers,body};
+    callback(null,metadata,body);
+   }catch{finish('script');}
+   return;
+  }
+  if(data.type!=='start'||request)return;
+  request=data;
+  const api=Object.freeze({
+   env:'mobile',version:'2.0.0',EVENT_NAMES:events,currentScriptInfo:Object.freeze({name:data.name}),
+   on(event,fn){if(event===events.request&&typeof fn==='function')handler=fn;},
+   send(event,value){
+    if(event!==events.inited||capabilities)return;
+    capabilities=value?.sources||{};
+    if(boot)run();
+   },
+   request:http,
+   utils:Object.freeze({buffer:Object.freeze({from:bufferFrom}),crypto:Object.freeze({md5,
+    randomBytes:size=>bufferFrom(crypto.getRandomValues(new Uint8Array(Math.min(65536,Math.max(0,Number(size)||0)))))})})
+  });
+  Object.defineProperty(self,'lx',{value:api});
+  try{
+   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+   Promise.resolve(new AsyncFunction(data.code)()).then(()=>{boot=true;run();},()=>finish('script'));
+  }catch{finish('script');}
+ };
+}
+function frameMain(){
+ let worker;
+ self.addEventListener('message',event=>{
+  if(event.source!==parent||!event.data)return;
+  const data=event.data;
+  if(data.type==='start'&&!worker){
+   const blob=new Blob(['('+workerMain.toString()+')()'],{type:'text/javascript'});
+   const url=URL.createObjectURL(blob);
+   worker=new Worker(url);
+   worker.onmessage=e=>parent.postMessage(e.data,'*');
+   worker.onerror=()=>parent.postMessage({type:'result',error:'script'},'*');
+  }
+  worker?.postMessage(data);
+ });
+}
+window.addEventListener('DOMContentLoaded',()=>{
+ const frame=document.createElement('iframe');
+ frame.title='Isolated music source';
+ frame.setAttribute('sandbox','allow-scripts');
+ const csp="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+ frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="'+csp+'"><script>const workerMain='+workerMain.toString()+';('+frameMain.toString()+')();<'+'/script>';
+ document.body.append(frame);
+ let port;
+ const queued=[];
+ let ready=false;
+ frame.addEventListener('load',()=>{ready=true;while(queued.length)frame.contentWindow.postMessage(queued.shift(),'*');});
+ window.addEventListener('message',event=>{
+  if(event.source===frame.contentWindow&&port){port.postMessage(JSON.stringify(event.data));return;}
+  if(port||event.data!=='lx-connect'||event.ports.length!==1)return;
+  port=event.ports[0];
+  port.onmessage=message=>{
+   let data;try{data=JSON.parse(message.data);}catch{return;}
+   if(ready)frame.contentWindow.postMessage(data,'*');else queued.push(data);
+  };
+ });
+});
+</script>

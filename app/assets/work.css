@@ -20,3 +20,20 @@
 .work-context-terms span { min-width:0; flex:1 1 160px; }
 .work-context-terms small { display:block; color:var(--muted); margin-top:4px; overflow-wrap:anywhere; }
 .work-context-terms button { min-height:48px; }
+
+.work-module-picker { min-width:0; }
+.work-module-picker > label { margin-block-start:0; }
+.work-module-header { margin-block:16px; }
+body[data-theme] .work-module-header .work-brief { margin:0; }
+body[data-theme] #training-code {
+  display:block;
+  width:9.5rem;
+  max-width:100%;
+  background:var(--accent-soft);
+  border-radius:var(--radius-pill);
+  font-family:ui-monospace,monospace;
+  text-align:center;
+}
+@media (min-width:760px) {
+  .work-module-header { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.65fr); gap:16px; align-items:start; }
+}

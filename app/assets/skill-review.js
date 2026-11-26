@@ -28,6 +28,7 @@ function resolveSkillCard(skill, id) {
       readerKind:sentence ? 'sentence' : 'daily'
     };
   }
+  if(skill==='listen'&&id.startsWith('music-'))return resolveMusicReview(id);
   const card = lessonSentenceCard(id);
   if (!card) return null;
   const lesson = LESSONS.find(item => item.id === card.lessonSource.id);
@@ -54,6 +55,11 @@ function renderSkillCard(card) {
 }
 
 function renderSkillReview() {
+  if(!personalItems&&Object.keys(state.skillProgress.listen).some(id=>id.startsWith('music-'))){
+    $('#main').innerHTML=heading('听读说复习')+'<p role="status">正在读取本机听力材料…</p>';
+    return personalRecords().then(items=>{personalItems=items;},()=>{personalItems=[];})
+      .then(()=>{if(route==='skill-review')renderSkillReview();});
+  }
   const now = Date.now();
   const cards = Object.entries(state.skillProgress[reviewSkill]).flatMap(([id, record]) => {
     const card = resolveSkillCard(reviewSkill, id);
@@ -107,12 +113,16 @@ document.addEventListener('click', event => {
     renderSkillReview();
     $('[data-action="skill-rate"]').focus({preventScroll:true});
   }
-  if (action === 'skill-play') playStudyAudio(card.word, card.lang, state.playbackSpeed);
+  if (action === 'skill-play') {
+    if(card.musicSource)return openMusicCue(card.musicSource);
+    playStudyAudio(card.word,card.lang,state.playbackSpeed);
+  }
   if (action === 'skill-take' && reviewSkill === 'speak') {
     const take = lessonTakeFor(card.lessonSource.id, card.lessonSource.line);
     if (take) playRecording(take);
   }
   if (action === 'skill-source') {
+    if(card.musicSource)return openMusicCue(card.musicSource);
     if (card.readerKind) openReader(card.readerKind, card.id);
     else openLesson(card.lessonSource.id, false, card.lessonSource.line);
   }

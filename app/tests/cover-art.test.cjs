@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 'use strict';
 
 const assert=require('node:assert/strict');
@@ -23,7 +24,7 @@ async function imageFixture(page, color) {
 }
 
 function actions(page){
- const click=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
+ const click=(action,value)=>clickAction(page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first());
  return {
    click,
    theme:async name=>{
@@ -88,7 +89,7 @@ async function screenshot(page,name){
    await click('cover-save');
    await page.locator('#cover-setting-status').getByText(/自选图片/).waitFor();
    await click('nav','home');
-   const homePhoto=page.locator('.study-home-links .has-cover-photo .tape-cover-photo');
+   const homePhoto=page.locator('.study-home-links .tape-cover:first-child.has-cover-photo .tape-cover-photo');
    const studioPhoto=await homePhoto.getAttribute('src');
    assert.ok(studioPhoto.startsWith('data:image/webp;base64,'));
    assert.equal(await homePhoto.evaluate(el=>el.style.getPropertyValue('--cover-x')),crop+'%');
@@ -113,7 +114,7 @@ async function screenshot(page,name){
    assert.equal(await page.evaluate(()=>lessonPack),'daily-ja');
    await theme('放学闲聊');
    await click('nav','home');
-   assert.equal(await page.locator('.study-home-links .has-cover-photo').count(),0);
+   assert.equal(await page.locator('.study-home-links [data-cover-theme=after-school].has-cover-photo').count(),0);
    await click('theme-cover-open','after-school');
    assert.equal(await page.evaluate(()=>currentLocalLesson().packId),'daily-ja');
    assert.deepEqual(await page.evaluate(()=>[state.lang,state.studyMode]),before);

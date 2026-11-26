@@ -25,6 +25,29 @@ final class OnlineSpeech {
     private void release(){if(player!=null){player.release();player=null;}if(currentFile!=null){currentFile.delete();currentFile=null;}}
     void stop(){generation.incrementAndGet();HttpsURLConnection c=connection;if(c!=null)c.disconnect();release();}
     void destroy(){stop();worker.shutdownNow();}
+    static JSONObject speechBody(JSONObject request, JSONObject speech) throws JSONException {
+        String language = request.getString("lang");
+        if (!StudyVoice.isStudyLanguage(language)) throw new JSONException("Unsupported speech language");
+        String model = speech.optString("model", "tts-1");
+        String voice = speech.optString("voice", "alloy");
+        String japaneseVoice = speech.optString("japaneseVoice").trim();
+        boolean instructions = model.matches("gpt-4o-mini-tts(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?");
+        if ("ja".equals(language)) {
+            if (!japaneseVoice.isEmpty()) voice = japaneseVoice;
+            else if (!instructions) throw new JSONException("Japanese voice required");
+        }
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("voice", voice);
+        body.put("input", request.getString("text"));
+        body.put("response_format", "mp3");
+        body.put("speed", Math.max(.5, Math.min(1.2, request.optDouble("speed", 1))));
+        if (instructions) body.put("instructions", "ja".equals(language)
+                ? "Read the input as native Japanese (ja-JP). Use Japanese readings for all kanji. Read the text without translating or adding content."
+                : "Read the input in English. Read the text without translating or adding content.");
+        return body;
+    }
+
     void play(String settingsText,String requestText){
         stop();final int version=generation.get();
         worker.execute(()->{
@@ -37,10 +60,11 @@ final class OnlineSpeech {
                 String base=provider.getString("url").replaceAll("/+$","").replaceAll("/chat/completions$","");
                 String endpoint=voice.optString("endpoint","").trim();if(endpoint.isEmpty())endpoint=base+"/audio/speech";
                 URL url=new URL(endpoint);if(!url.getProtocol().equals("https")||url.getUserInfo()!=null)throw new IOException("语音接口必须使用 HTTPS。");
+                JSONObject body = speechBody(req, voice);
                 conn=(HttpsURLConnection)url.openConnection();connection=conn;
                 conn.setRequestMethod("POST");conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(45000);conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Authorization","Bearer "+provider.getString("key"));
-                JSONObject body=new JSONObject();body.put("model",voice.optString("model","tts-1"));body.put("voice",voice.optString("voice","alloy"));body.put("input",req.getString("text"));body.put("response_format","mp3");body.put("speed",Math.max(.5,Math.min(1.2,req.optDouble("speed",1))));
+
                 if(generation.get()!=version)return;
                 try(OutputStream out=conn.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
                 int status=conn.getResponseCode();if(status<200||status>=300)throw new IOException("语音 HTTP "+status+"：请检查语音模型、接口与额度，或切换系统朗读。");

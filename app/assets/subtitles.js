@@ -24,8 +24,11 @@ function parseStudySubtitles(input){
    const timing=lines[row].trim().match(/^(\S+)\s+-->\s+(\S+)(?:\s+.*)?$/);
    const start=subtitleMilliseconds(timing?.[1]),end=subtitleMilliseconds(timing?.[2]);
    if(!Number.isFinite(start)||!(end>start))throw Error('有一条字幕的起止时间无法读取。');
-   const text=subtitleText(lines.slice(row+1).join('\n'));
-   if(text)cues.push({start,end,text});
+   const payload=lines.slice(row+1);
+   const translated=payload.findIndex(line=>/^(?:中文|译文|翻译|ZH)\s*[:：]/i.test(line));
+   const translation=translated<0?'':subtitleText(payload.splice(translated).join('\n')).replace(/^[^:：]*[:：]\s*/,'');
+   const text=subtitleText(payload.join('\n'));
+   if(text)cues.push(translation?{start,end,text,translation}:{start,end,text});
    if(cues.length>4000)throw Error('字幕超过 4,000 句，请拆分后导入。');
  }
  if(!cues.length)throw Error('找不到带时间戳的字幕，请检查 SRT 或 WebVTT 文件。');

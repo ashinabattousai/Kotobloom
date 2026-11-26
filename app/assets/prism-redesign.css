@@ -5,300 +5,18 @@
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
-   1. Atmospheric & Theme Tokens (4 Anime Themes × Light / Dark)
-   -------------------------------------------------------------------------- */
-body {
-  --radius-xs: 10px;
-  --radius-sm: 14px;
-  --radius-md: 20px;
-  --radius-lg: 26px;
-  --radius-xl: 32px;
-  --radius-pill: 999px;
-
-  --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.12);
-
-  /* Default fallback (Original / Mist Sky) — Light */
-  --bg: #eef3f9;
-  --surface: rgba(255, 255, 255, 0.97);
-  --surface-soft: rgba(232, 240, 250, 0.72);
-  --panel: #f9fbff;
-  --panel-raised: #ffffff;
-  --card: rgba(255, 255, 255, 0.72);
-  --stage-bg: rgba(255, 255, 255, 0.74);
-  --stage-border: rgba(255, 255, 255, 0.88);
-
-  --ink: #142230;
-  --muted: #4b5c6e;
-  --line: rgba(24, 46, 72, 0.09);
-  --line-strong: rgba(24, 46, 72, 0.15);
-
-  --accent: #0b6bcb;
-  --accent-soft: #e2eefc;
-  --action: #0b6bcb;
-  --on-action: #ffffff;
-  --green: var(--accent);
-  --lime: var(--accent-soft);
-
-  --success: #1d6f4a;
-  --success-soft: #dff2e8;
-  --error: #b42b44;
-  --danger-soft: #fce8ec;
-
-  --tool-bg: rgba(255, 255, 255, 0.56);
-  --lens-bg: rgba(255, 255, 255, 0.78);
-  --lens-edge: rgba(255, 255, 255, 0.94);
-  --lens-shadow: rgba(22, 42, 68, 0.10);
-  --glass-tint: rgba(255, 255, 255, 0.48);
-
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.92),
-         inset 1px 0 0 rgba(255, 255, 255, 0.55),
-         inset 0 -1px 0 rgba(25, 48, 74, 0.07);
-  --card-rim: inset 0 1px 0 rgba(255, 255, 255, 0.88),
-              0 1px 2px rgba(18, 36, 58, 0.03),
-              0 12px 32px -12px rgba(20, 44, 72, 0.09);
-  --float-shadow: 0 18px 44px -14px rgba(18, 38, 64, 0.16),
-                  0 4px 12px -2px rgba(18, 38, 64, 0.06);
-  --glass-shadow: var(--float-shadow);
-
-  --wash-left: rgba(164, 212, 246, 0.45);
-  --wash-right: rgba(214, 198, 244, 0.38);
-  --wash-bottom: rgba(176, 228, 224, 0.34);
-
-  font-family: "Inter", system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Segoe UI", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-body[data-theme="dark"] {
-  --bg: #0f1720;
-  --surface: rgba(26, 37, 49, 0.97);
-  --surface-soft: rgba(36, 50, 66, 0.72);
-  --panel: #17222e;
-  --panel-raised: #1f2d3c;
-  --card: rgba(25, 36, 48, 0.68);
-  --stage-bg: rgba(25, 36, 48, 0.72);
-  --stage-border: rgba(220, 236, 255, 0.12);
-
-  --ink: #eef4fa;
-  --muted: #a6b7c9;
-  --line: rgba(220, 236, 255, 0.10);
-  --line-strong: rgba(220, 236, 255, 0.18);
-
-  --accent: #8cc8ff;
-  --accent-soft: #213c57;
-  --action: #8cc8ff;
-  --on-action: #09223a;
-
-  --success: #8ce3b5;
-  --success-soft: #1b4032;
-  --error: #ff9fb1;
-  --danger-soft: #4a232e;
-
-  --tool-bg: rgba(28, 40, 54, 0.58);
-  --lens-bg: rgba(225, 240, 255, 0.14);
-  --lens-edge: rgba(235, 245, 255, 0.34);
-  --lens-shadow: rgba(3, 8, 15, 0.46);
-  --glass-tint: rgba(225, 240, 255, 0.08);
-
-  --rim: inset 0 1px 0 rgba(240, 248, 255, 0.22),
-         inset 1px 0 0 rgba(240, 248, 255, 0.10),
-         inset 0 -1px 0 rgba(0, 0, 0, 0.32);
-  --card-rim: inset 0 1px 0 rgba(235, 245, 255, 0.13),
-              0 1px 2px rgba(0, 0, 0, 0.22),
-              0 16px 38px -14px rgba(0, 0, 0, 0.42);
-  --float-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.56),
-                  0 4px 14px rgba(0, 0, 0, 0.28);
-
-  --wash-left: rgba(32, 84, 128, 0.36);
-  --wash-right: rgba(78, 52, 108, 0.32);
-  --wash-bottom: rgba(26, 78, 86, 0.28);
-}
-
-/* Studio — Hatsune Miku / Future Mint */
-body[data-tape-theme="studio"] {
-  --bg: #eaf5f3;
-  --surface: rgba(252, 255, 254, 0.97);
-  --surface-soft: rgba(220, 241, 236, 0.72);
-  --panel: #f7fcfa;
-  --panel-raised: #ffffff;
-  --card: rgba(255, 255, 255, 0.72);
-  --stage-bg: rgba(255, 255, 255, 0.75);
-  --ink: #12332e;
-  --muted: #44625d;
-  --line: rgba(18, 58, 52, 0.09);
-  --line-strong: rgba(18, 58, 52, 0.15);
-  --accent: #096a5e;
-  --accent-soft: #dcf1ec;
-  --action: #096a5e;
-  --on-action: #ffffff;
-  --tool-bg: rgba(250, 255, 253, 0.56);
-  --lens-bg: rgba(255, 255, 255, 0.80);
-  --wash-left: rgba(138, 226, 210, 0.44);
-  --wash-right: rgba(214, 194, 242, 0.38);
-  --wash-bottom: rgba(170, 232, 224, 0.32);
-  --cover-start: #cceee7;
-  --cover-end: #e2d5f4;
-  --cover-ink: #123833;
-  --cover-muted: #385b55;
-  --cover-detail: #a14d70;
-}
-body[data-tape-theme="studio"][data-theme="dark"] {
-  --bg: #0f1f1e;
-  --surface: rgba(24, 45, 43, 0.97);
-  --surface-soft: rgba(34, 60, 57, 0.72);
-  --panel: #172b29;
-  --panel-raised: #1f3835;
-  --card: rgba(23, 43, 41, 0.68);
-  --stage-bg: rgba(23, 43, 41, 0.72);
-  --ink: #ebf8f5;
-  --muted: #adc8c2;
-  --line: rgba(206, 246, 236, 0.10);
-  --line-strong: rgba(206, 246, 236, 0.17);
-  --accent: #7ce6d3;
-  --accent-soft: #1d443e;
-  --action: #7ce6d3;
-  --on-action: #0a2c26;
-  --tool-bg: rgba(24, 46, 44, 0.58);
-  --lens-bg: rgba(196, 255, 242, 0.14);
-  --wash-left: rgba(22, 92, 82, 0.40);
-  --wash-right: rgba(68, 50, 104, 0.34);
-  --wash-bottom: rgba(20, 74, 70, 0.30);
-  --cover-start: #1a4b43;
-  --cover-end: #383252;
-  --cover-ink: #effcf8;
-  --cover-muted: #cbe2dc;
-  --cover-detail: #f5b2ce;
-}
-
-/* Clubroom — K-ON! / Warm Tea & Amber */
-body[data-tape-theme="clubroom"] {
-  --bg: #f6efe6;
-  --surface: rgba(255, 252, 247, 0.97);
-  --surface-soft: rgba(242, 230, 215, 0.74);
-  --panel: #fdf9f2;
-  --panel-raised: #ffffff;
-  --card: rgba(255, 252, 247, 0.74);
-  --stage-bg: rgba(255, 252, 247, 0.76);
-  --ink: #342318;
-  --muted: #684f3e;
-  --line: rgba(72, 44, 24, 0.09);
-  --line-strong: rgba(72, 44, 24, 0.15);
-  --accent: #8c4620;
-  --accent-soft: #f5e2cf;
-  --action: #8c4620;
-  --on-action: #fffaf3;
-  --tool-bg: rgba(255, 250, 242, 0.58);
-  --lens-bg: rgba(255, 252, 246, 0.82);
-  --wash-left: rgba(238, 196, 152, 0.44);
-  --wash-right: rgba(232, 198, 196, 0.38);
-  --wash-bottom: rgba(240, 214, 180, 0.32);
-  --cover-start: #f6dfbf;
-  --cover-end: #ecc4b0;
-  --cover-ink: #3f281b;
-  --cover-muted: #684734;
-  --cover-detail: #964922;
-}
-body[data-tape-theme="clubroom"][data-theme="dark"] {
-  --bg: #201814;
-  --surface: rgba(46, 35, 29, 0.97);
-  --surface-soft: rgba(60, 46, 38, 0.74);
-  --panel: #2c211b;
-  --panel-raised: #372a22;
-  --card: rgba(44, 33, 27, 0.70);
-  --stage-bg: rgba(44, 33, 27, 0.74);
-  --ink: #fbf0e4;
-  --muted: #d4beaa;
-  --line: rgba(255, 228, 200, 0.10);
-  --line-strong: rgba(255, 228, 200, 0.17);
-  --accent: #f6be92;
-  --accent-soft: #4c3325;
-  --action: #f6be92;
-  --on-action: #3b2012;
-  --tool-bg: rgba(48, 36, 29, 0.60);
-  --lens-bg: rgba(255, 234, 210, 0.14);
-  --wash-left: rgba(108, 66, 38, 0.40);
-  --wash-right: rgba(86, 46, 62, 0.34);
-  --wash-bottom: rgba(88, 58, 36, 0.30);
-  --cover-start: #543927;
-  --cover-end: #523140;
-  --cover-ink: #fff5e6;
-  --cover-muted: #e6d2bd;
-  --cover-detail: #ffc29a;
-}
-
-/* After-School — Lucky Star / Periwinkle & Blossom */
-body[data-tape-theme="after-school"] {
-  --bg: #edf0fa;
-  --surface: rgba(252, 252, 255, 0.97);
-  --surface-soft: rgba(226, 231, 248, 0.74);
-  --panel: #f8f9ff;
-  --panel-raised: #ffffff;
-  --card: rgba(255, 255, 255, 0.73);
-  --stage-bg: rgba(255, 255, 255, 0.76);
-  --ink: #222544;
-  --muted: #525578;
-  --line: rgba(38, 42, 88, 0.09);
-  --line-strong: rgba(38, 42, 88, 0.15);
-  --accent: #494ca4;
-  --accent-soft: #e6e7fa;
-  --action: #494ca4;
-  --on-action: #ffffff;
-  --tool-bg: rgba(248, 249, 255, 0.58);
-  --lens-bg: rgba(255, 255, 255, 0.82);
-  --wash-left: rgba(182, 198, 250, 0.46);
-  --wash-right: rgba(242, 198, 230, 0.40);
-  --wash-bottom: rgba(198, 216, 252, 0.32);
-  --cover-start: #dbe4ff;
-  --cover-end: #efd8f4;
-  --cover-ink: #2a2c50;
-  --cover-muted: #505276;
-  --cover-detail: #8a5080;
-}
-body[data-tape-theme="after-school"][data-theme="dark"] {
-  --bg: #181a2c;
-  --surface: rgba(36, 39, 62, 0.97);
-  --surface-soft: rgba(48, 52, 80, 0.74);
-  --panel: #23263d;
-  --panel-raised: #2d314d;
-  --card: rgba(35, 38, 60, 0.70);
-  --stage-bg: rgba(35, 38, 60, 0.74);
-  --ink: #f0f1fc;
-  --muted: #b8bce0;
-  --line: rgba(218, 222, 255, 0.10);
-  --line-strong: rgba(218, 222, 255, 0.17);
-  --accent: #b8c0ff;
-  --accent-soft: #31355c;
-  --action: #b8c0ff;
-  --on-action: #1a1d3a;
-  --tool-bg: rgba(38, 42, 66, 0.60);
-  --lens-bg: rgba(220, 226, 255, 0.14);
-  --wash-left: rgba(58, 68, 134, 0.42);
-  --wash-right: rgba(102, 56, 98, 0.36);
-  --wash-bottom: rgba(48, 64, 112, 0.30);
-  --cover-start: #323862;
-  --cover-end: #4c3356;
-  --cover-ink: #f3f4ff;
-  --cover-muted: #cfd2ee;
-  --cover-detail: #f4b6e2;
-}
-
-/* Reduced Transparency Mode (Solid Accessible Fallback) */
-body.reduce-transparency {
-  --surface: var(--panel);
-  --card: var(--panel);
-  --stage-bg: var(--panel);
-  --tool-bg: var(--panel-raised);
-  --lens-bg: var(--surface-soft);
-}
-
-/* --------------------------------------------------------------------------
    2. Ambient Canvas & Root Geometry
    -------------------------------------------------------------------------- */
 body {
   background: var(--bg);
   color: var(--ink);
-  transition: background-color 0.28s var(--ease-fluid), color 0.22s ease;
+}
+
+/* Apply the palette as a unit while the switch keeps its local motion. */
+.theme-changing :not(:where(.header-day-night *)),
+.theme-changing *::before,
+.theme-changing *::after {
+  transition: none !important;
 }
 
 body::before {
@@ -488,10 +206,9 @@ body[data-theme="dark"] .header-tools .switch button.active {
 
 /* Refined Chinese Toggle — Clean Horizontal Glass Pill */
 .header-chinese-switch.zh-bb8-toggle {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 5px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 36px;
   padding: 3px 9px 3px 5px;
   margin: 0;
@@ -526,12 +243,6 @@ body[data-theme="dark"] .header-tools .switch button.active {
   background: var(--action) !important;
 }
 
-.header-chinese-switch .zh-bb8-toggle__scenery,
-.header-chinese-switch .zh-artificial__hidden,
-.header-chinese-switch .zh-bb8__head-container {
-  display: none !important;
-}
-
 .header-chinese-switch .zh-bb8 {
   position: absolute !important;
   top: 2px !important;
@@ -549,17 +260,13 @@ body[data-theme="dark"] .header-tools .switch button.active {
 }
 
 .header-chinese-switch .zh-bb8__body {
+  display:block;
   width: 12px !important;
   height: 12px !important;
   border-radius: 50% !important;
   background: #ffffff !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
   border: 0 !important;
-}
-
-.header-chinese-switch .zh-bb8__body::before,
-.header-chinese-switch .zh-bb8__body::after {
-  content: none !important;
 }
 
 .header-chinese-switch .chinese-switch-label,
@@ -575,10 +282,6 @@ body[data-theme] .header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .c
 
 .header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .chinese-switch-label {
   color: var(--accent) !important;
-}
-
-body:not([data-section=home]) #header .header-chinese-switch {
-  display: none !important;
 }
 
 /* Refined Day/Night Switch — Soft Atmospheric Sun/Moon Pill
@@ -603,28 +306,6 @@ body:not([data-section=home]) #header .header-chinese-switch {
 
 .header-day-night__container {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 0 rgba(255, 255, 255, 0.65);
-}
-
-/* Settings button in header */
-.header-settings {
-  width: 48px !important;
-  min-width: 48px !important;
-  height: 48px !important;
-  min-height: 48px !important;
-  padding: 0 !important;
-  aspect-ratio: 1 / 1;
-  border-radius: 50% !important;
-  display: grid;
-  place-items: center;
-  color: var(--muted);
-  background: rgba(128, 142, 160, 0.10);
-  flex-shrink: 0;
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-fluid);
-}
-
-.header-settings:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 /* --------------------------------------------------------------------------
@@ -747,12 +428,6 @@ body.reduce-transparency .dock-search {
    6. Unified Buttons, Links, Pills, Chips & Inputs (Replaces Dark Sparkle)
    -------------------------------------------------------------------------- */
 /* Neutralize dark purple Uiverse sparkle override cleanly */
-body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger)::before,
-body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger)::after {
-  content: none !important;
-  display: none !important;
-}
-
 body[data-theme] button.btn,
 body[data-theme]:is([data-section=home],[data-section=food-diary]):not([data-route=personal-listening]) button.btn:not(.ghost):not(.danger) {
   display: inline-flex;
@@ -804,7 +479,7 @@ body[data-theme] button.btn.danger {
   box-shadow: none;
 }
 
-body[data-theme] .small-link,
+body[data-theme] :is(.small-link,.section-head > button:not(.btn,.icon-btn)),
 body[data-theme] a[href]:not(.btn) {
   display: inline-flex;
   align-items: center;
@@ -821,7 +496,7 @@ body[data-theme] a[href]:not(.btn) {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-body[data-theme] .small-link:hover {
+body[data-theme] :is(.small-link,.section-head > button:not(.btn,.icon-btn)):hover {
   filter: brightness(0.97);
 }
 
@@ -1562,6 +1237,17 @@ body[data-theme] :is(.reader-player, .book-toolbar) {
   border-radius: var(--radius-pill);
 }
 
+body[data-theme] .reader-player {
+  border-radius:var(--radius-lg);
+  background:var(--panel-raised);
+}
+@media (max-width:400px) {
+  body[data-theme] .reader-player .player-main>.btn {
+    padding-inline:8px;
+    gap:4px;
+  }
+}
+
 body[data-theme] .book-toolbar .icon-btn,
 body[data-theme] .reader-player .icon-btn {
   width: 48px;
@@ -1781,7 +1467,13 @@ body[data-theme] #modal {
   background: var(--panel-raised);
   color: var(--ink);
   box-shadow: var(--float-shadow);
-  padding: 24px;
+  padding: 56px 24px 24px;
+}
+
+#modal .modal-close {
+  inset: 6px 8px auto auto;
+  color:var(--ink);
+  background:var(--surface-soft);
 }
 
 body[data-theme] #modal::backdrop,
@@ -1816,6 +1508,10 @@ body.reduce-transparency #choice-sheet {
 }
 
 body[data-theme] #toast {
+  z-index:90;
+  bottom:var(--toast-bottom,calc(92px + var(--safe-bottom,0px)));
+  transform:translate(-50%,8px);
+  transition:opacity 180ms ease,transform 180ms var(--ease-fluid);
   border-radius: var(--radius-pill);
   background: var(--panel-raised);
   color: var(--ink);
@@ -1824,6 +1520,8 @@ body[data-theme] #toast {
   padding: 10px 18px;
   font-weight: 560;
 }
+
+body[data-theme] #toast.show { transform:translate(-50%,0); }
 
 body[data-theme] :is(#global-player, #lesson-player) {
   border-radius: var(--radius-lg);
@@ -1918,12 +1616,6 @@ body.playing-audio:has(#main .review):not(.in-reader,.modal-open,.has-lesson-pla
     min-height: 48px;
     min-width: 40px;
   }
-  #header .header-settings {
-    width: 48px !important;
-    min-width: 48px !important;
-    height: 48px !important;
-    min-height: 48px !important;
-  }
 }
 
 @media (max-width: 359px) {
@@ -1950,4 +1642,38 @@ body.playing-audio:has(#main .review):not(.in-reader,.modal-open,.has-lesson-pla
   .settings-field.full {
     grid-column: 1 / -1;
   }
+}
+
+body[data-theme] :is(.phrase-row,.paired-row) {
+  padding:var(--space-4);
+  border-radius:var(--radius-md);
+  background:var(--card);
+}
+body[data-theme] .lookup-empty {
+  padding:var(--space-4);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-lg);
+  background:var(--card);
+}
+body[data-theme] .lookup-empty h2 { display:flex; align-items:center; gap:var(--space-2); }
+.lookup-empty h2 svg { color:var(--accent); flex:none; }
+body[data-theme] .lookup-answer {
+  padding:var(--space-4);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  background:var(--panel);
+  line-height:1.7;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+body[data-theme] .sentence-chunk sup {
+  display:inline-grid;
+  place-items:center;
+  min-width:16px;
+  padding:0 3px;
+  margin-inline:2px;
+  border-radius:var(--radius-pill);
+  background:var(--accent-soft);
+  color:var(--accent);
+  font:600 .66rem/1.4 system-ui,sans-serif;
 }

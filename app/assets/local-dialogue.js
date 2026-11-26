@@ -34,7 +34,7 @@ function renderLocalDialogue() {
     const lessons = localDialogueLessons().filter(item=>item.packId===pack.id);
     return lessons.length?`<optgroup label="${esc(pack.title)}">${lessons.map(item=>`<option value="${item.id}" ${item.id===lesson.id?'selected':''}>${esc(item.title)}</option>`).join('')}</optgroup>`:'';
   }).join('');
-  $('#main').innerHTML = `<div class="local-dialogue-header"><h1 class="page-title">${localDialoguePack==='daily-ja'?'放学闲聊':'情景对话'}</h1>
+  $('#main').innerHTML = `<div class="local-dialogue-header">${titleWithCaption(localDialoguePack==='daily-ja'?'放学闲聊':'情景对话','トーク')}
     ${localDialoguePack?'<button class="small-link" data-action="local-all">全部场景</button>':provider()?'<button class="small-link" data-action="chat-online">切换到 AI 对话</button>':'<button class="small-link" data-action="nav" data-value="settings">设置 AI 服务</button>'}</div>
     <section class="local-dialogue" aria-label="预设场景练习">
       <div class="local-scene"><label for="local-dialogue-lesson">对话场景</label>
@@ -42,13 +42,13 @@ function renderLocalDialogue() {
         <p class="sub">预设对话 · ${lesson.lang==='ja'?'日语':'英语'}</p>
       </div>
       <div class="local-dialogue-stage">
-        <div class="local-cue"><h2>${esc(opening.role)}想说</h2><p lang="zh-CN">${esc(opening.translation)}</p></div>
+        <div class="local-cue"><h2>${esc(opening.role)}想说</h2><p lang="${state.showChinese?'zh-CN':lesson.lang}">${esc(state.showChinese?opening.translation:(state.lang==='en'&&opening.equivalent?opening.equivalent:opening.text))}</p></div>
         ${attempt.revealed?`<div class="local-dialogue-exchange">
           <div class="local-line"><h3 tabindex="-1">你的表达</h3><p lang="${lesson.lang}">${esc(attempt.draft)}</p></div>
           <div class="local-line"><h3>参考表达</h3><p lang="${lesson.lang}">${esc(opening.text)}</p>
             <button class="small-link" data-action="local-listen" data-value="0">${icon('sound',17)} 听参考</button></div>
           <div class="local-line local-reply"><h3>${esc(reply.role)}接着说</h3><p lang="${lesson.lang}">${esc(reply.text)}</p>
-            <p class="sub">${esc(reply.translation)}</p>
+            <p class="sub" data-chinese-hint>${esc(reply.translation)}</p>
             <button class="small-link" data-action="local-listen" data-value="1">${icon('sound',17)} 听回应</button>
           </div></div>
           <div class="local-dialogue-actions row wrap">

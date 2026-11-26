@@ -18,6 +18,10 @@ function updateFoodDiary(next) {
 }
 
 function foodNames(food) {
+  if(!state.showChinese){
+    const language=state.lang==='ja'?'ja':'en', alternate=language==='ja'?'en':'ja';
+    return '<strong lang="'+(food[language]?language:alternate)+'">'+esc(food[language]||food[alternate]||localeText('未提供译名','Name unavailable in this language','この言語での食品名なし'))+'</strong>';
+  }
   const lead = food.zh || food.ja || food.en;
   return '<strong lang="'+(food.zh?'zh-CN':food.ja?'ja':'en')+'">'+esc(lead)+'</strong>'+
     ((food.zh && (food.ja || food.en)) || (!food.zh && food.ja && food.en)
@@ -42,14 +46,15 @@ function homeFoodDiary() {
 
 function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
-  const goal = FoodDiary.goalOn(state.foodDiary,day);
+  const energy=fitnessForDay(day);
+  const goal=FoodDiary.goalOn(state.foodDiary,day)??energy.total??null;
   const known=new Set(FoodDiary.nutrients.filter(key=>entries.some(entry=>entry.food[key]!=null)));
-  const targets=FoodDiary.macroGoalOn(state.foodDiary,day);
+  const targets=FoodDiary.macroGoalOn(state.foodDiary,day)??energy.macro??null;
   $('#main').innerHTML = '<div class="food-page">'+
-    '<div class="food-heading"><h1 class="page-title">饮食记录</h1>'+
+    '<div class="food-heading"><div class="title-with-caption"><h1 class="page-title">'+icon("utensils",22)+'饮食记录</h1><span class="kana" lang="ja" aria-hidden="true">食事記録</span></div>'+
     '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="记录日期 '+day+'">'+
-    icon('calendar',18)+'<span>'+foodDateFormatter.format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
-    '<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
+    icon('calendar',18)+'<span>'+foodDateFormatter().format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
+    fitnessMarkup(day,energy,values.kcal)+'<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
     (missing.size?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
     '<button class="btn secondary" data-action="food-templates">常用餐</button></div></div>'+
@@ -184,7 +189,7 @@ function showFoodGoal() {
   dialog('<h2>每日营养目标</h2><form id="food-goal-form"><label for="food-goal">热量（kcal）</label>'+
     '<input id="food-goal" value="'+(goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
     '<div class="food-goal-macros">'+Object.entries(foodMacroLabels).map(([key,label])=>`<div><label for="food-goal-${key}">${label}（g）</label><input id="food-goal-${key}" type="number" min="0" max="2000" step="any" inputmode="decimal" value="${targets?.[key]??''}"></div>`).join('')+'</div>'+
-    '<p class="sub">从 '+effectiveDay+' 起生效。留空的营养素显示未设目标。</p><button class="btn" type="submit">保存</button></form>');
+    '<p class="sub">'+localeText('从 '+effectiveDay+' 起生效。手动目标优先于自动维持目标。','Applies from '+effectiveDay+'. Manual targets take priority over automatic maintenance targets.',effectiveDay+'から適用されます。手動の目標を優先します。')+'</p><button class="btn" type="submit">保存</button></form>');
   $('#food-goal-form').onsubmit = event=>{
     event.preventDefault();
     const goal=FoodDiary.optionalNumber($('#food-goal').value);

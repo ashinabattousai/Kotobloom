@@ -6,6 +6,7 @@
 
 function headerThemeSwitch() {
   return `<button type="button" class="header-day-night" data-action="theme-flip" role="switch" aria-label="深色模式" aria-checked="false">
+  <span aria-hidden="true">深色模式</span>
   <span class="header-day-night__container" aria-hidden="true">
     <span class="header-day-night__clouds"></span>
     <span class="header-day-night__stars-container">

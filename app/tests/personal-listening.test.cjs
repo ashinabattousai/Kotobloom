@@ -67,7 +67,7 @@ async function shot(page,name){
    await page.context().setOffline(true);
    const {click,go,ready}=ui(page);
    await go();
-   assert.equal(await page.locator('[data-value=audio]').isDisabled(),true);
+   assert.equal(await page.locator('[data-value=audio]').isEnabled(),true);
    await page.locator('#personal-subtitle-file').setInputFiles({name:'invalid.srt',mimeType:'text/plain',buffer:Buffer.from('bad subtitle')});
    await page.getByRole('status').filter({hasText:'找不到带时间戳'}).waitFor();
    const utf16=Buffer.concat([Buffer.from([255,254]),Buffer.from(sample,'utf16le')]);
@@ -112,6 +112,37 @@ async function shot(page,name){
    await click('personal-remove');
    await page.locator('#confirm-action').click();
    await page.locator('.personal-material').waitFor({state:'detached'});
+
+   // The Music room supports audio-first import, keyed playback and a cross-room mini player.
+   await page.evaluate(()=>nav('music'));
+   await page.locator('.empty-tape [data-room-view="import"]').click();
+   await page.locator('#personal-audio-file').setInputFiles({name:'music.wav',mimeType:'audio/wav',buffer:wav()});
+   await page.locator('.import-cover-preview').waitFor();
+   await page.locator('[data-import-finish]').click();
+   await ready();
+   assert.equal(await page.locator('.audio-wave rect').count(),100);
+   const subtitlePicker=page.waitForEvent('filechooser');
+   await page.locator('[data-add-subtitle]').first().click();
+   await (await subtitlePicker).setFiles({
+     name:'music.srt',mimeType:'text/plain',buffer:Buffer.from(sample)
+   });
+   await page.waitForFunction(()=>personalSession.material.cues.length===3);
+   await page.locator('.lyrics-handle').click();
+   await page.locator('#personal-cue-list .personal-cue').first().waitFor();
+   await page.locator('[data-music-control="speed"]').click();
+   assert.equal(await page.evaluate(()=>personalSession.audio.playbackRate),1.2);
+   await click('personal-cue','2');
+   await page.waitForFunction(()=>personalSession.playing);
+   await click('personal-mark');
+   await page.locator('.cue-pin').waitFor();
+   await page.evaluate(()=>nav('home'));
+   await page.locator('#music-mini:not([hidden])').waitFor();
+   await page.locator('[data-mini=return]').click();
+   assert.equal(await page.evaluate(()=>route),'personal-listening');
+   await page.locator('.room-nav [data-room-view=saved]').click();
+   await page.locator('[data-music-review]').click();
+   await page.getByRole('heading',{name:'听读说复习'}).waitFor();
+   assert.match(await page.locator('#main').innerText(),/music/);
 
    const android=await browser.newPage({viewport:{width:320,height:680}});
    android.on('pageerror',error=>errors.push(error.message));

@@ -1,7 +1,16 @@
 /* Shared geometry for split windows, short landscapes, larger type and IME. */
 body{transition:none;padding-right:var(--safe-right,0px)}
-body dialog[open]{animation:adaptive-dialog-arrive 160ms ease-out}
-@keyframes adaptive-dialog-arrive{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:no-preference) {
+  body dialog[open] { animation:sheet-arrive 220ms var(--ease-fluid) both; }
+  #book-peek { animation:book-peek-arrive 220ms var(--ease-fluid) both; }
+}
+@keyframes book-peek-arrive {
+  from { opacity:.55; transform:scale(.985); }
+}
+@keyframes sheet-arrive {
+  from { opacity:.55; transform:translateY(10px) scale(.985); }
+}
+
 #main :is(.grow,.compact-open,.typing-field,.entry>div,.provider .row>strong){min-width:0}
 #main :is(.provider p,.notice,.status,.word-forms p,.source-url){overflow-wrap:anywhere}
 .choice-trigger>span{min-width:0;overflow-wrap:anywhere;white-space:normal}

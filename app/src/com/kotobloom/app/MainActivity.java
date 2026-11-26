@@ -15,14 +15,10 @@ import android.os.Bundle;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.speech.RecognizerIntent;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
-import android.speech.tts.Voice;
 import android.util.Base64;
 import android.view.View;
-import android.view.WindowInsets;
 import android.webkit.*;
-import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import org.json.*;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
@@ -36,13 +32,13 @@ import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
     private WebView web;
-    private TextToSpeech tts;
+    private StudySpeech studySpeech;
     private MediaPlayer player;
     private OnlineSpeech onlineSpeech;
     private LessonRecording lessonRecording;
     private CoverPicker coverPicker;
     private PersonalListening personalListening;
-    private boolean ttsReady=false;
+    private MusicLibraryBridge music;
     private volatile boolean destroyed;
     private volatile boolean studyForeground;
     private String pendingSpeechLang="en-US", pendingSpeechTarget="chat";
@@ -52,6 +48,11 @@ public class MainActivity extends Activity {
     private final ExecutorService backupFiles=Executors.newSingleThreadExecutor();
     private final ExecutorService gameNetwork=networkPool();
     private final ExecutorService foodNetwork=networkPool();
+    private final ExecutorService bookNetwork=networkPool();
+    private final OnlineBooks onlineBooks=new OnlineBooks(this);
+    private final OnlineBookDictionary bookDictionary=new OnlineBookDictionary(this);
+    private final ExecutorService bookCatalogNetwork=Executors.newSingleThreadExecutor();
+    private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
     private final ExecutorService chatNetwork=networkPool();
 
     private static ExecutorService networkPool() {
@@ -69,18 +70,7 @@ public class MainActivity extends Activity {
     }
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private SharedPreferences prefs;
-    private int safeLeft,safeTop,safeRight,safeBottom;
-    private boolean keyboardVisible;
-
-    // The WebView paints beneath transparent system bars; only controls receive safe spacing.
-    private void publishInsets(){
-        if(web==null)return;
-        web.evaluateJavascript("(()=>{const r=document.documentElement,d=window.devicePixelRatio||1;"+
-            "if(!r)return;const v=["+safeLeft+","+safeTop+","+safeRight+","+safeBottom+"];"+
-            "['left','top','right','bottom'].forEach((s,i)=>r.style.setProperty('--safe-'+s,(v[i]/d)+'px'));"+
-            "document.body?.classList.toggle('keyboard-open',"+keyboardVisible+");"+
-            "window.dispatchEvent(new Event('resize'));})()",null);
-    }
+    private WebViewInsets viewportInsets;
 
     private boolean startupDark() {
         String mode = prefs.getString("appearanceTheme", "system");
@@ -89,8 +79,17 @@ public class MainActivity extends Activity {
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES);
     }
 
+    private String startupTapeTheme() {
+        return prefs.getString("appearanceTape", "studio");
+    }
+
     private int startupColor(boolean dark) {
-        return dark ? Color.rgb(15,31,30) : Color.rgb(234,245,243);
+        switch (startupTapeTheme()) {
+            case "clubroom": return dark ? 0xff201814 : 0xfff6efe6;
+            case "after-school": return dark ? 0xff181a2c : 0xffedf0fa;
+            case "original": return dark ? 0xff0f1720 : 0xffeef3f9;
+            default: return dark ? 0xff0f1f1e : 0xffeaf5f3;
+        }
     }
 
     private void applyWindowTheme(boolean dark) {
@@ -118,53 +117,50 @@ public class MainActivity extends Activity {
         coverPicker = new CoverPicker(this, (token, image, error) ->
             event("coverPickResult", obj("token", token, "image", image, "error", error)));
         personalListening = new PersonalListening(this, this::event);
+        music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        root.setOnApplyWindowInsetsListener((v,insets)->{
-            int ime;
-            if(android.os.Build.VERSION.SDK_INT>=30){
-                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-                safeLeft=bars.left;safeTop=bars.top;safeRight=bars.right;safeBottom=bars.bottom;
-                keyboardVisible=insets.isVisible(WindowInsets.Type.ime());ime=keyboardVisible?insets.getInsets(WindowInsets.Type.ime()).bottom:0;
-            }else{
-                safeLeft=insets.getSystemWindowInsetLeft();safeTop=insets.getSystemWindowInsetTop();safeRight=insets.getSystemWindowInsetRight();
-                int stableBottom=insets.getStableInsetBottom();ime=insets.getSystemWindowInsetBottom();keyboardVisible=ime>stableBottom+100;
-                safeBottom=stableBottom;if(!keyboardVisible)ime=0;
-            }
-            if(keyboardVisible)safeBottom=0;
-            v.setPadding(0,0,0,ime);publishInsets();
-            return android.os.Build.VERSION.SDK_INT>=30?WindowInsets.CONSUMED:insets.consumeSystemWindowInsets();
-        });
+        FrameLayout root = new FrameLayout(this);
         web=new WebView(this);
-        root.addView(web,new LinearLayout.LayoutParams(-1,-1));
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        viewportInsets = new WebViewInsets(root, web);
         applyWindowTheme(startupDark());
         setContentView(root);
         WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
         ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView v,String url){publishInsets();}
+            @Override public void onPageFinished(WebView v,String url){viewportInsets.publish();}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
                 String u=req.getUrl().toString();
                 if(!u.startsWith(ORIGIN))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
                 if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
-                try{String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":path.endsWith(".woff2")?"font/woff2":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":(path.endsWith(".jpg")||path.endsWith(".jpeg"))?"image/jpeg":path.endsWith(".ogg")?"audio/ogg":"text/html";return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));}
+                try{
+                    String coverPrefix="/record-cover/";
+                    if(path.startsWith(coverPrefix)&&path.endsWith(".jpg")) {
+                        String id=path.substring(coverPrefix.length(),path.length()-4);
+                        return new WebResourceResponse("image/jpeg",null,music.openCover(id));
+                    }
+                    String prefix="/online-book-cache/";
+                    if(path.startsWith(prefix)){
+                        WebResourceResponse body=new WebResourceResponse("text/plain",null,onlineBooks.readBook(path.substring(prefix.length())));
+                        body.setResponseHeaders(Collections.singletonMap("X-Content-Type-Options","nosniff"));
+                        return body;
+                    }
+                    String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".json")?"application/json":path.endsWith(".gz")?"application/octet-stream":path.endsWith(".css")?"text/css":path.endsWith(".ttf")?"font/ttf":path.endsWith(".woff2")?"font/woff2":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":(path.endsWith(".jpg")||path.endsWith(".jpeg"))?"image/jpeg":path.endsWith(".ogg")?"audio/ogg":"text/html";
+                    return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));
+                }
                 catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
             }
         });
         web.addJavascriptInterface(new Bridge(),"Android");
-        tts=new TextToSpeech(this,status->{ttsReady=status==TextToSpeech.SUCCESS;});
+        studySpeech=new StudySpeech(this,(name,token,error)->
+            event(name,error==null?token:obj("token",token,"error",error)));
         onlineSpeech=new OnlineSpeech(this,(name,value)->event(name,value));
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-            @Override public void onStart(String id){event("audioStarted",id);}
-            @Override public void onDone(String id){event("audioEnded",id);}
-            @Override public void onError(String id){event("audioError",obj("token",id,"error","系统朗读失败，请安装对应语音包或配置在线语音 API。"));}
-        });
         web.loadUrl(ORIGIN+"index.html");
         if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->web.evaluateJavascript("window.appBack&&window.appBack()",null));
     }
@@ -194,8 +190,25 @@ public class MainActivity extends Activity {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
         if(!prefs.edit().putString(field,encrypted).commit())throw new Exception("保存失败，请检查存储空间");
     }
+    private void pauseMusic(){ music.command("pause","",0); }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public int musicOnlineVersion() { return 2; }
+        @JavascriptInterface public void musicCommand(String action, String value, int at) {
+            runOnUiThread(() -> {
+                if(destroyed)return;
+                if("play".equals(action)||"playFavorite".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
+                    personalListening.pause(); onlineSpeech.stop(); stopPlayer(); studySpeech.stop();
+                }
+                music.command(action,value,at);
+            });
+        }
+        @JavascriptInterface public void privateGameScreen(boolean visible) {
+            runOnUiThread(() -> {
+                if (visible) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            });
+        }
         @JavascriptInterface public void pickPersonalFile(String token, String kind) {
             runOnUiThread(() -> { if (!destroyed) personalListening.pick(token, kind); });
         }
@@ -203,7 +216,13 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (!destroyed) personalListening.open(id, token); });
         }
         @JavascriptInterface public void seekPersonalAudio(String token, int position, int end, boolean play) {
-            runOnUiThread(() -> { if (!destroyed) personalListening.seek(token, position, end, play); });
+            runOnUiThread(() -> { if (!destroyed) { if(play) pauseMusic(); personalListening.seek(token, position, end, play); } });
+        }
+        @JavascriptInterface public void analyzeMusicTake(String token) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.analyzeTake(token, lessonRecording.getTake(token)); });
+        }
+        @JavascriptInterface public void personalSpeed(String token, float rate) {
+            runOnUiThread(() -> { if (!destroyed) personalListening.speed(token, rate); });
         }
         @JavascriptInterface public void pausePersonalAudio() {
             runOnUiThread(() -> { if (!destroyed) personalListening.pause(); });
@@ -217,8 +236,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pickCover(String token) {
             runOnUiThread(() -> { if (!destroyed) coverPicker.open(token); });
         }
+        @JavascriptInterface public String startupInsets() { return viewportInsets.snapshot(); }
         @JavascriptInterface public boolean startupDark() { return MainActivity.this.startupDark(); }
-        @JavascriptInterface public void setTheme(boolean dark, String mode) {
+        @JavascriptInterface public String startupTapeTheme() { return MainActivity.this.startupTapeTheme(); }
+        @JavascriptInterface public void setTheme(boolean dark, String mode, String tape) {
+            if (("studio".equals(tape) || "clubroom".equals(tape) ||
+                    "after-school".equals(tape) || "original".equals(tape)) && !tape.equals(startupTapeTheme())) {
+                prefs.edit().putString("appearanceTape", tape).apply();
+            }
             if (mode.equals("dark") || mode.equals("light") || mode.equals("system")) {
                 if (!mode.equals(prefs.getString("appearanceTheme", "system"))) {
                     prefs.edit().putString("appearanceTheme", mode).apply();
@@ -264,18 +289,74 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));
             } catch(Exception e) { event("notice","无法打开 Steam 官方登录页面。"); }
         }); }
+        @JavascriptInterface public void openMiyousheTools() { runOnUiThread(() -> {
+            try {
+                Uri address = Uri.parse("https://act.miyoushe.com/puzzle/bbs/pz_ys5M3WP6KK/index.html");
+                Intent intent = new Intent(Intent.ACTION_VIEW, address);
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(intent);
+            } catch (RuntimeException e) {
+                event("notice", "无法打开米游社官方工具。");
+            }
+        }); }
         @JavascriptInterface public boolean isStudyForeground(){return studyForeground;}
         @JavascriptInterface public void openExternal(String value){runOnUiThread(()->{
             try{
                 Uri uri=Uri.parse(value);String host=uri.getHost();
                 if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getUserInfo()!=null||!("fw-robot.feishu.cn".equals(host)||"pan.baidu.com".equals(host)||"mastergo.com".equals(host)
                     ||"www.mext.go.jp".equals(host)||"fooddb.mext.go.jp".equals(host)
-                    ||"world.openfoodfacts.org".equals(host)||"fdc.nal.usda.gov".equals(host)))throw new IllegalArgumentException();
+                    ||"world.openfoodfacts.org".equals(host)||"fdc.nal.usda.gov".equals(host)
+                    ||("www.aozora.gr.jp".equals(host)&&uri.getPath().matches("/cards/[0-9]{6}/card[0-9]+\\.html"))))throw new IllegalArgumentException();
                 Intent intent=new Intent(Intent.ACTION_VIEW,uri);intent.addCategory(Intent.CATEGORY_BROWSABLE);startActivity(intent);
             }catch(Exception e){event("notice","无法打开资料，请检查链接或安装浏览器。");}
         });}
         @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public void openOnlineBook(String id, String token) {
+            if (destroyed || id == null || token == null || !id.matches("aozora-[0-9]{1,8}")
+                    || !token.matches("book-[0-9]{1,12}")) return;
+            boolean accepted=submitNetwork(bookNetwork,()->{
+                try {
+                    JSONObject result=onlineBooks.open(id).put("token",token);
+                    event("onlineBook",result);
+                } catch (java.io.IOException error) {
+                    event("onlineBook",obj("token",token,"error",error.getMessage()));
+                } catch (Exception error) {
+                    event("onlineBook",obj("token",token,"error","无法读取书源，请重试。"));
+                }
+            });
+            if(!accepted)event("onlineBook",obj("token",token,"error","正在打开其他书籍，请稍后重试。"));
+        }
+        @JavascriptInterface public void searchOnlineBooks(String query, int offset, String token) {
+            if (destroyed || query == null || query.length()>100 || offset<0
+                    || token == null || !token.matches("catalog-[0-9]{1,12}")) return;
+            boolean accepted=submitNetwork(bookCatalogNetwork,()->{
+                try {
+                    event("onlineBookCatalog",onlineBooks.search(query,offset).put("token",token));
+                    AozoraCatalog catalog=onlineBooks.catalog();
+                    if(catalog.beginRefresh()) submitNetwork(bookCatalogRefresh,()->{
+                        try {
+                            catalog.refresh();
+                            event("onlineBookCatalogRefresh","updated");
+                        } catch (java.io.IOException error) {
+                            android.util.Log.i("KotobloomBooks","Catalog refresh will retry in a later session.",error);
+                        }
+                    });
+                }
+                catch (java.io.IOException error) { event("onlineBookCatalog",obj("token",token,"error",error.getMessage())); }
+                catch (Exception error) { event("onlineBookCatalog",obj("token",token,"error","书目暂时无法读取。")); }
+            });
+            if (!accepted) event("onlineBookCatalog",obj("token",token,"error","书目暂时无法读取。"));
+        }
+        @JavascriptInterface public void lookupOnlineBookWords(String query, String token) {
+            if (destroyed || query == null || query.length()>96000 || token == null
+                    || !token.matches("book-words-[0-9]{1,12}")) return;
+            boolean accepted=submitNetwork(bookNetwork,()->{
+                try { event("onlineBookWords",new JSONObject().put("token",token).put("matches",bookDictionary.lookup(query))); }
+                catch (Exception error) { event("onlineBookWords",obj("token",token,"error","离线词典暂时无法读取。")); }
+            });
+            if (!accepted) event("onlineBookWords",obj("token",token,"error","离线词典正在处理另一页。"));
+        }
         @JavascriptInterface public void searchFood(String token, String address) {
             if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
             boolean accepted=submitNetwork(foodNetwork,()->event("foodOnline",OnlineFood.request(token,address)));
@@ -291,17 +372,13 @@ public class MainActivity extends Activity {
                 event("api",obj("id",id,"error","已有请求正在处理，请稍后重试。"));
         }
         @JavascriptInterface public void speak(String text,String lang,float speed){speakTracked(text,lang,speed,"system-speech");}
-        @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{stopPlayer();if(tts!=null)tts.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
+        @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{pauseMusic();stopPlayer();studySpeech.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
         @JavascriptInterface public void clearSpeechCache(){runOnUiThread(()->onlineSpeech.clearCache());}
         @JavascriptInterface public void speakTracked(String text,String lang,float speed,String token){runOnUiThread(()->{
             onlineSpeech.stop();
             stopPlayer();
-            if(!ttsReady){event("audioError",obj("token",token,"error","系统语音尚未就绪，可在设置中配置在线语音 API。"));return;}
-            Locale locale=Locale.forLanguageTag(lang);int result=tts.setLanguage(locale);
-            Set<Voice> voices=tts.getVoices();Voice best=null;if(voices!=null)for(Voice voice:voices)if(voice.isNetworkConnectionRequired()&&voice.getLocale().equals(locale)&&(best==null||voice.getQuality()>best.getQuality()))best=voice;
-            if(best!=null&&tts.setVoice(best)==TextToSpeech.SUCCESS)result=TextToSpeech.LANG_AVAILABLE;
-            if(result==TextToSpeech.LANG_MISSING_DATA||result==TextToSpeech.LANG_NOT_SUPPORTED){event("audioError",obj("token",token,"error","系统缺少对应语音，请配置在线语音 API 或安装系统语音包。"));return;}
-            tts.setSpeechRate(Math.max(0.5f,Math.min(1.2f,speed)));int code=tts.speak(text.substring(0,Math.min(text.length(),3500)),TextToSpeech.QUEUE_FLUSH,null,token);if(code==TextToSpeech.ERROR)event("audioError",obj("token",token,"error","系统朗读失败，请检查语音设置。"));
+            pauseMusic();
+            studySpeech.speak(text,lang,speed,token);
         });}
         @JavascriptInterface public void playAudio(String path, float speed) {
             if (path == null || !path.matches("audio/[a-zA-Z0-9_-]+\\.ogg")) {
@@ -321,7 +398,8 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 onlineSpeech.stop();
                 stopPlayer();
-                if (tts != null) tts.stop();
+                studySpeech.stop();
+                pauseMusic();
                 lessonRecording.start(token);
             });
         }
@@ -343,7 +421,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void playLessonTake(String recordingToken, String playToken) {
             runOnUiThread(() -> MainActivity.this.playLessonTake(recordingToken, playToken));
         }
-        @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();});}
+        @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();studySpeech.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
         @JavascriptInterface public void exportBackup(String text) {
             byte[] contents=text.getBytes(StandardCharsets.UTF_8);
@@ -354,15 +432,23 @@ public class MainActivity extends Activity {
             runOnUiThread(()->openBackupPicker(false,null));
         }
         @JavascriptInterface public void ttsSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){event("notice","请在系统设置中搜索“文字转语音”。");}});}
+        @JavascriptInterface public void japaneseVoiceData(){runOnUiThread(()->{
+            Intent install=new Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+            install.setPackage(StudySpeech.GOOGLE_ENGINE);
+            try { startActivity(install); }
+            catch (RuntimeException error) { ttsSettings(); }
+        });}
     }
     private void startListening(){
-        onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        pauseMusic();
+        onlineSpeech.stop();stopPlayer();studySpeech.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
         try{startActivityForResult(i,8);}catch(Exception e){event("notice","这台设备没有可用的系统语音识别服务。可输入跟读文本，或安装支持英日语的识别服务。");}
     }
     private void playPackagedAudio(String path, float speed, String token) {
+        pauseMusic();
         stopPlayer();
         onlineSpeech.stop();
-        if (tts != null) tts.stop();
+        studySpeech.stop();
         try (AssetFileDescriptor audio = getAssets().openFd(path)) {
             player = new MediaPlayer();
             player.setAudioAttributes(new AudioAttributes.Builder()
@@ -400,9 +486,10 @@ public class MainActivity extends Activity {
     }
 
     private void playLessonTake(String recordingToken, String playToken) {
+        pauseMusic();
         stopPlayer();
         onlineSpeech.stop();
-        if (tts != null) tts.stop();
+        studySpeech.stop();
         File take = lessonRecording.getTake(recordingToken);
         if (take == null) {
             event("audioError", obj("token", playToken, "error", "这次录音已不可用，请重新录一遍。"));
@@ -497,6 +584,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if(music.picked(req,result,data))return;
         if (req==CoverPicker.REQUEST) { coverPicker.picked(result,data); return; }
         if (req==PersonalListening.REQUEST) { personalListening.picked(result,data); return; }
         if (req==10 || req==11) { backupPicked(req,result,data); return; }
@@ -524,8 +612,8 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
-    @Override protected void onResume(){super.onResume();studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){studyForeground=false;event("studyForeground","false");super.onPause();}
-    @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();if(tts!=null)tts.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();if(tts!=null){tts.stop();tts.shutdown();}gameNetwork.shutdownNow();foodNetwork.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
+    @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
+    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

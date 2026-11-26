@@ -17,7 +17,7 @@ function validateListeningBackup(records) {
  return records.map(record=>{
   if(!record||typeof record.id!=='string'||!/^[a-z0-9-]{1,100}$/i.test(record.id)||ids.has(record.id)||
      typeof record.title!=='string'||typeof record.name!=='string'||!['en','ja'].includes(record.lang)||
-     !Array.isArray(record.cues)||!record.cues.length||record.cues.length>4000||
+     !Array.isArray(record.cues)||record.cues.length>4000||
      !Array.isArray(record.marked)||!Number.isFinite(record.created)||
      !Number.isFinite(record.position)||record.position<0||!Number.isFinite(record.offset)||Math.abs(record.offset)>300000)
    throw Error('听力资料格式无效。');
@@ -28,7 +28,7 @@ function validateListeningBackup(records) {
       !Number.isSafeInteger(cue.end)||cue.end<=cue.start||typeof cue.text!=='string'||!cue.text)
     throw Error('听力字幕格式无效。');
    previous=cue.start;
-   return {start:cue.start,end:cue.end,text:cue.text};
+   return {start:cue.start,end:cue.end,text:cue.text,...(typeof cue.translation==='string'?{translation:cue.translation}:{})};
   });
   if(record.marked.some(index=>!Number.isInteger(index)||index<0||index>=cues.length))
    throw Error('听力标记格式无效。');

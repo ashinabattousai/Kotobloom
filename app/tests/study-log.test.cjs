@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -50,21 +51,21 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const advance = ms=>page.evaluate(ms=>advanceTestTime(ms),ms);
     const dayOne = '2026-11-23', dayTwo = '2026-11-24';
     const checkIn = byAction('study-check-in');
-    const toggle = page.getByRole('switch',{name:'深色模式'});
+    const toggle = page.locator('[data-action=theme-flip]');
     const chart = page.locator('.study-log-chart');
 
     assert.equal(await page.locator('#study-log-practice').textContent(),'3 / 10');
     assert.match(await page.locator('.study-log-minutes').textContent(),/0 分钟/);
     assert.equal(await chart.locator('[data-empty=true]').count(),7);
-    await toggle.click();
+    await page.locator('.quick-tools > summary').click();await toggle.click();
     assert.equal(await toggle.getAttribute('aria-checked'),'true');
     assert.equal(await page.evaluate(()=>document.body.dataset.theme),'dark');
     assert.equal(await page.evaluate(()=>systemBarsDark),true);
     assert.ok(await toggle.locator('.header-day-night__moon').evaluate(moon=>
       getComputedStyle(moon).display==='block' && new DOMMatrix(getComputedStyle(moon).transform).m41===0));
-    await page.locator('.header-settings').click();
+    await clickAction(page.locator('.header-settings'));
     assert.equal(await page.locator('#theme-mode').inputValue(),'dark');
-    await toggle.focus();
+    await page.locator('.quick-tools > summary').click();await toggle.focus();
     await page.keyboard.press('Space');
     assert.equal(await page.locator('#theme-mode').inputValue(),'light');
     assert.equal(await toggle.getAttribute('aria-checked'),'false');
@@ -146,8 +147,8 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const damaged = '{"version":1,"lang":';
     await page.evaluate(raw=>localStorage.setItem('kotobloom.learning',raw),damaged);
     await page.reload();
-    await page.locator('.header-settings').click();
-    await page.getByRole('switch',{name:'深色模式'}).click();
+    await clickAction(page.locator('.header-settings'));
+    await clickAction(toggle);
     assert.equal(await page.evaluate(()=>localStorage.getItem('kotobloom.learning')),damaged);
     const recovery=JSON.stringify({version:1,lang:'ja',custom:[],progress:{}});
     await page.evaluate(value=>{

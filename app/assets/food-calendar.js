@@ -4,8 +4,8 @@
  */
 'use strict';
 
-const foodCalendarFormatter = new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'long'});
-const foodDateFormatter = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'short'});
+const foodCalendarFormatter = () => new Intl.DateTimeFormat(interfaceLang(),{year:'numeric',month:'long'});
+const foodDateFormatter = () => new Intl.DateTimeFormat(interfaceLang(),{month:'long',day:'numeric',weekday:'short'});
 const calendarDate = day => new Date(day+'T12:00:00');
 let calendarFocus = '';
 
@@ -23,7 +23,8 @@ function renderFoodCalendar() {
   const lead=(month.getDay()+6)%7;
   const first=new Date(month);
   first.setDate(1-lead);
-  const week=['一','二','三','四','五','六','日'];
+  const weekday=new Intl.DateTimeFormat(interfaceLang(),{weekday:'short',timeZone:'UTC'});
+  const week=Array.from({length:7},(_,i)=>weekday.format(new Date(Date.UTC(2024,0,1+i))));
   const days=Array.from({length:42},(_,offset)=>{
     const date=new Date(first);
     date.setDate(first.getDate()+offset);
@@ -36,7 +37,7 @@ function renderFoodCalendar() {
   content.innerHTML=`
     <div class="food-calendar-head">
       <button type="button" class="icon-btn" data-calendar-month="-1" aria-label="上个月">${icon('back',20)}</button>
-      <strong class="food-calendar-month" aria-live="polite">${foodCalendarFormatter.format(month)}</strong>
+      <strong class="food-calendar-month" aria-live="polite">${foodCalendarFormatter().format(month)}</strong>
       <button type="button" class="icon-btn" data-calendar-month="1" aria-label="下个月">${icon('arrow',20)}</button>
     </div>
     <div class="food-calendar-grid" role="group" aria-label="日期">${week.map(day=>'<span aria-hidden="true">'+day+'</span>').join('')}${days.join('')}</div>

@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const assets=path.resolve(__dirname,'../assets');
@@ -10,12 +11,12 @@ const passed=[];const check=(name)=>passed.push(name);
   window.Android={loadSettings:()=>JSON.stringify(config),saveSettings:s=>{config=JSON.parse(s);return '';},playAudio:(...args)=>{window.__audio=args;},stopSpeech:()=>{},speak:(...args)=>{window.__speech=args;},minimize:()=>{},listen:(lang,target)=>setTimeout(()=>NativeEvent('recognition',{target,text:lang==='ja-JP'?'こんにちは。':'Hello, I would like a coffee.'}),10),ttsSettings:()=>{},exportBackup:s=>{window.__export=s;},importBackup:()=>{},chat:s=>{const r=JSON.parse(s);window.__requests.push(r);setTimeout(()=>{if(window.__fail)return NativeEvent('api',{id:r.id,error:'HTTP 401：请检查密钥和模型权限。'});const gen=r.messages[0].content.includes('Create 8');NativeEvent('api',{id:r.id,text:gen?JSON.stringify([{word:'commute',reading:'/kəˈmjuːt/',meaning:'通勤',example:'I commute by train.',translation:'我坐火车通勤。'}]):'Hello! What would you like to order today?\n提示：可以使用 Could I have…?'});},80);}};
  });
  await page.goto('http://127.0.0.1:'+server.address().port);
- const click=(action,id)=>page.locator(`[data-action="${action}"]${id?'[data-value="'+id+'"]':''}`).first().click();
+ const click=(action,id)=>clickAction(page.locator(`[data-action="${action}"]${id?'[data-value="'+id+'"]':''}`).first());
  const latest=()=>page.evaluate(()=>__requests.at(-1));
  const input=page.locator('#chat-input');
  const submit=()=>page.locator('#chat-form button[type="submit"]').click();
 
- await page.locator('.header-settings').click();
+ await clickAction(page.locator('.header-settings'));
  await click('provider-test','p2');
  await page.getByText('测试备用服务 连接成功。',{exact:true}).first().waitFor();
  assert.equal((await latest()).provider,'p2');
@@ -64,7 +65,7 @@ const passed=[];const check=(name)=>passed.push(name);
  await page.locator('#generate-go').click();
  await page.locator('#save-generated').click();
  assert.ok(await page.evaluate(()=>state.custom.some(w=>w.word==='commute')));
- await page.locator('.header-settings').click();
+ await clickAction(page.locator('.header-settings'));
  await click('export');
  await page.waitForFunction(()=>window.__export);
  const backup=await page.evaluate(()=>window.__export);

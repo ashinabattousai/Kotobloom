@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 
 'use strict';
 const assert = require('node:assert/strict');
@@ -12,7 +13,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const errors = [];
     page.on('pageerror',error=>errors.push(error.message));
     const entry = pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href;
-    const click = (a,v)=>page.locator(`[data-action="${a}"]${v?`[data-value="${v}"]`:''}`).first().click();
+    const click = (a,v)=>clickAction(page.locator(`[data-action="${a}"]${v?`[data-value="${v}"]`:''}`).first());
     const choose = async (name,label)=>{
       await page.locator('#typing-'+name+' + .choice-trigger').click();
       await page.locator('#choice-sheet').getByRole('button',{name:label,exact:true}).click();

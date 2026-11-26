@@ -100,16 +100,16 @@ function renderLibraryOverview(){
  const recent=recentLibraryEntries();
  const collections=[
    {title:'英日阅读',meta:'例句与长句精读',iconName:'chat',action:'library-tab',value:'sentences'},
-   {title:'日语语法',meta:'N5–N1',iconName:'leaf',action:'library-tab',value:'grammar'},
+   {title:'日语语法',meta:'N5–N1',iconName:'grammar',action:'library-tab',value:'grammar'},
    {title:'日常表达',meta:`${DAILY_PHRASES.length} 组`,iconName:'chat',action:'library-tab',value:'daily'},
-   {title:'书架',meta:`${readingBooks.length} 本读物`,iconName:'book',action:'nav',value:'books'},
+   {title:'书架',meta:`${readingBooks.length+(state.onlineBooks?.length||0)} 本读物`,iconName:'book',action:'nav',value:'books'},
    {title:'听说资料包',iconName:'headphones',action:'practice-materials'},
-   {title:'私人培训资料',meta:`${TRAINING.courses.length} 项`,iconName:'book',action:'training-library'},
+   {title:'私人培训资料',meta:`${TRAINING.courses.length} 项`,iconName:'graduation',action:'training-library'},
    {title:'收藏',meta:`${Object.values(state.saved).filter(Boolean).length} 项`,iconName:'star',action:'library-tab',value:'saved'}
  ];
- $('#main').innerHTML=`<div class="library-heading"><h1 class="page-title">资料库</h1><button class="btn secondary" data-action="catalog-add">${icon('plus',18)} 添加</button></div>
+ $('#main').innerHTML=`<div class="library-heading">${titleWithCaption("资料库","ライブラリー")}<button class="btn secondary" data-action="catalog-add">${icon('plus',18)} 添加</button></div>
  <div class="library-overview">
-   ${recent.length?`<section aria-labelledby="library-recent-heading"><h2 id="library-recent-heading">最近使用</h2><div class="library-rows">${recent.map(libraryRow).join('')}</div></section>`:''}
+   ${recent.length?`<section aria-labelledby="library-recent-heading"><h2 id="library-recent-heading">继续上次</h2><div class="library-rows">${recent.map(libraryRow).join('')}</div></section>`:''}
    <section aria-labelledby="library-collections-heading"><h2 id="library-collections-heading">学习资料</h2>
      <div class="library-rows">
        <div class="library-picker">${icon('book',21)}<select id="library-book-picker" aria-label="选择词库"><option value="" disabled selected>选择词库</option>${catalogBookOptions('')}</select></div>
