@@ -1,13 +1,14 @@
 (function (root) {
   'use strict';
 
+  const fitness = typeof module !== 'undefined' ? require('./fitness.js') : root.Fitness;
   const meals = {breakfast:'早餐', lunch:'午餐', dinner:'晚餐', snack:'加餐'};
   const nutrients = ['kcal','protein','fat','carbs'];
   const validNumber = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
   const optionalNumber = value => value === '' || value == null ? null : Number(value);
-  const empty = () => ({entries:[], foods:[], templates:[], goals:{}, macroGoals:{}});
+  const empty = () => ({entries:[], foods:[], templates:[], goals:{}, macroGoals:{}, profiles:{}, workouts:[]});
 
   function validDate(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -100,6 +101,15 @@
       if (!template || !validId(template.id) || !Object.hasOwn(meals,template.meal) || !Array.isArray(template.items)) return null;
       const name = textField(template.name,50), items = template.items.map(cleanPortion).filter(Boolean);
       return name && items.length ? {id:template.id,name,meal:template.meal,items} : null;
+    });
+    for (const [day, data] of Object.entries(value.profiles || {})) {
+      const profile = fitness.profile(data);
+      if (validDate(day) && (profile || data === null)) result.profiles[day] = profile;
+    }
+    result.workouts = uniqueList(value.workouts, item=>{
+      if (!item || !validDate(item.day) || !validId(item.id)) return null;
+      const workout=fitness.exercise(item);
+      return workout ? {id:item.id,day:item.day,...workout} : null;
     });
     return result;
   }

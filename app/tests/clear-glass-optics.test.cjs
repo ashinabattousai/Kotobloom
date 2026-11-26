@@ -6,7 +6,7 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
  const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>window.LiquidGlass&&document.querySelector('.liquid-thumb'));await p.emulateMedia({reducedMotion:'no-preference'});
  // Background photograph must decode offline; ambient light moves, then pauses for focused reading and hidden pages.
  await p.evaluate(async()=>{const image=new Image();image.src='media/sakura-sky.jpg';await image.decode();});
- assert.equal(await p.locator('.ambient-light').evaluate(e=>getComputedStyle(e).animationName),'none','Ambient field must stay static');
+ assert.equal(await p.locator('.room-light').evaluate(e=>getComputedStyle(e).animationName),'none','Ambient field must stay static');
  assert.equal(await p.locator('.dock-search').evaluate(e=>getComputedStyle(e).webkitTapHighlightColor),'rgba(0, 0, 0, 0)');await p.keyboard.press('Tab');assert.ok(await p.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return e.matches(':focus-visible')&&s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>=2;}),'Keyboard focus must stay visible');
  // A diagnostic grid makes actual backdrop displacement measurable; it is never shipped as decoration.
  await p.addStyleTag({content:'body{background:repeating-linear-gradient(90deg,#cc6699 0 10px,#bbddff 10px 20px)!important}body::before{content:none!important}#mineral-particles,.ambient-scene{display:none!important}'});

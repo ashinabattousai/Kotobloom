@@ -7,8 +7,8 @@
 .intake-card { display:block; width:100%; border:0; background:transparent; text-align:start; color:var(--ink); padding:0; perspective:900px; }
 .intake-card:focus-visible { outline:2px solid var(--accent); outline-offset:-4px; }
 .intake-turn { position:relative; display:grid; transform-style:preserve-3d; transition:transform .52s cubic-bezier(.22,1,.36,1); }
-.intake-face { grid-area:1/1; display:grid; align-content:center; gap:10px; padding:14px 18px; backface-visibility:hidden; }
-.intake-detail { background:var(--panel); transform:rotateX(180deg); }
+.intake-face { grid-area:1/1; display:grid; align-content:center; gap:10px; padding:14px 18px; background:var(--panel); -webkit-backface-visibility:hidden; backface-visibility:hidden; }
+.intake-detail { transform:rotateX(180deg) translateZ(1px); }
 .intake-card[aria-pressed=true] .intake-turn { transform:rotateX(180deg); }
 .intake-title { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:650; }
 .intake-title svg { color:var(--accent); }

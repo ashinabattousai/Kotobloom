@@ -98,3 +98,15 @@ body[data-theme] .library-picker .choice-trigger {
   .library-word-tools { align-items:start; }
   .library-book-switch { width:100%; }
 }
+
+.library-detail .compact-word { align-items:center; padding-block:10px; }
+.library-detail .compact-word .compact-tools { flex-direction:row; }
+.library-detail .compact-word .compact-open > small:not(:empty) {
+  display:inline-block;
+  max-width:100%;
+  padding:2px 7px;
+  border-radius:var(--radius-pill);
+  background:var(--accent-soft);
+  color:var(--accent);
+  overflow-wrap:anywhere;
+}

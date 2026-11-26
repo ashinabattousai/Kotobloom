@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'../assets');
@@ -15,7 +16,7 @@ const server=http.createServer((req,res)=>{const p=path.join(root,req.url==='/'?
    assert.equal(await p.evaluate(()=>browserAudio),null);
  }
  await action('nav','home').click();
- await action('daily-scene','scene-1').click();
+ await clickAction(action('daily-scene','scene-1'));
  await action('phrase').click();
  for(const width of [320,390,800]){
    await p.setViewportSize({width,height:844});

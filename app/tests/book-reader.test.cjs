@@ -1,10 +1,11 @@
+const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(process.env.TEMP,'kotobloom-v0812/qa');fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]),(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',q.url.endsWith('.js')?'application/javascript':q.url.endsWith('.css')?'text/css':'text/html');r.end(d)}));
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
  const p=await b.newPage({viewport:{width:1200,height:950}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
- const click=a=>p.locator(`[data-action="${a}"]`).first().click();
+ const click=a=>clickAction(p.locator(`[data-action="${a}"]`).first());
  assert.equal(await p.locator('.home-book [data-action=book-open]').count(),1);await click('book-open');await p.locator('.book-prose').waitFor();
  assert.equal(await p.evaluate(()=>bookPage),3);assert.equal(await p.locator('.glass-dock').isVisible(),false);assert.equal(await p.locator('.book-prose').getAttribute('lang'),'ja');
  const progress=await p.evaluate(()=>JSON.stringify(state.progress));
@@ -24,7 +25,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
  await p.evaluate(()=>nav('home'));await click('book-open');await p.waitForTimeout(100);assert.ok(Math.abs((await p.evaluate(()=>scrollY))-550)<50);await p.reload();await p.evaluate(()=>openBook());await p.waitForTimeout(100);assert.equal(await p.evaluate(()=>bookPage),3);assert.ok((await p.evaluate(()=>scrollY))>450);
  await click('book-next');await p.waitForTimeout(60);assert.equal(await p.evaluate(()=>bookPage),4);await click('book-previous');assert.equal(await p.evaluate(()=>bookPage),3);
  await click('book-contents');await p.locator('#book-page-input').fill('277');await p.locator('#book-jump-form button').click();await p.waitForTimeout(60);assert.equal(await p.evaluate(()=>bookPage),276);assert.equal(await p.locator('[data-action=book-next]').isDisabled(),true);
- await p.evaluate(()=>openBook(0));await p.waitForTimeout(60);assert.equal(await p.locator('[data-action=book-previous]').isDisabled(),true);await p.locator('[data-action=book-font][data-value="2"]').click();assert.equal(await p.evaluate(()=>bookRecord().fontSize),24);await p.reload();assert.equal(await p.evaluate(()=>bookRecord().fontSize),24);
+ await p.evaluate(()=>openBook(0));await p.waitForTimeout(60);assert.equal(await p.locator('[data-action=book-previous]').isDisabled(),true);await click('book-reader-appearance');await p.locator('[data-action=book-font][data-value="2"]').click();assert.equal(await p.evaluate(()=>bookRecord().fontSize),24);await p.reload();assert.equal(await p.evaluate(()=>bookRecord().fontSize),24);
  assert.equal(await p.evaluate(()=>JSON.stringify(state.progress)),progress);assert.deepEqual(errors,[]);
  // Exercise the bridge contract without making a paid or external request.
  await p.addInitScript(()=>{window.requests=[];window.Android={loadSettings:()=>JSON.stringify({active:'test',providers:[{id:'test',name:'test',url:'https://example.test/v1',key:'test',model:'test'}]}),stopSpeech:()=>{},chat:s=>requests.push(JSON.parse(s))};});

@@ -120,6 +120,18 @@
     clean.typingStats={};for(const [id,v] of Object.entries(s.typingStats||{}))if(id.length<120&&v&&Number.isInteger(v.attempts)&&v.attempts>=0&&Number.isInteger(v.errors)&&v.errors>=0)clean.typingStats[id]={attempts:v.attempts,errors:Math.min(v.errors,v.attempts),wrong:v.wrong===true};
     clean.trainingNotes={};for(const [id,text] of Object.entries(s.trainingNotes||{}))if(/^training-r\d{1,3}$/.test(id)&&typeof text==='string')clean.trainingNotes[id]=text.slice(0,4000);
     clean.books={};
+    clean.onlineBooks=Array.isArray(s.onlineBooks)
+      ? [...new Set(s.onlineBooks.slice(0,100).filter(id=>typeof id==='string'&&/^aozora-\d{1,8}$/.test(id)))] : [];
+    clean.onlineBookInfo={};
+    for(const id of clean.onlineBooks){
+      const item=s.onlineBookInfo?.[id];
+      if(!item?.dynamic||typeof item.title!=='string'||!item.title.trim()||
+          typeof item.sourceUrl!=='string'||!/^https:\/\/www\.aozora\.gr\.jp\/cards\/\d{6}\/card\d+\.html$/.test(item.sourceUrl))continue;
+      clean.onlineBookInfo[id]={id,title:item.title.slice(0,160),author:String(item.author||'').slice(0,120),
+        source:'青空文庫',kind:String(item.kind||'').slice(0,32),summary:String(item.summary||'').slice(0,230),
+        cover:['moss','plum','indigo'].includes(item.cover)?item.cover:'moss',sourceUrl:item.sourceUrl,dynamic:true,
+        ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})};
+    }
     const readPosition=value=>{
       if(!value||!Number.isInteger(value.page)||value.page<0||value.page>=10000) return null;
       return {
@@ -128,7 +140,7 @@
         offset:Math.max(-200,Math.min(3000,Number(value.offset)||0))
       };
     };
-    for(const [bookId,reading] of Object.entries(s.books||{}).slice(0,100)){
+    for(const [bookId,reading] of Object.entries(s.books||{}).slice(0,150)){
       if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(bookId)||bookId.length>64||Object.hasOwn(Object.prototype,bookId))continue;
       const position=readPosition(reading);
       if(!position)continue;

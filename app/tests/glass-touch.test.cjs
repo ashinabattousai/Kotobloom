@@ -123,7 +123,7 @@ async function shot(page,name,locator){
    await diagnostic.evaluate(element=>element.remove());
    await desktop.reload();
    await ready(desktop);
-   const cover=await desktop.locator('.study-home-links .tape-cover').boundingBox();
+   const cover=await desktop.locator('.study-home-links .tape-cover').first().boundingBox();
    await desktop.setViewportSize({width:1280,height:Math.ceil(cover.y+91)});
    await desktop.evaluate(()=>{
      const tile=document.querySelector('.study-home-links .tape-cover').getBoundingClientRect();
@@ -148,11 +148,11 @@ async function shot(page,name,locator){
      await desktop.waitForFunction(()=>{
        const dock=document.querySelector('.glass-dock').getBoundingClientRect();
        const player=document.querySelector('#lesson-player').getBoundingClientRect();
-       return dock.top-player.bottom>=9;
+       return dock.top-player.bottom>=9||player.left-dock.right>=9;
      });
      const capsule=await player.boundingBox(),dock=await desktop.locator('.glass-dock').boundingBox();
      assert.ok(capsule.y>=0&&capsule.x>=0&&capsule.x+capsule.width<=width);
-     assert.ok(dock.y-capsule.y-capsule.height>=9,`Capsule clears dock at ${width} × ${height}`);
+     assert.ok(dock.y-capsule.y-capsule.height>=9||capsule.x-dock.x-dock.width>=9,`Capsule clears dock at ${width} × ${height}`);
      if(width>=1000)assert.ok(capsule.x>width/2);
    }
    await click('lesson-player-toggle');

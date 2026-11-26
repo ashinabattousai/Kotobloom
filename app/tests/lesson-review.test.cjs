@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 'use strict';
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -25,7 +26,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     });
     await page.clock.setFixedTime(new Date(2026,10,20,10));
     await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
-    const click = (action,value) => page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
+    const click = (action,value) => clickAction(page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first());
     const id = 'lesson-ja-work-1';
     const phrase = /担当者を増やす/;
     await click('nav','listen');
@@ -39,7 +40,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     assert.equal(await page.locator('[data-action=save-lesson-sentence]').getAttribute('aria-pressed'),'true');
 
     await page.reload();
-    assert.match(await page.locator('[data-action=due-review]').innerText(),/暂时没有到期/);
+    assert.match(await page.locator('[data-action=due-review]').innerText(),/已清空/);
     await click('library-tab','saved');
     assert.match(await page.locator('[data-action=open-lesson-source]').innerText(),phrase);
     await click('open-lesson-source',id);
@@ -72,7 +73,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     assert.match(await page.locator('.sentence-review').innerText(),phrase);
     await click('rate','good');
     await click('nav','home');
-    assert.match(await page.locator('[data-action=due-review]').innerText(),/暂时没有到期/);
+    assert.match(await page.locator('[data-action=due-review]').innerText(),/已清空/);
     await click('library-tab','saved');
     await click('open-lesson-source',id);
     await click('delete-saved-lesson-audio',id);

@@ -1,0 +1,455 @@
+package com.kotobloom.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.*;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.*;
+
+final class MusicOnlineBridge {
+    private static final int PLAYLIST_LIMIT = 2 * 1024 * 1024;
+    private final Context context;
+    private final MusicCatalog catalog;
+    private final MusicSource source;
+    private final MusicMediaCache cache;
+    private final LxMusic lx;
+    private final Map<String, MusicPlaylistImport.Result> lxChoices = new LinkedHashMap<>();
+    private List<MusicCatalog.Song> lxSearch = Collections.emptyList();
+    private final SharedPreferences playlists;
+    private final BiConsumer<String, JSONObject> send;
+    private final Consumer<String> play;
+    private final Runnable refreshCatalog;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService requests = Executors.newSingleThreadExecutor();
+    private final ExecutorService attachments = Executors.newFixedThreadPool(2);
+    private final ExecutorService downloads = Executors.newSingleThreadExecutor();
+    private List<MusicCatalog.Song> search = Collections.emptyList();
+    private MusicPlaylistImport.Result preview;
+    private String previewId = "";
+    private volatile Artwork currentCover;
+    private volatile boolean caching;
+    private boolean closed;
+
+    MusicOnlineBridge(Context context, MusicCatalog catalog, BiConsumer<String, JSONObject> send,
+                      Consumer<String> play, Runnable refreshCatalog) {
+        this.context = context;
+        this.catalog = catalog;
+        this.send = send;
+        this.play = play;
+        this.refreshCatalog = refreshCatalog;
+        source = new MusicSource(context);
+        lx = new LxMusic(context);
+        cache = new MusicMediaCache(context);
+        playlists = context.getSharedPreferences("music-playlists", Context.MODE_PRIVATE);
+    }
+
+    boolean command(String action, String value, int at) {
+        if (action == null) return false;
+        if (value == null || value.length() > 4096) value = "";
+        final String input = value;
+        switch (action) {
+            case "onlineStatus": run("settings", () -> {
+                MusicSource.Profile profile = source.profile();
+                event("settings", profile == null ? new JSONObject() : profile.publicInfo());
+            }); showPlaylists(); cacheStatus(); lxStatus(); return true;
+            case "onlineSetup": run("settings", () -> {
+                MusicSource.Profile next = new MusicSource.Profile(new JSONObject(input));
+                next.request("ping");
+                MusicSource.Profile previous = source.profile();
+                source.save(next);
+                if (previous != null && !previous.account.equals(next.account)) cache.clear();
+                event("configured", next.publicInfo());
+                cacheStatus();
+            }); return true;
+            case "onlineForget": run("settings", () -> {
+                source.forget();
+                cache.clear();
+                main.post(() -> { search = Collections.emptyList(); currentCover = null; });
+                event("settings", new JSONObject());
+                cacheStatus();
+            }); return true;
+            case "lxStatus": lxStatus(); return true;
+            case "lxHosts": run("lx", () -> event("lxHostsSaved", lx.changeHosts(input))); return true;
+            case "lxForget": run("lx", () -> { lx.remove(); event("lxSettings", new JSONObject()); }); return true;
+            case "lxSearch": lxSearch(input); return true;
+            case "lxPlay": playSearch(input, lxSearch); return true;
+            case "lxPickList":
+                MusicPlaylistImport.Result choice = lxChoices.get(input);
+                if (choice != null) {
+                    lxChoices.clear();
+                    try { offer(choice); }
+                    catch (JSONException failure) { fail("preview", "无法读取洛雪歌单。"); }
+                }
+                return true;
+            case "onlineSearch": run("search", () -> search(input)); return true;
+            case "onlineLists": run("lists", this::remoteLists); return true;
+            case "onlinePreview": run("preview", () -> remotePreview(input)); return true;
+            case "playlistUrl": run("preview", () -> urlPreview(input)); return true;
+            case "playlistCommit": commit(input); return true;
+            case "playlistDelete": deleteList(input); return true;
+            case "playlistPlay": playList(input); return true;
+            case "onlinePlay": playSearch(input, search); return true;
+            case "onlineArt": if (MusicCatalog.validId(input)) attachments.execute(() -> artwork(input)); return true;
+            case "musicCacheLimit": cache.setLimit(at); cacheStatus(); return true;
+            case "musicCacheClear": cache.clear();cacheStatus(); return true;
+            case "musicCacheTrack": cacheTrack(input); return true;
+            default: return false;
+        }
+    }
+
+    private interface Work { void run() throws Exception; }
+
+    private void run(String scope, Work work) {
+        requests.execute(() -> {
+            try { work.run(); }
+            catch (Exception failure) { report(scope, failure); }
+        });
+    }
+
+    private void lxStatus() { run("lx", () -> event("lxSettings", lx.status())); }
+
+    void importLxScript(Uri uri, String hosts) {
+        run("lx", () -> {
+            String name = displayName(uri, "洛雪自定义源");
+            if (!name.toLowerCase(Locale.ROOT).endsWith(".js")) throw new IOException("请选择洛雪的原始 .js 音源文件。");
+            byte[] bytes = MusicSource.bytes(context.getContentResolver().openInputStream(uri), LxMusic.SCRIPT_LIMIT);
+            event("lxInstalled", lx.install(bytes, name, hosts));
+        });
+    }
+
+    private void lxSearch(String query) {
+        String needle = query.trim().toLowerCase(Locale.ROOT);
+        lxSearch = new ArrayList<>();
+        JSONArray rows = new JSONArray();
+        for (MusicCatalog.Song song : catalog.list()) {
+            if (!song.kind.equals("lx")) continue;
+            if (!(song.title+" "+song.artist+" "+song.album).toLowerCase(Locale.ROOT).contains(needle)) continue;
+            lxSearch.add(song);
+            rows.put(song.json());
+            if (rows.length() >= 200) break;
+        }
+        JSONObject result = new JSONObject();
+        MusicCatalog.put(result, "items", rows);
+        MusicCatalog.put(result, "query", query);
+        event("lxSearch", result);
+    }
+
+    private void search(String query) throws Exception {
+        MusicSource.Profile profile = source.require();
+        String text = query.trim();
+        if (text.isEmpty() || text.length() > 150) throw new IOException("请输入 1–150 个字符搜索。");
+        JSONObject results = profile.request("search3", "query", text, "artistCount", "0", "albumCount", "0",
+                "songCount", "60").optJSONObject("searchResult3");
+        List<MusicCatalog.Song> found = songs(profile, results == null ? null : results.optJSONArray("song")).list;
+        JSONArray rows = new JSONArray();
+        for (MusicCatalog.Song song : found) rows.put(song.json());
+        main.post(() -> { if (!closed) search = found; });
+        event("search", new JSONObject().put("items", rows).put("query", text));
+    }
+
+    private void remoteLists() throws Exception {
+        JSONObject response = source.require().request("getPlaylists").optJSONObject("playlists");
+        JSONArray entries = response == null ? null : response.optJSONArray("playlist");
+        JSONArray rows = new JSONArray();
+        if (entries != null) for (int i = 0; i < entries.length() && rows.length() < 200; i++) {
+            JSONObject item = entries.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id");
+            if (!id.isEmpty() && id.length() <= 256) rows.put(new JSONObject().put("id", id)
+                    .put("name", MusicSource.label(item.optString("name"))).put("count", item.optInt("songCount")));
+        }
+        event("lists", new JSONObject().put("items", rows));
+    }
+
+    private void remotePreview(String input) throws Exception {
+        MusicSource.Profile profile = source.require();
+        String id = input.trim();
+        if (id.contains("://")) {
+            URL address = MusicSource.https(id.split("#", 2)[0], true);
+            URL account = new URL(profile.base);
+            if (!address.getAuthority().equalsIgnoreCase(account.getAuthority())) throw new IOException("歌单地址须来自已配置的服务器。");
+            java.util.regex.Matcher match = java.util.regex.Pattern.compile("(?:^|/)playlist(?:s)?/([^/?#]+)").matcher(id);
+            if (!match.find()) throw new IOException("请输入 Navidrome 歌单 ID 或歌单页面地址。");
+            id = Uri.decode(match.group(1));
+        }
+        if (id.isEmpty() || id.length() > 256) throw new IOException("请输入有效的歌单 ID。");
+        JSONObject row = profile.request("getPlaylist", "id", id).getJSONObject("playlist");
+        MusicPlaylistImport.Result result = new MusicPlaylistImport.Result(row.optString("name"));
+        Songs found = songs(profile, row.optJSONArray("entry"));
+        for (MusicCatalog.Song song : found.list) result.add(song);
+        result.skipped = found.skipped;
+        offer(result);
+    }
+
+    private Songs songs(MusicSource.Profile profile, JSONArray rows) throws IOException {
+        Songs result = new Songs();
+        if (rows == null) return result;
+        if (rows.length() > MusicCatalog.MAX_SONGS) throw new IOException("歌单最多支持 2,000 首。");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject item = rows.optJSONObject(i);
+            MusicCatalog.Song song = item == null ? null : profile.track(item);
+            if (song != null) result.list.add(song); else result.skipped++;
+        }
+        return result;
+    }
+
+    private void urlPreview(String raw) throws Exception {
+        URL url = MusicSource.https(raw.trim(), true);
+        parse(MusicSource.readText(url, PLAYLIST_LIMIT), MusicPlaylistImport.basename(url.getPath()), url);
+    }
+
+    void importFile(Uri uri) {
+        run("preview", () -> {
+            String name = displayName(uri, "导入的歌单");
+            byte[] bytes = MusicSource.bytes(context.getContentResolver().openInputStream(uri), PLAYLIST_LIMIT);
+            String text = MusicPlaylistImport.decodeFile(bytes, PLAYLIST_LIMIT);
+            if (text.startsWith("{")) {
+                List<MusicPlaylistImport.Result> lists = MusicPlaylistImport.lxPlaylists(new JSONObject(text));
+                if (!lists.isEmpty()) {
+                    if (lists.size() == 1) offer(lists.get(0)); else offerLxLists(lists);
+                    return;
+                }
+            }
+            parse(text, name, null);
+        });
+    }
+
+    private String displayName(Uri uri, String fallback) {
+        try (Cursor row = context.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (row != null && row.moveToFirst() && !row.isNull(0)) return row.getString(0);
+        } catch (RuntimeException ignored) { }
+        return fallback;
+    }
+
+    private void offerLxLists(List<MusicPlaylistImport.Result> lists) throws JSONException {
+        Map<String, MusicPlaylistImport.Result> choices = new LinkedHashMap<>();
+        JSONArray rows = new JSONArray();
+        for (MusicPlaylistImport.Result list : lists) {
+            String id = UUID.randomUUID().toString();
+            choices.put(id, list);
+            rows.put(new JSONObject().put("id",id).put("name",list.name)
+                    .put("count",list.songs.size()).put("skipped",list.skipped));
+        }
+        main.post(() -> { lxChoices.clear(); lxChoices.putAll(choices); preview = null; });
+        event("lxListChoices",new JSONObject().put("items",rows));
+    }
+
+    private void parse(String text, String name, URL base) throws Exception {
+        offer(MusicPlaylistImport.parse(context, text, name, base, source.profile(), catalog.list()));
+    }
+
+    private void offer(MusicPlaylistImport.Result result) throws JSONException {
+        String id = UUID.randomUUID().toString();
+        main.post(() -> { if (!closed) { lxChoices.clear(); previewId = id; preview = result; } });
+        event("preview", new JSONObject().put("id", id).put("name", result.name)
+                .put("count", result.songs.size()).put("skipped", result.skipped));
+    }
+
+    private JSONArray storedLists() {
+        try { return new JSONArray(playlists.getString("lists", "[]")); }
+        catch (JSONException ignored) { return new JSONArray(); }
+    }
+
+    private void commit(String ticket) {
+        if (preview == null || !previewId.equals(ticket)) return;
+        MusicPlaylistImport.Result result = preview;
+        preview = null;
+        if (result.songs.isEmpty()) return;
+        JSONArray saved = storedLists();
+        if (saved.length() >= 80) { fail("preview", "练习歌单已达 80 张，请删除不用的歌单。"); return; }
+        try {
+            Map<String, MusicCatalog.Song> all = catalogMap();
+            int added = 0;
+            for (String id : result.songs.keySet()) if (!all.containsKey(id)) added++;
+            if (all.size() + added > MusicCatalog.MAX_SONGS) { fail("preview", "曲库容量不足，无法完整导入这张歌单。"); return; }
+            JSONArray ids = new JSONArray();
+            for (MusicCatalog.Song song : result.songs.values()) {
+                all.putIfAbsent(song.id, song);
+                ids.put(song.id);
+            }
+            String id = UUID.randomUUID().toString();
+            JSONObject row = new JSONObject().put("id", id).put("name", result.name).put("tracks", ids);
+            saved.put(row);
+            catalog.save(new ArrayList<>(all.values()));
+            playlists.edit().putString("lists", saved.toString()).apply();
+            refreshCatalog.run();
+            showPlaylists();
+            event("imported", new JSONObject().put("id", id).put("name", result.name).put("count", ids.length()));
+        } catch (JSONException failure) { fail("preview", "歌单保存失败。"); }
+    }
+
+    private void showPlaylists() {
+        JSONObject data = new JSONObject();
+        MusicCatalog.put(data, "items", storedLists());
+        event("playlists", data);
+    }
+
+    private void deleteList(String id) {
+        JSONArray rows = storedLists(), kept = new JSONArray();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject row = rows.optJSONObject(i);
+            if (row != null && !id.equals(row.optString("id"))) kept.put(row);
+        }
+        playlists.edit().putString("lists", kept.toString()).apply();
+        showPlaylists();
+    }
+
+    private void playList(String input) {
+        try {
+            JSONObject request = new JSONObject(input);
+            String id = request.optString("list");
+            String selected = request.optString("selected");
+            JSONArray lists = storedLists();
+            for (int i = 0; i < lists.length(); i++) {
+                JSONObject row = lists.getJSONObject(i);
+                if (!id.equals(row.optString("id"))) continue;
+                JSONArray order = row.getJSONArray("tracks");
+                play.accept(new JSONObject().put("tracks", order).put("selected", selected).toString());
+                return;
+            }
+        } catch (JSONException ignored) { }
+    }
+
+    private void playSearch(String id, List<MusicCatalog.Song> results) {
+        MusicCatalog.Song target = null;
+        for (MusicCatalog.Song song : results) if (song.id.equals(id)) { target = song; break; }
+        if (target == null) return;
+        Map<String, MusicCatalog.Song> all = catalogMap();
+        JSONArray order = new JSONArray();
+        for (MusicCatalog.Song song : results) {
+            if (!all.containsKey(song.id) && all.size() >= MusicCatalog.MAX_SONGS) continue;
+            all.putIfAbsent(song.id, song);
+            order.put(song.id);
+        }
+        if (!all.containsKey(id)) { fail("search", "曲库已满，请先移除不用的曲目。"); return; }
+        catalog.save(new ArrayList<>(all.values()));
+        refreshCatalog.run();
+        JSONObject args = new JSONObject();
+        MusicCatalog.put(args, "tracks", order);
+        MusicCatalog.put(args, "selected", id);
+        play.accept(args.toString());
+    }
+
+    private Map<String, MusicCatalog.Song> catalogMap() {
+        Map<String, MusicCatalog.Song> map = new LinkedHashMap<>();
+        for (MusicCatalog.Song song : catalog.list()) map.put(song.id, song);
+        return map;
+    }
+
+    void lyrics(String id, Consumer<String> response) {
+        attachments.execute(() -> {
+            try {
+                String attached = catalog.lyrics(id);
+                if (!attached.isEmpty()) { response.accept(attached); return; }
+                MusicCatalog.Song song = catalogMap().get(id);
+                if (song == null || !song.kind.equals("navidrome") && !song.kind.equals("lx")) { response.accept(""); return; }
+                boolean isLx = song.kind.equals("lx");
+                if (isLx && !lx.installed()) { response.accept(""); return; }
+                if (!isLx) source.forSong(song);
+                String text;
+                try { text = new String(MusicSource.bytes(cache.open(id, "lyrics"), 1024 * 1024), StandardCharsets.UTF_8); }
+                catch (IOException missing) {
+                    text = isLx ? lx.lyrics(song) : source.lyrics(song);
+                    if (!text.isEmpty()) cache.put(id, "lyrics", text.getBytes(StandardCharsets.UTF_8));
+                    cacheStatus();
+                }
+                response.accept(text);
+            } catch (Exception failure) { response.accept(""); }
+        });
+    }
+
+    private void artwork(String id) {
+        try {
+            MusicCatalog.Song song = catalogMap().get(id);
+            if (song == null || !song.kind.equals("navidrome") || song.art.isEmpty()) return;
+            source.forSong(song);
+            byte[] bytes;
+            try { bytes = MusicSource.bytes(cache.open(id, "cover"), 1024 * 1024); }
+            catch (IOException missing) {
+                HttpsURLConnection connection = MusicSource.connect(source.artwork(song));
+                try {
+                    if (connection.getResponseCode() != 200 || connection.getContentType() == null
+                            || !connection.getContentType().startsWith("image/")) return;
+                    bytes = MusicSource.bytes(connection.getInputStream(), 1024 * 1024);
+                } finally { connection.disconnect(); }
+                cache.put(id, "cover", bytes);
+                cacheStatus();
+            }
+            currentCover = new Artwork(id, bytes);
+            event("art", new JSONObject().put("id", id));
+        } catch (Exception ignored) { }
+    }
+
+    InputStream openCover(String id) throws IOException {
+        Artwork art = currentCover;
+        if (art != null && art.id.equals(id)) return new ByteArrayInputStream(art.bytes);
+        return cache.open(id, "cover");
+    }
+
+    private void cacheTrack(String id) {
+        MusicCatalog.Song song = catalogMap().get(id);
+        if (song == null || song.kind.equals("local") || caching) return;
+        if (cache.limit() == 0) { fail("cache", "音乐缓存已关闭，请先设置上限。"); return; }
+        caching = true;
+        cacheStatus();
+        downloads.execute(() -> {
+            try {
+                if (!cache.cacheAudio(id, source.audio(song))) throw new IOException("音频未存入缓存，请检查缓存上限或重试。");
+                event("cached", new JSONObject().put("id", id));
+            } catch (Exception failure) { report("cache", failure); }
+            finally { main.post(() -> { caching = false; cacheStatus(); }); }
+        });
+    }
+
+    private void cacheStatus() {
+        JSONObject data = new JSONObject();
+        MusicCatalog.put(data, "used", cache.size());
+        MusicCatalog.put(data, "limit", cache.limit());
+        MusicCatalog.put(data, "busy", caching);
+        event("cache", data);
+    }
+
+    private void report(String scope, Exception failure) {
+        String message = failure.getClass() == IOException.class ? failure.getMessage() : null;
+        fail(scope, message == null ? "在线音源读取失败，请检查 HTTPS 连接、账号或文件格式。" : message);
+    }
+
+    private void fail(String scope, String message) {
+        JSONObject data = new JSONObject();
+        MusicCatalog.put(data, "scope", scope);
+        MusicCatalog.put(data, "message", message);
+        event("error", data);
+    }
+
+    private void event(String type, JSONObject data) {
+        MusicCatalog.put(data, "type", type);
+        send.accept("musicOnline", data);
+    }
+
+    void close() {
+        closed = true;
+        requests.shutdownNow();
+        attachments.shutdownNow();
+        downloads.shutdownNow();
+    }
+
+    private static final class Songs {
+        final List<MusicCatalog.Song> list = new ArrayList<>();
+        int skipped;
+    }
+    private static final class Artwork {
+        final String id;
+        final byte[] bytes;
+        Artwork(String id, byte[] bytes) { this.id = id; this.bytes = bytes; }
+    }
+}

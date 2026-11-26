@@ -99,7 +99,26 @@ async def steam_snapshot(user):
               "minutes": g.get("playtime_forever", 0), "recent": g.get("playtime_2weeks", 0)}
              for g in data.get("games", [])]
     games.sort(key=lambda g: (-g["recent"], -g["minutes"], g["name"]))
-    return {"account": user, "visible": "game_count" in data or "games" in data, "games": games}
+    profile = {}
+    try:
+        accounts = await asyncio.wait_for(steam_api("ISteamUser/GetPlayerSummaries/v2/", steamids=user), 4)
+        player = next((p for p in accounts.get("response", {}).get("players", [])
+                       if p.get("steamid") == user), None)
+        if player:
+            profile["nickname"] = str(player.get("personaname", ""))[:120]
+    except (httpx.HTTPError, HTTPException, asyncio.TimeoutError):
+        pass
+    return {"account": user, "visible": "game_count" in data or "games" in data, "games": games, **profile}
+
+
+def hoyo_read_status(error):
+    if isinstance(error, genshin.errors.GeetestError):
+        return "verification_required"
+    if isinstance(error, genshin.errors.CookieException):
+        return "authorization_required"
+    if isinstance(error, genshin.errors.DataNotPublic) or isinstance(error.__cause__, genshin.errors.DataNotPublic):
+        return "not_visible"
+    return "unavailable"
 
 
 async def hoyo_snapshot(cookies):
@@ -114,12 +133,22 @@ async def hoyo_snapshot(cookies):
         results = await asyncio.gather(client.get_genshin_user(account.uid),
                                        client.get_genshin_notes(account.uid, autoauth=False), return_exceptions=True)
         stats, notes = results
-        if not isinstance(stats, BaseException):
+        if isinstance(stats, BaseException):
+            row["statsStatus"] = hoyo_read_status(stats)
+        else:
             row.update(achievements=stats.stats.achievements, abyss=stats.stats.spiral_abyss,
                        characters=len(stats.characters), statsUpdated=int(time.time()*1000))
-        if not isinstance(notes, BaseException):
+        if isinstance(notes, BaseException):
+            row["notesStatus"] = hoyo_read_status(notes)
+        else:
             row.update(resin=notes.current_resin, capacity=notes.max_resin, expeditions=len(notes.expeditions),
+                       finished=sum(getattr(e, "status", None) == "Finished" for e in notes.expeditions),
                        notesUpdated=int(time.time()*1000))
+            recovery = getattr(notes, "remaining_resin_recovery_time", None)
+            if recovery is not None:
+                row["recoverySeconds"] = int(recovery.total_seconds())
+            if hasattr(notes, "completed_commissions"):
+                row.update(tasksDone=notes.completed_commissions, tasksTotal=notes.max_commissions)
         rows.append(row)
     return {"accounts": rows}
 
@@ -135,6 +164,24 @@ async def no_store(request, call_next):
 async def operate(provider: str, action: str, request: Request):
     if provider not in providers:
         raise HTTPException(404)
+    if provider == "steam" and action == "cover":
+        appid = (await request.json()).get("appid")
+        if type(appid) is not int or not 0 < appid < 2**32 or not recall("steam"):
+            raise HTTPException(400)
+        # Fixed host, path and size. Only JPEG thumbnails enter the local WebView.
+        url = f"https://cdn.akamai.steamstatic.com/steam/apps/{appid}/header.jpg"
+        async with httpx.AsyncClient(timeout=5) as client:
+            async with client.stream("GET", url) as response:
+                if response.status_code != 200:
+                    raise HTTPException(404)
+                data = bytearray()
+                async for chunk in response.aiter_bytes():
+                    data.extend(chunk)
+                    if len(data) > 256 * 1024:
+                        raise HTTPException(413)
+        if data[:3] != bytes.fromhex("ffd8ff"):
+            raise HTTPException(404)
+        return {"image": base64.b64encode(data).decode("ascii")}
     # One login per provider. Unlink also invalidates any outstanding login.
     async with locks[provider]:
         try:
@@ -197,7 +244,23 @@ async def operate(provider: str, action: str, request: Request):
                 if not stats.get("success"):
                     raise HTTPException(404, "本游戏的成就数据不可用。")
                 items = stats.get("achievements", [])
-                return {"total": len(items), "done": sum(bool(i.get("achieved")) for i in items)}
+                result = {"total": len(items), "done": sum(bool(i.get("achieved")) for i in items)}
+                badges = [{"name": i.get("name") or i["apiname"], "unlocked": i.get("unlocktime", 0)}
+                          for i in items if i.get("achieved") and (i.get("name") or i.get("apiname"))]
+                if badges:
+                    try:
+                        rates = await asyncio.wait_for(steam_api(
+                            "ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/", gameid=appid), 4)
+                        lookup = {item["name"]: item["percent"] for item in
+                                  rates.get("achievementpercentages", {}).get("achievements", [])}
+                        for badge, item in zip(badges, (i for i in items if i.get("achieved") and
+                                                        (i.get("name") or i.get("apiname")))):
+                            if item.get("apiname") in lookup:
+                                badge["percent"] = lookup[item["apiname"]]
+                    except (httpx.HTTPError, HTTPException, asyncio.TimeoutError):
+                        pass
+                    result["badges"] = sorted(badges, key=lambda item: item["unlocked"], reverse=True)
+                return result
             raise HTTPException(404)
         except HTTPException:
             raise

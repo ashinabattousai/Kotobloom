@@ -64,6 +64,9 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
   await action('personal-open').click();
   assert.equal(await page.evaluate(()=>openedAudio.id),'new-device-audio');
   await page.evaluate(()=>nav('lookup'));
+  assert.equal(await page.evaluate(()=>studyResourcesReady),false);
+  await page.locator('#lookup-input').fill('abandon');
+  await page.locator('.lookup-word-list .compact-word').first().waitFor();
   assert.equal(await page.evaluate(()=>studyResourcesReady),true);
   assert.equal(await page.locator('#lookup-input').count(),1);
   assert.deepEqual(errors,[]);

@@ -1,6 +1,10 @@
 
 'use strict';
 
+function onlineSpeechSupportsLanguage(speech,lang){
+  return lang==='en'||!!speech?.japaneseVoice?.trim()||/^gpt-4o-mini-tts(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?$/.test(speech?.model||'');
+}
+
 function speechSettings() {
   const saved = settings.speech || {mode:'system',model:'tts-1',voice:'alloy'};
   const providerName = settings.providers.find(service=>service.id===saved.provider)?.name;
@@ -32,14 +36,16 @@ function speechSettings() {
         </select></div>
         <div class="settings-field"><label for="speech-voice">音色名称</label><input id="speech-voice" value="${esc(saved.voice||'alloy')}"></div>
         <div class="settings-field"><label for="speech-model">语音模型</label><input id="speech-model" value="${esc(saved.model||'tts-1')}"></div>
+        <div class="settings-field"><label for="speech-voice-ja">日语音色（选填）</label><input id="speech-voice-ja" value="${esc(saved.japaneseVoice||'')}" placeholder="语音服务提供的日语音色名称"></div>
         <div class="settings-field full"><label for="speech-endpoint">语音 HTTPS 地址（选填）</label><input id="speech-endpoint" value="${esc(saved.endpoint||'')}" placeholder="留空使用服务的 /audio/speech"></div>
       </div>
-      <p class="sub">在线语音会把要朗读的文字发给所选服务，费用按该服务计算。</p>
+      <p class="sub">在线语音会发送朗读文字。请填写服务支持的日语音色，或使用支持语言指令的模型。其他在线音源的日语朗读使用系统日语音色。</p>
       <button class="small-link" data-action="clear-speech-cache">清理临时语音</button>
     </details>
     <div class="row wrap speech-actions">
       <button class="btn" data-action="save-speech">保存语音设置</button>
       <button class="small-link" data-action="tts-settings">系统语音包</button>
+      ${native?`<button class="small-link" data-action="japanese-voice-data">日语语音包</button>`:''}
     </div>
   </section>`;
 }
@@ -53,7 +59,7 @@ function bindSpeechSettings() {
 function saveSpeechFromForm() {
   const previous = settings.speech;
   const next = {mode:$('#speech-mode').value,provider:$('#speech-provider').value,
-    endpoint:$('#speech-endpoint').value.trim(),model:$('#speech-model').value.trim(),voice:$('#speech-voice').value.trim()};
+    endpoint:$('#speech-endpoint').value.trim(),model:$('#speech-model').value.trim(),voice:$('#speech-voice').value.trim(),japaneseVoice:$('#speech-voice-ja').value.trim()};
   if (next.mode==='api' && (!next.provider||!next.model||!next.voice)) {
     $('.speech-advanced').open=true;
     return toast('请选择语音服务，并填写模型和音色。');
@@ -93,6 +99,11 @@ document.addEventListener('click',event=>{
   if (!button || button.disabled || route!=='settings') return;
   const {action,value} = button.dataset;
   if(action==='save-speech') return saveSpeechFromForm();
+  if(action==='japanese-voice-data'){
+    stopAudio();
+    if(native&&Android.japaneseVoiceData)Android.japaneseVoiceData();
+    else if(native)Android.ttsSettings();
+  }
   if(action==='clear-speech-cache'){
     stopAudio();
     if(native)Android.clearSpeechCache();
@@ -100,7 +111,7 @@ document.addEventListener('click',event=>{
   }
   if(action==='preview-speech'){
     const lang=value==='ja'?'ja':'en';
-    if(settings.speech?.mode==='api'&&!settings.providers.some(service=>service.id===settings.speech.provider)){
+    if(settings.speech?.mode==='api'&&onlineSpeechSupportsLanguage(settings.speech,lang)&&!settings.providers.some(service=>service.id===settings.speech.provider)){
       $('.speech-advanced').open=true;
       return toast('请先选择并保存语音服务。');
     }

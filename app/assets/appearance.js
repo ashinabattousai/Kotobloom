@@ -1,23 +1,35 @@
 /* Shared, accessible choice sheets and persistent light/dark appearance. */
 (()=>{'use strict';
  const media=matchMedia('(prefers-color-scheme: dark)');
- let nativeTheme=null, appliedTape=null;
+ const root=document.documentElement;
+ const themeColor=document.querySelector('meta[name="theme-color"]');
+ let nativeTheme=null, appliedTape=null, themeFrame=0;
  function apply(){
   const mode=state.theme||'system';
   const dark=mode==='dark'||(mode!=='light'&&media.matches);
   const theme=dark?'dark':'light';
   const {dataset}=document.body;
   if(dataset.theme!==theme||appliedTape!==dataset.tapeTheme){
+   root.classList.add('theme-changing');
    dataset.theme=theme;
-   document.documentElement.style.colorScheme=theme;
-   document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
+   root.style.colorScheme=theme;
    appliedTape=dataset.tapeTheme;
+   cancelAnimationFrame(themeFrame);
+   // Let the new palette paint once before restoring regular control transitions.
+   themeFrame=requestAnimationFrame(()=>{
+    themeFrame=requestAnimationFrame(()=>{
+     themeColor.content=getComputedStyle(document.body).getPropertyValue('--bg').trim();
+     root.classList.remove('theme-changing');
+    });
+   });
   }
   const toggle=document.querySelector('[data-action="theme-flip"]');
   if(toggle&&toggle.getAttribute('aria-checked')!==String(dark))toggle.setAttribute('aria-checked',String(dark));
-  if(nativeTheme!==mode+':'+dark){
-   window.Android?.setTheme?.(dark,mode);
-   nativeTheme=mode+':'+dark;
+  const tape=dataset.tapeTheme||'studio';
+  const appearance=[mode,dark,tape].join(':');
+  if(nativeTheme!==appearance){
+   window.Android?.setTheme?.(dark,mode,tape);
+   nativeTheme=appearance;
   }
  }
  window.applyTheme=apply;media.addEventListener('change',apply);apply();
@@ -62,7 +74,7 @@
  function syncStudyControls(){enhance();const moves=[];for(const strip of document.querySelectorAll('#main .catalog-tabs,#main .chips')){const active=strip.querySelector('button[aria-pressed=true],button.active');if(!active||strip.scrollWidth<=strip.clientWidth)continue;const box=strip.getBoundingClientRect(),item=active.getBoundingClientRect();if(item.left<box.left+8)moves.push([strip,strip.scrollLeft+item.left-box.left-8]);else if(item.right>box.right-8)moves.push([strip,strip.scrollLeft+item.right-box.right+8]);}for(const[strip,left]of moves)strip.scrollLeft=left;const next=document.querySelector('.reader-player');if(next!==player){playerSize.disconnect();player=next;if(player)playerSize.observe(player);else document.body.style.removeProperty('--reader-player-height');}}
  let syncFrame=0;
  function scheduleSync(){if(!syncFrame)syncFrame=requestAnimationFrame(()=>{syncFrame=0;syncStudyControls();});}
- new MutationObserver(scheduleSync).observe(document.querySelector('.app'),{subtree:true,childList:true});
+ new MutationObserver(scheduleSync).observe(document.querySelector('#main'),{subtree:true,childList:true});
  new MutationObserver(scheduleSync).observe(document.querySelector('#modal'),{subtree:true,childList:true});enhance();
  const back=window.appBack;window.appBack=()=>{if(sheet.open){close();return true;}return back();};
 })();

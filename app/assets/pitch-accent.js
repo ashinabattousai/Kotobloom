@@ -1,10 +1,19 @@
 'use strict';
 
 const accentSamples = [['雨','あめ'],['飴','あめ'],['箸','はし'],['橋','はし'],['端','はし']];
-const accentByWord = new Map();
-for (const row of window.PITCH_ACCENTS) {
-  if (!accentByWord.has(row[0])) accentByWord.set(row[0], []);
-  accentByWord.get(row[0]).push(row);
+let accentByWord=null;
+let accentLoad=null;
+function loadPitchAccents(){
+  if(accentByWord)return Promise.resolve();
+  accentLoad??=loadAssetScript('pitch-accent-data').then(()=>{
+    const index=new Map();
+    for(const row of window.PITCH_ACCENTS){
+      if(!index.has(row[0]))index.set(row[0],[]);
+      index.get(row[0]).push(row);
+    }
+    accentByWord=index;
+  }).finally(()=>{accentLoad=null;});
+  return accentLoad;
 }
 
 function accentKana(text) {
@@ -39,11 +48,22 @@ function accentDiagram(pronunciation, accent) {
 
 function wordAccent(word) {
   if (word.lang !== 'ja') return '';
+  if (!accentByWord) return '<div data-word-accent></div>';
   const expression = word.word.normalize('NFKC').trim();
   const reading = accentKana(word.reading || expression);
   const matches = accentByWord.get(expression)?.filter(row => row[1] === reading);
   if (!matches?.length) return '';
   return `<div class="word-accent" aria-label="日语声调">${matches.map(([, , pronunciation, accents])=>accents.map(accent=>accentDiagram(pronunciation,accent)).join('')).join('')}<small class="sub">UniDic · 单词声调与助词示意</small></div>`;
+}
+
+function hydrateWordAccent(container,word){
+  const slot=container.querySelector('[data-word-accent]');
+  if(!slot)return;
+  loadPitchAccents().then(()=>{
+    if(slot.isConnected)slot.outerHTML=wordAccent(word);
+  },()=>{
+    if(slot.isConnected)slot.remove();
+  });
 }
 
 function renderAccentResults(query) {
@@ -72,9 +92,24 @@ function renderAccentSearch() {
     <div class="accent-results" id="accent-results"></div>
     <p class="sub accent-credit">资料来自 UniDic 2.1.2。同一词可能收录多个型。实际句中的音高会随语境变化。</p>
   </div>`;
-  $('#accent-query').oninput = event => {if (!event.isComposing) renderAccentResults(event.target.value);};
-  $('#accent-query').oncompositionend = event => renderAccentResults(event.target.value);
-  renderAccentResults('');
+  const input=$('#accent-query'), results=$('#accent-results'), status=$('#accent-status');
+  const update=()=>{if(accentByWord)renderAccentResults(input.value);};
+  input.oninput=event=>{if(!event.isComposing)update();};
+  input.oncompositionend=update;
+  function load(){
+    if(accentByWord){update();return;}
+    status.textContent='正在读取本机声调资料…';
+    results.replaceChildren();
+    return loadPitchAccents().then(()=>{
+      if(input.isConnected)update();
+    },()=>{
+      if(!input.isConnected)return;
+      status.textContent='声调资料读取失败。';
+      results.innerHTML='<button class="btn secondary" type="button">重试</button>';
+      results.firstElementChild.onclick=load;
+    });
+  }
+  return load();
 }
 
 document.addEventListener('click', event => {

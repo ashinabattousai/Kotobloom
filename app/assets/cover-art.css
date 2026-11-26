@@ -197,3 +197,13 @@ body[data-theme] .cover-crop input[type=range] {
   .tape-cover-art { inset-inline-end:12px; }
   .cover-settings { flex-wrap:wrap; }
 }
+
+body[data-tape-theme=studio] .tape-trio [data-cover-theme=studio],
+body[data-tape-theme=clubroom] .tape-trio [data-cover-theme=clubroom],
+body[data-tape-theme=after-school] .tape-trio [data-cover-theme=after-school] {
+  outline:2px solid var(--accent);
+  outline-offset:-3px;
+}
+.tape-signal i { border-radius:var(--radius-pill); box-shadow:0 3px 9px color-mix(in srgb,currentColor 32%,transparent); }
+.tape-cup { box-shadow:inset 0 3px 8px #ffffff69,0 5px 9px #422a1c25; }
+.tape-comic-star { filter:drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }

@@ -96,7 +96,8 @@ final class PersonalListening {
                         releaseUriIfUnused(uri.toString());
                         throw new IOException("无法保存音频引用，请检查设备存储。");
                     }
-                    pickerResult(token, kind, id, name, "", "");
+                    events.send("personalFile", json("token", token, "kind", kind, "id", id, "name", name,
+                            "wave", AudioEnvelope.read(activity, uri)));
                 }
             } catch (IOException e) {
                 pickerResult(token, kind, "", "", "", e.getMessage());
@@ -140,6 +141,9 @@ final class PersonalListening {
 
     private void releaseUriIfUnused(String uri) {
         if (audioFiles.getAll().containsValue(uri)) return;
+        for (MusicCatalog.Song song : new MusicCatalog(activity).list()) {
+            if (song.uri.toString().equals(uri)) return;
+        }
         try {
             activity.getContentResolver().releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (RuntimeException ignored) {}
@@ -226,7 +230,8 @@ final class PersonalListening {
     private void tick() {
         if (!playing) return;
         if (end >= 0 && player.getCurrentPosition() >= end) {
-            pause();
+            end = -1;
+            if (stopProgress()) sendState("segmentEnd");
         } else {
             sendState("playing");
             handler.postDelayed(updatePosition, end < 0 ? 200 : 80);
@@ -242,6 +247,16 @@ final class PersonalListening {
         } catch (IllegalStateException e) {
             error("音频播放已中断，请重新打开。");
             return false;
+        }
+    }
+
+    void speed(String token, float speed) {
+        if (!ready || !token.equals(playerToken) || !(speed >= 0.6f && speed <= 1.2f)) return;
+        try {
+            player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+            if (!playing && player.isPlaying()) player.pause();
+        } catch (RuntimeException e) {
+            events.send("notice", json("error", "当前解码器不支持这个倍速。"));
         }
     }
 
@@ -261,6 +276,23 @@ final class PersonalListening {
         seeking = queued = null;
         playerToken = null;
         end = -1;
+    }
+
+    void analyzeTake(String token, java.io.File file) {
+        if (file == null) return;
+        files.execute(() -> {
+            android.media.MediaMetadataRetriever metadata = new android.media.MediaMetadataRetriever();
+            try {
+                metadata.setDataSource(file.getAbsolutePath());
+                int duration = Integer.parseInt(metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+                events.send("musicTakeInfo", json("token", token, "duration", duration,
+                        "wave", AudioEnvelope.read(activity, Uri.fromFile(file))));
+            } catch (Exception ignored) {
+                // The elapsed recording time remains available for interrupted files.
+            } finally {
+                try { metadata.release(); } catch (IOException ignored) {}
+            }
+        });
     }
 
     void close() {

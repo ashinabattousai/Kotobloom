@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 async function openTypingSetup(page) {
   const summary = page.locator('.typing-config:not([open]) summary');
   if(await summary.count()) await summary.click();
@@ -13,7 +14,7 @@ const root=path.resolve(__dirname,'../assets'),server=http.createServer((q,r)=>f
   stopSpeech(){},minimize(){}
  };});
  await p.goto('http://127.0.0.1:'+server.address().port);
- const click=(a,v)=>p.locator(`[data-action="${a}"]${v?`[data-value="${v}"]`:''}`).first().click();
+ const click=(a,v)=>clickAction(p.locator(`[data-action="${a}"]${v?`[data-value="${v}"]`:''}`).first());
  // Saved daily sentences remain visible, reviewable and separate from word/long-sentence readers.
  await p.evaluate(()=>{setLibrary('daily')});const dailyId=await p.locator('[data-action=save-item]').first().getAttribute('data-value');await click('save-item',dailyId);await p.locator('#nav [data-value=words]').click();await click('library-tab','saved');assert.equal(await p.locator('.compact-pair').count(),1);await click('start-review');assert.ok(await p.evaluate(()=>review.cards.some(w=>w.pair.id.startsWith('daily-'))));await click('end-review');
  await p.evaluate(()=>{state.saved[SENTENCES.find(s=>s.annotated).id]=true;state.saved[BOOKS[0].ids[0]]=true;save();setLibrary('saved')});await click('open-sentence',dailyId);assert.equal(await p.evaluate(()=>reader.ids.length),1);assert.equal(await p.locator('[data-action=reader-move][data-value="1"]').isDisabled(),true);await click('reader-back');const reading=await p.evaluate(()=>SENTENCES.find(s=>s.annotated).id);await click('open-sentence',reading);assert.equal(await p.evaluate(()=>reader.ids.length),1);await click('reader-back');

@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 'use strict';
 
 const assert=require('node:assert/strict');
@@ -27,7 +28,7 @@ const server=http.createServer((request,response)=>{
    page.on('request',request=>{if(request.url().endsWith('.woff2'))requests.push(request.url());});
    await page.goto('http://127.0.0.1:'+server.address().port);
    assert.equal(requests.length,0,'System preference should leave custom fonts unloaded');
-   const click=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
+   const click=(action,value)=>clickAction(page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first());
    const choose=async(lang,name)=>{
      await page.locator('#study-font-'+lang+' + .choice-trigger').click();
      await page.locator('#choice-sheet').getByRole('button',{name}).click();

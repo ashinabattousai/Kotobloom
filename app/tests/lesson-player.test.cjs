@@ -35,7 +35,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
       const dockRect = await page.locator('.glass-dock').boundingBox();
       const {width,height} = page.viewportSize();
       assert.ok(playerRect.x>=0 && playerRect.y>=0 && playerRect.x+playerRect.width<=width+1 && playerRect.y+playerRect.height<=height+1);
-      if (dockRect) assert.ok(playerRect.y+playerRect.height<dockRect.y+1);
+      if (dockRect) assert.ok(playerRect.y+playerRect.height<dockRect.y+1 || playerRect.x>=dockRect.x+dockRect.width-1);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     };
 

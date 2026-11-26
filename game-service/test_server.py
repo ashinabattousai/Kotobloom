@@ -94,6 +94,29 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
             await self.call("miyoushe/unlink")
             self.assertFalse((await self.call("miyoushe/sync")).json()["linked"])
 
+    async def test_miyoushe_verification_preserves_binding_and_available_stats(self):
+        saved = {"fixture": "old-session"}
+        self.vault["miyoushe"] = saved
+        provider = AsyncMock()
+        provider.get_game_accounts.return_value = [Data(
+            uid=123,game=server.genshin.Game.GENSHIN,nickname="旅行者",level=59,server_name="天空岛")]
+        provider.get_genshin_user.return_value = Data(
+            stats=Data(achievements=80,spiral_abyss="10-3"),characters=[1,2])
+        provider.get_genshin_notes.side_effect = server.genshin.errors.GeetestError({"retcode":5003})
+        provider._create_qrcode.return_value = Data(url="https://example.test/qr",ticket="upstream")
+        with patch.object(server.genshin,"Client",return_value=provider):
+            result=(await self.call("miyoushe/sync")).json()
+            self.assertTrue(result["linked"])
+            role=result["accounts"][0]
+            self.assertEqual(role["notesStatus"],"verification_required")
+            self.assertEqual(role["characters"],2)
+            self.assertNotIn("resin",role)
+            self.assertNotIn("notesUpdated",role)
+            token=(await self.call("miyoushe/start")).json()["ticket"]
+            self.assertEqual(self.vault["miyoushe"],saved)
+            self.assertEqual((await self.call("miyoushe/cancel",ticket=token)).status_code,200)
+            self.assertEqual(self.vault["miyoushe"],saved)
+
 
 if __name__=="__main__":
     unittest.main()

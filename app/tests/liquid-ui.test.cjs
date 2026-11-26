@@ -5,7 +5,7 @@ const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
  const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>window.LiquidGlass&&document.querySelector('.liquid-thumb'));await p.emulateMedia({reducedMotion:'no-preference'});
  await p.evaluate(async()=>{const image=new Image();image.src='media/sakura-sky.jpg';await image.decode();});
- assert.equal(await p.locator('.ambient-light').evaluate(e=>e.getAnimations().length),0,'Background stays still at rest');
+ assert.equal(await p.locator('.room-light').evaluate(e=>e.getAnimations().length),0,'Background stays still at rest');
  await p.keyboard.press('Tab');
  assert.ok(await p.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return e.matches(':focus-visible')&&s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>=2;}),'Keyboard focus must stay visible');
  await p.reload();await p.waitForFunction(()=>window.LiquidGlass);await p.emulateMedia({reducedMotion:'no-preference'});

@@ -1,14 +1,11 @@
 'use strict';
 
 const studyResources = ['lexicon','library-data','book-data','word-card-defaults','lookup-order'];
-const studyResourceFiles = new Map();
+const assetScriptLoads = new Map();
 let studyResourcesReady=false,studyResourceLoad=null;
 
-function loadStudyResources() {
- if(studyResourcesReady)return Promise.resolve();
- if(studyResourceLoad)return studyResourceLoad;
- const load=name=>{
-  if(studyResourceFiles.has(name))return studyResourceFiles.get(name);
+function loadAssetScript(name) {
+  if(assetScriptLoads.has(name))return assetScriptLoads.get(name);
   const script=document.createElement('script');
   script.src=name+'.js';
   const request=new Promise((resolve,reject)=>{
@@ -16,16 +13,20 @@ function loadStudyResources() {
    script.onerror=()=>reject(Error('无法读取 '+name));
    document.head.append(script);
   }).catch(error=>{
-   studyResourceFiles.delete(name);
+   assetScriptLoads.delete(name);
    script.remove();
    throw error;
   });
-  studyResourceFiles.set(name,request);
+  assetScriptLoads.set(name,request);
   return request;
- };
- studyResourceLoad=Promise.all(studyResources.map(load))
- .then(()=>load('typewords-data'))
- .then(()=>load('work-data'))
+}
+
+function loadStudyResources() {
+ if(studyResourcesReady)return Promise.resolve();
+ if(studyResourceLoad)return studyResourceLoad;
+ studyResourceLoad=Promise.all(studyResources.map(loadAssetScript))
+ .then(()=>loadAssetScript('typewords-data'))
+ .then(()=>loadAssetScript('work-data'))
  .then(()=>{
   loadWordCardDefaults();
   studyWordMap.clear();

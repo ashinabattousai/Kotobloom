@@ -73,7 +73,7 @@ function openListeningPack(pack, fromLibrary = false) {
 function renderListeningHub() {
   const last = recentLesson();
   const packs = [...practicePacks,{id:'classic',title:'短篇听力'}];
-  $('#main').innerHTML = `${lessonHubFromLibrary?'<button class="small-link" data-action="nav" data-value="words">返回资料库</button>':''}<h1 class="page-title">练习</h1>
+  $('#main').innerHTML = `${lessonHubFromLibrary?'<button class="small-link" data-action="nav" data-value="words">返回资料库</button>':''}${titleWithCaption("练习","トレーニング")}
     <div class="practice-hub">
       <section class="practice-hub-tools" aria-label="专项练习">
         ${last ? `<button class="btn hub-resume" data-action="resume-lesson">${icon('play',20)} <span><strong>${state.lastStudy.mode==='shadow'?'继续跟读':'继续听力'}</strong><small>${esc(last.title)}</small></span>${icon('arrow',17)}</button>` : ''}

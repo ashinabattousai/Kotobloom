@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 
 'use strict';
 const assert = require('node:assert/strict');
@@ -30,7 +31,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     });
     await page.context().setOffline(true);
     await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
-    const click=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
+    const click=(action,value)=>clickAction(page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first());
     const choose=async (selector,label)=>{
       await page.locator(selector+' + .choice-trigger').click();
       await page.locator('#choice-sheet').getByRole('button',{name:label,exact:true}).click();
@@ -93,6 +94,12 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.locator('#speech-endpoint').fill('');
     await click('save-speech');
     assert.equal(await page.locator('.speech-advanced').evaluate(element=>element.open),false);
+    await click('preview-speech','ja');
+    assert.equal((await page.evaluate(()=>calls.at(-1))).method,'system','A legacy shared voice may infer Chinese from Japanese kanji');
+    await page.locator('.speech-advanced summary').click();
+    await page.locator('#speech-voice-ja').fill('fixture-japanese');
+    await click('save-speech');
+    assert.equal(await page.evaluate(()=>settings.speech.japaneseVoice),'fixture-japanese');
     await click('preview-speech','ja');
     assert.deepEqual(await page.evaluate(()=>{const {method,speed,lang}=calls.at(-1);return {method,speed,lang};}),{method:'online',speed:.8,lang:'ja'});
     await click('nav','chat');

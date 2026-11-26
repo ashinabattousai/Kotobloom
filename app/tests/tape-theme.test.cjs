@@ -1,3 +1,4 @@
+const {clickAction}=require('./disclosures.cjs');
 
 'use strict';
 const assert = require('node:assert/strict');
@@ -41,7 +42,7 @@ function contrast(a,b){
         books:{pancreas:{page:7,paragraph:0,offset:-100,fontSize:24}},appearance:'solid',theme:'dark'
       }));
     });
-    const go=destination=>page.locator(`[data-action=nav][data-value="${destination}"]`).first().click();
+    const go=destination=>clickAction(page.locator(`[data-action=nav][data-value="${destination}"]`).first());
     await page.goto(pathToFileURL(path.join(app,'assets/index.html')).href);
     assert.equal(await page.title(),'放課後テープ');
     assert.equal(await page.locator('.brand-wordmark').innerText(),'放課後テープ');
@@ -57,6 +58,7 @@ function contrast(a,b){
     await choice('#tape-theme','部室练习本');
     await choice('#theme-mode','浅色');
     await choice('#appearance-mode','通透玻璃');
+    await page.waitForFunction(()=>document.body.dataset.tapeTheme==='clubroom');
     await page.reload();
     assert.equal(await page.locator('body').getAttribute('data-tape-theme'),'clubroom');
     assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
@@ -71,9 +73,9 @@ function contrast(a,b){
           await page.setViewportSize({width,height:850});
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),style+'/'+theme+'/'+width);
           assert.ok(await page.locator('.brand-wordmark').evaluate(element=>element.scrollWidth<=element.clientWidth),style+'/'+theme+'/'+width+' wordmark');
-          assert.equal(await page.locator('.tape-cover').isVisible(),true);
+          assert.equal(await page.locator('.tape-cover').first().isVisible(),true);
         }
-        assert.equal(await page.locator('.tape-cover').getAttribute('data-cover-theme'),style);
+        assert.equal(await page.locator('.tape-cover').first().getAttribute('data-cover-theme'),style);
         if(style!=='original'){
           const motif={studio:'.tape-signal',clubroom:'.tape-cup','after-school':'.tape-comic'}[style];
           assert.equal(await page.locator('.tape-cover '+motif).isVisible(),true);
@@ -96,17 +98,17 @@ function contrast(a,b){
     await page.setViewportSize({width:360,height:720});
     await page.evaluate(()=>{state.theme='light';state.tapeTheme='studio';nav('home');});
     const order=await page.evaluate(()=>[...document.querySelector('#main').children].map(el=>el.className));
-    assert.ok(order.indexOf('home-dashboard study-home-layout')<order.indexOf('personal-study-links home-book'));
-    const coverButton=page.locator('.study-home-links .tape-cover');
+    assert.ok(order.indexOf('home-dashboard study-home-layout')<order.indexOf('home-more'));
+    const coverButton=page.locator('.study-home-links .tape-cover').first();
     await coverButton.scrollIntoViewIfNeeded();
     const cover=await coverButton.boundingBox();
     const dock=await page.locator('.glass-dock').boundingBox();
     assert.ok(cover.y+cover.height<dock.y,'Theme shortcut fits above the mobile dock');
-    await go('skill-review');
+    await page.locator('[data-action=nav][data-value=skill-review]').first().click();
     assert.equal(await page.locator('[data-action=practice-detail-back]').innerText(),'返回今天');
     await page.evaluate(()=>appBack());
     assert.equal(await page.locator('body').getAttribute('data-route'),'home');
-    await page.locator('[data-action=daily-scene]').first().click();
+    await clickAction(page.locator('[data-action=daily-scene]').first());
     assert.equal(await page.locator('#phrase-list').isVisible(),true);
     await page.locator('#nav [data-value=home]').click();
     assert.equal(await page.locator('.study-home-layout').isVisible(),true);

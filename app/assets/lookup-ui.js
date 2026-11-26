@@ -48,25 +48,24 @@ function lookupMatches(q){
 function rememberLookup(){if(!lookupQuery)return;state.lookupHistory=[lookupQuery,...(state.lookupHistory||[]).filter(q=>lookupNorm(q)!==lookupNorm(lookupQuery))].slice(0,12);save();}
 function setLookupQuery(q,remember=false){clearTimeout(lookupTimer);const next=q.trim().slice(0,160);if(next!==lookupQuery){lookupSerial++;lookupBusy=false;lookupAnswer='';lookupError='';}lookupQuery=next;lookupPage=0;if(remember)rememberLookup();updateLookup();}
 function renderLookup(){
- $('#main').innerHTML=`<div class="lookup-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button><div><h1 class="page-title">随手查词</h1></div><button class="small-link" data-action="saved-practice">复习收藏</button></div><form id="lookup-form" class="lookup-form"><label class="sr-only" for="lookup-input">查词</label><input id="lookup-input" type="search" enterkeyhint="search" maxlength="160" autocomplete="off" placeholder="输入英语、日语、假名或中文" value="${esc(lookupQuery)}"><button class="btn" type="submit">查词</button></form><div class="lookup-filters" role="group" aria-label="查词语言">${[['all','全部'],['en','英语'],['ja','日语']].map(([id,label])=>`<button data-action="lookup-filter" data-value="${id}" aria-pressed="${lookupFilter===id}">${label}</button>`).join('')}<button class="small-link" data-action="lookup-clear">清空输入</button></div><div id="lookup-results" aria-live="polite"></div>`;
+ $('#main').innerHTML=`<div class="lookup-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button>${titleWithCaption("随手查词","辞書")}<button class="small-link" data-action="saved-practice">复习收藏</button></div><form id="lookup-form" class="lookup-form"><label class="sr-only" for="lookup-input">查词</label><input id="lookup-input" type="search" enterkeyhint="search" maxlength="160" autocomplete="off" placeholder="输入英语、日语、假名或中文" value="${esc(lookupQuery)}"><button class="btn" type="submit">查词</button></form><div class="lookup-filters" role="group" aria-label="查词语言">${[['all','全部'],['en','英语'],['ja','日语']].map(([id,label])=>`<button data-action="lookup-filter" data-value="${id}" aria-pressed="${lookupFilter===id}">${label}</button>`).join('')}<button class="small-link" data-action="lookup-clear">清空输入</button></div><div id="lookup-results" aria-live="polite"></div>`;
  const input=$('#lookup-input');$('#lookup-form').onsubmit=e=>{e.preventDefault();setLookupQuery(input.value,true);input.blur();};
  input.oninput=e=>{clearTimeout(lookupTimer);if(e.isComposing)return;lookupTimer=setTimeout(()=>{if(route==='lookup'&&$('#lookup-input')===input)setLookupQuery(input.value);},220);};
  input.oncompositionend=()=>setLookupQuery(input.value);
- if(!studyResourcesReady)return loadLookupResults();
- updateLookup();
+ return updateLookup();
 }
 
-function loadLookupResults(){
- const target=$('#lookup-results');
- delete target.dataset.loadFailed;
- updateLookup();
- return loadStudyResources().then(()=>{
-  if(target.isConnected&&lookupQuery)updateLookup();
- },()=>{
-  if(!target.isConnected)return;
+const lookupLoads=new WeakMap();
+function loadLookupResults(target){
+ if(lookupLoads.has(target))return lookupLoads.get(target);
+ const loading=loadStudyResources().catch(()=>{
   target.dataset.loadFailed='true';
-  updateLookup();
+ }).then(()=>{
+  lookupLoads.delete(target);
+  if(target.isConnected&&lookupQuery)updateLookup();
  });
+ lookupLoads.set(target,loading);
+ return loading;
 }
 
 function selectLookupFilter(value){
@@ -78,14 +77,14 @@ function selectLookupFilter(value){
 }
 function updateLookup(){
  const target=$('#lookup-results');if(!target)return;
- if(target.dataset.loadFailed){
+ if(!lookupQuery){target.innerHTML=`<section class="lookup-empty"><h2>${icon("book",20)} 想知道哪个词？</h2><div class="chips">${['abandon','ありがとう','歯磨き'].map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>${state.lookupHistory?.length?`<section><div class="section-head"><h2>最近查过</h2><button class="small-link" data-action="lookup-forget">清除记录</button></div><div class="lookup-history">${state.lookupHistory.map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`:''}`;return;}
+ if(target.dataset.loadFailed&&!studyResourcesReady){
   target.innerHTML='<p class="sub" role="status">词库读取失败。</p><button class="btn secondary" data-action="lookup-retry">重试</button>';
   return;
  }
- if(!lookupQuery){target.innerHTML=`<section class="lookup-empty"><h2>想知道哪个词？</h2><div class="chips">${['abandon','ありがとう','歯磨き'].map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>${state.lookupHistory?.length?`<section><div class="section-head"><h2>最近查过</h2><button class="small-link" data-action="lookup-forget">清除记录</button></div><div class="lookup-history">${state.lookupHistory.map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`:''}`;return;}
  if(!studyResourcesReady){
-  target.innerHTML='<p class="sub" role="status">正在读取本机词库…</p>';
-  return;
+  if(!lookupLoads.has(target))target.innerHTML='<p class="sub" role="status">正在读取本机词库…</p>';
+  return loadLookupResults(target);
  }
  const all=lookupMatches(lookupQuery),list=lookupFilter==='all'?all:all.filter(w=>w.lang===lookupFilter),pages=Math.max(1,Math.ceil(list.length/20));lookupPage=Math.max(0,Math.min(lookupPage,pages-1));
  const online=`<details class="lookup-online" ${lookupAnswer||lookupBusy||lookupError||!list.length?'open':''}><summary>在线补充</summary><p class="sub">在线补充中文释义、英日说法和例句。仅发送查询词，费用按所选服务计算。</p><button class="btn secondary" data-action="lookup-ai" ${lookupBusy?'disabled':''}>${lookupBusy?'正在查询…':'在线解释这个词'}</button>${lookupError?`<p class="error">${esc(lookupError)}</p>`:''}${lookupAnswer?`<p class="status">AI 辅助解释 · 请结合语境核对</p><div class="lookup-answer">${esc(lookupAnswer)}</div><button class="btn" data-action="lookup-save">保存为词卡，加入复习</button>`:''}</details>`;
@@ -101,7 +100,7 @@ function lookupOnline(){
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action]');if(!el||el.disabled)return;
  const a=el.dataset.action,v=el.dataset.value;
- if(a==='lookup-retry')return loadLookupResults();
+ if(a==='lookup-retry'){delete $('#lookup-results').dataset.loadFailed;return updateLookup();}
  if(a==='lookup-filter'){selectLookupFilter(v);updateLookup();}
  if(a==='lookup-history'){
   selectLookupFilter('all');

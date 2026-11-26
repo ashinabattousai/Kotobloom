@@ -1,0 +1,198 @@
+body[data-route=music] .glass-dock { display: none; }
+body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+.record-room {
+ --record-cover: 124 104 187;
+ --record-ink: #fff5ef;
+ --record-muted: #d3c5d5;
+ --record-action: #ffe0c8;
+ color: var(--record-ink);
+ min-width: 0;
+ border-radius: clamp(20px, 4vw, 32px);
+ background: radial-gradient(ellipse at 12% 0%, rgb(var(--record-cover) / .52), transparent 65%), #211c30;
+ padding: clamp(16px, 2.8vw, 34px);
+}
+.record-room :where(button, input), #record-mini button { font: inherit; }
+.record-room button, #record-mini button {
+ cursor: pointer; color: inherit; border-radius: 12px; border: 0; background: transparent;
+}
+.record-room button:focus-visible, #record-mini button:focus-visible, .record-room input:focus-visible {
+ outline: 2px solid var(--record-action, #f5a874); outline-offset: 3px;
+}
+.record-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-bottom: 24px; }
+.record-header h1 { margin: 0; font-size: clamp(1.25rem, 3.6vw, 2rem); }
+.record-top-actions, .record-lyric-tools, .record-filters > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.record-room .record-top-actions button, .record-lyric-tools button, .record-filters button {
+ min-height: 40px; padding: 7px 12px; background: #fff1; white-space: nowrap;
+}
+.record-room .record-import, .record-room .record-top-actions .record-import { color: #261c2c; background: var(--record-action); padding: 10px 16px; font-weight: 700; }
+.record-body { display: grid; grid-template-columns: minmax(205px, .85fr) minmax(0, 1.15fr); gap: clamp(24px, 5vw, 92px); }
+.record-stage, .record-lyrics, .record-library { min-width: 0; }
+.record-deck { max-width: 385px; margin: 0 auto; }
+.record-art {
+ display: grid; position: relative; place-items: center; aspect-ratio: 1; overflow: hidden;
+ background: repeating-radial-gradient(circle at center, #b2a4cc44 0 1px, transparent 2px 8px),
+  radial-gradient(circle at 50% 50%, #53466b, #31293d 69%, #594966);
+ color: #f7d7c4; border-radius: 12px;
+}
+.record-art i { font-size: clamp(2.5rem, 10vw, 6rem); font-style: normal; line-height: 1; }
+.record-art img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.record-art img[hidden] { display: none; }
+.record-album { box-shadow: 0 18px 35px #130d1b50; width: min(100%, 330px); margin-inline: auto; }
+.record-info { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 19px 0 12px; }
+.record-info > div { min-width: 0; }
+.record-info h2 { font-size: clamp(1.2rem, 4vw, 1.8rem); margin: 0; overflow-wrap: anywhere; }
+.record-info p { margin: 4px 0 0; color: var(--record-muted); overflow-wrap: anywhere; }
+.record-icon { display: grid; place-items: center; min-width: 44px; min-height: 44px; font-size: 1.24rem !important; }
+.record-icon[aria-pressed=true], .record-top-actions button:hover, .record-lyric-tools button:hover { color: var(--record-action); background: #fff2; }
+.record-progress input { display: block; width: 100%; padding: 0; height: 30px; margin: 0; accent-color: var(--record-action); background: transparent; border: 0; }
+.record-progress > div { display: flex; justify-content: space-between; color: var(--record-muted); font-variant-numeric: tabular-nums; font-size: .8rem; }
+.record-controls { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 8px; }
+.record-room .record-play { width: 59px; height: 59px; border-radius: 50%; color: #291d34; background: var(--record-action); font-weight: 800; }
+.record-room .record-remove { display: block; margin: 8px auto 0; padding: 8px 12px; font-size: .82rem; color: var(--record-muted); }
+.record-lyric-tools { justify-content: flex-end; margin-bottom: 8px; }
+.record-lyric-scroll {
+ height: clamp(230px, 53vh, 520px); overflow: auto; overscroll-behavior: contain;
+ scrollbar-width: thin; padding-block: 10px 20vh;
+}
+.record-room .record-line {
+ display: block; width: 100%; text-align: start; padding: 12px 14px; min-height: 46px;
+ font-size: clamp(1.22rem, 3.45vw, 2.35rem); line-height: 1.32; font-weight: 740;
+ color: #c3b6c9; border-inline-start: 3px solid transparent; overflow-wrap: anywhere;
+ transition: color 180ms ease, background-color 180ms ease;
+}
+.record-line > span { user-select: none; -webkit-touch-callout: none; }
+.record-room .record-line.is-current { color: #fff7f1; background: #fff1; border-inline-start-color: var(--record-action); }
+.record-line small { display: block; color: #ded0e0; font-size: .53em; margin-top: 6px; font-weight: 500; }
+.record-line b { font-weight: inherit; }
+.record-line.is-current b {
+ color: transparent;
+ background: linear-gradient(90deg, var(--record-action) var(--record-word, 0%), #fff7f1 var(--record-word, 0%));
+ background-clip: text; -webkit-background-clip: text;
+}
+.record-empty { display: grid; place-items: center; gap: 13px; padding: 16px 0; text-align: center; }
+.record-empty .record-art { width: min(180px, 52vw); }
+.record-empty h2 { font-size: 1.18rem; margin: 0; }
+.record-lyric-empty, .record-list-empty { padding: 18px 12px; color: var(--record-muted); }
+.record-room[data-record-mode=library] .record-body { display: block; }
+.record-room[data-record-mode=library] :is(.record-lyrics,.record-stage) { display: none; }
+.record-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 15px; }
+.record-filters input { flex: 1 1 220px; width: 100%; min-width: 0; color: inherit; border: 1px solid #fff2; background: #1c1729; padding: 10px 12px; border-radius: 12px; }
+.record-filters button[aria-pressed=true] { background: var(--record-action); color: #291d34; }
+.record-entry { display: flex; align-items: center; min-width: 0; border-bottom: 1px solid #fff2; }
+.record-entry.selected { background: #fff1; border-radius: 9px; color: var(--record-action); }
+.record-room .record-entry-main { display: grid; align-items: center; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 12px; text-align: start; padding: 7px 10px; flex: 1; min-width: 0; }
+.record-entry :is(strong,small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.record-entry :is(small,time) { color: var(--record-muted); font-size: .8rem; }
+.record-thumb { width: 42px; height: 42px; border-radius: 7px; }
+.record-thumb i { font-size: 1.25rem; }
+.record-more { display: block; margin: 8px auto; min-height: 44px; padding: 0 14px; }
+#record-mini {
+ position: fixed; z-index: 33; inset: auto 14px calc(85px + var(--safe-bottom, 0px)) auto;
+ max-width: min(340px, calc(100% - 28px)); align-items: center; gap: 3px;
+ padding: 6px 8px; border-radius: 16px; color: #fff4eb; background: #30253e;
+ box-shadow: 0 8px 26px #20192e40;
+}
+#record-mini:not([hidden]) { display: flex; }
+#record-mini .record-mini-title { display: flex; gap: 8px; align-items: center; text-align: start; min-width: 0; }
+#record-mini .record-mini-title strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#record-mini .record-thumb { flex: 0 0 36px; width: 36px; height: 36px; }
+#record-mini .record-icon { flex-shrink: 0; }
+.record-word-result { margin-top: 16px; }
+@media (max-width: 650px) {
+ .record-header { gap: 10px; margin-bottom: 18px; }
+ .record-header h1 { width: 100%; }
+ .record-body { display: block; }
+ .record-album { width: min(83%, 320px); }
+ .record-room[data-record-mode=play] .record-lyrics { display: none; }
+ .record-room[data-record-mode=lyrics] .record-album { display: none; }
+ .record-room[data-record-mode=lyrics] .record-lyrics { margin-top: 13px; }
+ .record-lyric-scroll { height: clamp(195px, 45vh, 440px); }
+}
+@media (min-width: 651px) {
+ .record-room .record-show-lyrics { visibility: hidden; }
+}
+@media (min-width: 920px) {
+ #record-mini { bottom: calc(18px + var(--safe-bottom, 0px)); right: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .record-room .record-line { transition: none; }
+}
+
+/* Folia-inspired stage: artwork colors stay behind the foreground lyrics and controls. */
+.record-room { position: relative; isolation: isolate; overflow: clip; background: #171420; }
+.record-room::before {
+ content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+ background:
+  linear-gradient(135deg, #160f20c9, #141120f3 84%),
+  linear-gradient(145deg, rgb(var(--record-cover) / .56), #251a37da),
+  var(--record-poster, none) center / cover no-repeat;
+ filter: saturate(.74);
+}
+.record-header { border-bottom: 1px solid #fff2; padding-bottom: 14px; align-items: end; }
+.record-top-actions button[aria-current] { background: #fff2; color: var(--record-action); box-shadow: inset 0 -2px 0 var(--record-action); }
+.record-stage { align-self: center; }
+.record-album { width: min(100%, 325px); border-radius: 17px; }
+.record-room .record-line { color: #e2d8e5a8; margin-block: 1px; }
+.record-room .record-line.is-current { color: #fff8f3; background: transparent; border-inline-start-color: transparent; text-shadow: 0 3px 25px #21122090; }
+.record-room .record-line.is-current > span { display: inline-block; transform-origin: left center; animation: record-lyric-arrive .22s ease-out both; }
+@keyframes record-lyric-arrive { from { transform: translateY(3px); opacity: .76; } to { transform: none; opacity: 1; } }
+.record-lyric-scroll { mask-image: linear-gradient(transparent, #000 7%, #000 91%, transparent); }
+.record-utility { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 8px; gap: 4px; }
+.record-room .record-utility button { padding: 7px 10px; min-height: 38px; color: var(--record-muted); margin: 0; font-size: .82rem; }
+.record-room .record-utility button:hover { color: var(--record-action); background: #fff1; }
+.record-online-view { min-width: 0; }
+.record-room:is([data-record-mode=online], [data-record-mode=practice]) .record-body { display: block; }
+.record-room:is([data-record-mode=online], [data-record-mode=practice]) :is(.record-stage, .record-lyrics) { display: none; }
+.record-source-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+.record-source-title h2, .record-playlist-heading h3 { margin: 0; }
+.record-source-title > div, .record-playlist-heading { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.record-source-title button, .record-playlist-heading button, .record-source-search button, .record-source-placeholder button,
+.record-room .record-practice-tools button { background: #fff2; color: var(--record-ink); padding: 8px 12px; min-height: 42px; }
+.record-source-search { display: flex; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.record-source-search input { min-width: 0; flex: 1 1 220px; background: #17131e; border-radius: 12px; border: 1px solid #fff3; padding: 9px 13px; color: inherit; }
+.record-source-status:empty { display: none; }
+.record-source-status { margin: 0 0 10px; color: var(--record-muted); }
+.record-source-placeholder { padding: 16px; border: 1px solid #fff2; border-radius: 15px; }
+.record-source-placeholder p { color: var(--record-muted); }
+.record-online-tracks { margin-top: 14px; }
+.record-room .record-online-tracks > button {
+ display: flex; width: 100%; align-items: center; gap: 12px; min-width: 0;
+ padding: 9px 10px; border-bottom: 1px solid #fff2; text-align: start;
+}
+.record-online-tracks > button:hover { background: #fff1; }
+.record-online-tracks > button > span[data-user-copy] { flex: 1; min-width: 0; }
+.record-online-tracks :is(strong,small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.record-online-tracks :is(small,time), .record-playlist-card small { color: var(--record-muted); font-size: .82rem; }
+.record-list-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; background: #fff2; color: var(--record-action); flex: 0 0 36px; }
+.record-playlist-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 205px),1fr)); gap: 12px; }
+.record-playlist-card { border: 1px solid #fff2; border-radius: 15px; padding: 9px; min-width: 0; }
+.record-playlist-card > button:first-child { display: grid; text-align: start; width: 100%; gap: 6px; padding: 7px; overflow-wrap: anywhere; }
+.record-playlist-card > button:last-child { color: var(--record-muted); margin-left: 6px; padding: 7px; font-size: .82rem; }
+.record-playlist-heading h3 { margin-inline: 5px auto; }
+.record-practice-tools { display: none; margin-top: 16px; gap: 6px; flex-wrap: wrap; align-items: center; }
+.record-room[data-record-mode=practicePlay] .record-practice-tools { display: flex; }
+.record-practice-tools label { display: flex; gap: 6px; align-items: center; color: var(--record-ink); }
+.record-practice-tools select { background: #292039; color: var(--record-ink); border: 1px solid #fff3; border-radius: 9px; padding: 8px 5px; }
+.record-practice-tools output { width: 100%; color: var(--record-muted); font-variant-numeric: tabular-nums; }
+.record-dialog-form { display: grid; gap: 12px; margin-top: 14px; }
+.record-dialog-form label { display: grid; gap: 5px; }
+.record-dialog-status:empty { display: none; }
+.record-room[data-record-mode=focus] .record-body { display: flex; flex-direction: column-reverse; gap: 8px; }
+.record-room[data-record-mode=focus] .record-stage { width: min(100%,540px); }
+.record-room[data-record-mode=focus] .record-deck { max-width: none; }
+.record-room[data-record-mode=focus] .record-album { display: none; }
+.record-room[data-record-mode=focus] .record-lyric-scroll { height: clamp(240px, 54dvh, 650px); }
+.record-room[data-record-mode=focus] .record-line { padding-block: 14px; font-size: clamp(1.4rem, 4.5vw, 3rem); }
+@media (max-width: 650px) {
+ .record-header { padding-bottom: 10px; }
+ .record-top-actions { gap: 4px; }
+ .record-room .record-top-actions button { padding: 6px 8px; font-size: .88rem; }
+ .record-room:not([data-record-mode=library]) .record-top-actions .record-import { display: none; }
+ .record-room[data-record-mode=practicePlay] .record-body { display: flex; flex-direction: column-reverse; gap: 12px; }
+ .record-room[data-record-mode=practicePlay] .record-stage { width: 100%; }
+ .record-room[data-record-mode=practicePlay] .record-album { display: none; }
+ .record-room[data-record-mode=practicePlay] .record-lyric-scroll { height: clamp(170px, 30dvh, 275px); }
+}
+@media (prefers-reduced-motion:reduce) {
+ .record-room .record-line.is-current > span { animation: none; }
+}

@@ -1,26 +1,101 @@
 import java.io.*;
 import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.*;
 import java.util.*;
 import java.util.zip.*;
 
 /** Normalize Windows aapt2 entry paths in both ZIP headers, then add DEX. */
 public class PackageApk {
+    private static final String CASSETTE = "assets/cassette.css";
+    private static final String INDEX = "assets/index.html";
+    private static final String RUNTIME = "assets/app-runtime.js";
+    private static final Pattern SCRIPT_REGION =
+            Pattern.compile("(?s)<!-- app-runtime:start -->(.*?)<!-- app-runtime:end -->");
+    private static final Pattern SCRIPT = Pattern.compile("<script src=\"([a-z0-9-]+\\.js)\"></script>");
+    private static final Pattern LEGACY_IMPORT = Pattern.compile(
+            "(?m)^@import url\\(\"([a-z-]+\\.css)\"\\) layer\\(legacy\\);");
+
+    private static String assetText(ZipFile apk, String normalizedPath) throws IOException {
+        ZipEntry entry = apk.getEntry(normalizedPath);
+        if (entry == null) entry = apk.getEntry(normalizedPath.replace('/', '\\'));
+        if (entry == null) throw new IOException("Missing stylesheet: " + normalizedPath);
+        try (InputStream content = apk.getInputStream(entry)) {
+            return new String(content.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static byte[] bundleStyles(ZipFile apk, Set<String> sources) throws IOException {
+        Matcher imports = LEGACY_IMPORT.matcher(assetText(apk, CASSETTE));
+        StringBuilder css = new StringBuilder();
+        while (imports.find()) {
+            String source = "assets/" + imports.group(1);
+            if (!sources.add(source)) throw new IOException("Duplicate stylesheet: " + source);
+            String block = "@layer legacy {\n" + assetText(apk, source) + "\n}";
+            imports.appendReplacement(css, Matcher.quoteReplacement(block));
+        }
+        imports.appendTail(css);
+        return css.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static void bundleRuntime(ZipFile apk, Set<String> sources, Map<String, byte[]> generated) throws IOException {
+        String index = assetText(apk, INDEX);
+        Matcher region = SCRIPT_REGION.matcher(index);
+        if (!region.find()) throw new IOException("Missing application script region");
+        String scripts = region.group(1);
+        if (!SCRIPT.matcher(scripts).replaceAll("").isBlank())
+            throw new IOException("Only ordered external scripts may be bundled");
+
+        StringBuilder javascript = new StringBuilder("'use strict';\n");
+        Matcher script = SCRIPT.matcher(scripts);
+        while (script.find()) {
+            String name = script.group(1);
+            String source = "assets/" + name;
+            if (!sources.add(source)) throw new IOException("Duplicate script: " + source);
+            javascript.append("\n// ").append(name).append('\n').append(assetText(apk, source)).append("\n;\n");
+        }
+        String bundledIndex = region.replaceFirst(Matcher.quoteReplacement("<script src=\"app-runtime.js\"></script>"));
+        generated.put(INDEX, bundledIndex.getBytes(StandardCharsets.UTF_8));
+        generated.put(RUNTIME, javascript.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void writeAsset(ZipOutputStream output, String name, byte[] contents) throws IOException {
+        ZipEntry entry = new ZipEntry(name);
+        entry.setTime(0);
+        output.putNextEntry(entry);
+        output.write(contents);
+        output.closeEntry();
+    }
+
     public static void main(String[] args) throws Exception {
         Set<String> seen=new HashSet<>();
         try(ZipFile input=new ZipFile(args[0]); ZipOutputStream output=new ZipOutputStream(Files.newOutputStream(Path.of(args[2])))){
+            Set<String> bundledSources = new HashSet<>();
+            Map<String, byte[]> generated = new HashMap<>();
+            generated.put(CASSETTE, bundleStyles(input, bundledSources));
+            bundleRuntime(input, bundledSources, generated);
             Enumeration<? extends ZipEntry> entries=input.entries();
             while(entries.hasMoreElements()){
                 ZipEntry original=entries.nextElement();
                 String name=original.getName().replace('\\','/');
+                if(bundledSources.contains(name))continue;
                 if(name.equals("assets/word-knowledge-data.js"))continue; // Replaced in the app by the generated parts.
                 if(name.startsWith("assets/audio/"))continue; // Light release keeps original source audio outside APK.
                 if(!seen.add(name))throw new IOException("Duplicate APK entry: "+name);
+                byte[] replacement = generated.remove(name);
+                if(replacement != null){
+                    writeAsset(output, name, replacement);
+                    continue;
+                }
                 ZipEntry entry=new ZipEntry(name);entry.setTime(0);entry.setMethod(original.getMethod());
                 if(entry.getMethod()==ZipEntry.STORED){entry.setSize(original.getSize());entry.setCompressedSize(original.getSize());entry.setCrc(original.getCrc());}
                 output.putNextEntry(entry);
                 try(InputStream content=input.getInputStream(original)){content.transferTo(output);}
                 output.closeEntry();
             }
+            if (generated.size() != 1 || !generated.containsKey(RUNTIME))
+                throw new IOException("Invalid generated assets: " + generated.keySet());
+            writeAsset(output, RUNTIME, generated.get(RUNTIME));
             if(!seen.add("classes.dex"))throw new IOException("DEX already present");
             ZipEntry dex=new ZipEntry("classes.dex");dex.setTime(0);output.putNextEntry(dex);Files.copy(Path.of(args[1]),output);output.closeEntry();
         }
