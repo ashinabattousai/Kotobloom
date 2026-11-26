@@ -67,7 +67,8 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
   assert.equal(await page.evaluate(()=>studyResourcesReady),false);
   await page.locator('#lookup-input').fill('abandon');
   await page.locator('.lookup-word-list .compact-word').first().waitFor();
-  assert.equal(await page.evaluate(()=>studyResourcesReady),true);
+  assert.equal(await page.evaluate(()=>lookupResourcesReady),true);
+  assert.equal(await page.evaluate(()=>studyResourcesReady),false,'Lookup leaves unrelated learning resources deferred');
   assert.equal(await page.locator('#lookup-input').count(),1);
   assert.deepEqual(errors,[]);
   console.log('PASS deferred study resources, backup preview, undo and personal media relink');

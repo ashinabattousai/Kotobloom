@@ -28,7 +28,7 @@ assert sum(bool(s.get('annotated')) for s in sentences)==32
 assert sum(s['long'] for s in sentences)==108
 assert all(w.get('sourceUrl','').startswith('https://') for w in words)
 # Ensure the browser bundle is exactly the independently delivered dataset.
-browser=json.loads(subprocess.check_output(['node','-e',"const fs=require('fs'),vm=require('vm'),s={window:{}};vm.runInNewContext(fs.readFileSync(process.argv[1],'utf8'),s);console.log(JSON.stringify(s.window))",str(root/'assets/library-data.js')],encoding='utf-8'))
+browser=json.loads(subprocess.check_output(['node','-e',"const fs=require('fs'),vm=require('vm'),s={window:{}};for(const file of process.argv.slice(1))vm.runInNewContext(fs.readFileSync(file,'utf8'),s);console.log(JSON.stringify(s.window))",str(root/'assets/library-data.js'),str(root/'assets/grammar-data.js'),str(root/'assets/sentence-data.js')],encoding='utf-8'))
 assert browser==data
 report={'status':'PASS','version':'0.4.0',**data['LIBRARY_META'],'checks':['unique IDs and English headwords','all deck references and languages','parallel-sentence deduplication and attribution','annotated chunks reconstruct full text','grammar references','browser data equals delivered derived dataset']}
 (root/'resources/library-verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')

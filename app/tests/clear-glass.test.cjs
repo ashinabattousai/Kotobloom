@@ -23,7 +23,10 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
   if(tab==='words'){
     await p.locator('#library-book-picker + .choice-trigger').click();
     await p.locator('#choice-sheet').getByRole('button',{name:/^CET-4/}).click();
-  }else await click('library-tab',tab);
+  }else {
+    await click('library-tab',tab);
+    await p.locator('.library-detail').waitFor();
+  }
  };
  const shot=async name=>{await p.waitForTimeout(550);await p.screenshot({path:path.join(out,'言芽-0.8.6-'+name+'.png'),animations:'disabled'});};
  for(const width of [320,390,800,1200]){await p.setViewportSize({width,height:950});for(const theme of ['dark','light']){
@@ -32,7 +35,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
    if(width===1200)await shot(theme+'资料库');await click('word-detail');await inspect(label+'/word-detail');await p.keyboard.press('Escape');
    await p.locator('#catalog-search').fill('zzzz-no-such-learning-item');assert.equal(await p.locator('#catalog-list .empty').count(),1);await inspect(label+'/empty');await p.locator('#catalog-search').fill('');
    await click('start-review');await inspect(label+'/word-review');await click('reveal');await inspect(label+'/word-answer');await click('end-review');
-   await click('save-item');await switchTab('saved');assert.ok(await p.locator('.compact-word').count());await click('save-item');await switchTab('words');
+   await click('save-item');await switchTab('saved');await p.locator('.compact-word').first().waitFor();await click('save-item');await switchTab('words');
    await p.locator('#book-select + .choice-trigger').click();assert.equal(await p.locator('#choice-sheet').evaluate(e=>e.open),true);assert.equal(await p.locator('.choice-group').count(),2);await inspect(label+'/book-menu');await p.keyboard.press('Escape');assert.equal(await p.locator('#book-select + .choice-trigger').evaluate(e=>e===document.activeElement),true);
    await p.locator('#nav [data-value=words]').click();await click('catalog-add');await click('add-word');await inspect(label+'/add-word');await p.keyboard.press('Escape');
   }if(tab==='grammar'){await click('grammar-detail');await inspect(label+'/grammar-detail');await p.keyboard.press('Escape');}}
@@ -43,9 +46,9 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
   await p.locator('#reader-speed + .choice-trigger').click();await p.getByRole('button',{name:'1.2×',exact:true}).click();assert.equal(await p.locator('#reader-speed').inputValue(),'1.2');
   if(width===1200||width===390)await shot((width===390?'手机':'平板')+theme+'精读');
   await p.locator('#reader-shadow-text').fill('My reading draft');await p.evaluate(()=>document.body.classList.add('keyboard-open'));assert.equal(await p.locator('.reader-player').isVisible(),false);await p.evaluate(()=>document.body.classList.remove('keyboard-open'));await p.waitForTimeout(100);assert.equal(await p.locator('.reader-player').isVisible(),true);await click('reader-analysis');assert.equal(await p.locator('#reader-shadow-text').inputValue(),'My reading draft');await click('reader-back');assert.equal(await p.locator('.library-detail').isVisible(),true);
-  await p.evaluate(()=>nav('work'));await inspect(label+'/work');for(const tab of ['word','dialogue','reading','task']){await click('work-tab',tab);await inspect(label+'/work-'+tab)}
+  await p.evaluate(()=>nav('work'));await p.locator('[data-action=work-tab]').first().waitFor();await inspect(label+'/work');for(const tab of ['word','dialogue','reading','task']){await click('work-tab',tab);await inspect(label+'/work-'+tab)}
   await p.evaluate(()=>{trainingSelected='';trainingQuery='';nav('training')});await inspect(label+'/training');await p.locator('#training-search').fill('商务邮件写作');await click('training-detail');await p.locator('.training-guide summary').click();await inspect(label+'/training-detail');
-  await p.evaluate(()=>nav('lookup'));await p.locator('#lookup-input').fill('abandon');await p.locator('#lookup-form').evaluate(f=>f.requestSubmit());await inspect(label+'/lookup-result');
+  await p.evaluate(()=>nav('lookup'));await p.locator('#lookup-input').fill('abandon');await p.locator('#lookup-form').evaluate(f=>f.requestSubmit());await p.locator('#lookup-results [data-action=word-detail]').first().waitFor();await inspect(label+'/lookup-result');
   await p.evaluate(()=>nav('listen'));await inspect(label+'/listen');await p.evaluate(()=>nav('chat'));await inspect(label+'/chat');await p.evaluate(()=>nav('settings'));await inspect(label+'/settings');await click('provider-add');await inspect(label+'/provider-dialog');await p.keyboard.press('Escape');
  }}
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>{state.theme='dark';applyAppearance();nav('home')});await shot('手机玻璃首页');await p.evaluate(()=>nav('words'));await p.evaluate(()=>scrollTo(0,660));await shot('滚动透色导航');await p.evaluate(()=>{state.theme='light';applyAppearance();nav('home')});await shot('浅色玻璃首页');assert.deepEqual(errors,[]);if(failures.length){console.log(JSON.stringify(failures,null,2));assert.fail(failures.length+' states have low-contrast text');}

@@ -50,12 +50,16 @@ def build():
     data = '"use strict";\n'
     for name, value in [('WORK_MODULES', modules), ('WORK_WORDS', words), ('WORK_PAIRS', pairs)]:
         data += 'const '+name+'='+json.dumps(value, ensure_ascii=False, separators=(',', ':'))+';\n'
-    data += """SENTENCES.push(...WORK_PAIRS);
-BOOKS.push(...['ja','en'].map(lang=>({id:'work-'+lang,lang,name:lang==='ja'?'工作日语 · 软件与嵌入式':'工作英语 · 软件与嵌入式',ids:WORK_WORDS.filter(w=>w.lang===lang).map(w=>w.id)})));
-LIBRARY_META.bookCount=BOOKS.length;
-LIBRARY_META.sentencePairs=SENTENCES.length;
-LIBRARY_META.annotatedPairs=SENTENCES.filter(s=>s.annotated).length;
-LIBRARY_META.longSentencePairs=SENTENCES.filter(s=>s.long).length;
+    data += """function appendWorkDecks(books,metadata) {
+  books.push(...['ja','en'].map(lang=>({id:'work-'+lang,lang,name:lang==='ja'?'工作日语 · 软件与嵌入式':'工作英语 · 软件与嵌入式',ids:WORK_WORDS.filter(w=>w.lang===lang).map(w=>w.id)})));
+  metadata.bookCount=books.length;
+}
+function appendWorkSentences(sentences,metadata) {
+  sentences.push(...WORK_PAIRS);
+  metadata.sentencePairs=sentences.length;
+  metadata.annotatedPairs=sentences.filter(s=>s.annotated).length;
+  metadata.longSentencePairs=sentences.filter(s=>s.long).length;
+}
 """
     (ROOT/'assets/work-data.js').write_text(data, encoding='utf-8')
     report = dict(status='PASS', modules=len(modules), japaneseTerms=len(words)//2, englishCounterparts=len(words)//2, phrases=96,

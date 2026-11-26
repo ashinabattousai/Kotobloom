@@ -60,7 +60,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await input.press('Enter');
     await page.locator('[data-action=app-back]').click();
     releaseNavigation();
-    await page.waitForFunction(() => studyResourcesReady);
+    await page.waitForFunction(() => lookupResourcesReady);
     assert.equal(await page.locator('.welcome-strip').count(),1,'Completing an old lookup must preserve the destination');
     assert.deepEqual(errors,[]);
     console.log('PASS immediate lookup, delayed dictionary, retry with latest query and stable form on history, filter and clear');

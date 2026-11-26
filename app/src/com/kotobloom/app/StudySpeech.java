@@ -38,6 +38,10 @@ final class StudySpeech {
     StudySpeech(Context context, Listener listener) {
         this.context=context;
         this.listener=listener;
+    }
+
+    private void openPreferred() {
+        if (preferred != null || closed) return;
         preferred=new TextToSpeech(context,status->main.post(()->{
             if(closed)return;
             preferredInitialized=true;
@@ -55,6 +59,7 @@ final class StudySpeech {
             return;
         }
         pending=new Request(text,locale,speed,token);
+        openPreferred();
         route();
     }
 
@@ -161,7 +166,7 @@ final class StudySpeech {
     void close() {
         closed=true;
         stop();
-        preferred.shutdown();
+        if (preferred != null) preferred.shutdown();
         closeJapaneseEngine();
         main.removeCallbacksAndMessages(null);
     }

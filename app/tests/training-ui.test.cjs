@@ -7,11 +7,21 @@ const server=http.createServer((req,res)=>{const f=path.join(root,req.url==='/'?
  await p.addInitScript(()=>{window.opened=[];window.Android={loadSettings:()=>JSON.stringify({providers:[],active:''}),stopSpeech:()=>{},openExternal:url=>opened.push(url)};});
  await p.goto('http://127.0.0.1:'+server.address().port);const click=async(a,v)=>p.locator(`[data-action="${a}"]${v===undefined?'':`[data-value="${v}"]`}`).first().click();
  await p.evaluate(()=>nav('training'));assert.match(await p.locator('#training-summary').textContent(),/68 项/);assert.equal(await p.locator('.training-row').count(),12);
- assert.deepEqual(await p.evaluate(()=>({count:TRAINING.courses.length,ids:new Set(TRAINING.courses.map(c=>c.id)).size,baidu:TRAINING.courses.filter(c=>c.url.includes('pan.baidu.com')).length,modules:TRAINING.courses.every(c=>WORK_MODULES.some(m=>m.id===c.module))})),{count:68,ids:68,baidu:27,modules:true});
+ assert.deepEqual(await p.evaluate(()=>({count:TRAINING.courses.length,ids:new Set(TRAINING.courses.map(c=>c.id)).size,baidu:TRAINING.courses.filter(c=>c.url.includes('pan.baidu.com')).length,modules:TRAINING.courses.every(c=>STUDY_RESOURCES_PREVIEW.workModules.some(m=>m.id===c.module))})),{count:68,ids:68,baidu:27,modules:true});
+ assert.ok(!requests.some(url=>url.endsWith('/library-data.js')||url.endsWith('/work-data.js')));
  await p.locator('#training-level').selectOption('beginner');assert.ok(await p.evaluate(()=>trainingItems().every(c=>c.levels.includes('beginner'))));assert.ok(await p.evaluate(()=>!trainingItems().some(c=>c.sourceRow===57)));await p.locator('#training-level').selectOption('all');
  await p.locator('#training-category').selectOption('technical');await p.locator('#training-search').fill('Spring');assert.equal(await p.locator('.training-row').count(),4);await p.locator('#training-search').fill('Java 入门');await click('training-detail','training-r38');assert.equal(await p.locator('#training-code').inputValue(),'s4jk');assert.match(await p.locator('.training-source').textContent(),/视频正文未读取/);
  await click('training-open','training-r38');assert.deepEqual(await p.evaluate(()=>opened),['https://pan.baidu.com/s/1UrKdydhfdwD8GGXpH1S_hg']);
- const note='引数と戻り値を確認。<img src=x onerror=alert(1)>';await p.locator('#training-note').fill(note);await p.locator('#training-done').check();await p.evaluate(()=>appBack());assert.equal(await p.locator('#training-search').inputValue(),'Java 入门');assert.match(await p.locator('.training-row-state').textContent(),/已记完成/);
+ const note='引数と戻り値を確認。<img src=x onerror=alert(1)>';
+ assert.equal(await p.evaluate(()=>{
+  const field=document.querySelector('#training-note');
+  const before=localStorage.getItem('kotobloom.learning');
+  for(const value of ['a','ab','abc']){
+   field.value=value;field.dispatchEvent(new InputEvent('input',{bubbles:true}));
+  }
+  return localStorage.getItem('kotobloom.learning')===before;
+ }),true,'Typing a burst of keystrokes does not rewrite the backup immediately');
+ await p.locator('#training-note').fill(note);await p.locator('#training-done').check();await p.evaluate(()=>appBack());assert.equal(await p.locator('#training-search').inputValue(),'Java 入门');assert.match(await p.locator('.training-row-state').textContent(),/已记完成/);
  await p.reload();await p.evaluate(()=>nav('training'));await p.locator('#training-search').fill('Java 入门');await click('training-detail','training-r38');assert.equal(await p.locator('#training-note').inputValue(),note);assert.equal(await p.locator('#training-done').isChecked(),true);assert.equal(await p.locator('#main img').count(),0);await p.locator('#training-done').uncheck();
  await click('training-practice','java');assert.equal(await p.locator('#work-module').inputValue(),'java');assert.equal(await p.evaluate(()=>state.completed['course-training-r38']===true),false);await p.locator('#work-module').selectOption('design');await click('work-tab','reading');await click('work-read');await click('reader-analysis');assert.equal(await p.locator('.sentence-chunk').count(),8);await click('reader-back');
  await p.evaluate(()=>nav('training'));assert.equal(await p.locator('#training-code').inputValue(),'s4jk');await click('training-back');await p.locator('#training-category').selectOption('all');await p.locator('#training-search').fill('');await click('training-page','1');assert.equal(await p.locator('#training-pager span').textContent(),'2 / 6');

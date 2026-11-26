@@ -68,6 +68,11 @@ const server=createServer(async(request,response)=>{
   await page.locator('[data-record-action=sleepSet][data-record-id="30"]').click();
   assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===30)));
 
+  await page.evaluate(()=>recordLookup({text:'abandon'}));
+  await page.locator('[data-record-action=word][data-record-id=abandon]').click();
+  await page.locator('.record-word-result strong').getByText('abandon',{exact:true}).waitFor();
+  await page.locator('#modal .modal-close').click();
+
   await page.locator('label[for=section-home]').click();
   await page.setViewportSize({width:360,height:640});
   await page.emulateMedia({reducedMotion:'reduce'});

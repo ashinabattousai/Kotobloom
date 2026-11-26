@@ -51,7 +51,11 @@ def main():
  sentences=annotated+sentences
  meta={'version':'0.4.0','englishUnique':len(en_index),'japaneseUnique':sum(len(b['ids']) for b in books if b['lang']=='ja'),'bookCount':len(books),'bookMemberships':sum(len(b['ids']) for b in books),'sentencePairs':len(sentences),'longSentencePairs':sum(s['long'] for s in sentences),'annotatedPairs':len(annotated),'grammarPoints':len(grammar),'audioPolicy':'No bundled audio in light APK; on-demand provider or system TTS','longFilter':'English >=20 whitespace-delimited words OR Japanese >=45 characters; not a proficiency rating'}
  data={'EXT_WORDS':extra,'BOOKS':books,'SENTENCES':sentences,'GRAMMAR':grammar,'LIBRARY_META':meta}
- (ROOT/'assets/library-data.js').write_text('\n'.join('window.'+k+'='+json.dumps(v,ensure_ascii=False,separators=(',',':'))+';' for k,v in data.items()),encoding='utf-8')
+ def browser_data(key,value):
+  return 'window.'+key+'='+json.dumps(value,ensure_ascii=False,separators=(',',':'))+';'
+ (ROOT/'assets/library-data.js').write_text('\n'.join(browser_data(k,v) for k,v in data.items() if k not in {'GRAMMAR','SENTENCES'})+'\n',encoding='utf-8')
+ (ROOT/'assets/grammar-data.js').write_text(browser_data('GRAMMAR',data['GRAMMAR'])+'\n',encoding='utf-8')
+ (ROOT/'assets/sentence-data.js').write_text(browser_data('SENTENCES',data['SENTENCES'])+'\n',encoding='utf-8')
  dump(ROOT/'resources/library-derived-cc-by-sa.json',data);dump(ROOT/'resources/library-counts.json',meta)
  print(json.dumps(meta,ensure_ascii=False,indent=2))
 if __name__=='__main__':main()

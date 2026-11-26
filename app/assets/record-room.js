@@ -407,11 +407,28 @@ function bindRecordLinePress(viewport){
  },true);
 }
 
-async function recordLookup(selected){
+let recordWordSerial=0;
+async function showRecordWord(word,lang){
+ const output=$('.record-word-result');
+ if(!output)return;
+ const serial=++recordWordSerial;
+ if(!lookupResourcesReady)output.textContent='正在读取本机词库…';
+ try{
+  await loadLookupResources();
+ }catch{
+  if(output.isConnected&&serial===recordWordSerial)output.textContent='词库读取失败，点选词语重试。';
+  return;
+ }
+ if(!output.isConnected||serial!==recordWordSerial||!$('#modal').open)return;
+ const term=lookupNorm(word);
+ const card=lookupMatches(word).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
+ output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
+}
+
+function recordLookup(selected){
  const room=recordRoom;
  const line=selected||room.lines[recordLineAt(room.lines,recordTime())];
  if(!line){toast('播放到有歌词的位置后再查词。');return;}
- await loadStudyResources().catch(()=>{});
  if(route!=='music')return;
  const isJapanese=/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(line.text);
  const lang=isJapanese?'ja':'en';
@@ -475,12 +492,7 @@ document.addEventListener('click',event=>{
    const line=room.lines[Number(id)];if(line)seekRecord(line.at);break;
   }
   case 'lookup': recordLookup();break;
-  case 'word': {
-   const term=lookupNorm(id), output=$('.record-word-result');
-   const card=studyResourcesReady?lookupMatches(id).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term)):null;
-   if(output)output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
-   break;
-  }
+  case 'word': showRecordWord(id,lang);break;
   case 'queueNext': case 'queueAdd': case 'queueRemove':
    button.closest('details')?.removeAttribute('open');
    recordCommand(action,id);break;

@@ -42,7 +42,7 @@ const bookGrammarRules=[
  ['に違いない','に違いない','一定……；表示说话人有较强把握的推测。'],
  ['しか…ない','しか[^。！？!?]{0,24}な(?:い|かった|く)','只有……；しか与否定形式呼应，限定范围。'],
  ['ほど','ほど','表示程度、数量的范围或比较标准。可用于「AほどBはない」等比较结构。']
-].map((r,i)=>({id:'book-grammar-'+i,label:r[0],pattern:r[1],meaning:r[2]}));
+].map((r,i)=>({id:'book-grammar-'+i,label:r[0],pattern:new RegExp(r[1],'g'),meaning:r[2]}));
 const bookParticles={は:'提示话题，也可表示对比。读作「わ」。',が:'标记主语，也可用于突出新信息；作为接续助词时可表示转折。',を:'标记动作对象；也用于经过的地点或离开的场所。读作「お」。',に:'标记时间、到达点、存在地点、对象或目的等。具体含义需结合谓语。',で:'表示动作发生的地点、手段、材料或原因。',と:'可表示并列、共同参与者、引用，或条件。',へ:'表示移动方向，读作「え」。',も:'表示「也」，有时用于强调数量或程度。',や:'列举具有代表性的项目，暗示还有其他项目。',の:'连接名词，表示所属、性质等；也可把前面的内容名词化。',か:'表示疑问、选择或不确定。',から:'表示起点，或表示原因、理由。',まで:'表示时间、地点或范围的终点，也可用于强调「甚至」。',ね:'用于确认或寻求共鸣的句末语气。',よ:'用于提醒、告知或强调的句末语气。',て:'连接动作、状态或后续表达；前接部分会根据动词发生音便。',ば:'表示条件「如果……」。',た:'表示过去或动作完成；接在名词前也可描述已形成的状态。',ない:'表示否定。动词ない形与形容词「ない」的接续不同。',だ:'表示判断，相当于「是」。可活用为だった、で、な等形式。',です:'礼貌的判断表达，相当于「是」。过去形式为でした。',ます:'接动词连用形，构成礼貌表达；否定为ません，过去为ました。'};
 function bookRecord(book = currentBook || STUDY_RESOURCES_PREVIEW.novel) {
   const saved = book===currentBook && bookSourceVisit ? bookSourceVisit.record : state.books?.[book.id];
@@ -123,7 +123,7 @@ function rememberBook() {
 function openBook(page = null, book = currentBook, position = null) {
   book ??= readingBooks[0];
   if(book.id==='pancreas'&&!bookDataReady)return withBookData(()=>openBook(page,readingBooks[0],position));
-  if(!studyResourcesReady)return withStudyResources(()=>openBook(page,book,position));
+  if(!grammarReady)return afterResources(loadGrammarResources,()=>openBook(page,book,position),'语法资料读取失败，请重试。');
   if(route==='books')archiveSelection.shelf=book.id;
   closeBookPeek(false);
   if(route!=='book'&&!bookSourceVisit)bookReturnRoute=route==='words'?'words':'books';
@@ -338,7 +338,7 @@ function bookmarkBook() {
 }
 function bookGrammar(segment){
  const text=bookSegments[segment.paragraph].map(s=>s.text).join(''),found=[];
- for(const rule of bookGrammarRules){for(const match of text.matchAll(new RegExp(rule.pattern,'g')))if(match.index<segment.to&&match.index+match[0].length>segment.from){found.push({...rule,matched:match[0]});break;}}
+ for(const rule of bookGrammarRules){for(const match of text.matchAll(rule.pattern))if(match.index<segment.to&&match.index+match[0].length>segment.from){found.push({...rule,matched:match[0]});break;}}
  for(const g of GRAMMAR){const literal=String(g.pattern).replace(/^[～〜~]+/,'').trim();if(literal.length<2||! /^[ぁ-ゖァ-ヶ一-龯ー]+$/.test(literal)||found.some(r=>r.label===literal))continue;let at=text.indexOf(literal);while(at>=0){if(at<segment.to&&at+literal.length>segment.from){found.push({id:g.id,label:g.pattern,meaning:g.meaning,formation:g.formation,examples:g.examples,matched:literal});break;}at=text.indexOf(literal,at+1);}}
  return found.sort((a,b)=>b.matched.length-a.matched.length).slice(0,4);
 }

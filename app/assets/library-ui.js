@@ -9,20 +9,24 @@ function rememberLibraryItem(kind,id,position={}){
  library().recent=[updated,...recent.filter(item=>item.kind!==kind||(!onePerCategory&&item.id!==id))].slice(0,8);
 }
 
+function libraryBooks(){
+ return vocabularyReady?BOOKS:STUDY_RESOURCES_PREVIEW.books;
+}
 function catalogBookName(id=library().book){
  if(id==='custom')return '我的自建词卡';
  if(id==='core')return '原版精选词卡';
- return (BOOKS.find(book=>book.id===id)||BOOKS[0]).name;
+ const books=libraryBooks();
+ return (books.find(book=>book.id===id)||books[0]).name;
 }
 
 function catalogBookOptions(selected){
  return ['en','ja'].map(lang=>`<optgroup label="${lang==='en'?'英语':'日语'}">
-   ${BOOKS.filter(book=>book.lang===lang).map(book=>`<option value="${book.id}" ${selected===book.id?'selected':''}>${esc(book.name)} · ${book.ids.length.toLocaleString()} 词</option>`).join('')}
+   ${libraryBooks().filter(book=>book.lang===lang).map(book=>`<option value="${book.id}" ${selected===book.id?'selected':''}>${esc(book.name)} · ${(book.ids?.length??book.count).toLocaleString()} 词</option>`).join('')}
  </optgroup>`).join('')+['core','custom'].map(id=>`<option value="${id}" ${selected===id?'selected':''}>${catalogBookName(id)}</option>`).join('');
 }
 
 function openCatalogBook(id){
- if(!studyResourcesReady)return withStudyResources(()=>openCatalogBook(id));
+ if(!vocabularyReady)return afterResources(loadStudyVocabulary,()=>openCatalogBook(id),'词库读取失败，请重试。');
  const book=BOOKS.find(item=>item.id===id);
  if(!book&&id!=='core'&&id!=='custom')return;
  if(book&&(state.lang!==book.lang||pairMode())){
@@ -72,7 +76,7 @@ function recentLibraryEntries(){
 function recentLibraryEntry(item){
  const {kind,id}=item;
  if(kind==='words'){
-   if(id!=='core'&&id!=='custom'&&!BOOKS.some(book=>book.id===id))return null;
+   if(id!=='core'&&id!=='custom'&&!libraryBooks().some(book=>book.id===id))return null;
    return {title:catalogBookName(id),meta:'词库',iconName:'book',action:'catalog-book',value:id};
  }
  if(kind==='book'){
@@ -88,8 +92,8 @@ function recentLibraryEntry(item){
    return {title:lesson.title,meta:mode,iconName:'headphones',action:'catalog-lesson',value:id};
  }
  const phrase=kind==='daily'?DAILY_PHRASES.find(p=>p.id===id):sentenceMap.get(id);
- if(!phrase)return null;
- return {title:phrase.title||phrase.zh||phrase.en,meta:kind==='daily'?'日常表达':'英日阅读',iconName:'chat',action:'catalog-reading',value:id};
+ if(!phrase&&(kind!=='sentence'||studyResourcesReady))return null;
+ return {title:phrase?.title||phrase?.zh||phrase?.en||item.title||(state.lastStudy?.id===id&&state.lastStudy.title)||'继续阅读', meta:kind==='daily'?'日常表达':'英日阅读',iconName:'chat',action:'catalog-reading',value:id};
 }
 
 function libraryRow({title,meta,iconName,action,value='',lang}){
@@ -141,7 +145,7 @@ document.addEventListener('click',event=>{
  const {action,value}=button.dataset;
  if(action==='catalog-book')return openCatalogBook(value);
  if(action==='catalog-lesson')return openLesson(value,true);
- if(action==='catalog-reading')return resumeCatalogReading(value);
+ if(action==='catalog-reading')return withStudyResources(()=>resumeCatalogReading(value));
  if(action==='catalog-typing')return openCatalogTyping();
  if(action==='catalog-add'){
    dialog(`<h2>添加词卡</h2><div class="library-add-options">

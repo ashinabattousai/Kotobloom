@@ -4,18 +4,27 @@
 const interfaceLang=()=>state.showChinese?'zh-CN':state.lang==='ja'?'ja':'en';
 function localeText(zh,en,ja){return state.showChinese?zh:state.lang==='ja'?ja:en;}
 
-const interfaceCopy=new Map();
+const interfaceCopy=new Map(), unparsedInterfaceCopy=[];
 let interfacePattern;
 function addInterfaceCopy(lines){
-  for(const line of lines.trim().split('\n')){
-    const [zh,en,ja]=line.trim().split('|');
-    if(zh&&en&&ja)interfaceCopy.set(zh,[en,ja]);
-  }
+  unparsedInterfaceCopy.push(lines);
   interfacePattern=null;
+}
+
+function prepareInterfaceCopy(){
+  if(!unparsedInterfaceCopy.length)return;
+  for(const lines of unparsedInterfaceCopy){
+    for(const line of lines.trim().split('\n')){
+      const [zh,en,ja]=line.trim().split('|');
+      if(zh&&en&&ja)interfaceCopy.set(zh,[en,ja]);
+    }
+  }
+  unparsedInterfaceCopy.length=0;
 }
 
 function localizedCopy(value,language){
   if(language==='zh-CN'||!/[\p{Script=Han}]/u.test(value))return value;
+  prepareInterfaceCopy();
   const i=language==='ja'?1:0;
   const exact=interfaceCopy.get(value.trim());
   if(exact)return value.replace(value.trim(),()=>exact[i]);

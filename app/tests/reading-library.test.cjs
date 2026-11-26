@@ -94,6 +94,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await clickAction(page.locator('.archive-dock [data-action=nav][data-value=words]'));
     await click('nav','home');
     await click('library-tab','saved');
+    await page.locator('[data-action=open-book-context]').first().waitFor();
     assert.equal(await page.locator('[data-action=open-book-context]').count(),2);
     await page.clock.setFixedTime(new Date(2026,10,21,11));
     await click('nav','home');

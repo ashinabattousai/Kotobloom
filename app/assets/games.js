@@ -141,7 +141,7 @@ function loadVisibleGameCovers(){
    const image='data:image/jpeg;base64,'+value.image;
    gameCovers.set(id,image);
    clearTimeout(gameCacheTimer);gameCacheTimer=setTimeout(saveGameCache,600);
-   for(const node of document.querySelectorAll('[data-cover-id="'+id+'"]'))node.style.backgroundImage='linear-gradient(0deg,#10162be8,transparent),url('+image+')';
+   for(const node of document.querySelectorAll('[data-cover-id="'+id+'"]'))applyGameCover(node,image);
    if(gameCovers.size>48)gameCovers.delete(gameCovers.keys().next().value);
   }).catch(()=>{}).finally(()=>{
    gameCoverRequests.delete(id);
@@ -151,10 +151,12 @@ function loadVisibleGameCovers(){
  }
 }
 
+function applyGameCover(tile,image){
+ if(!tile.style.backgroundImage)tile.style.backgroundImage='linear-gradient(0deg,#10162be8,transparent),url('+image+')';
+}
 function observeGameCovers(){
  gameCoverObserver?.disconnect();
  visibleGameCovers.clear();
- if(!gameOrigin())return;
  gameCoverObserver=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
    if(isIntersecting&&target.isConnected)visibleGameCovers.add(target);
@@ -163,13 +165,33 @@ function observeGameCovers(){
   loadVisibleGameCovers();
  },{rootMargin:'120px'});
  for(const tile of document.querySelectorAll(':is(.recent-strip,.game-list,.game-detail-hero) [data-cover-id]')){
-  if(!gameCovers.has(Number(tile.dataset.coverId)))gameCoverObserver.observe(tile);
+  const image=gameCovers.get(Number(tile.dataset.coverId));
+  if(image)applyGameCover(tile,image);
+  else if(gameOrigin())gameCoverObserver.observe(tile);
  }
 }
 function gameArt(game){
- return `<span class="game-cover" ${game.platform?'':`data-cover-id="${Number(game.id)}"`} aria-hidden="true" style="--h:${materialHue(game.id)};${gameCovers.get(game.id)?'background-image:linear-gradient(0deg,#10162be8,transparent),url('+gameCovers.get(game.id)+')':''}">${icon('spark',28)}</span>`;
+ return `<span class="game-cover" ${game.platform?'':`data-cover-id="${Number(game.id)}"`} aria-hidden="true" style="--h:${materialHue(game.id)}">${icon('spark',28)}</span>`;
 }
 function steamShelf(data){
+ const view=gameShelfResults(data);
+ return `<div class="game-heading"><h2>游戏库 <small data-game-count>${view.count}</small></h2>
+ <button class="small-link" data-local-game-add>添加本地游戏</button></div>
+ <div class="game-library-filters">
+  <input type="search" data-game-search aria-label="搜索游戏" placeholder="搜索游戏或平台" value="${esc(gameQuery)}">
+  <select data-game-status aria-label="游玩状态"><option value="">全部状态</option>
+   ${Object.entries(gameStatuses).map(([key,label])=>`<option value="${key}" ${key===gameStatus?'selected':''}>${label}</option>`).join('')}</select>
+  <button class="small-link" data-game-grid aria-pressed="${gameGrid}">${gameGrid?'列表视图':'海报视图'}</button>
+ </div><div class="room-tabs">${Object.entries({recent:'最近',time:'时长',rate:'已读成就率',unfinished:'未全成就',name:'名称'}).map(([k,v])=>`<button data-sort-games="${k}" aria-pressed="${gameSort===k}">${v}</button>`).join('')}</div>
+ <div id="game-library-results">${view.html}</div>
+ <div data-game-library-connection>${gameLibraryConnection(data)}</div>`;
+}
+
+function gameLibraryConnection(data){
+ if(!data?.linked)return '<button class="small-link" data-room-view="accounts">账号与同步</button>';
+ return data.visible?'':'<p class="sub">在 Steam 隐私设置中公开游戏详情后刷新。</p>';
+}
+function gameShelfResults(data){
  let list=[...(data?.visible?data.games||[]:[]),...state.localGames];
  const query=gameQuery.trim().toLocaleLowerCase();
  const pct=g=>{const a=achievementsByGame.get(g.id);return a?.total?a.done/a.total:-1;};
@@ -180,24 +202,23 @@ function steamShelf(data){
   (b.lastPlayed||0)-(a.lastPlayed||0)||(b.recent||0)-(a.recent||0):
   gameSort==='time'?(b.minutes||0)-(a.minutes||0):pct(b)-pct(a));
  const max=list.reduce((n,g)=>Math.max(n,g.minutes||0),1);
- return `<div class="game-heading"><h2>游戏库 <small>${list.length}</small></h2>
- <button class="small-link" data-local-game-add>添加本地游戏</button></div>
- <div class="game-library-filters">
-  <input type="search" data-game-search aria-label="搜索游戏" placeholder="搜索游戏或平台" value="${esc(gameQuery)}">
-  <select data-game-status aria-label="游玩状态"><option value="">全部状态</option>
-   ${Object.entries(gameStatuses).map(([key,label])=>`<option value="${key}" ${key===gameStatus?'selected':''}>${label}</option>`).join('')}</select>
-  <button class="small-link" data-game-grid aria-pressed="${gameGrid}">${gameGrid?'列表视图':'海报视图'}</button>
- </div><div class="room-tabs">${Object.entries({recent:'最近',time:'时长',rate:'已读成就率',unfinished:'未全成就',name:'名称'}).map(([k,v])=>`<button data-sort-games="${k}" aria-pressed="${gameSort===k}">${v}</button>`).join('')}</div>
- <div id="game-library-results">${list.length?'':'<p class="sub">没有符合条件的游戏。</p>'}
+ return {count:list.length,html:`${list.length?'':'<p class="sub">没有符合条件的游戏。</p>'}
  <ul class="game-list" data-layout="${gameGrid?'grid':'list'}">${list.slice(0,gameLimit).map(g=>`<li>
   <button class="game-library-cover" data-game-detail="${gameKey(g)}" aria-label="${esc(g.name)}">${gameArt(g)}</button>
   <div><button class="small-link game-library-title" data-game-detail="${gameKey(g)}">${esc(g.name)}</button>
   <small>${g.platform||'Steam'} · ${gameStatuses[gameDetails(g).status]}${g.platform?'':` · ${formatFood(g.minutes/60)} 小时`}</small>
   ${g.platform?'':`<progress max="${max}" value="${g.minutes}"></progress>`}</div>
   ${g.platform?'':`<button class="small-link" data-game-app="${Number(g.id)}">${pct(g)<0?'成就':Math.round(pct(g)*100)+'%'}</button>`}
- </li>`).join('')}</ul>${list.length>gameLimit?'<button data-more-games>更多游戏</button>':''}</div>
- ${!data?.linked?'<button class="small-link" data-room-view="accounts">账号与同步</button>':
- !data.visible?'<p class="sub">在 Steam 隐私设置中公开游戏详情后刷新。</p>':''}`;
+ </li>`).join('')}</ul>${list.length>gameLimit?'<button data-more-games>更多游戏</button>':''}`};
+}
+function syncGameShelf(){
+ const results=$('#game-library-results');
+ if(!results)return;
+ const view=gameShelfResults(gameState('steam').snapshot);
+ $('[data-game-count]').textContent=view.count;
+ results.innerHTML=view.html;
+ observeGameCovers();
+ observeGameLibraryPage();
 }
 
 function findGame(key){
@@ -335,30 +356,53 @@ function drawGames(){
  maskGameAccounts();libraryObserver?.disconnect();
  const rows=Object.values(gameRows);
  const offline=!gameOrigin();
- const body=renderGameRoom(!offline);
- $('#main').innerHTML=`<div class="game-hub" data-syncing="${rows.some(r=>r.busy)}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status">${rows.some(r=>r.busy)?'正在同步…':''}</div>${body}${!offline&&gameView!=='accounts'?Object.keys(gamePlatforms).filter(id=>gameState(id).message).map(id=>`<p role="status">${esc(gameState(id).message)} ${gameButton('sync',id,'重试同步',gameState(id).busy)}</p>`).join(''):''}</div>`;
- observeGameCovers();updateQrTime();
- const more=$('[data-more-games]');
- if(more){libraryObserver=new IntersectionObserver(entries=>{if(entries[0].isIntersecting&&more.isConnected){gameLimit+=24;drawGames();}});libraryObserver.observe(more);}
+ const syncing=rows.some(r=>r.busy);
+ const status=syncing?'正在同步…':'';
+ const messages=!offline&&gameView!=='accounts'?Object.keys(gamePlatforms).filter(id=>gameState(id).message)
+  .map(id=>`<p role="status">${esc(gameState(id).message)} ${gameButton('sync',id,'重试同步',gameState(id).busy)}</p>`).join(''):'';
+ const current=$('.game-hub[data-game-view=library]');
+ if(gameView==='library'&&current){
+  current.dataset.syncing=String(syncing);
+  $('[data-game-sync-status]').textContent=status;
+  $('[data-game-sync-messages]').innerHTML=messages;
+  $('[data-game-library-connection]').innerHTML=gameLibraryConnection(gameState('steam').snapshot);
+  syncGameShelf();
+  return;
+ }
+ $('#main').innerHTML=`<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
+ observeGameCovers();updateQrTime();observeGameLibraryPage();
 }
-document.addEventListener('input',event=>{
+function observeGameLibraryPage(){
+ libraryObserver?.disconnect();
+ const more=$('[data-more-games]');
+ if(!more)return;
+ libraryObserver=new IntersectionObserver(entries=>{
+  if(entries[0].isIntersecting&&more.isConnected){gameLimit+=24;syncGameShelf();}
+ });
+ libraryObserver.observe(more);
+}
+function searchGameLibrary(event){
  if(event.isComposing||!event.target.matches('[data-game-search]'))return;
- gameQuery=event.target.value.slice(0,100);gameLimit=24;
- const start=event.target.selectionStart,end=event.target.selectionEnd;
- drawGames();
- const input=$('[data-game-search]');
- input?.focus({preventScroll:true});
- input?.setSelectionRange(start,end);
-});
+ const query=event.target.value.slice(0,100);
+ if(query===gameQuery)return;
+ gameQuery=query;gameLimit=24;syncGameShelf();
+}
+document.addEventListener('input',searchGameLibrary);
+document.addEventListener('compositionend',searchGameLibrary);
 document.addEventListener('change',event=>{
  if(!event.target.matches('[data-game-status]'))return;
- gameStatus=event.target.value;gameLimit=24;drawGames();$('[data-game-status]')?.focus({preventScroll:true});
+ gameStatus=event.target.value;gameLimit=24;syncGameShelf();
 });
 document.addEventListener('click',e=>{
  const game=e.target.closest('[data-game-detail],[data-local-game-add],[data-game-grid]');
  if(game?.dataset.gameDetail)return openGameDetails(game.dataset.gameDetail);
  if(game?.hasAttribute('data-local-game-add'))return editLocalGame(null);
- if(game?.hasAttribute('data-game-grid')){gameGrid=!gameGrid;drawGames();$('[data-game-grid]')?.focus({preventScroll:true});return;}
+ if(game?.hasAttribute('data-game-grid')){
+  gameGrid=!gameGrid;
+  game.setAttribute('aria-pressed',String(gameGrid));
+  game.textContent=gameGrid?'列表视图':'海报视图';
+  syncGameShelf();return;
+ }
  const b=e.target.closest('[data-sort-games],[data-more-games],[data-account-id]');if(!b)return;
  if(b.hasAttribute('data-account-id')){
   if(b.textContent.includes('••••')){window.Android?.privateGameScreen?.(true);b.textContent=b.dataset.accountId;}
@@ -366,8 +410,11 @@ document.addEventListener('click',e=>{
   return;
  }
  if(b.hasAttribute('data-more-games'))gameLimit+=24;
- else{gameSort=b.dataset.sortGames;gameLimit=24;}
- drawGames();
+ else{
+  gameSort=b.dataset.sortGames;gameLimit=24;
+  for(const option of document.querySelectorAll('[data-sort-games]'))option.setAttribute('aria-pressed',String(option===b));
+ }
+ syncGameShelf();
 });
 
 

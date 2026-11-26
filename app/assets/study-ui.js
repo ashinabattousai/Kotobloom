@@ -23,7 +23,7 @@ function findReviewCard(id){
  const p=sentenceMap.get(match[2])||DAILY_PHRASES.find(p=>p.id===match[2]);return p?sentenceCard(p,match[1]):null;
 }
 function overdueCards(){return Object.entries(state.progress).filter(([,p])=>p.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).map(([id])=>findReviewCard(id)).filter(Boolean);}
-function setLibrary(tab,book){catalogOverview=false;library().tab=tab;if(book)library().book=book;catalogQuery='';catalogPage=0;review=null;save();nav('words');}
+function setLibrary(tab,book){catalogOverview=false;library().tab=tab;if(book)library().book=book;catalogQuery='';catalogPage=0;review=null;save();return nav('words');}
 function savedPhrase(id){return sentenceMap.get(id)||DAILY_PHRASES.find(p=>p.id===id);}
 function savedButton(id){return `<button class="icon-btn save-btn" data-action="save-item" data-value="${esc(id)}" aria-label="${state.saved[id]?'取消收藏':'收藏'}" aria-pressed="${!!state.saved[id]}">${icon('star',20)}</button>`;}
 function personalStudyLinks(locationClass){

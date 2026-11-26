@@ -125,8 +125,11 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.locator('#game-details-form [name=rating]').selectOption('8');
     await page.locator('#game-details-form [type=submit]').click();
     await page.locator('#modal .modal-close').click();
+    await page.locator('[data-game-search]').evaluate(input=>{window.gameSearchInput=input;});
     await page.locator('[data-game-search]').fill('Fixture');
     assert.equal(await page.locator('.game-list li').count(),1);
+    assert.ok(await page.evaluate(()=>document.activeElement===window.gameSearchInput),
+      'Filtering keeps the original input and its IME session');
     await page.locator('[data-game-search]').fill('');
     await page.locator('[data-game-app="42"]').click();
     await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();

@@ -22,7 +22,7 @@ function typingSetupSummary() {
   const label = typingKind==='sentence'
     ? (typingSentenceSet==='daily'?'日常短句':'长句精读')+' · '+langName()
     : typingKind==='word'
-      ? BOOKS.find(book=>book.id===library().book)?.name || (library().book==='custom'?'我的自建词卡':'原版精选词卡')
+      ? libraryBooks().find(book=>book.id===library().book)?.name || (library().book==='custom'?'我的自建词卡':'原版精选词卡')
       : typingKind==='saved'?'收藏词':'错词重练';
   return label+' · '+typingModeNames[typingMode]+' · '+typingSize+' 项';
 }
@@ -46,11 +46,15 @@ function typingSentenceItem(s,lang=state.lang){
  return {id:'sentence-'+lang+'-'+s.id,lang,word:s[lang],meaning:state.showChinese&&s.zh?s.zh:alternate,
   promptSource:{zh:s.zh||alternate,alternate},reading:lang==='ja'?s.reading||'':''};
 }
+function typingWorkDeck(){
+ return typingKind==='word'&&['work-ja','work-en'].includes(library().book);
+}
 function typingItems(){
  if(typingKind==='sentence')return (typingSentenceSet==='daily'?DAILY_PHRASES:SENTENCES.filter(s=>s.annotated)).map(s=>typingSentenceItem(s));
  if(typingKind==='mistakes')return Object.entries(state.typingStats).filter(([,s])=>s.wrong).map(([id])=>{id=id.replace(/^type-/,'');if(id.startsWith('sentence-')){const m=id.match(/^sentence-(en|ja)-(.+)$/),s=m&&typingSentenceSource(m[2]);return s?typingSentenceItem(s,m[1]):null;}return studyWordMap.get(id)||state.custom.find(w=>w.id===id);}).filter(Boolean);
  if(typingKind==='saved')return Object.keys(state.saved).filter(id=>state.saved[id]).map(id=>studyWordMap.get(id)||state.custom.find(w=>w.id===id)).filter(Boolean);
  if(library().book==='custom')return state.custom.filter(w=>w.lang===state.lang);
+ if(typingWorkDeck())return WORK_WORDS.filter(w=>w.lang===library().book.slice(-2));
  if(library().book==='core')return WORDS.filter(w=>w.lang===state.lang);
  const b=BOOKS.find(b=>b.id===library().book)||BOOKS[0];return b.ids.map(id=>studyWordMap.get(id));
 }
@@ -68,14 +72,14 @@ function renderTyping(){
  if(!session){if(typingKind!=='sentence'&&typingMode==='open')typingMode='recall';const mistakes=Object.values(state.typingStats).filter(s=>s.wrong).length;
  $('#main').innerHTML=`<div class="practice-heading"><button class="icon-btn" data-action="app-back" aria-label="返回上一页">${icon('back',22)}</button><div><h1 class="page-title">拼写与翻译</h1></div></div><section class="card typing-setup"><div class="typing-preview tape-washi"><span class="sticker">練習</span><p lang="${state.lang}">${esc(DAILY_PHRASES[0][state.lang])}</p><span aria-hidden="true">＿＿　＿＿　＿＿</span>${cassetteArt()}</div><div class="typing-launch"><p id="typing-setup-summary">${esc(typingSetupSummary())}</p>
  <button class="btn" data-action="typing-start">开始练习 ${icon('arrow',18)}</button></div>
- <details class="typing-config" ${typingSetupOpen?'open':''}><summary>更改练习设置</summary><div class="typing-setup-grid"><div class="typing-field wide"><label for="typing-kind">练什么</label><select id="typing-kind">${[['sentence','句子翻译'],['word','当前词库'],['saved','收藏词'],['mistakes',`错词重练（${mistakes}）`]].map(([v,l])=>`<option value="${v}" ${typingKind===v?'selected':''}>${l}</option>`).join('')}</select></div>${typingKind==='sentence'?`<div class="typing-field wide"><label for="typing-sentence-set">句子内容</label><select id="typing-sentence-set"><option value="daily" ${typingSentenceSet==='daily'?'selected':''}>日常短句 · ${DAILY_PHRASES.length} 句</option><option value="annotated" ${typingSentenceSet==='annotated'?'selected':''}>长句精读 · ${SENTENCES.filter(s=>s.annotated).length} 句</option></select></div><div class="typing-field"><label for="typing-language">练习语言</label><select id="typing-language"><option value="en" ${state.lang==='en'?'selected':''}>英语</option><option value="ja" ${state.lang==='ja'?'selected':''}>日语</option></select></div>`:typingKind==='word'?`<div class="typing-field wide"><label for="typing-book">选择词库</label><select id="typing-book">${BOOKS.map(b=>`<option value="${b.id}" ${library().book===b.id?'selected':''}>${esc(b.name)} · ${b.ids.length} 词</option>`).join('')}<option value="core" ${library().book==='core'?'selected':''}>原版精选词卡 · ${langName()}</option><option value="custom" ${library().book==='custom'?'selected':''}>我的自建词卡 · ${langName()}</option></select></div>`:''}<div class="typing-field ${typingKind==='sentence'?'':'wide'}"><label for="typing-size">每组数量</label><select id="typing-size">${[5,10,20].map(n=>`<option value="${n}" ${typingSize===n?'selected':''}>${n} 项</option>`).join('')}</select></div><div class="typing-field wide"><label for="typing-mode">怎么练</label><select id="typing-mode"><option value="recall" ${typingMode==='recall'?'selected':''}>复原参考表达 · 按参考答案核对</option>
+ <details class="typing-config" ${typingSetupOpen?'open':''}><summary>更改练习设置</summary><div class="typing-setup-grid"><div class="typing-field wide"><label for="typing-kind">练什么</label><select id="typing-kind">${[['sentence','句子翻译'],['word','当前词库'],['saved','收藏词'],['mistakes',`错词重练（${mistakes}）`]].map(([v,l])=>`<option value="${v}" ${typingKind===v?'selected':''}>${l}</option>`).join('')}</select></div>${typingKind==='sentence'?`<div class="typing-field wide"><label for="typing-sentence-set">句子内容</label><select id="typing-sentence-set"><option value="daily" ${typingSentenceSet==='daily'?'selected':''}>日常短句 · ${DAILY_PHRASES.length} 句</option><option value="annotated" ${typingSentenceSet==='annotated'?'selected':''}>长句精读 · ${STUDY_RESOURCES_PREVIEW.library.annotatedPairs} 句</option></select></div><div class="typing-field"><label for="typing-language">练习语言</label><select id="typing-language"><option value="en" ${state.lang==='en'?'selected':''}>英语</option><option value="ja" ${state.lang==='ja'?'selected':''}>日语</option></select></div>`:typingKind==='word'?`<div class="typing-field wide"><label for="typing-book">选择词库</label><select id="typing-book">${libraryBooks().map(b=>`<option value="${b.id}" ${library().book===b.id?'selected':''}>${esc(b.name)} · ${b.ids?.length??b.count} 词</option>`).join('')}<option value="core" ${library().book==='core'?'selected':''}>原版精选词卡 · ${langName()}</option><option value="custom" ${library().book==='custom'?'selected':''}>我的自建词卡 · ${langName()}</option></select></div>`:''}<div class="typing-field ${typingKind==='sentence'?'':'wide'}"><label for="typing-size">每组数量</label><select id="typing-size">${[5,10,20].map(n=>`<option value="${n}" ${typingSize===n?'selected':''}>${n} 项</option>`).join('')}</select></div><div class="typing-field wide"><label for="typing-mode">怎么练</label><select id="typing-mode"><option value="recall" ${typingMode==='recall'?'selected':''}>复原参考表达 · 按参考答案核对</option>
  ${typingKind==='sentence'?`<option value="open" ${typingMode==='open'?'selected':''}>开放翻译 · 对照后自行评估</option>`:''}<option value="copy" ${typingMode==='copy'?'selected':''}>跟打 · 看着原文输入</option><option value="dictation" ${typingMode==='dictation'?'selected':''}>听写 · 听发音后输入</option></select></div></div></details></section>`;
  const config = $('.typing-config');
  config.ontoggle = ()=>{if(config.isConnected)typingSetupOpen=config.open;};
  const refreshSummary = ()=>{$('#typing-setup-summary').textContent=typingSetupSummary();saveTypingPreferences();};
  $('#typing-kind').onchange=e=>{typingSetupOpen=config.open;typingKind=e.target.value;if(typingKind!=='sentence'&&typingMode==='open')typingMode='recall';saveTypingPreferences();renderTyping();};
  if($('#typing-sentence-set'))$('#typing-sentence-set').onchange=e=>{typingSentenceSet=e.target.value;refreshSummary();};
- if($('#typing-book'))$('#typing-book').onchange=e=>{typingSetupOpen=config.open;library().book=e.target.value;const book=BOOKS.find(b=>b.id===e.target.value);if(book){state.lang=book.lang;state.studyMode='single';}saveTypingPreferences();render();};
+ if($('#typing-book'))$('#typing-book').onchange=e=>{typingSetupOpen=config.open;library().book=e.target.value;const book=libraryBooks().find(b=>b.id===e.target.value);if(book){state.lang=book.lang;state.studyMode='single';}saveTypingPreferences();render();};
  if($('#typing-language'))$('#typing-language').onchange=e=>{typingSetupOpen=config.open;state.lang=e.target.value;state.studyMode='single';saveTypingPreferences();render();};
  $('#typing-mode').onchange=e=>{typingMode=e.target.value;refreshSummary();};
  $('#typing-size').onchange=e=>{typingSize=Number(e.target.value);refreshSummary();};return;
@@ -98,7 +102,16 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
    typingSession=null;typingKind='sentence';typingSentenceSet='daily';typingMode='recall';
    nav('typing');startTyping(quickTypingItems(),true);focusTypingInput();
  }
- if(a==='typing-start'){typingSetupOpen=false;startTyping();focusTypingInput();}
+ if(a==='typing-start'){
+  typingSetupOpen=false;
+  const begin=()=>{startTyping();focusTypingInput();};
+  if(studyResourcesReady||typingKind==='sentence'&&typingSentenceSet==='daily'||typingWorkDeck()&&workResourcesReady||
+    typingKind==='word'&&vocabularyReady)return begin();
+  if(typingWorkDeck())return afterResources(loadWorkResources,begin,'工作词库读取失败，请重试。');
+  el.disabled=true;
+  const load=typingKind==='word'?loadStudyVocabulary:loadStudyResources;
+  return afterResources(load,begin,'练习资料读取失败，请重试。').finally(()=>{if(el.isConnected)el.disabled=false;});
+ }
  if(a==='typing-exit'){stopAudio();if(typingSession?.quick)applyTypingPreferences();typingSession=null;recentTyping=false;renderTyping();}
  if(a==='typing-retry'){const items=typingMissed(typingSession);if(!items.length)return;stopAudio();if(!typingSession.selfAssessed)typingKind='mistakes';startTyping(items);focusTypingInput();}
  if(a==='typing-again'){
@@ -133,11 +146,14 @@ function bindTypingSlots(w){
   input.onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'){e.preventDefault();if(e.repeat)return;sync();$('#typing-form').requestSubmit();return;}if(typingSession.checked)return;if(e.key===' '){e.preventDefault();if(input.value.trim())focus(i+1);}if(e.key==='Backspace'&&!input.value&&i>0){e.preventDefault();focus(i-1);}if(e.key==='ArrowLeft'&&input.selectionStart===0&&input.selectionEnd===0&&i>0){e.preventDefault();focus(i-1);}if(e.key==='ArrowRight'&&input.selectionStart===input.value.length&&i<inputs.length-1){e.preventDefault();focus(i+1);}};
  });sync(false);
 }
-let typingPronunciations=null;
+let typingPronunciations=null, pronunciationCorpusReady=false;
 function typingExplanation(w){
  const source=typingSentenceSource(w.id.replace(/^sentence-(en|ja)-/,''));
- if(!typingPronunciations){typingPronunciations=new Map();for(const entry of studyWordMap.values()){const key=typingNormalize(entry.word);if(entry.lang==='en'&&entry.reading&&!typingPronunciations.has(key))typingPronunciations.set(key,entry.reading);}}
- const phonetics=typingSlotWords(w).map(word=>({word,reading:typingPronunciations.get(typingNormalize(word))||''}));
+ if(!typingPronunciations||pronunciationCorpusReady!==vocabularyReady){pronunciationCorpusReady=vocabularyReady;typingPronunciations=new Map();for(const entry of studyWordMap.values()){const key=typingNormalize(entry.word);if(entry.lang==='en'&&entry.reading&&!typingPronunciations.has(key))typingPronunciations.set(key,entry.reading);}}
+ const phonetics=typingSlotWords(w).map(word=>{
+  const key=typingNormalize(word);
+  return {word,reading:typingPronunciations.get(key)||STUDY_RESOURCES_PREVIEW.dailyEnglishReadings[key]||''};
+ });
  const note=source?.enNote||source?.note||'';
  return `<section class="typing-explanation" aria-label="参考表达与讲解"><h2>参考表达</h2><p class="typing-reference" lang="en">${esc(w.word)}</p>${phonetics.some(x=>x.reading)?`<details class="typing-phonetics"><summary>单词音标</summary><div class="phonetic-words">${phonetics.filter(x=>x.reading).map(x=>`<span><small>${esc(x.reading)}</small><strong lang="en">${esc(x.word)}</strong></span>`).join('')}</div></details>`:''}${source?.enParts?.length?`<h2>句子怎么拆</h2><div class="typing-chunks">${source.enParts.map((part,i)=>`<span class="sentence-chunk"><sup>${i+1}</sup>${esc(part)}</span>`).join('')}</div>`:''}${note?`<p class="typing-note">${esc(note)}</p>`:''}</section>`;
 }

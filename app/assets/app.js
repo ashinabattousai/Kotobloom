@@ -12,11 +12,12 @@ const icon=(name,size=22)=>`<svg width="${size}" height="${size}" viewBox="0 0 2
 const native=typeof Android!=='undefined';
 const learningKey='kotobloom.learning';
 const damagedLearningMessage='学习记录无法读取。导入有效备份后才能保存新记录。';
-let state=Core.emptyLearning(), learningReadFailed=false, storageWarning='';
+let state, learningReadFailed=false, storageWarning='';
 let unreadableLearning=null, migratedFoodGoal=false;
 try {
  const raw=localStorage.getItem(learningKey);
- if(raw!==null){
+ if(raw===null)state=Core.emptyLearning();
+ else {
   unreadableLearning=raw;
   const stored=JSON.parse(raw);
   state=Core.validateImport(stored);
@@ -24,13 +25,28 @@ try {
   unreadableLearning=null;
  }
 } catch {
+ state=Core.emptyLearning();
  learningReadFailed=true;
  storageWarning=damagedLearningMessage;
 }
 applyTypingPreferences();
-let settings={providers:[],active:''};
-try{if(native)settings=JSON.parse(Android.loadSettings());}catch(e){storageWarning='API 配置读取失败，请在设置中重新填写。';}
-let route='home',review=null,scenario=state.scenarios[chatKey()],chatError='',busy=false,generating=false,requestCount=0;
+let appSettings;
+Object.defineProperty(window,'settings',{
+ get(){
+  if(appSettings)return appSettings;
+  appSettings={providers:[],active:''};
+  if(!native)return appSettings;
+  try{
+   const loaded=JSON.parse(Android.loadSettings());
+   if(!loaded||!Array.isArray(loaded.providers))throw new Error('Invalid saved settings');
+   appSettings=loaded;
+   if(loaded.error)toast(loaded.error);
+  }catch{toast('API 配置读取失败，请在设置中重新填写。');}
+  return appSettings;
+ },
+ set(value){appSettings=value;}
+});
+let route='home',navigationVersion=0,renderVersion=0,review=null,scenario=state.scenarios[chatKey()],chatError='',busy=false,generating=false,requestCount=0;
 const aiRequests=requestQueue(85000);
 let toastTimer;
 const chatDrafts={en:'',ja:'',pair:''};
@@ -95,7 +111,6 @@ function activity(){const d=Core.day();state.daily[d]=(state.daily[d]||0)+1;save
 function speak(text,speed=1){playStudyAudio(text,state.lang,speed);}
 function listen(target){stopAudio();const lang=target.startsWith('shadow:')?(LESSONS.find(l=>l.id===lessonId)?.lang||state.lang):pairMode()?(target==='chat'?$('#chat-language')?.value||state.shadowLang:state.shadowLang):state.lang;if(native)Android.listen(lang==='en'?'en-US':'ja-JP',target);else toast('语音输入请在安卓 APK 中使用。');}
 let settingsOrigin='home', settingsScroll=0;
-const studyResourceRoutes=new Set(['words','reader','typing','work','training','books','book','skill-review']);
 const returnRoutes={lookup:'home',typing:'words','skill-review':'listen',accent:'listen'},returnScrolls={lookup:0,typing:0};
 function closePracticeDetail(){
  const back=returnRoutes[route]||'listen',position=returnScrolls[route]||0;
@@ -105,6 +120,7 @@ function closePracticeDetail(){
 }
 function nav(to, restoring=false){
  const from=route;
+ if(from==='training'&&to!==from&&!saveTrainingNote())return;
  const quickTools=$('.quick-tools');if(quickTools&&from!==to)quickTools.open=false;
  if(from==='games'&&to!==from)maskGameAccounts();
  if(from!=='book'&&to!==from&&openingBook)cancelBookSelection();
@@ -127,6 +143,7 @@ function nav(to, restoring=false){
  }
  if(!canKeepLessonPlayback(from,to))stopAudio();else collapseLessonPlayer();
  if(to!=='reader'&&to!=='settings'&&to!=='cover')reader=null;
+ navigationVersion++;
  route=to;
  const rendered=render();
  window.scrollTo(0,0);
@@ -157,6 +174,7 @@ const routeViews = {
  accent:renderAccentSearch, 'food-diary':renderFoodDiary, games:renderGames
 };
 function render(){
+ const version=++renderVersion;
  applyAppearance();
  syncSections();
  document.body.dataset.route=route;document.body.classList.toggle('in-reader',(route==='reader'||route==='book'));
@@ -169,20 +187,15 @@ function render(){
  for(const b of $('#header').querySelectorAll('.switch button')){const selected=b.dataset.action==='pair-mode'?pairMode():!pairMode()&&state.lang===b.dataset.value;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));}
  if(!$('#nav').querySelector('button'))$('#nav').innerHTML=[['home','home','今天'],['words','book','资料库'],['listen','headphones','练习'],['chat','chat','对话']].map(([r,i,n])=>`<button data-action="nav" data-value="${r}" class="${activeRoute===r?'active':''}" ${activeRoute===r?'aria-current="page"':''}>${icon(i)}<span>${n}</span></button>`).join('');
  for(const b of $('#nav').querySelectorAll('button')){const active=b.dataset.value===activeRoute;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
- if(studyResourceRoutes.has(route)&&!studyResourcesReady){
-  const loadingRoute=route;
-  $('#main').innerHTML='<p class="sub" role="status">正在读取本机资料…</p>';
+ const resources=prepareStudyRoute();
+ if(resources){
+  $('#main').innerHTML=`<p class="sub" role="status">${resources.message}</p>`;
   syncTypingContext();
   syncStudyClock();
-  return loadStudyResources().then(()=>{if(route===loadingRoute)render();},()=>{
-   if(route===loadingRoute)$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
-  });
- }
- if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookDataReady&&
-    Object.keys(state.saved).some(id=>state.saved[id]&&requiresBookData(id))){
-  $('#main').innerHTML='<p class="sub" role="status">正在读取已收藏的小说词句…</p>';
-  return loadBookData().then(()=>{if(route==='words')render();},()=>{
-   if(route==='words')$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
+  return resources.load().then(()=>{
+   if(version===renderVersion)return render();
+  },()=>{
+   if(version===renderVersion)$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
   });
  }
  const ready=(routeViews[route]||renderStudyHome)();
@@ -193,7 +206,14 @@ function heading(title){return `<h1 class="page-title">${esc(title)}</h1>`;}
 function titleWithCaption(title,caption){
  return `<div class="title-with-caption">${heading(title)}<span class="kana" lang="ja" aria-hidden="true">${esc(caption)}</span></div>`;
 }
-function startReview(){if(!studyResourcesReady)return withStudyResources(startReview);const list=dueWords().slice(0,state.goal);review={ids:list.map(w=>w.id),cards:list,index:0,revealed:false};nav('words');}
+function startReview(){
+ const tab=library().tab;
+ if(tab==='words'&&!vocabularyReady)return afterResources(loadStudyVocabulary,startReview,'词库读取失败，请重试。');
+ if((tab==='saved'||tab==='sentences'||tab==='grammar')&&!studyResourcesReady)return withStudyResources(startReview);
+ const list=dueWords().slice(0,state.goal);
+ review={ids:list.map(w=>w.id),cards:list,index:0,revealed:false};
+ return nav('words');
+}
 function renderReview(){
  const w=(review.cards||studyCards()).find(w=>w.id===review.ids[review.index]);
  if(!w){$('#main').innerHTML=heading('这一轮，完成了。')+`<section class="card empty" style="margin-top:25px">${icon('check')}<h2>${review.ids.length?`已完成 ${review.ids.length} 个词条`:'暂时没有到期词条'}</h2><button class="btn full" data-action="end-review">${review.returnRoute==='work'?'返回工作手册':'返回词库'}</button><button class="btn secondary full" style="margin-top:10px" data-action="nav" data-value="chat">去对话里用一用</button></section>`;return;}
@@ -334,4 +354,4 @@ window.NativeEvent=(name,value)=>{
 };
 window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='play')return recordMode('play');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
-render();initStudyLog();if(migratedFoodGoal)save();if(storageWarning)toast(storageWarning);if(settings.error)toast(settings.error);
+render();initStudyLog();if(migratedFoodGoal)save();if(storageWarning)toast(storageWarning);

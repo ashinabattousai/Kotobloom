@@ -64,6 +64,7 @@ const server=http.createServer((request,response)=>{
    await click('nav','books');
    await click('book-view','list');
    await click('book-open','work-handoff');
+   await page.locator('.book-token').first().waitFor();
    await page.evaluate(()=>document.fonts.ready);
    assert.ok((await actualFont('.book-token')).some(font=>font.isCustomFont));
    await click('book-back');

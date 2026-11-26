@@ -60,7 +60,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
    await page.locator('.dock-search').click();
    await page.locator('#lookup-input').fill('abandon');
    await page.locator('#lookup-form').evaluate(form=>form.requestSubmit());
-   assert.ok(await page.locator('[data-action=word-detail]').count()>0);
+   await page.locator('#lookup-results [data-action=word-detail]').first().waitFor();
    await page.evaluate(()=>appBack());
    assert.equal(await page.locator('#catalog-search').inputValue(),'abandon');
    await click('catalog-reset');
@@ -104,6 +104,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
    await library();
    assert.equal(await page.locator('[data-action=catalog-reading]').count(),1);
    await click('catalog-reading',phrase);
+   await page.locator('[data-action=reader-back]').waitFor();
    assert.equal(await page.evaluate(()=>currentReading().id),phrase);
    await click('reader-back');
    await click('catalog-lesson',checkpoint.id);
