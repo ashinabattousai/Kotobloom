@@ -58,7 +58,7 @@ function renderLookup(){
 const lookupLoads=new WeakMap();
 function loadLookupResults(target){
  if(lookupLoads.has(target))return lookupLoads.get(target);
- const loading=loadStudyResources().catch(()=>{
+ const loading=loadBookWords().catch(()=>{
   target.dataset.loadFailed='true';
  }).then(()=>{
   lookupLoads.delete(target);
@@ -78,11 +78,11 @@ function selectLookupFilter(value){
 function updateLookup(){
  const target=$('#lookup-results');if(!target)return;
  if(!lookupQuery){target.innerHTML=`<section class="lookup-empty"><h2>${icon("book",20)} 想知道哪个词？</h2><div class="chips">${['abandon','ありがとう','歯磨き'].map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>${state.lookupHistory?.length?`<section><div class="section-head"><h2>最近查过</h2><button class="small-link" data-action="lookup-forget">清除记录</button></div><div class="lookup-history">${state.lookupHistory.map(q=>`<button data-action="lookup-history" data-value="${esc(q)}">${esc(q)}</button>`).join('')}</div></section>`:''}`;return;}
- if(target.dataset.loadFailed&&!studyResourcesReady){
+ if(target.dataset.loadFailed&&!bookWordsReady){
   target.innerHTML='<p class="sub" role="status">词库读取失败。</p><button class="btn secondary" data-action="lookup-retry">重试</button>';
   return;
  }
- if(!studyResourcesReady){
+ if(!bookWordsReady){
   if(!lookupLoads.has(target))target.innerHTML='<p class="sub" role="status">正在读取本机词库…</p>';
   return loadLookupResults(target);
  }

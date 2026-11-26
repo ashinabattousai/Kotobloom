@@ -1,6 +1,47 @@
 /* Interruptible content motion; nav/search retain their existing glass geometry. */
 (()=>{'use strict';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const floatingPlayers=[
+  ['lesson',document.querySelector('#lesson-player')],
+  ['record',document.querySelector('#record-mini')],
+  ['personal',document.querySelector('#music-mini')]
+ ];
+ function syncFloatingPlayers(){
+  const {body}=document;
+  const reading=body.classList.contains('in-reader'), modal=body.classList.contains('modal-open');
+  let active='none';
+  if(!modal&&!reading){
+   const lesson=!floatingPlayers[0][1].hidden;
+   if(lesson)active='lesson';
+   else if(body.classList.contains('playing-audio'))active='speech';
+   else if(!floatingPlayers[2][1].hidden&&personalSession?.playing)active='personal';
+   else active=floatingPlayers.slice(1).find(([,node])=>!node.hidden)?.[0]||'none';
+  }
+  body.dataset.floatingPlayer=active;
+ }
+ const playerObserver=new MutationObserver(syncFloatingPlayers);
+ for(const [,node] of floatingPlayers)playerObserver.observe(node,{attributes:true,attributeFilter:['hidden']});
+ playerObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+ syncFloatingPlayers();
+ const disclosureSelector='.quick-tools[open],.online-shelf-menu[open],.game-platform details[open],.personal-material > details[open],.record-queue-actions[open]';
+ function closeFloatingDisclosures(target=null,restoreFocus=false){
+  if(document.querySelector('#modal[open]'))return false;
+  let closed=false;
+  for(const disclosure of document.querySelectorAll(disclosureSelector)){
+   if(target&&disclosure.contains(target))continue;
+   disclosure.open=false;
+   if(restoreFocus)disclosure.querySelector('summary')?.focus({preventScroll:true});
+   closed=true;
+  }
+  return closed;
+ }
+ document.addEventListener('click',event=>closeFloatingDisclosures(event.target),true);
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&closeFloatingDisclosures(null,true)){
+   event.preventDefault();
+   event.stopPropagation();
+  }
+ },true);
  const pageAnimations=new Set();
  let pressed=null,pressAnimation=null,start=null,lastHaptic=0;
  function stopPageMotion(){
@@ -32,7 +73,7 @@
    animation.onfinish=()=>pageAnimations.delete(animation);
   });
  }};
- const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return back();}finally{AppMotion.back=false;}};
+ const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return closeFloatingDisclosures(null,true)||back();}finally{AppMotion.back=false;}};
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;const el=e.target.closest('button,a[href],summary');
   if(!el||el.disabled||el.closest('#nav'))return;

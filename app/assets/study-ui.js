@@ -27,15 +27,19 @@ function setLibrary(tab,book){catalogOverview=false;library().tab=tab;if(book)li
 function savedPhrase(id){return sentenceMap.get(id)||DAILY_PHRASES.find(p=>p.id===id);}
 function savedButton(id){return `<button class="icon-btn save-btn" data-action="save-item" data-value="${esc(id)}" aria-label="${state.saved[id]?'取消收藏':'收藏'}" aria-pressed="${!!state.saved[id]}">${icon('star',20)}</button>`;}
 function personalStudyLinks(locationClass){
-  const novel=STUDY_RESOURCES_PREVIEW.novel;
-  const reading=state.books?.[novel.id];
-  const readingLabel=reading?`第 ${Math.min(reading.page+1,novel.pages)} / ${novel.pages} 页`:`共 ${novel.pages} 页`;
+  const resume=[...readingBooks,...state.localBooks,...onlineShelfIds().map(onlineShelfBook).filter(Boolean)]
+    .filter(book=>state.books?.[book.id])
+    .sort((a,b)=>(state.books[b.id].updatedAt||0)-(state.books[a.id].updatedAt||0))[0];
+  const novel=resume||readingBooks[0];
+  const reading=state.books?.[novel.id], count=bookPageCount(novel);
+  const readingLabel=reading?(count?`第 ${Math.min(reading.page+1,count)} / ${count} 页`:`第 ${reading.page+1} 页`):`共 ${count} 页`;
+  const action=findReadingBook(novel.id)?'book-open':'open-online-book';
   return `<section class="personal-study-links ${locationClass}" aria-label="我的阅读与培训">
-    <button type="button" class="personal-study-link" data-action="book-open">
-      ${icon('book',20)}<span><strong>日语小说</strong><span lang="ja">${esc(novel.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
+    <button type="button" class="personal-study-link" data-action="${action}" data-value="${esc(novel.id)}">
+      ${icon('book',20)}<span><strong>${reading?'继续阅读':'日语小说'}</strong><span lang="ja">${esc(novel.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="nav" data-value="books">
-      ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length+(studyResourcesReady?0:1)+(state.onlineBooks?.length||0)} 本读物</small></span>${icon('arrow',16)}
+      ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="training-library">
       ${icon('leaf',20)}<span><strong>私人培训资料</strong><small>${TRAINING.courses.length} 项</small></span>${icon('arrow',16)}
@@ -45,7 +49,9 @@ function personalStudyLinks(locationClass){
 function renderStudyHome(){
  if(dailyScene)return renderDailyScene();
  const hasDue=Object.values(state.progress).some(progress=>progress.due<=Date.now());
- const due=studyResourcesReady?overdueCards().length:hasDue?null:0;
+ const pendingBookReview=!bookDataReady&&Object.entries(state.progress)
+   .some(([id,p])=>p.due<=Date.now()&&requiresBookData(id));
+ const due=studyResourcesReady&&!pendingBookReview?overdueCards().length:hasDue?null:0;
  const last=state.lastStudy;
  const books=STUDY_RESOURCES_PREVIEW.books;
  const b=books.find(b=>b.id===library().book)||books[0];
@@ -214,7 +220,11 @@ document.addEventListener('click',e=>{
  if(a==='sentence-quick-play'){const p=sentenceMap.get(v)||DAILY_PHRASES.find(p=>p.id===v);if(p)playReading(p,true);}
  if(a==='grammar-detail')return grammarDialog(v);
  if(a==='today-words'){library().tab='words';save();startReview();}
- if(a==='due-review')return withStudyResources(()=>{const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');});
+ if(a==='due-review'){
+  const dueBook=Object.entries(state.progress).some(([id,p])=>p.due<=Date.now()&&requiresBookData(id));
+  const begin=()=>{const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');};
+  return dueBook&&!bookDataReady?withBookData(begin):withStudyResources(begin);
+ }
  if(a==='today-reading')return withStudyResources(()=>{const list=SENTENCES.filter(s=>s.annotated),p=list.find(s=>!state.completed['read-'+s.id])||list[0];openReader('sentence',p.id,list.map(s=>s.id));});
  if(a==='resume-study'&&state.lastStudy)return withStudyResources(()=>resumeCatalogReading(state.lastStudy.id));
  if(a==='reader-back')return closeReader();

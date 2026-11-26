@@ -39,8 +39,9 @@ final class WebViewInsets {
             right = insets.getSystemWindowInsetRight();
             bottom = insets.getStableInsetBottom();
             int keyboardInset = insets.getSystemWindowInsetBottom();
-            keyboard = keyboardInset > bottom + 100;
-            ime = keyboard ? keyboardInset : 0;
+            keyboard = keyboardInset - bottom > 48 * container.getResources().getDisplayMetrics().density;
+            // On API 26–29 adjustResize already shortens the content viewport.
+            ime = 0;
         }
         if (container.getPaddingBottom() != ime) container.setPadding(0, 0, 0, ime);
         String next = "[" + left + "," + top + "," + right + "," + (keyboard ? 0 : bottom) + "," + keyboard + "]";

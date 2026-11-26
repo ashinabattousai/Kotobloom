@@ -23,7 +23,7 @@ assert.deepEqual(c.validateImport({...valid,books:{pancreas:reading}}).books.pan
 const malformed=c.validateImport({...valid,books:{pancreas:{page:'bad'}}});
 assert.deepEqual(malformed.books,{});assert.equal(malformed.progress.a.due,now);
 const bounded=c.validateImport({...valid,books:{pancreas:{page:2,paragraph:-3,offset:99999,fontSize:100}}}).books.pancreas;
-assert.equal(bounded.paragraph,0);assert.equal(bounded.offset,3000);assert.equal(bounded.fontSize,30);
+assert.equal(bounded.paragraph,0);assert.equal(bounded.offset,3000);assert.equal(bounded.fontSize,32);
 assert.deepEqual(round.studyLog,{});
 const midnight=new Date(2026,10,24);
 const log={'2026-11-23':{ms:1000,checkedIn:true}};

@@ -11,14 +11,14 @@ function loadBookGaiji() {
   return gaijiTable;
 }
 
-async function parseLiveAozora(meta, source) {
+async function parseLiveAozora(meta, source, selector='.main_text', allowEmpty=false) {
   const gaiji = await loadBookGaiji();
   const markup = source.replace(/<img\b[^>]*>/gi,tag=>{
     const tagId = /\/([12]-\d\d-\d\d)\.png"/.exec(tag)?.[1];
     return tagId ? gaiji[tagId] || '※' : '';
   }).replace(/<(?:iframe|frame|link|object|embed|source|video|audio)\b[^>]*>/gi,'');
   const doc = new DOMParser().parseFromString(markup,'text/html');
-  const main = doc.querySelector('.main_text');
+  const main = doc.querySelector(selector);
   if (!main) throw Error('源站未返回可阅读的正文。');
 
   const pages = [], chapters = [];
@@ -82,20 +82,35 @@ async function parseLiveAozora(meta, source) {
       if(reading&&part.length>from) rubies.push([from,part.length,reading]);
       return;
     }
-    if (['SCRIPT','STYLE','RT','RP','TEMPLATE'].includes(name)) return;
+    if (['SCRIPT','STYLE','RT','RP','TEMPLATE','SVG','MATH','NOSCRIPT','NAV'].includes(name)) return;
     for (const child of node.childNodes) walk(child);
-    if (name==='P') flush();
+    if (['P','DIV','LI','BLOCKQUOTE','SECTION'].includes(name)) flush();
   }
   for (const child of main.childNodes) walk(child);
   flush();
   page();
-  if (!pages.length) throw Error('这份原文暂时无法解析。');
+  if (!pages.length&&!allowEmpty) throw Error('这份原文暂时无法解析。');
   const usableChapters=chapters.filter(item=>item.page<pages.length);
   if (!usableChapters.length||usableChapters[0].page!==0) usableChapters.unshift({title:'正文',page:0});
   return {
     id:meta.id,title:meta.title,author:meta.author,sourceUrl:meta.sourceUrl, online:{dynamic:true},
     startPage:0,pages,chapters:usableChapters,glosses:{}
   };
+}
+
+async function parseLocalBook(meta,pack){
+ const markup=Array.isArray(pack.sections)?pack.sections:[String(pack.text||'').split(/\r?\n/)
+   .map(line=>'<p>'+esc(line)+'</p>').join('')];
+ const pages=[],chapters=[];
+ for(const section of markup){
+  const part=await parseLiveAozora(meta,section,'body',true);
+  const offset=pages.length;
+  pages.push(...part.pages);
+  chapters.push(...part.chapters.map(item=>({...item,page:item.page+offset})));
+ }
+ if(!pages.length)throw Error('此读物没有可显示的正文。');
+ return {id:meta.id,title:meta.title,author:meta.author,local:true,
+  online:{dynamic:true},startPage:0,pages,chapters,glosses:{}};
 }
 
 function notesIn(notes,begin,end) {
@@ -144,13 +159,31 @@ function receiveOnlineBookWords(value) {
   request.resolve(value.matches||{});
 }
 
-function pageDictionary(rows) {
+function pageDictionary(rows,paragraphs) {
   if (!native || typeof Android.lookupOnlineBookWords!=='function') return Promise.resolve({});
   const keys = new Map();
   for (const line of rows) for (const token of line) {
     const [surface,lemma,reading,base] = token;
     if (base) keys.set(lemma+'\u0001'+base,[lemma,base]);
     if (reading) keys.set(surface+'\u0001'+reading,[surface,reading]);
+  }
+  for(let lineIndex=0;lineIndex<rows.length&&keys.size<420;lineIndex++){
+    const line=rows[lineIndex], notes=paragraphs[lineIndex].ruby;
+    for(const [from,to,reading] of notes){
+      const surface=paragraphs[lineIndex].text.slice(from,to);
+      keys.set(surface+'\u0001'+reading,[surface,reading]);
+    }
+    for(let start=0;start<line.length&&keys.size<420;start++){
+      if(!['名词','动词','形容词','形容动词','专有名词'].includes(line[start][4]))continue;
+      let surface=line[start][0],reading=line[start][2];
+      for(let end=start+1;end<Math.min(start+4,line.length);end++){
+        const row=line[end];
+        if(['标点','符号','空白'].includes(row[4])||!row[2])break;
+        surface+=row[0];reading+=row[2];
+        if(surface.length>16)break;
+        if(/[一-龯]/.test(surface))keys.set(surface+'\u0001'+reading,[surface,reading]);
+      }
+    }
   }
   if (!keys.size) return Promise.resolve({});
   const token = 'book-words-'+(++bookWorkKey);
@@ -168,7 +201,7 @@ function prepareLiveBookPage(book,pageNumber) {
   leaf.preparationError = '';
   leaf.preparation = Promise.resolve().then(()=>workerBookRows(leaf.paragraphs.map(item=>item.text)))
     .then(async rows=>{
-      leaf.dictionary=await pageDictionary(rows);
+      leaf.dictionary=await pageDictionary(rows,leaf.paragraphs);
       leaf.tokenRows=rows;
       const keep=book.online.recentPages||[];
       keep.push(pageNumber);

@@ -46,7 +46,7 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
 .record-icon[aria-pressed=true], .record-top-actions button:hover, .record-lyric-tools button:hover { color: var(--record-action); background: #fff2; }
 .record-progress input { display: block; width: 100%; padding: 0; height: 30px; margin: 0; accent-color: var(--record-action); background: transparent; border: 0; }
 .record-progress > div { display: flex; justify-content: space-between; color: var(--record-muted); font-variant-numeric: tabular-nums; font-size: .8rem; }
-.record-controls { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 8px; }
+.record-controls { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); justify-items:center; align-items:center; gap: 4px; margin-top: 8px; }
 .record-room .record-play { width: 59px; height: 59px; border-radius: 50%; color: #291d34; background: var(--record-action); font-weight: 800; }
 .record-room .record-remove { display: block; margin: 8px auto 0; padding: 8px 12px; font-size: .82rem; color: var(--record-muted); }
 .record-lyric-tools { justify-content: flex-end; margin-bottom: 8px; }
@@ -126,7 +126,7 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
   linear-gradient(135deg, #160f20c9, #141120f3 84%),
   linear-gradient(145deg, rgb(var(--record-cover) / .56), #251a37da),
   var(--record-poster, none) center / cover no-repeat;
- filter: saturate(.74);
+ filter: blur(24px) saturate(.86); transform:scale(1.08);
 }
 .record-header { border-bottom: 1px solid #fff2; padding-bottom: 14px; align-items: end; }
 .record-top-actions button[aria-current] { background: #fff2; color: var(--record-action); box-shadow: inset 0 -2px 0 var(--record-action); }
@@ -169,8 +169,14 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
 .record-playlist-card > button:first-child { display: grid; text-align: start; width: 100%; gap: 6px; padding: 7px; overflow-wrap: anywhere; }
 .record-playlist-card > button:last-child { color: var(--record-muted); margin-left: 6px; padding: 7px; font-size: .82rem; }
 .record-playlist-heading h3 { margin-inline: 5px auto; }
-.record-practice-tools { display: none; margin-top: 16px; gap: 6px; flex-wrap: wrap; align-items: center; }
-.record-room[data-record-mode=practicePlay] .record-practice-tools { display: flex; }
+.record-practice-tools { display:flex; margin-top:8px; gap: 6px; flex-wrap: wrap; align-items: center; }
+ .record-practice-panel { margin-top:12px; }
+.record-practice-panel summary,.record-queue-actions summary { cursor:pointer; color:var(--record-ink); }
+.record-practice-panel summary { padding:10px 4px; }
+.record-queue-actions { position:relative; flex:none; align-self:center; }
+.record-queue-actions summary { display:grid; min-width:40px; min-height:44px; place-items:center; list-style:none; }
+.record-queue-actions button { display:block; padding:8px 12px; color:var(--record-ink); background:#34283d; }
+.record-utility button[aria-pressed=true] { color:var(--record-action); }
 .record-practice-tools label { display: flex; gap: 6px; align-items: center; color: var(--record-ink); }
 .record-practice-tools select { background: #292039; color: var(--record-ink); border: 1px solid #fff3; border-radius: 9px; padding: 8px 5px; }
 .record-practice-tools output { width: 100%; color: var(--record-muted); font-variant-numeric: tabular-nums; }
@@ -196,3 +202,9 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
 @media (prefers-reduced-motion:reduce) {
  .record-room .record-line.is-current > span { animation: none; }
 }
+
+.record-library-selects:not([hidden]) { display:flex; gap:8px; flex-wrap:wrap; }
+.record-library-selects select { color:var(--record-ink); background:#34283d; min-height:44px; max-width:100%; }
+.record-playlist-picker { max-height:260px; overflow:auto; margin:12px 0; border:1px solid var(--line); border-radius:12px; }
+.record-playlist-picker label { display:flex; align-items:center; gap:8px; padding:8px 4px; margin:0; }
+.record-playlist-picker input { flex:none; }

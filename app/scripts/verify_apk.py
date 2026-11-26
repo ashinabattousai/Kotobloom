@@ -1,22 +1,76 @@
+"""Verify the ZIP structure and bundled assets of a Kotobloom APK."""
+
+import argparse
+import hashlib
+import json
 from pathlib import Path
-import zipfile,hashlib,json,struct
-root=Path(__file__).resolve().parents[1];apk=root.parent/'outputs/言芽-Kotobloom-0.8.2.apk'
-with zipfile.ZipFile(apk) as z:
- assert z.testzip() is None
- names=z.namelist();audio=[n for n in names if n.startswith('assets/audio/')]
- with apk.open('rb') as raw:
-  for entry in z.infolist():
-   assert '\\' not in entry.filename,entry.filename
-   raw.seek(entry.header_offset)
-   header=struct.unpack('<4s5H3I2H',raw.read(30))
-   local_name=raw.read(header[-2]).decode('utf-8' if header[2]&0x800 else 'cp437')
-   assert local_name==entry.filename,(local_name,entry.filename)
- assert len(audio)==0, 'Light APK must not contain the old offline audio library'
- assert apk.stat().st_size<8*1024*1024
- assert len([n for n in names if n.startswith('assets/media/') and n.endswith('.webp')])==9
- assert not any(any(x in n.lower() for x in ['rejected','keystore','signing/','.part','.onnx']) for n in names)
- included=[p for p in (root/'assets').rglob('*') if p.is_file() and p.relative_to(root/'assets').parts[0]!='audio']
- for p in included:assert z.read('assets/'+p.relative_to(root/'assets').as_posix())==p.read_bytes(),p
- assert len([n for n in names if n.startswith('assets/') and not n.endswith('/')])==len(included)
-result={'status':'PASS','version':'0.8.2','apk':str(apk),'bytes':apk.stat().st_size,'sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'bundledAudio':0,'handDrawnImages':9,'includedAssetsMatchSource':True,'localZipHeadersMatchCentralDirectory':True}
-(root/'resources/apk-verification-v082.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(result,ensure_ascii=False,indent=2))
+import re
+import struct
+import zipfile
+
+
+def expected_assets(assets):
+    expected = {
+        "assets/" + path.relative_to(assets).as_posix(): path.read_bytes()
+        for path in assets.rglob("*") if path.is_file()
+    }
+    expected.pop("assets/word-knowledge-data.js", None)
+    expected = {name: content for name, content in expected.items() if not name.startswith("assets/audio/")}
+
+    def inline_style(match):
+        content = expected.pop("assets/" + match[1].decode())
+        return b"@layer legacy {\n" + content + b"\n}"
+
+    css = "assets/cassette.css"
+    expected[css] = re.sub(rb'^@import url\("([a-z-]+\.css)"\) layer\(legacy\);',
+                           inline_style, expected[css], flags=re.M)
+
+    index = "assets/index.html"
+    region = re.compile(rb"<!-- app-runtime:start -->(.*?)<!-- app-runtime:end -->", re.S)
+    scripts = region.search(expected[index])
+    if scripts is None:
+        raise ValueError("Missing runtime script region in index.html")
+    runtime = [b"'use strict';\n"]
+    for name in re.findall(rb'<script src="([a-z0-9-]+\.js)"></script>', scripts[1]):
+        source = "assets/" + name.decode()
+        runtime.extend((b"\n// " + name + b"\n", expected.pop(source), b"\n;\n"))
+    expected[index] = region.sub(b'<script src="app-runtime.js"></script>', expected[index], count=1)
+    expected["assets/app-runtime.js"] = b"".join(runtime)
+    return expected
+
+
+def verify(apk, assets):
+    expected = expected_assets(assets)
+    with zipfile.ZipFile(apk) as archive, apk.open("rb") as raw:
+        damaged = archive.testzip()
+        if damaged:
+            raise ValueError(f"Invalid ZIP checksum: {damaged}")
+        names = archive.namelist()
+        if len(names) != len(set(names)):
+            raise ValueError("Duplicate ZIP entry")
+        for entry in archive.infolist():
+            if "\\" in entry.filename:
+                raise ValueError(f"Invalid ZIP path: {entry.filename}")
+            raw.seek(entry.header_offset)
+            header = struct.unpack("<4s5H3I2H", raw.read(30))
+            encoding = "utf-8" if header[2] & 0x800 else "cp437"
+            if header[0] != b"PK\x03\x04" or raw.read(header[-2]).decode(encoding) != entry.filename:
+                raise ValueError(f"Mismatched ZIP header: {entry.filename}")
+        packaged = {name for name in names if name.startswith("assets/") and not name.endswith("/")}
+        if packaged != expected.keys():
+            raise ValueError(f"Missing assets: {sorted(expected.keys() - packaged)}. "
+                             f"Unexpected assets: {sorted(packaged - expected.keys())}.")
+        for name, content in expected.items():
+            if archive.read(name) != content:
+                raise ValueError(f"APK asset differs from source: {name}")
+    with apk.open("rb") as content:
+        digest = hashlib.file_digest(content, "sha256").hexdigest()
+    return {"apk": str(apk), "bytes": apk.stat().st_size, "sha256": digest, "verifiedAssets": len(expected)}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    args = parser.parse_args()
+    source_assets = Path(__file__).resolve().parents[1] / "assets"
+    print(json.dumps(verify(args.apk.resolve(strict=True), source_assets), ensure_ascii=False, indent=2))

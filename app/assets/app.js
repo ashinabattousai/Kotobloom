@@ -107,6 +107,7 @@ function nav(to, restoring=false){
  const from=route;
  const quickTools=$('.quick-tools');if(quickTools&&from!==to)quickTools.open=false;
  if(from==='games'&&to!==from)maskGameAccounts();
+ if(from!=='book'&&to!==from&&openingBook)cancelBookSelection();
  if(!restoring&&to==='settings'&&from!=='settings'&&from!=='cover'){
   settingsOrigin=from;
   settingsScroll=scrollY;
@@ -175,6 +176,13 @@ function render(){
   syncStudyClock();
   return loadStudyResources().then(()=>{if(route===loadingRoute)render();},()=>{
    if(route===loadingRoute)$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
+  });
+ }
+ if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookDataReady&&
+    Object.keys(state.saved).some(id=>state.saved[id]&&requiresBookData(id))){
+  $('#main').innerHTML='<p class="sub" role="status">正在读取已收藏的小说词句…</p>';
+  return loadBookData().then(()=>{if(route==='words')render();},()=>{
+   if(route==='words')$('#main').innerHTML='<p class="sub" role="status">资料读取失败。</p><button class="btn secondary" data-action="study-resources-retry">重试</button>';
   });
  }
  const ready=(routeViews[route]||renderStudyHome)();
@@ -315,6 +323,7 @@ window.NativeEvent=(name,value)=>{
  if(name==='personalPlayback')receivePersonalPlayback(value);
  if(name==='gameResult')return receiveGameResult(value);
  if(name==='foodOnline')return receiveFoodOnline(value);
+ if(name==='localBookImported')return receiveLocalBook(value);
  if(name==='onlineBook')return receiveOnlineBook(value);
  if(name==='onlineBookCatalog')return receiveOnlineBookCatalog(value);
  if(name==='onlineBookCatalogRefresh')return refreshSyncedCatalog();

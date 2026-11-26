@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private final ExecutorService foodNetwork=networkPool();
     private final ExecutorService bookNetwork=networkPool();
     private final OnlineBooks onlineBooks=new OnlineBooks(this);
+    private final LocalBooks localBooks=new LocalBooks(this);
     private final OnlineBookDictionary bookDictionary=new OnlineBookDictionary(this);
     private final ExecutorService bookCatalogNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
@@ -145,6 +146,12 @@ public class MainActivity extends Activity {
                         String id=path.substring(coverPrefix.length(),path.length()-4);
                         return new WebResourceResponse("image/jpeg",null,music.openCover(id));
                     }
+                    String localPrefix="/local-book-cache/";
+                    if(path.startsWith(localPrefix)){
+                        WebResourceResponse body=new WebResourceResponse("application/json","UTF-8",localBooks.read(path.substring(localPrefix.length())));
+                        body.setResponseHeaders(Collections.singletonMap("X-Content-Type-Options","nosniff"));
+                        return body;
+                    }
                     String prefix="/online-book-cache/";
                     if(path.startsWith(prefix)){
                         WebResourceResponse body=new WebResourceResponse("text/plain",null,onlineBooks.readBook(path.substring(prefix.length())));
@@ -197,7 +204,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void musicCommand(String action, String value, int at) {
             runOnUiThread(() -> {
                 if(destroyed)return;
-                if("play".equals(action)||"playFavorite".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
+                if("play".equals(action)||"playFavorite".equals(action)||"playOrdered".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
                     personalListening.pause(); onlineSpeech.stop(); stopPlayer(); studySpeech.stop();
                 }
                 music.command(action,value,at);
@@ -312,6 +319,12 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public void pickLocalBook() { runOnUiThread(()->{
+            Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","application/epub+zip","application/octet-stream"});
+            try { startActivityForResult(intent,LocalBooks.REQUEST); }
+            catch (android.content.ActivityNotFoundException error) { event("localBookImported",obj("error","无法打开文件选择器。")); }
+        }); }
         @JavascriptInterface public void openOnlineBook(String id, String token) {
             if (destroyed || id == null || token == null || !id.matches("aozora-[0-9]{1,8}")
                     || !token.matches("book-[0-9]{1,12}")) return;
@@ -584,6 +597,17 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if (req==LocalBooks.REQUEST) {
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null) {
+                Uri uri=data.getData();
+                if(!submitNetwork(bookNetwork,()->{
+                    try { event("localBookImported",localBooks.importBook(uri)); }
+                    catch (IOException error) { event("localBookImported",obj("error",error.getMessage())); }
+                    catch (Exception error) { event("localBookImported",obj("error","无法读取该 TXT 或 EPUB 文件。")); }
+                })) event("localBookImported",obj("error","正在读取其他书籍，请稍后重试。"));
+            }
+            return;
+        }
         if(music.picked(req,result,data))return;
         if (req==CoverPicker.REQUEST) { coverPicker.picked(result,data); return; }
         if (req==PersonalListening.REQUEST) { personalListening.picked(result,data); return; }

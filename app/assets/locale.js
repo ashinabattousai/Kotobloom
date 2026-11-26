@@ -21,7 +21,11 @@ function localizedCopy(value,language){
   if(exact)return value.replace(value.trim(),()=>exact[i]);
   interfacePattern??=new RegExp([...interfaceCopy.keys()].filter(k=>k.length>1).sort((a,b)=>b.length-a.length)
     .map(key=>key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
-  return value.replace(/第\s*(\d+)\s*拍后下降/g,(_,n)=>language==='ja'?n+'拍の後に下降':'Drops after mora '+n)
+  return value.replace(/(?:已读至)?第\s*(\d+)\s*(?:\/\s*(\d+)\s*)?页/g,(whole,page,total)=>{
+      if(language==='ja')return whole.startsWith('已读至')?'読書位置 '+page+(total?' / '+total:'')+' ページ':page+(total?' / '+total:'')+' ページ';
+      return (whole.startsWith('已读至')?'Read to page ':'Page ')+page+(total?' / '+total:'');
+    })
+    .replace(/第\s*(\d+)\s*拍后下降/g,(_,n)=>language==='ja'?n+'拍の後に下降':'Drops after mora '+n)
     .replace(/([ァ-ヿぁ-ゟ]|助词)\s*([高低])(?=[，、, ]|$)/gu,
       (whole,unit,pitch)=>unit+' '+(language==='ja'?pitch:pitch==='高'?'high':'low'))
     .replace(/第\s*(\d+)\s*个(?:单)?词/g,(_,n)=>language==='ja'?'単語 '+n:'Word '+n)

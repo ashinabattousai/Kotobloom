@@ -122,6 +122,17 @@
     clean.books={};
     clean.onlineBooks=Array.isArray(s.onlineBooks)
       ? [...new Set(s.onlineBooks.slice(0,100).filter(id=>typeof id==='string'&&/^aozora-\d{1,8}$/.test(id)))] : [];
+    clean.bookContextCards={};
+    for(const [id,item] of Object.entries(s.bookContextCards||{}).slice(0,1500)){
+      if(!/^bookctx-(aozora-[0-9]{1,8}|local-[a-f0-9-]{36})-\d{1,4}-\d{1,4}-\d{1,8}$/.test(id)||!item||typeof item.word!=='string')continue;
+      clean.bookContextCards[id]=Object.fromEntries(Object.entries({word:160,lemma:160,reading:160,meaning:600,sentence:300,title:160})
+        .map(([field,limit])=>[field,String(item[field]||'').slice(0,limit)]));
+    }
+    clean.localBooks=(Array.isArray(s.localBooks)?s.localBooks:[]).slice(0,40)
+      .filter(item=>item&&/^local-[a-f0-9-]{36}$/.test(item.id)&&typeof item.title==='string'&&item.title.trim())
+      .map(item=>({id:item.id,title:item.title.trim().slice(0,160),author:String(item.author||'').slice(0,120),
+        kind:item.kind==='EPUB'?'EPUB':'TXT',source:'本地读物',cover:'indigo',local:true,
+        ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})}));
     clean.onlineBookInfo={};
     for(const id of clean.onlineBooks){
       const item=s.onlineBookInfo?.[id];
@@ -145,10 +156,29 @@
       const position=readPosition(reading);
       if(!position)continue;
       const bookmark=readPosition(reading.bookmark);
+      const bookmarkList=(Array.isArray(reading.bookmarks)?reading.bookmarks:bookmark?[bookmark]:[])
+        .map(item=>{
+          const mark=readPosition(item);
+          return mark?{...mark,excerpt:String(item.excerpt||'').slice(0,140)}:null;
+        }).filter(Boolean).slice(0,40);
       clean.books[bookId]={
-        ...position,fontSize:Math.max(18,Math.min(30,Number(reading.fontSize)||22)),
+        ...position,fontSize:Math.max(16,Math.min(32,Number(reading.fontSize)||22)),
         updatedAt:Number.isFinite(reading.updatedAt)?reading.updatedAt:0,
-        ...(bookmark?{bookmark}:{})
+        ...(bookmarkList.length?{bookmark:bookmarkList[0],bookmarks:bookmarkList}:{})
+      };
+    }
+    clean.localGames=(Array.isArray(s.localGames)?s.localGames:[]).slice(0,250)
+      .filter(item=>item&&/^local-[a-z0-9-]{1,40}$/.test(item.id)&&typeof item.name==='string'&&item.name.trim())
+      .map(item=>({id:item.id,name:item.name.trim().slice(0,120),
+        platform:['PC','Switch','PlayStation','Xbox','Mobile','Other'].includes(item.platform)?item.platform:'Other'}));
+    clean.gameNotes={};
+    for(const [id,item] of Object.entries(s.gameNotes||{}).slice(0,500)){
+      if(!/^(steam-[1-9]\d{0,9}|local-[a-z0-9-]{1,40})$/.test(id)||!item||typeof item!=='object')continue;
+      clean.gameNotes[id]={
+        status:['backlog','playing','completed','paused','dropped'].includes(item.status)?item.status:'backlog',
+        rating:Number.isInteger(item.rating)?Math.max(0,Math.min(10,item.rating)):0,
+        note:String(item.note||'').slice(0,2400),
+        words:[...new Set((Array.isArray(item.words)?item.words:[]).filter(id=>typeof id==='string'&&/^custom-[a-z0-9-]{1,80}$/.test(id)))].slice(0,50)
       };
     }
     clean.visualStyle=['mineradio','liquid-apple'].includes(s.visualStyle)?s.visualStyle:'';
@@ -156,6 +186,14 @@
     clean.appearance=s.appearance==='solid'?'solid':'glass';
     const fontPreference=value=>['system','sans','serif'].includes(value)?value:'system';
     clean.studyFonts={ja:fontPreference(s.studyFonts?.ja),en:fontPreference(s.studyFonts?.en)};
+    const prefs=s.readerPrefs;
+    if(prefs&&typeof prefs==='object')clean.readerPrefs={
+      paper:['paper','sepia','sage','night'].includes(prefs.paper)?prefs.paper:'',
+      font:['serif','sans','system'].includes(prefs.font)?prefs.font:'',
+      lineHeight:['compact','normal','relaxed'].includes(prefs.lineHeight)?prefs.lineHeight:'normal',
+      showRuby:prefs.showRuby!==false,
+      showNotes:prefs.showNotes!==false
+    };
     clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }

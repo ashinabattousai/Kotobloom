@@ -205,85 +205,6 @@ body[data-theme="dark"] .header-tools .switch button.active {
 }
 
 /* Refined Chinese Toggle — Clean Horizontal Glass Pill */
-.header-chinese-switch.zh-bb8-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  padding: 3px 9px 3px 5px;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: rgba(128, 142, 160, 0.10);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
-  cursor: pointer;
-  user-select: none;
-  font-size: 12px;
-  white-space: nowrap;
-  transition: background-color 0.22s var(--ease-fluid), box-shadow 0.22s ease;
-}
-
-.header-chinese-switch.zh-bb8-toggle:has(.zh-bb8-toggle__checkbox:checked) {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px rgba(128, 160, 180, 0.18);
-}
-
-.header-chinese-switch .zh-bb8-toggle__container {
-  width: 26px !important;
-  height: 16px !important;
-  border-radius: var(--radius-pill) !important;
-  background: rgba(120, 134, 150, 0.28) !important;
-  box-shadow: none !important;
-  position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
-  transition: background-color 0.22s var(--ease-fluid);
-}
-
-.header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container {
-  background: var(--action) !important;
-}
-
-.header-chinese-switch .zh-bb8 {
-  position: absolute !important;
-  top: 2px !important;
-  left: 2px !important;
-  width: 12px !important;
-  height: 12px !important;
-  margin: 0 !important;
-  transform: translateX(0) !important;
-  transition: transform 0.22s var(--ease-spring);
-}
-
-.header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .zh-bb8 {
-  left: 2px !important;
-  transform: translateX(10px) !important;
-}
-
-.header-chinese-switch .zh-bb8__body {
-  display:block;
-  width: 12px !important;
-  height: 12px !important;
-  border-radius: 50% !important;
-  background: #ffffff !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
-  border: 0 !important;
-}
-
-.header-chinese-switch .chinese-switch-label,
-body[data-theme] .header-chinese-switch .chinese-switch-label,
-body[data-theme] .header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .chinese-switch-label {
-  font-size: 0.74rem !important;
-  font-weight: 650 !important;
-  line-height: 1 !important;
-  color: var(--ink) !important;
-  margin: 0 !important;
-  white-space: nowrap;
-}
-
-.header-chinese-switch:has(.zh-bb8-toggle__checkbox:checked) .chinese-switch-label {
-  color: var(--accent) !important;
-}
-
 /* Refined Day/Night Switch — Soft Atmospheric Sun/Moon Pill
    (Preserves .header-day-night__moon display:block & m41===0 in dark mode) */
 .header-day-night {
@@ -337,11 +258,11 @@ body.reduce-transparency #app-sections {
   font-weight: 600;
   color: var(--muted);
   letter-spacing: 0.01em;
-  transition: color 0.22s ease;
+  transition: none;
 }
 
 #app-sections input:checked + label {
-  color: var(--ink) !important;
+  color: var(--section-selected-ink) !important;
   font-weight: 680;
 }
 
@@ -351,14 +272,23 @@ body.reduce-transparency #app-sections {
   left: 4px !important;
   width: calc((100% - 8px) / 4) !important;
   border-radius: var(--radius-pill) !important;
-  background: var(--lens-bg) !important;
+  background: var(--section-selected-bg) !important;
   box-shadow: 0 3px 12px rgba(15, 30, 52, 0.10),
               inset 0 1px 0 var(--lens-edge) !important;
-  transition: transform 0.36s var(--ease-fluid), background-color 0.25s ease;
+  transition: transform 0.36s var(--ease-fluid);
+}
+
+#app-sections {
+  --section-selected-bg: #e9fffa;
+  --section-selected-ink: #142638;
+}
+
+body[data-theme="dark"] #app-sections {
+  --section-selected-bg: #26334c;
+  --section-selected-ink: #f3f6ff;
 }
 
 body[data-theme="dark"] .section-glider {
-  background: var(--surface-soft) !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34),
               inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
@@ -1591,25 +1521,6 @@ body.playing-audio:has(#main .review):not(.in-reader,.modal-open,.has-lesson-pla
     padding: 0 7px;
     min-height: 48px;
     font-size: 0.72rem;
-  }
-  #header .header-chinese-switch.zh-bb8-toggle {
-    min-width: 0 !important;
-    width: auto !important;
-    padding: 2px 7px 2px 4px !important;
-    min-height: 48px !important;
-    gap: 4px !important;
-  }
-  #header .header-chinese-switch .zh-bb8-toggle__container {
-    width: 22px !important;
-    height: 14px !important;
-  }
-  #header .header-chinese-switch .zh-bb8,
-  #header .header-chinese-switch .zh-bb8__body {
-    width: 10px !important;
-    height: 10px !important;
-  }
-  #header .header-chinese-switch .zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .zh-bb8 {
-    transform: translateX(8px) !important;
   }
   #header .header-day-night {
     --toggle-size: 8px;

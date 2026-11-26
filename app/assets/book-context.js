@@ -23,9 +23,11 @@ function contextSentence(segments, selected) {
 function bookContextCard(id) {
   const match = /^bookctx-([a-z0-9-]+)-(\d{1,4})-(\d{1,4})-(\d{1,8})$/.exec(id);
   if (!match) return null;
+  const stored=state.bookContextCards?.[id];
+  if(stored)return {id,lang:'ja',...stored,bookSource:{book:match[1],page:Number(match[2]),paragraph:Number(match[3]),from:Number(match[4])}};
   const book = findReadingBook(match[1]);
   const [page,paragraph,from] = match.slice(2).map(Number);
-  if (!book?.pages[page]?.paragraphs[paragraph]) return null;
+  if (!book?.pages?.[page]?.paragraphs?.[paragraph]) return null;
   const segments = bookPageSegments(page,book)[paragraph];
   const segment = segments.find(item=>item.from===from);
   if (!segment || ['标点','符号','空白'].includes(segment.pos)) return null;
@@ -41,7 +43,6 @@ function sourceReviewCard(id) {
 }
 
 function renderBookContextAction(segment) {
-  if (currentBook.online) return '';
   const id = bookContextId(segment);
   const saved = !!state.saved[id];
   return `<button class="btn secondary" data-action="book-save-context" data-value="${id}" aria-pressed="${saved}">
@@ -91,8 +92,17 @@ document.addEventListener('click', event=>{
     if (card) openBookSource(card);
   }
   if (action==='book-save-context') {
-    if (!bookContextCard(value) || !toggleSourceCard(value)) return;
+    if(currentBook?.online&&route==='book'&&bookPeek&&bookContextId(bookPeek.segment)===value&&!state.saved[value]){
+      const segment=bookPeek.segment;
+      const card={word:segment.text,lemma:segment.lemma,reading:segment.reading,meaning:bookMeaning(segment),
+        sentence:contextSentence(bookSegments[segment.paragraph],segment),title:currentBook.title};
+      if(!state.bookContextCards[value]&&Object.keys(state.bookContextCards).length>=1500)return toast('原句收藏已满。');
+      const previous=state.bookContextCards;
+      state.bookContextCards={...previous,[value]:card};
+      if(!toggleSourceCard(value)){state.bookContextCards=previous;return;}
+    }else if (!bookContextCard(value) || !toggleSourceCard(value)) return;
     if (route==='book' && bookPeek) {
+      bookPeek.anchor.classList.toggle('book-token-saved',!!state.saved[value]);
       refreshBookPeek();
       $('#book-peek [data-action=book-save-context]')?.focus({preventScroll:true});
     } else if (route==='words' && library().tab==='saved') {

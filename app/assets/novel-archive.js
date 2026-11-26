@@ -6,16 +6,28 @@ const archiveSlots = 13;
 let activeArchive = null, archivePointer = null, ignoreArchiveClickUntil = 0;
 
 function archiveMode() {
-  return bookShelfTab==='discover' && bookSearch.trim() ? 'list' : archiveModes[bookShelfTab];
+  return (bookShelfTab==='discover'?bookSearch:shelfSearch).trim() ? 'list' : archiveModes[bookShelfTab];
 }
 
 function archiveRow(book,discovering) {
   if (discovering) return discoverBookRow(book);
-  return Array.isArray(book.pages) ? bookShelfRow(book) : onlineShelfRow(book);
+  return findReadingBook(book.id) ? bookShelfRow(book) : onlineShelfRow(book);
 }
 
 function archiveIndex(index,length) {
   return (index % length + length) % length;
+}
+
+function archivePosition(view,position) {
+  return view.books.length>=7 ? position : Math.max(0,Math.min(view.books.length-1,position));
+}
+
+function archiveBinding(book) {
+  if (book.cover) return book.cover;
+  if (book.id==='pancreas') return 'sakura';
+  if (book.id==='work-handoff') return 'teal';
+  const hash=[...book.id].reduce((sum,letter)=>(sum*31+letter.codePointAt(0))>>>0,0);
+  return ['plum','indigo','moss','amber'][hash%4];
 }
 
 function stopArchiveAnimation(view) {
@@ -107,15 +119,17 @@ function archiveCaption(view,near,force=false) {
 }
 
 function paintArchive(view,force=false) {
-  const center=Math.round(view.position), one=view.books.length===1;
+  const center=Math.round(archivePosition(view,view.position)), loop=view.books.length>=7;
   const radius=(archiveSlots-1)/2;
   const pitch=archivePitch();
   for (let lane=center-radius;lane<=center+radius;lane++) {
     const node=view.nodes[archiveIndex(lane,archiveSlots)], element=node.element;
-    const hidden=one&&lane!==center;
+    const hidden=!loop&&(lane<0||lane>=view.books.length);
     if (element.hidden!==hidden) element.hidden=hidden;
     if (hidden) continue;
     const book=view.books[archiveIndex(lane,view.books.length)];
+    element.dataset.lane=lane;
+    element.dataset.binding=archiveBinding(book);
     if (node.id!==book.id) {
       node.id=book.id;
       node.spine.textContent=book.title;
@@ -127,7 +141,7 @@ function paintArchive(view,force=false) {
     const distance=lane-view.position;
     const lift=Math.max(0,1-Math.abs(distance));
     const weight=lift*lift*(3-2*lift);
-    const x=distance*pitch-weight*30, y=distance*distance*.55-weight*48;
+    const x=distance*pitch-weight*30, y=distance*distance*.55-weight*34;
     element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
     const layer=lane===center?30:12-Math.abs(lane-center);
     if (node.layer!==layer) {
@@ -154,7 +168,7 @@ function finishArchiveAnimation(view,position) {
 function glideArchive(view,velocity,target=null) {
   stopArchiveAnimation(view);
   const start=view.position, friction=5, directed=Math.abs(velocity)>=1.1;
-  const speed=directed?Math.max(-16,Math.min(16,velocity)):0;
+  const speed=directed&&view.books.length>=7?Math.max(-16,Math.min(16,velocity)):0;
   const coast=speed?Math.max(0,Math.min(.24,Math.log(Math.abs(speed)/4)/friction)):0;
   const coastAt=time=>start+speed/friction*(1-Math.exp(-friction*time));
   const handoff=coastAt(coast), incoming=speed*Math.exp(-friction*coast);
@@ -162,6 +176,7 @@ function glideArchive(view,velocity,target=null) {
   if (speed && (lane-handoff)*Math.sign(speed)<.18) {
     lane=speed>0?Math.ceil(handoff+.18):Math.floor(handoff-.18);
   }
+  lane=archivePosition(view,lane);
   const distance=lane-handoff;
   const settle=Math.abs(distance)<.01?.02:incoming?Math.min(.55,Math.max(.12,3*Math.abs(distance/incoming))):.22;
   const slope=distance ? Math.max(0,Math.min(3,incoming*settle/distance)) : 0;
@@ -193,16 +208,25 @@ function moveArchive(step,focus) {
   if (focus) document.querySelector(focus)?.focus({preventScroll:true});
 }
 
-function openArchiveSelection() {
+function openArchiveSelection(event) {
   if (performance.now()<ignoreArchiveClickUntil) return;
   const view=activeArchive;
   if (!view?.stage.isConnected) return;
-  const selected=view.books[archiveIndex(Math.round(view.position),view.books.length)];
+  const center=Math.round(archivePosition(view,view.position));
+  if (event?.detail) {
+    const target=document.elementsFromPoint(event.clientX,event.clientY)
+      .map(node=>node.closest('.archive-volume')).find(node=>node&&view.deck.contains(node));
+    const lane=Number(target?.dataset.lane);
+    if (Number.isFinite(lane)&&lane!==center) return glideArchive(view,0,lane);
+  }
+  const selected=view.books[archiveIndex(center,view.books.length)];
   if (view.discovering) {
-    dialog(`<div class="archive-book-detail">${discoverBookRow(selected)}</div>`);
+    dialog(`<div class="archive-book-detail">${discoverBookRow(selected)}
+      <dl><div><dt>来源</dt><dd>青空文庫</dd></div>${selected.pages?`<div><dt>页数</dt><dd>${selected.pages}</dd></div>`:''}
+      <div><dt>书架状态</dt><dd>${onlineShelfIds().includes(selected.id)?'已加入书架':'可加入书架'}</dd></div></dl></div>`);
     return;
   }
-  const action=Array.isArray(selected.pages)?'book-open':'open-online-book';
+  const action=findReadingBook(selected.id)?'book-open':'open-online-book';
   view.caption.querySelector(`[data-action="${action}"]`)?.click();
 }
 
@@ -225,7 +249,9 @@ document.addEventListener('pointermove',event=>{
     pointer.dragging=true;
     view.stage.setPointerCapture(pointer.id);
   }
-  view.position=pointer.position-dx/archivePitch();
+  const projected=pointer.position-dx/archivePitch();
+  const edge=archivePosition(view,projected);
+  view.position=edge+Math.max(-.42,Math.min(.42,(projected-edge)*.24));
   pointer.samples.push({x:event.clientX,time:event.timeStamp});
   while(pointer.samples.length>2&&event.timeStamp-pointer.samples[0].time>85) pointer.samples.shift();
   if (!pointer.frame) pointer.frame=requestAnimationFrame(()=>{
@@ -245,7 +271,7 @@ function finishArchiveSwipe(event,cancelled) {
     return;
   }
   ignoreArchiveClickUntil=performance.now()+350;
-  if (!cancelled) view.position=pointer.position-(event.clientX-pointer.x)/archivePitch();
+
   paintArchive(view);
   const earliest=samples.find(sample=>event.timeStamp-sample.time<=85);
   const elapsed=event.timeStamp-(earliest?.time||0);

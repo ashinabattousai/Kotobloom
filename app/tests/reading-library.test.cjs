@@ -29,6 +29,8 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await click('nav','books');
     await page.locator('.bookshelf').waitFor();
     const originalStage=await page.locator('.archive-stage').elementHandle();
+    assert.equal(await page.locator('.archive-volume:visible').count(),2,'Small shelves render one spine per book');
+    assert.equal(await page.evaluate(()=>!!window.BOOK_DATA),false,'Shelf metadata does not parse the novel');
     await page.locator('.archive-stage').press('ArrowRight');
     await page.waitForFunction(()=>document.querySelector('.archive-caption')?.innerText.includes('引き継ぎの午後'));
     assert.match(await page.locator('.archive-caption').innerText(),/引き継ぎの午後/);
@@ -38,7 +40,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const x=bank.x+bank.width/2, y=bank.y+bank.height/2;
     await page.mouse.move(x,y);
     await page.mouse.down();
-    await page.mouse.move(x-40,y,{steps:8});
+    await page.mouse.move(x+40,y,{steps:8});
     await page.waitForFunction(()=>document.querySelector('.archive-caption')?.innerText.includes('君の膵臓をたべたい'));
     await page.mouse.up();
     assert.ok(await originalStage.evaluate(node=>node===document.querySelector('.archive-stage')));
@@ -59,6 +61,12 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     if (process.env.KOTOBLOOM_QA_OUT) await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'reading-wide.png'),animations:'disabled'});
 
     await page.keyboard.press('Escape');
+    await click('book-reader-appearance');
+    await page.locator('[data-book-pref=paper][data-value=sage]').click();
+    await page.locator('[data-book-pref=font][data-value=sans]').click();
+    assert.equal(await page.locator('body').getAttribute('data-book-paper'),'sage');
+    assert.match(await page.locator('.book-prose').evaluate(node=>getComputedStyle(node).fontFamily),/Tape Japanese Sans/);
+    await page.locator('#modal .modal-close').click();
     const toolbar=await page.locator('.book-toolbar').elementHandle();
     await click('book-next');
     assert.ok(await toolbar.evaluate(node=>node===document.querySelector('.book-toolbar')));

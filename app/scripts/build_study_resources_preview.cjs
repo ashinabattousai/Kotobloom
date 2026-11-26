@@ -14,7 +14,7 @@ for (const name of ['library-data','book-data','typewords-data','work-data']) {
 const {BOOKS,BOOK_DATA,LIBRARY_META}=context.window;
 const preview={
   books:BOOKS.map(({id,name,lang})=>({id,name,lang})),
-  novel:{id:BOOK_DATA.id,title:BOOK_DATA.title,startPage:BOOK_DATA.startPage,pages:BOOK_DATA.pages.length},
+  novel:{id:BOOK_DATA.id,title:BOOK_DATA.title,author:BOOK_DATA.author,hasNotes:BOOK_DATA.pages.some(page=>page.note),startPage:BOOK_DATA.startPage,pages:BOOK_DATA.pages.length},
   library:LIBRARY_META
 };
 fs.writeFileSync(path.join(assets,'study-resources-preview.js'),

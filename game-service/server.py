@@ -96,7 +96,8 @@ async def steam_snapshot(user):
     data = (await steam_api("IPlayerService/GetOwnedGames/v1/", steamid=user,
                             include_appinfo=1, include_played_free_games=1)).get("response", {})
     games = [{"id": g["appid"], "name": g.get("name") or str(g["appid"]),
-              "minutes": g.get("playtime_forever", 0), "recent": g.get("playtime_2weeks", 0)}
+              "minutes": g.get("playtime_forever", 0), "recent": g.get("playtime_2weeks", 0),
+              "lastPlayed": int(g.get("rtime_last_played") or 0)}
              for g in data.get("games", [])]
     games.sort(key=lambda g: (-g["recent"], -g["minutes"], g["name"]))
     profile = {}
@@ -245,21 +246,25 @@ async def operate(provider: str, action: str, request: Request):
                     raise HTTPException(404, "本游戏的成就数据不可用。")
                 items = stats.get("achievements", [])
                 result = {"total": len(items), "done": sum(bool(i.get("achieved")) for i in items)}
-                badges = [{"name": i.get("name") or i["apiname"], "unlocked": i.get("unlocktime", 0)}
-                          for i in items if i.get("achieved") and (i.get("name") or i.get("apiname"))]
+                badges = [{
+                    "id": i.get("apiname", ""), "name": i.get("name") or i["apiname"],
+                    "achieved": bool(i.get("achieved")), "unlocked": i.get("unlocktime", 0),
+                    "description": str(i.get("description") or "")[:240],
+                } for i in items if i.get("name") or i.get("apiname")]
                 if badges:
                     try:
                         rates = await asyncio.wait_for(steam_api(
                             "ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/", gameid=appid), 4)
                         lookup = {item["name"]: item["percent"] for item in
                                   rates.get("achievementpercentages", {}).get("achievements", [])}
-                        for badge, item in zip(badges, (i for i in items if i.get("achieved") and
-                                                        (i.get("name") or i.get("apiname")))):
-                            if item.get("apiname") in lookup:
-                                badge["percent"] = lookup[item["apiname"]]
+                        for badge in badges:
+                            if badge["id"] in lookup:
+                                badge["percent"] = lookup[badge["id"]]
                     except (httpx.HTTPError, HTTPException, asyncio.TimeoutError):
                         pass
-                    result["badges"] = sorted(badges, key=lambda item: item["unlocked"], reverse=True)
+                    badges.sort(key=lambda row: (row["achieved"], row["unlocked"]), reverse=True)
+                    result["badges"] = [row for row in badges if row["achieved"]]
+                    result["allBadges"] = badges[:300]
                 return result
             raise HTTPException(404)
         except HTTPException:

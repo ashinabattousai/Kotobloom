@@ -51,14 +51,26 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.call("steam/poll",ticket=started["ticket"])).json()["linked"])
         self.assertEqual(self.vault["steam"],uid)
         server.pending.clear()
-        upstream=AsyncMock(return_value={"response":{"game_count":1,"games":[{"appid":42,"name":"Example","playtime_forever":91}]}})
+        upstream=AsyncMock(return_value={"response":{"game_count":1,"games":[{"appid":42,"name":"Example","playtime_forever":91,"rtime_last_played":1710000000}]}})
         with patch.object(server,"steam_api",upstream):
             record=(await self.call("steam/sync")).json()
             self.assertEqual(record["games"][0]["minutes"],91)
+            self.assertEqual(record["games"][0]["lastPlayed"],1710000000)
             upstream.return_value={"response":{}}
             self.assertFalse((await self.call("steam/sync")).json()["visible"])
             upstream.return_value={"playerstats":{"success":True,"achievements":[{"achieved":1},{"achieved":0}]}}
             self.assertEqual((await self.call("steam/achievements",appid=42)).json(),{"done":1,"total":2})
+            upstream.side_effect = [
+                {"playerstats":{"success":True,"achievements":[
+                    {"apiname":"FIRST","name":"First","achieved":1,"unlocktime":42},
+                    {"apiname":"NEXT","name":"Next","achieved":0,"description":"Find the tape"},
+                ]}},
+                {"achievementpercentages":{"achievements":[{"name":"NEXT","percent":12.5}]}},
+            ]
+            achievements=(await self.call("steam/achievements",appid=42)).json()
+            self.assertEqual([item["id"] for item in achievements["badges"]],["FIRST"])
+            self.assertEqual(achievements["allBadges"][1],
+                {"achieved":False,"description":"Find the tape","id":"NEXT","name":"Next","percent":12.5,"unlocked":0})
         await self.call("steam/unlink")
         self.assertFalse((await self.call("steam/sync")).json()["linked"])
 

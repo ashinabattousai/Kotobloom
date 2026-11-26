@@ -76,8 +76,10 @@ function recentLibraryEntry(item){
    return {title:catalogBookName(id),meta:'词库',iconName:'book',action:'catalog-book',value:id};
  }
  if(kind==='book'){
-   const book=findReadingBook(id),page=Math.min(book.pages.length,Math.max(1,state.books[id].page+1));
-   return {title:book.title,lang:'ja',meta:`书架 · 第 ${page} / ${book.pages.length} 页`,iconName:'book',action:'book-open',value:id};
+   const book=findReadingBook(id),record=state.books[id];
+   if(!book||!record)return null;
+   const count=bookPageCount(book),page=Math.min(count,Math.max(1,record.page+1));
+   return {title:book.title,lang:'ja',meta:`书架 · 第 ${page} / ${count} 页`,iconName:'book',action:'book-open',value:id};
  }
  if(kind==='lesson'){
    const lesson=LESSONS.find(lesson=>lesson.id===id);
@@ -102,7 +104,7 @@ function renderLibraryOverview(){
    {title:'英日阅读',meta:'例句与长句精读',iconName:'chat',action:'library-tab',value:'sentences'},
    {title:'日语语法',meta:'N5–N1',iconName:'grammar',action:'library-tab',value:'grammar'},
    {title:'日常表达',meta:`${DAILY_PHRASES.length} 组`,iconName:'chat',action:'library-tab',value:'daily'},
-   {title:'书架',meta:`${readingBooks.length+(state.onlineBooks?.length||0)} 本读物`,iconName:'book',action:'nav',value:'books'},
+   {title:'书架',meta:`${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物`,iconName:'book',action:'nav',value:'books'},
    {title:'听说资料包',iconName:'headphones',action:'practice-materials'},
    {title:'私人培训资料',meta:`${TRAINING.courses.length} 项`,iconName:'graduation',action:'training-library'},
    {title:'收藏',meta:`${Object.values(state.saved).filter(Boolean).length} 项`,iconName:'star',action:'library-tab',value:'saved'}
