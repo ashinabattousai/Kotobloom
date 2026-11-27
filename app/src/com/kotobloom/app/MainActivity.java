@@ -47,7 +47,8 @@ public class MainActivity extends Activity {
     private int pendingBackupPicker;
     private final ExecutorService backupFiles=Executors.newSingleThreadExecutor();
     private final ExecutorService gameNetwork=networkPool();
-    private final ExecutorService gameCovers=new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
+    private final ExecutorService gameScans=networkPool();
+    private final ExecutorService gameCovers=new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
     private final ExecutorService foodNetwork=networkPool();
     private final ExecutorService bookNetwork=networkPool();
     private final OnlineBooks onlineBooks=new OnlineBooks(this);
@@ -287,7 +288,10 @@ public class MainActivity extends Activity {
                 event("gameResult",obj("id",id,"error","请重新配对游戏同步服务。"));
                 return;
             }
-            boolean accepted=submitNetwork("steam/cover".equals(action)?gameCovers:gameNetwork,()->{
+            ExecutorService executor=gameNetwork;
+            if ("steam/cover".equals(action)) executor=gameCovers;
+            else if ("steam/achievement-summary".equals(action)) executor=gameScans;
+            boolean accepted=submitNetwork(executor,()->{
                 JSONObject value;
                 try { value=GameService.request(config,action,body); }
                 catch(Exception e) { value=obj("error","无法连接游戏服务，请检查地址、证书和网络。"); }
@@ -680,5 +684,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow(); gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

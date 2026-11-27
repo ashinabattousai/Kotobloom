@@ -8,10 +8,12 @@ param(
   [switch]$NovelTest
 )
 $ErrorActionPreference = 'Stop'
-$buildName = if ($NovelTest) { 'kotobloom-v0130-noveltest' } else { 'kotobloom-v0130' }
+[xml]$manifestInfo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AndroidManifest.xml') -Raw
+$version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
+$buildName = if ($NovelTest) { "kotobloom-$version-noveltest" } else { "kotobloom-$version" }
 if (!$Work) { $Work = Join-Path $env:TEMP ($buildName + '/build') }
 if (!$Output) {
-  $apkName = if ($NovelTest) { 'Kotobloom-0.13.0-洛雪音源测试.apk' } else { '放課後テープ-0.13.0.apk' }
+  $apkName = if ($NovelTest) { "Kotobloom-$version-洛雪音源测试.apk" } else { "放課後テープ-$version.apk" }
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
 }
 if ($SigningDirectory) {

@@ -27,6 +27,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
           if(action==='sync'&&id==='miyoushe')data={linked:true,updated:Date.now(),accounts:[
             {uid:'123456789',name:'Fixture',server:'Test',notesStatus:'verification_required',characters:2,
              abyss:'10-3',achievements:80,statsUpdated:Date.now()}]};
+          if(action==='achievement-summary')data={games:[{id:42,total:12,done:3}]};
           if(action==='achievements')data={total:12,done:3,allBadges:[{name:'Fixture Locked',achieved:false,description:'Read 10 words'}]};
           if(action==='unlink')window.steamBound=false;
           setTimeout(()=>NativeEvent('gameResult',{...data,id:key}),10);
@@ -92,6 +93,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.evaluate(()=>window.appBack());
     assert.equal(await page.evaluate(()=>route),'listen');
     await section('games');
+    await page.locator('.room-nav [data-room-view=genshin]').click();
     await page.getByText('实时便笺需要米游社验证',{exact:true}).waitFor();
     await page.getByText('深渊 10-3 · 角色 2 · 成就 80',{exact:true}).waitFor();
     await page.getByRole('button',{name:'查看授权选项'}).click();
@@ -111,8 +113,15 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.waitForSelector('[data-platform=steam][data-game-action=sync]');
     await page.locator('.room-nav [data-room-view=library]').click();
     await page.getByText('語彙の旅').waitFor();
+    const poster=await page.locator('.game-library-cover .game-cover').first().boundingBox();
+    assert.ok(Math.abs(poster.width/poster.height-2/3)<0.02,'game library uses portrait Steam artwork');
+    const tile=await page.locator('.game-list li').first().boundingBox();
+    const caption=await page.locator('.game-tile-copy').first().boundingBox();
+    assert.ok(poster.width>=tile.width-4&&caption.y>=poster.y+poster.height-1,'artwork spans the tile above the caption');
+    await page.locator('[data-sort-games=unfinished]').click();
+    await page.locator('.game-library-title[data-game-detail="steam-42"]').waitFor({timeout:2000});
+    await page.locator('[data-sort-games=recent]').click();
     await page.locator('.game-library-title[data-game-detail="steam-42"]').click();
-    await page.locator('[data-refresh-game-achievements]').click();
     await page.locator('#game-achievement-filter').selectOption('locked');
     await page.getByText('Read 10 words').waitFor();
     await page.locator('#modal .modal-close').click();
@@ -135,7 +144,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     assert.ok(await page.evaluate(()=>document.activeElement===window.gameSearchInput),
       'Filtering keeps the original input and its IME session');
     await page.locator('[data-game-search]').fill('');
-    await page.locator('[data-game-app="42"]').click();
+    await page.locator('.room-nav [data-room-view=trophies]').click();
     await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();
     await page.evaluate(()=>{sessionStorage.fixtureOffline='1';});
     await page.reload();

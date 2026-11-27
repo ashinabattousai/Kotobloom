@@ -28,6 +28,57 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
         return await self.client.post("/game/"+path, json=payload,
                                       headers={"Authorization":"Bearer "+self.token})
 
+    async def test_achievement_summary_keeps_partial_results(self):
+        self.vault["steam"] = "76561198000000000"
+
+        async def upstream(method, **params):
+            appid = params["appid"]
+            if appid == 7:
+                raise httpx.ReadTimeout("fixture timeout")
+            items = [{"achieved": 1}, {"achieved": 0}] if appid == 42 else []
+            return {"playerstats": {"success": True, "achievements": items}}
+
+        with patch.object(server, "steam_api", side_effect=upstream):
+            result = await self.call("steam/achievement-summary", appids=[42, 8, 7, 42])
+            self.assertEqual(result.json(), {"games": [
+                {"id": 42, "total": 2, "done": 1},
+                {"id": 8, "total": 0, "done": 0},
+                {"id": 7, "unavailable": True},
+            ]})
+            self.assertEqual((await self.call("steam/achievement-summary", appids=[True])).status_code,400)
+
+    async def test_hutao_webhook_only_stores_notes_for_a_synced_role(self):
+        self.vault.update({
+            "miyoushe": {"fixture": "authorized"},
+            "hutao-notes-token": "local-webhook-test",
+            "hutao-note-roles": ["123456789"],
+        })
+        payload = {"current_resin": 72, "max_resin": 200, "resin_recovery_time": "861",
+                   "expeditions": [{"status": "Finished"}], "daily_task": {"finished_num": 3, "total_num": 4}}
+        path = "/integrations/hutao-notes/local-webhook-test"
+        self.assertEqual((await self.client.post(path, json=payload, headers={"x-uid": "987654321"})).status_code,403)
+        self.assertEqual((await self.client.post(path+"-wrong", json=payload)).status_code,404)
+        response = await self.client.post(path, json=payload, headers={"x-uid": "123456789"})
+        self.assertEqual(response.status_code,204)
+        self.assertEqual(response.content, b"")
+        note = self.vault["hutao-notes"]["123456789"]
+        self.assertEqual((note["resin"],note["finished"],note["tasksDone"],note["recoverySeconds"]), (72,1,3,861))
+        self.assertEqual(note["notesSource"], "hutao")
+        self.assertTrue(note["notesUpdated"])
+        self.assertEqual((await self.call("miyoushe/unlink")).status_code,200)
+        self.assertIsNone(self.vault["hutao-notes"])
+
+    async def test_cover_uses_revision_reported_by_steam_catalog(self):
+        self.vault["steam"] = "76561198000000000"
+        path = "a" * 40 + "/library_capsule_schinese.jpg"
+        prefix = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/42/"
+        artwork = AsyncMock(side_effect=[None, None, "valid-image"])
+        with patch.object(server, "steam_catalog_assets", AsyncMock(return_value={"library_capsule": path})), \
+             patch.object(server, "steam_cover_image", artwork):
+            cover = await self.call("steam/cover", appid=42, variant="poster")
+        self.assertEqual(cover.json(), {"image": "valid-image", "layout": "poster"})
+        self.assertEqual(artwork.call_args.args[1], prefix + path)
+
     async def test_steam_login(self):
         self.assertEqual((await self.client.post("/game/steam/start")).status_code,401)
         started=(await self.call("steam/start")).json()

@@ -6,7 +6,7 @@ function cassetteArt(){
 
 const roomViews={
  music:[['playing','正在听','play'],['shelf','磁带架','tape'],['saved','收藏句','star'],['import','导入','plus']],
- games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['accounts','账号与同步','settings']]
+ games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['genshin','原神','spark'],['accounts','账号与同步','settings']]
 };
 let musicView='playing',gameView='overview';
 function syncRoomNavigation(){
@@ -18,6 +18,7 @@ function syncRoomNavigation(){
  menu.hidden=!views;
  if(!views)return;
  menu.style.setProperty("--active-room",views.findIndex(([id])=>id===active));
+ menu.style.setProperty("--room-count",views.length);
  if(menu.dataset.section!==section){
   menu.dataset.section=section;
   menu.setAttribute('aria-label',section==='music'?'音乐导航':'游戏导航');
