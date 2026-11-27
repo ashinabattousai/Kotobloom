@@ -149,6 +149,8 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
 .record-source-title button, .record-playlist-heading button, .record-source-search button, .record-source-placeholder button,
 .record-room .record-practice-tools button { background: #fff2; color: var(--record-ink); padding: 8px 12px; min-height: 42px; }
 .record-source-search { display: flex; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+.record-lx-switch { display:grid; gap:4px; width:min(100%,28rem); }
+.record-lx-switch select { width:100%; min-width:0; }
 .record-source-search input { min-width: 0; flex: 1 1 220px; background: #17131e; border-radius: 12px; border: 1px solid #fff3; padding: 9px 13px; color: inherit; }
 .record-source-status:empty { display: none; }
 .record-source-status { margin: 0 0 10px; color: var(--record-muted); }

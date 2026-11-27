@@ -97,11 +97,16 @@ async function testMusicRoom(browser) {
     await page.locator('label[for=section-music]').click();
     await page.locator('[data-record-action=online]').click();
     await page.locator('[data-online-action=showLx]').click();
-    await page.locator('[data-online-action=lxSetup]').click();
+    await page.locator('[data-online-action=lxAdd]').click();
     await page.locator('[data-online-form=lxScript] textarea').fill('music.example.com');
     await page.locator('[data-online-form=lxScript] [type=submit]').click();
     assert.ok(await page.evaluate(()=>lxTestCalls.some(([name,value])=>name==='lxScriptFile'&&value==='music.example.com')));
-    await page.evaluate(()=>NativeEvent('musicOnline',{type:'lxInstalled',name:'Fixture',hosts:['music.example.com'],platforms:{wy:{}}}));
+    await page.evaluate(()=>NativeEvent('musicOnline',{
+      type:'lxInstalled',name:'Fixture',hosts:['music.example.com'],platforms:{wy:{}},
+      active:'source-1',sources:[{id:'source-1',name:'Fixture'},{id:'source-2',name:'Alternate'}],imported:2,failed:[]
+    }));
+    await page.locator('[data-lx-select]').selectOption('source-2');
+    assert.ok(await page.evaluate(()=>lxTestCalls.some(([name,value])=>name==='lxSelect'&&value==='source-2')));
     await page.locator('[data-online-form=lxSearch] input').fill('夜');
     await page.locator('[data-online-form=lxSearch] [type=submit]').click();
     assert.ok(await page.evaluate(()=>lxTestCalls.some(([name,value])=>name==='lxSearch'&&value==='夜')));

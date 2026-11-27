@@ -81,7 +81,8 @@ final class MusicOnlineBridge {
             }); return true;
             case "lxStatus": lxStatus(); return true;
             case "lxHosts": run("lx", () -> event("lxHostsSaved", lx.changeHosts(input))); return true;
-            case "lxForget": run("lx", () -> { lx.remove(); event("lxSettings", new JSONObject()); }); return true;
+            case "lxSelect": run("lx", () -> event("lxSettings", lx.select(input))); return true;
+            case "lxForget": run("lx", () -> event("lxSettings", lx.remove())); return true;
             case "lxSearch": lxSearch(input); return true;
             case "lxPlay": playSearch(input, lxSearch); return true;
             case "lxPickList":
@@ -120,12 +121,25 @@ final class MusicOnlineBridge {
 
     private void lxStatus() { run("lx", () -> event("lxSettings", lx.status())); }
 
-    void importLxScript(Uri uri, String hosts) {
+    void importLxScripts(Set<Uri> scripts, String hosts) {
         run("lx", () -> {
-            String name = displayName(uri, "洛雪自定义源");
-            if (!name.toLowerCase(Locale.ROOT).endsWith(".js")) throw new IOException("请选择洛雪的原始 .js 音源文件。");
-            byte[] bytes = MusicSource.bytes(context.getContentResolver().openInputStream(uri), LxMusic.SCRIPT_LIMIT);
-            event("lxInstalled", lx.install(bytes, name, hosts));
+            if (scripts.size() > 12) throw new IOException("每次最多导入 12 个洛雪音源。");
+            int installed = 0;
+            JSONArray failed = new JSONArray();
+            for (Uri uri : scripts) {
+                if (uri == null || !"content".equals(uri.getScheme())) continue;
+                String name = displayName(uri, "洛雪自定义源");
+                try {
+                    if (!name.toLowerCase(Locale.ROOT).endsWith(".js")) throw new IOException("请选择洛雪的原始 .js 音源文件。");
+                    byte[] bytes = MusicSource.bytes(context.getContentResolver().openInputStream(uri), LxMusic.SCRIPT_LIMIT);
+                    lx.install(bytes, name, hosts);
+                    installed++;
+                } catch (Exception failure) {
+                    if (scripts.size() == 1) throw failure;
+                    failed.put(MusicSource.label(name));
+                }
+            }
+            event("lxInstalled", lx.status().put("imported", installed).put("failed", failed));
         });
     }
 
