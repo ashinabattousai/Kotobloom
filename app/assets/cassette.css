@@ -27,6 +27,7 @@
 @import url("ui-feedback.css") layer(legacy);
 @import url("chinese-switch.css") layer(legacy);
 @import url("prism-redesign.css") layer(legacy);
+@import url("fitness.css") layer(components);
 /* Shared light and dark palette for the original look and all three covers. */
 @layer tokens {
 body {
@@ -797,22 +798,6 @@ body[data-theme][data-tape-theme].reduce-transparency {
 }
 
 @layer components {
- .fitness-card{margin:0 0 20px;padding:clamp(14px,2vw,24px);border:1px solid var(--frame);background:linear-gradient(135deg,var(--foil),var(--sheet));border-radius:22px}
- .fitness-head,.fitness-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
- .fitness-head h2{margin:0;font-size:1.2rem}.fitness-actions .btn{min-height:44px}
- .fitness-metrics,.fitness-balance,.fitness-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:12px;margin:12px 0}
- .fitness-balance,.fitness-metrics>div{padding:12px 14px;border-radius:var(--radius-sm);background:var(--panel)}
- .fitness-metrics span,.fitness-balance span,.fitness-log small,.fitness-field>span{display:block;color:var(--muted);font-size:.85rem}
- .fitness-balance strong,.fitness-metrics strong{font-variant-numeric:tabular-nums}
- .fitness-balance>div:first-child strong{color:var(--accent);font-size:1.4rem}
- .fitness-macros{margin:10px 0;line-height:1.6}.fitness-log>summary{cursor:pointer;padding:10px 0}
- .fitness-log ul{margin:0;padding:0;list-style:none}.fitness-log li{border-top:1px solid var(--line)}
- .fitness-log button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:start;gap:14px;padding:12px 4px}
- .fitness-log b{flex:none}.fitness-log small{overflow-wrap:anywhere}
- .fitness-form fieldset{border:1px solid var(--line);border-radius:12px;margin:12px 0;padding:8px 12px}
- .fitness-field{min-width:0;margin:0}.fitness-field input,.fitness-field select{width:100%;min-height:44px}
- .fitness-validation{display:block;margin:10px 0;font-weight:700;color:var(--accent)}
- @media(max-width:560px){.fitness-card{margin-bottom:14px}.fitness-balance{grid-template-columns:repeat(2,minmax(0,1fr))}.fitness-balance>div:first-child{grid-column:1/-1}.fitness-actions{justify-content:flex-start}}
 }
 
 body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none!important}
