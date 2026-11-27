@@ -2,10 +2,14 @@
 
 const recordRoom={
  catalog:new Map(), queue:[], recent:[], track:'', speed:0, at:0, received:0, duration:0,
- loading:false, repeat:0, shuffle:false, sleepRemaining:0, rate:1, a:-1, b:-1, mode:'play', lines:[], active:-1, frame:0,
+ loading:false, repeat:0, shuffle:false, sleepRemaining:0, sleepAfterTrack:false, rate:1, a:-1, b:-1, mode:'play', lines:[], active:-1, frame:0,
  count:72, query:'', filter:'all', group:'', sort:'added', preview:null, view:null, lastError:''
 };
 const recordsAvailable=()=>typeof Android!=='undefined'&&typeof Android.musicCommand==='function';
+const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停止','Stop after this track','この曲の終了後に停止'):
+ room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
+  'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
+ localeText('睡眠定时','Sleep timer','スリープタイマー');
 const recordCommand=(action,value='',at=0)=>Android.musicCommand(action,value,Math.round(at));
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
@@ -91,7 +95,7 @@ function renderRecordStage(){
    ${recordCanOnline()&&song.kind!=='local'?'<button type="button" data-record-action="cacheTrack">缓存本曲</button>':''}
    <button type="button" data-record-action="focus">沉浸歌词</button>
    <button type="button" class="record-shuffle" data-record-action="shuffle" aria-pressed="${room.shuffle}">随机播放</button>
-   <button type="button" class="record-sleep" data-record-action="sleepMenu">${room.sleepRemaining?`睡眠定时 · ${Math.ceil(room.sleepRemaining/60000)} 分钟`:'睡眠定时'}</button>
+   <button type="button" class="record-sleep" data-record-action="sleepMenu">${recordSleepLabel(room)}</button>
    <button type="button" class="record-remove" data-record-action="remove">移出曲库</button>
   </div>
   <details class="record-practice-panel" ${room.mode==='practicePlay'?'open':''}><summary>练歌工具</summary>
@@ -183,9 +187,10 @@ function renderRecordLibraryFilters(){
  const groups=groupKey?[...new Set([...catalog.values()].map(song=>song[groupKey]||'-'))].sort((a,b)=>a.localeCompare(b)):[];
  const option=(key,label,selected)=>`<option value="${esc(key)}" ${key===selected?'selected':''}>${esc(label)}</option>`;
  target.hidden=filter==='queue';
- target.innerHTML=filter==='queue'?'':`
+ target.innerHTML=filter==='queue'?(recordRoom.queue.length>1
+  ?'<button type="button" class="small-link" data-record-action="queueClear">'+localeText('清空后续队列','Clear queued tracks','以降のキューを消去')+'</button>':''):`
  ${groupKey?`<select data-record-group aria-label="${filter==='album'?'选择专辑':'选择歌手'}">${option('','全部',group)}
- ${groups.map(key=>option(key,key==='-'?'未知':key,group)).join('')}</select>`:''}
+ ${groups.map(key=>option(key,key==='-'?localeText('未知','Unknown','不明'):key,group)).join('')}</select>`:''}
  <select data-record-sort aria-label="歌曲排序">${[['added','默认顺序'],['title','歌名'],['artist','歌手'],['album','专辑'],['duration','时长']].map(([key,label])=>option(key,label,sort)).join('')}</select>`;
  target.querySelector('[data-record-group]')?.addEventListener('change',event=>{
   recordRoom.group=event.target.value;recordRoom.count=72;renderRecordList();
@@ -206,8 +211,8 @@ function renderRecordList(){
     <span data-user-copy><strong>${esc(song.title)}</strong>${song.artist||song.album?`<small>${esc([song.artist,song.album].filter(Boolean).join(' · '))}</small>`:''}</span>
     ${song.duration?`<time>${recordClock(song.duration)}</time>`:''}
    </button>
-   ${room.track&&song.id!==room.track?`<details class="record-queue-actions"><summary aria-label="播放队列操作">⋯</summary>
-     ${(room.filter==='queue'?[['queueNext','下一首播放'],['queueRemove','从队列移除']]:
+   ${room.track&&(song.id!==room.track||room.filter==='queue')?`<details class="record-queue-actions"><summary aria-label="播放队列操作">⋯</summary>
+     ${(room.filter==='queue'?(song.id===room.track?[['queueRemove','从队列移除']]:[['queueNext','下一首播放'],['queueRemove','从队列移除']]):
      [['queueNext','下一首播放'],['queueAdd','加入队列']]).map(([action,label])=>`<button type="button" data-record-action="${action}" data-record-id="${esc(song.id)}">${label}</button>`).join('')}
    </details>`:''}
    <button type="button" class="record-icon record-row-favorite" data-record-action="favorite" data-record-id="${esc(song.id)}" aria-pressed="${song.favorite}" aria-label="${song.favorite?'取消收藏':'收藏歌曲'}">${icon('star',21)}</button>
@@ -361,10 +366,11 @@ function receiveRecordEvent(name,data){
  room.repeat=data.repeat;
  room.shuffle=!!data.shuffle;
  room.sleepRemaining=data.sleepRemaining||0;
+ room.sleepAfterTrack=data.sleepAfterTrack===true;
  const shuffle=room.view?.stage.querySelector('.record-shuffle');
  shuffle?.setAttribute('aria-pressed',String(room.shuffle));
  const timer=room.view?.stage.querySelector('.record-sleep');
- if(timer)timer.textContent=room.sleepRemaining?`睡眠定时 · ${Math.ceil(room.sleepRemaining/60000)} 分钟`:'睡眠定时';
+ if(timer)timer.textContent=recordSleepLabel(room);
  room.rate=data.rate||1;
  room.a=data.a??-1;
  room.b=data.b??-1;
@@ -496,9 +502,10 @@ document.addEventListener('click',event=>{
   case 'queueNext': case 'queueAdd': case 'queueRemove':
    button.closest('details')?.removeAttribute('open');
    recordCommand(action,id);break;
+  case 'queueClear': recordCommand('queueClear');break;
   case 'sleepMenu':
-   dialog('<h2>睡眠定时</h2><div class="row wrap">'+[15,30,45,60,0].map(minutes=>
-    `<button class="btn secondary" data-record-action="sleepSet" data-record-id="${minutes}">${minutes?minutes+' 分钟':'关闭定时'}</button>`).join('')+'</div>');
+   dialog('<h2>睡眠定时</h2><div class="row wrap">'+[0,-1,15,30,45,60].map(minutes=>
+    `<button class="btn secondary" data-record-action="sleepSet" data-record-id="${minutes}">${minutes===-1?localeText('播完本首','After this track','この曲の終了後'):minutes?minutes+' 分钟':'关闭定时'}</button>`).join('')+'</div>');
    break;
   case 'sleepSet': recordCommand('sleep','',Number(id));closeDialog();break;
   case 'previous': case 'toggle': case 'next': case 'repeat': case 'shuffle': recordCommand(action);break;

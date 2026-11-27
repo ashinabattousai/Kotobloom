@@ -27,16 +27,24 @@ const server=createServer(async(request,response)=>{
   const local='local-12345678-1234-1234-1234-123456789012';
   await page.addInitScript(bookId=>{
    window.musicCommands=[];
+   window.localBookMissing=false;
+   window.bookCommands=[];
    window.Android={
     loadSettings:()=>'{"providers":[],"active":""}',stopSpeech(){},setTheme(){},musicOnlineVersion:()=>2,
     musicCommand(action,value,position){window.musicCommands.push({action,value,position});},
+    relinkLocalBook(id){
+     bookCommands.push(['relink',id]);
+     localBookMissing=false;
+     NativeEvent('localBookImported',{id,relinked:true,title:'Fixture EPUB',author:'Fixture',kind:'EPUB'});
+    },
+    removeLocalBook(id){bookCommands.push(['remove',id]);},
     pickLocalBook(){
      NativeEvent('localBookImported',{id:bookId,title:'Fixture EPUB',author:'Fixture',kind:'EPUB'});
     }
    };
    const fetchAsset=window.fetch.bind(window);
    window.fetch=(url,...args)=>typeof url==='string'&&url.startsWith('/local-book-cache/')
-    ? Promise.resolve(new Response(JSON.stringify({sections:[
+    ? window.localBookMissing?Promise.resolve(new Response('',{status:404})):Promise.resolve(new Response(JSON.stringify({sections:[
       '<html><body><h2>第一章</h2><p><ruby>花<rt>はな</rt></ruby>が咲いた。</p></body></html>',
       '<html><body><h2>第二章</h2><p>秋の空。</p></body></html>'
      ]}))) : fetchAsset(url,...args);
@@ -68,6 +76,9 @@ const server=createServer(async(request,response)=>{
   await page.locator('[data-record-action=sleepSet][data-record-id="30"]').click();
   assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===30)));
 
+  await page.locator('[data-record-action=sleepMenu]').click();
+  await page.locator('[data-record-action=sleepSet][data-record-id="-1"]').click();
+  assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===-1)));
   await page.evaluate(()=>recordLookup({text:'abandon'}));
   await page.locator('[data-record-action=word][data-record-id=abandon]').click();
   await page.locator('.record-word-result strong').getByText('abandon',{exact:true}).waitFor();
@@ -93,6 +104,13 @@ const server=createServer(async(request,response)=>{
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('.book-chapter-title').textContent(),'第二章');
   assert.equal(await page.evaluate(()=>window.BOOK_DATA!==undefined),false);
+
+  await page.evaluate(()=>{window.localBookMissing=true;currentBook=null;nav('words');});
+  await page.locator('#library-recent-heading + .library-rows [data-action=open-online-book]').click();
+  await page.locator('#confirm-action').click();
+  assert.deepEqual(await page.evaluate(()=>bookCommands),[['relink',local]]);
+  await page.locator('#library-recent-heading + .library-rows [data-action=open-online-book]').click();
+  await page.locator('.book-chapter-title').getByText('第二章',{exact:true}).waitFor();
 
   await page.evaluate(()=>nav('home'));
   for(const [width,height] of [[360,640],[412,915],[800,1280],[1280,800]]){

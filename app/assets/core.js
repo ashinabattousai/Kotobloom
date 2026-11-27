@@ -136,11 +136,11 @@
     clean.onlineBookInfo={};
     for(const id of clean.onlineBooks){
       const item=s.onlineBookInfo?.[id];
-      if(!item?.dynamic||typeof item.title!=='string'||!item.title.trim()||
+      if(!item||typeof item.title!=='string'||!item.title.trim()||
           typeof item.sourceUrl!=='string'||!/^https:\/\/www\.aozora\.gr\.jp\/cards\/\d{6}\/card\d+\.html$/.test(item.sourceUrl))continue;
       clean.onlineBookInfo[id]={id,title:item.title.slice(0,160),author:String(item.author||'').slice(0,120),
         source:'青空文庫',kind:String(item.kind||'').slice(0,32),summary:String(item.summary||'').slice(0,230),
-        cover:['moss','plum','indigo'].includes(item.cover)?item.cover:'moss',sourceUrl:item.sourceUrl,dynamic:true,
+        cover:['moss','plum','indigo'].includes(item.cover)?item.cover:'moss',sourceUrl:item.sourceUrl,dynamic:item.dynamic===true,
         ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})};
     }
     const readPosition=value=>{
@@ -164,13 +164,16 @@
       clean.books[bookId]={
         ...position,fontSize:Math.max(16,Math.min(32,Number(reading.fontSize)||22)),
         updatedAt:Number.isFinite(reading.updatedAt)?reading.updatedAt:0,
+        ...(reading.favorite===true?{favorite:true}:{}),
         ...(bookmarkList.length?{bookmark:bookmarkList[0],bookmarks:bookmarkList}:{})
       };
     }
     clean.localGames=(Array.isArray(s.localGames)?s.localGames:[]).slice(0,250)
       .filter(item=>item&&/^local-[a-z0-9-]{1,40}$/.test(item.id)&&typeof item.name==='string'&&item.name.trim())
       .map(item=>({id:item.id,name:item.name.trim().slice(0,120),
-        platform:['PC','Switch','PlayStation','Xbox','Mobile','Other'].includes(item.platform)?item.platform:'Other'}));
+        platform:['PC','Switch','PlayStation','Xbox','Mobile','Other'].includes(item.platform)?item.platform:'Other',
+        ...(Number.isInteger(item.minutes)&&item.minutes>=0&&item.minutes<=600000?{minutes:item.minutes}:{}),
+        ...(['ja','en','other'].includes(item.lang)?{lang:item.lang}:{})}));
     clean.gameNotes={};
     for(const [id,item] of Object.entries(s.gameNotes||{}).slice(0,500)){
       if(!/^(steam-[1-9]\d{0,9}|local-[a-z0-9-]{1,40})$/.test(id)||!item||typeof item!=='object')continue;

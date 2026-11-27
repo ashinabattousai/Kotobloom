@@ -2,9 +2,11 @@
 let typingSession=null,typingDraft='',typingMode='recall',typingKind='sentence',typingSize=10,typingShow=false,typingResult='',typingSentenceSet='daily';
 let recentTyping = false;
 let typingSetupOpen = false;
+let typingSetupVersion = 0;
 const typingModeNames = {recall:'复原参考表达',copy:'跟打',dictation:'听写',open:'开放翻译'};
 
 function applyTypingPreferences() {
+  typingSetupVersion++;
   const prefs = state.typingPrefs;
   typingKind = prefs?.kind || 'sentence';
   typingMode = prefs?.mode || 'recall';
@@ -14,6 +16,7 @@ function applyTypingPreferences() {
 }
 
 function saveTypingPreferences() {
+  typingSetupVersion++;
   state.typingPrefs = {kind:typingKind,mode:typingMode,size:typingSize,sentenceSet:typingSentenceSet};
   save();
 }
@@ -104,7 +107,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
  }
  if(a==='typing-start'){
   typingSetupOpen=false;
-  const begin=()=>{startTyping();focusTypingInput();};
+  const version=++typingSetupVersion;
+  const begin=()=>{if(version===typingSetupVersion){startTyping();focusTypingInput();}};
   if(studyResourcesReady||typingKind==='sentence'&&typingSentenceSet==='daily'||typingWorkDeck()&&workResourcesReady||
     typingKind==='word'&&vocabularyReady)return begin();
   if(typingWorkDeck())return afterResources(loadWorkResources,begin,'工作词库读取失败，请重试。');

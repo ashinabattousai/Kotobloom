@@ -41,6 +41,7 @@ public final class MusicPlaybackService extends Service {
     private boolean ready, seeking, wantPlay, playing, foreground, observe, focused;
     private boolean shuffled, focusInterrupted;
     private long sleepUntil;
+    private boolean sleepAfterTrack;
     private final Runnable sleep = () -> { sleepUntil = 0; pause(); };
     private String error = "";
     private long lastSaved;
@@ -115,7 +116,8 @@ public final class MusicPlaybackService extends Service {
             case "sleep": setSleepTimer(time); break;
             case "queueNext": editQueue(value, true); break;
             case "queueAdd": editQueue(value, false); break;
-            case "queueRemove": if (current() != null && !current().id.equals(value)) remove(value); break;
+            case "queueRemove": remove(value); break;
+            case "queueClear": clearQueue(); break;
             case "rate": setRate(time); break;
             case "loopA": loopA = bounded(time); loopB = -1; publish(false); schedule(); break;
             case "loopB":
@@ -230,11 +232,25 @@ public final class MusicPlaybackService extends Service {
         publish(true);
     }
 
+    private void clearQueue() {
+        MusicCatalog.Song song = current();
+        if (song == null) return;
+        queue.clear();
+        orderedQueue.clear();
+        queue.add(song);
+        orderedQueue.add(song);
+        index = 0;
+        save();
+        publish(true);
+    }
+
     private void setSleepTimer(int minutes) {
-        if (minutes < 0 || minutes > 120) return;
+        if (minutes < -1 || minutes > 120) return;
         worker.removeCallbacks(sleep);
-        sleepUntil = minutes == 0 ? 0 : SystemClock.elapsedRealtime() + minutes * 60_000L;
+        sleepAfterTrack = minutes == -1;
+        sleepUntil = minutes <= 0 ? 0 : SystemClock.elapsedRealtime() + minutes * 60_000L;
         if (sleepUntil != 0) worker.postDelayed(sleep, minutes * 60_000L);
+        if (sleepAfterTrack && loopB >= 0) loopA = loopB = -1;
         publish(false);
     }
 
@@ -445,6 +461,13 @@ public final class MusicPlaybackService extends Service {
 
     private void move(int delta, boolean finished) {
         if (current() == null) return;
+        if (finished && sleepAfterTrack) {
+            sleepAfterTrack = false;
+            playing = false;
+            position = duration;
+            pause();
+            return;
+        }
         boolean autoplay = finished || wantPlay;
         if (finished && loopB >= 0) { playing = false; seek(loopA); return; }
         if (finished && repeat == 2) { playing = false; seek(0); return; }
@@ -565,6 +588,7 @@ public final class MusicPlaybackService extends Service {
         MusicCatalog.put(data, "loading", wantPlay && !playing && !focusInterrupted);
         MusicCatalog.put(data, "shuffle", shuffled);
         MusicCatalog.put(data, "sleepRemaining", Math.max(0, sleepUntil - SystemClock.elapsedRealtime()));
+        MusicCatalog.put(data, "sleepAfterTrack", sleepAfterTrack);
         MusicCatalog.put(data, "repeat", repeat);
         MusicCatalog.put(data, "rate", rate);
         MusicCatalog.put(data, "a", loopA);

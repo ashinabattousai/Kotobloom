@@ -78,6 +78,11 @@ for(const part of Object.keys(Fitness.parts)){
     }
   }
 }
+for(const [part,expected] of [['push','chest'],['pull','back']]){
+  const plan=buildFitnessPlan(part,'gym',45);
+  assert.equal(plan.part,expected);
+  assert.equal(new Set(plan.moves.map(move=>move.muscle)).size,3);
+}
 const enhanced=Core.validateImport({...Core.emptyLearning(),foodDiary:{
   profiles:{'2026-11-25':{...profile,activity:3,bodyFat:20,restHr:62,goalMode:'bulk'}},
   workouts:[{...workout,id:'workout-2',day:'2026-11-25',kind:'dumbbell',targetPart:'back',avgHr:142,planMet:3.4,planItems:3}]

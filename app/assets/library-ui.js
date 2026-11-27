@@ -59,9 +59,8 @@ function recentLibraryEntries(){
  if(last&&!recent.some(item=>item.kind===last.kind&&item.id===last.id)){
    recent.push({...last,updatedAt:0});
  }
- for(const book of readingBooks){
-   const record=state.books?.[book.id];
-   if(record)recent.push({kind:'book',id:book.id,updatedAt:record.updatedAt||0});
+ for(const [id,record] of Object.entries(state.books||{})){
+   recent.push({kind:'book',id,updatedAt:record.updatedAt||0});
  }
  const seen=new Set();
  return recent.sort((a,b)=>b.updatedAt-a.updatedAt).flatMap(item=>{
@@ -80,10 +79,14 @@ function recentLibraryEntry(item){
    return {title:catalogBookName(id),meta:'词库',iconName:'book',action:'catalog-book',value:id};
  }
  if(kind==='book'){
-   const book=findReadingBook(id),record=state.books[id];
-   if(!book||!record)return null;
-   const count=bookPageCount(book),page=Math.min(count,Math.max(1,record.page+1));
-   return {title:book.title,lang:'ja',meta:`书架 · 第 ${page} / ${count} 页`,iconName:'book',action:'book-open',value:id};
+   const savedBook=onlineShelfIds().includes(id)||state.localBooks.some(book=>book.id===id);
+   const builtIn=findReadingBook(id),book=builtIn||(savedBook?onlineShelfBook(id):null),record=state.books[id];
+   if(!record||(!book&&!savedBook))return null;
+   const count=book?bookPageCount(book):0;
+   const page=count?Math.min(count,record.page+1):record.page+1;
+   const label=book?.title||item.title||localeText('继续阅读','Continue reading','読書を続ける');
+   return {title:label,lang:book?.local?'':book?'ja':'',meta:`书架 · 第 ${page}${count?' / '+count:''} 页`,
+     iconName:'book',action:builtIn?'book-open':'open-online-book',value:id};
  }
  if(kind==='lesson'){
    const lesson=LESSONS.find(lesson=>lesson.id===id);

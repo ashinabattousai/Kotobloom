@@ -119,7 +119,11 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.locator('[data-local-game-add]').click();
     await page.locator('#local-game-name').fill('Fixture Local');
     await page.locator('#local-game-platform').selectOption('Switch');
+    await page.locator('#local-game-minutes').fill('90');
+    await page.locator('#local-game-lang').selectOption('ja');
     await page.locator('#local-game-form [type=submit]').click();
+    assert.match(await page.locator('.game-detail-hero').innerText(),/1\.5 h/);
+    assert.deepEqual(await page.evaluate(()=>Core.validateImport(state).localGames.map(game=>[game.minutes,game.lang])),[[90,'ja']]);
     await page.locator('#game-note').fill('Learned a phrase.');
     await page.locator('#game-details-form [name=status]').selectOption('playing');
     await page.locator('#game-details-form [name=rating]').selectOption('8');

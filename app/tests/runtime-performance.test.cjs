@@ -85,6 +85,17 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
       return {windowResize,afterFirst,viewportChanges,top:root.style.getPropertyValue('--safe-top')};
     });
     assert.deepEqual(changes,{windowResize:0,afterFirst:1,viewportChanges:1,top:'48px'});
+    await page.reload();
+    await page.evaluate(()=>{
+      state.saved['bookctx-pancreas-1-0-0']=true;
+      state.progress['bookctx-pancreas-1-0-0']={due:0,step:1};
+      state.progress['pair-en-ja-reading-1']={due:0,step:1};
+      nav('home');
+    });
+    await page.locator('[data-action=due-review]').click();
+    await page.waitForFunction(()=>review?.cards.length>0);
+    assert.deepEqual(new Set(await page.evaluate(()=>review.ids)),
+      new Set(['bookctx-pancreas-1-0-0','pair-en-ja-reading-1']),'Cold due review includes book context and ordinary sentences');
     console.log('PASS startup payloads, lookup focus and deduped inset updates');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

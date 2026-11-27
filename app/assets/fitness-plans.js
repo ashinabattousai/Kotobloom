@@ -165,16 +165,23 @@ const fitnessPlanSupport={
   fullbody:['legs','back','core'],cardio_mobility:['fullbody','core','legs']
 };
 
-function buildFitnessPlan(part,equipment,minutes){
+const fitnessPlanPatterns={
+  push:{label:['推类组合','Push day','プッシュ'],parts:['chest','shoulders','arms']},
+  pull:{label:['拉类组合','Pull day','プル'],parts:['back','arms','core']}
+};
+
+function buildFitnessPlan(area,equipment,minutes){
+  const pattern=Object.hasOwn(fitnessPlanPatterns,area)?fitnessPlanPatterns[area]:null;
+  const part=pattern?.parts[0]||area;
   const equipmentIndex=Object.keys(fitnessEquipment).indexOf(equipment);
   const level=fitnessPlanLevels[minutes];
   const kind=part==='cardio_mobility'?'hiit':equipment==='gym'?'weights':equipment;
-  const primary=fitnessMoveLibrary[part][equipmentIndex];
-  const support=fitnessPlanSupport[part].slice(0,minutes===25?0:minutes===45?2:3);
-  const rows=[
-    ...primary.map(row=>({row,muscle:part})),
-    ...support.map(muscle=>({row:fitnessMoveLibrary[muscle][equipmentIndex][0],muscle}))
-  ];
+  const extras=minutes===25?0:minutes===45?2:3;
+  const selected=pattern?.parts||[part];
+  const row=(muscle,index)=>({row:fitnessMoveLibrary[muscle][equipmentIndex][index],muscle});
+  const rows=pattern
+    ? [...selected.map(muscle=>row(muscle,0)),...selected.slice(0,extras).map(muscle=>row(muscle,1))]
+    : [...[0,1,2].map(index=>row(part,index)),...fitnessPlanSupport[part].slice(0,extras).map(muscle=>row(muscle,0))];
   const moves=rows.map(({row,muscle},index)=>{
     const [zh,en,ja,cue,amount,timed]=row;
     const sets=index>=3?3:level.sets;
@@ -203,13 +210,14 @@ if(typeof module!=='undefined')module.exports={buildFitnessPlan,fitnessMoveLibra
 
 function showFitnessPlan(requestedPart){
   const day=foodDate(), profile=Fitness.effective(state.foodDiary.profiles,day);
-  const initial=Object.hasOwn(Fitness.parts,requestedPart)?requestedPart:'fullbody';
+  const parts={...Fitness.parts,...Object.fromEntries(Object.entries(fitnessPlanPatterns).map(([key,pattern])=>[key,pattern.label]))};
+  const initial=Object.hasOwn(parts,requestedPart)?requestedPart:'fullbody';
   const levels=Object.entries(fitnessPlanLevels).map(([value,level])=>[value,value+' min · '+fl(level.label)]);
   dialog(`<h2>${localeText('训练计划','Training plan','運動プラン')}</h2>
     <p class="sub">${esc(day)}</p>
     <form id="fitness-plan-form" class="fitness-form">
       <div class="fitness-fields">
-        ${fselect('area',localeText('训练部位','Training area','トレーニング部位'),byLabel(Fitness.parts),initial)}
+        ${fselect('area',localeText('训练部位','Training area','トレーニング部位'),byLabel(parts),initial)}
         ${fselect('equipment',localeText('器械','Equipment','器具'),byLabel(fitnessEquipment),'bodyweight')}
         ${fselect('duration',localeText('训练时长','Plan duration','予定時間'),levels,25)}
         ${fnumber('weight',localeText('运动时体重 kg','Weight during exercise (kg)','運動時体重 (kg)'),profile?.kg,30,400,0.1,true)}

@@ -206,8 +206,8 @@ function gameShelfResults(data){
  <ul class="game-list" data-layout="${gameGrid?'grid':'list'}">${list.slice(0,gameLimit).map(g=>`<li>
   <button class="game-library-cover" data-game-detail="${gameKey(g)}" aria-label="${esc(g.name)}">${gameArt(g)}</button>
   <div><button class="small-link game-library-title" data-game-detail="${gameKey(g)}">${esc(g.name)}</button>
-  <small>${g.platform||'Steam'} · ${gameStatuses[gameDetails(g).status]}${g.platform?'':` · ${formatFood(g.minutes/60)} 小时`}</small>
-  ${g.platform?'':`<progress max="${max}" value="${g.minutes}"></progress>`}</div>
+  <small>${g.platform||'Steam'} · ${gameStatuses[gameDetails(g).status]} · ${formatFood((g.minutes||0)/60)} 小时</small>
+  ${g.minutes?`<progress max="${max}" value="${g.minutes}"></progress>`:''}</div>
   ${g.platform?'':`<button class="small-link" data-game-app="${Number(g.id)}">${pct(g)<0?'成就':Math.round(pct(g)*100)+'%'}</button>`}
  </li>`).join('')}</ul>${list.length>gameLimit?'<button data-more-games>更多游戏</button>':''}`};
 }
@@ -231,6 +231,9 @@ function editLocalGame(game){
   <label for="local-game-name">游戏名称</label><input id="local-game-name" required maxlength="120" value="${esc(game?.name||'')}">
   <label for="local-game-platform">平台</label><select id="local-game-platform">${localGamePlatforms.map(platform=>
   `<option ${platform===game?.platform?'selected':''}>${platform}</option>`).join('')}</select>
+  <label for="local-game-minutes">累计游玩分钟</label><input id="local-game-minutes" type="number" inputmode="numeric" min="0" max="600000" step="1" value="${game?.minutes??0}">
+  <label for="local-game-lang">游玩语言</label><select id="local-game-lang" aria-label="游玩语言">
+    ${[['','未指定'],['ja','日语'],['en','英语'],['other','其他']].map(([lang,label])=>`<option value="${lang}" ${lang===game?.lang?'selected':''}>${label}</option>`).join('')}</select>
   <button class="btn full" type="submit">保存游戏</button></form>`);
  $('#local-game-form').onsubmit=event=>{
   event.preventDefault();
@@ -238,7 +241,8 @@ function editLocalGame(game){
   if(!name)return;
   if(!game&&state.localGames.length>=250)return toast('本地游戏库已满。');
   const id=game?.id||'local-'+crypto.randomUUID();
-  const entry={id,name,platform:$('#local-game-platform').value};
+  const minutes=$('#local-game-minutes').valueAsNumber||0,lang=$('#local-game-lang').value;
+  const entry={id,name,platform:$('#local-game-platform').value,minutes,...(lang?{lang}:{})};
   const games=game?state.localGames.map(item=>item.id===id?entry:item):[...state.localGames,entry];
   if(!updateLearning({localGames:games}))return;
   closeDialog();drawGames();openGameDetails(id);
@@ -256,11 +260,17 @@ function gameAchievementsMarkup(result,filter){
    ${visible.length?'':'<p class="sub">此筛选下没有已读取的成就。</p>'}`;
 }
 
+function hasGameNoteCapacity(key){
+ if(Object.hasOwn(state.gameNotes,key)||Object.keys(state.gameNotes).length<500)return true;
+ toast('游戏笔记已达 500 项上限。');
+ return false;
+}
+
 function openGameDetails(key){
  const game=findGame(key);
  if(!game)return;
  const details=gameDetails(game), cached=achievementsByGame.get(game.id);
- dialog(`<div class="game-detail-hero">${gameArt(game)}<div><h2>${esc(game.name)}</h2><p>${game.platform||'Steam'}${game.platform?'':` · 总计 ${formatFood(game.minutes/60)} h · 近两周 ${formatFood(game.recent/60)} h`}</p></div></div>
+ dialog(`<div class="game-detail-hero">${gameArt(game)}<div><h2>${esc(game.name)}</h2><p>${game.platform||'Steam'}${game.platform?` · 总计 ${formatFood((game.minutes||0)/60)} h`:` · 总计 ${formatFood(game.minutes/60)} h · 近两周 ${formatFood(game.recent/60)} h`}</p></div></div>
  <form id="game-details-form"><div class="game-detail-fields">
   <label>游玩状态<select name="status">${Object.entries(gameStatuses).map(([k,label])=>
    `<option value="${k}" ${details.status===k?'selected':''}>${label}</option>`).join('')}</select></label>
@@ -286,13 +296,14 @@ function openGameDetails(key){
  };
  form.onsubmit=event=>{
   event.preventDefault();
+  if(!hasGameNoteCapacity(key))return;
   if(updateLearning({gameNotes:{...state.gameNotes,[key]:saveDetails()}})){drawGames();toast('游戏笔记已保存。');}
  };
  form.querySelector('[data-edit-local-game]')?.addEventListener('click',()=>{closeDialog();editLocalGame(game);});
  $('#game-word-form').onsubmit=event=>{
   event.preventDefault();
   const data=new FormData(event.currentTarget),word=data.get('term').trim(),meaning=data.get('meaning').trim();
-  if(!word||!meaning)return;
+  if(!word||!meaning||!hasGameNoteCapacity(key))return;
   const info=saveDetails();
   if(state.custom.length>=5000||info.words.length>=50)return toast('生词记录已满。');
   const id='custom-'+crypto.randomUUID();
@@ -326,15 +337,17 @@ function roleHud(a){
 }
 function gameOverview(){
  const steam=gameState('steam').snapshot,hoyo=gameState('miyoushe').snapshot;
- const games=steam?.games||[];
+ const games=steam?.games||[], local=state.localGames;
  const rare=[...achievementsByGame.values()].reduce((n,a)=>n+(a.badges||[]).filter(b=>b.percent!=null&&b.percent<10).length,0);
  const recent=games.filter(g=>g.recent>0).sort((a,b)=>b.recent-a.recent);
  const minutes=recent.reduce((n,g)=>n+g.recent,0);
  const start=new Date();start.setDate(start.getDate()-13);
  const learned=Object.entries(state.studyLog).filter(([key])=>key>=Core.day(start)&&key<=Core.day()).reduce((n,[,v])=>n+v.ms/60000,0);
  const level=1+Math.floor(games.reduce((sum,g)=>sum+g.minutes,0)/6000);
+ const focus=[...local,...recent].find(game=>gameDetails(game).status==='playing')||recent[0];
  const pending=Math.max(0,state.goal-(state.daily[Core.day()]||0));
- return `<div class="arcade-grid"><section class="player-id glass-hero"><div class="avatar-ring">${icon('star',30)}</div><h2>${esc(steam?.nickname||'玩家卡')}</h2>${steam?.visible?'<details><summary class="sticker">Lv.'+level+'</summary>从 Lv.1 起，每累计 100 小时游戏时长升一级。</details>':''}${steam?.linked?maskedAccount(steam.account):''}<div class="game-totals">${steam?.visible? `<span><b>${games.length}</b>游戏数</span><span><b>${formatFood(minutes/60)} h</b>近两周</span><span><b>${[...achievementsByGame.values()].reduce((n,a)=>n+a.done,0)}</b>已读取成就</span><span><b>${rare}</b>稀有成就</span>`:'<p>Steam 游戏详情待同步</p>'}</div>
+ return `<div class="arcade-grid"><section class="player-id glass-hero"><div class="avatar-ring">${icon('star',30)}</div><h2>${esc(steam?.nickname||'玩家卡')}</h2>${steam?.visible?'<details><summary class="sticker">Lv.'+level+'</summary>从 Lv.1 起，每累计 100 小时游戏时长升一级。</details>':''}${steam?.linked?maskedAccount(steam.account):''}<div class="game-totals">${steam?.visible? `<span><b>${games.length+local.length}</b>游戏数</span><span><b>${formatFood(minutes/60)} h</b>近两周</span><span><b>${[...achievementsByGame.values()].reduce((n,a)=>n+a.done,0)}</b>已读取成就</span><span><b>${rare}</b>稀有成就</span>`:local.length?`<span><b>${local.length}</b>${localeText('本地游戏','Local games','ローカルゲーム')}</span><span><b>${formatFood(local.reduce((sum,game)=>sum+(game.minutes||0),0)/60)} h</b>${localeText('记录时长','Logged playtime','記録したプレイ時間')}</span>`:'<p>'+localeText('Steam 游戏详情待同步','Steam details awaiting sync','Steam のゲーム情報は未同期です')+'</p>'}</div>
+ ${focus?`<button class="small-link" data-game-detail="${gameKey(focus)}">${localeText('正在玩','Playing','プレイ中')} · ${esc(focus.name)}</button>`:''}
  ${Object.keys(gamePlatforms).map(id=>`<small class="platform-dot" data-linked="${!!gameState(id).snapshot?.linked}">${gamePlatforms[id]} · ${gameState(id).snapshot?.linked?'已连接':'待连接'}</small>`).join('')}
  <h3>学习 × 游戏</h3><small>近两周学习 ${studyDuration(learned*60000)}${steam?.visible?' · 游戏 '+formatFood(minutes/60)+' 小时':''}</small>${steam?.visible&&minutes+learned?`<div class="game-balance" role="img" aria-label="学习与游戏时长比例" style="--study-part:${100*learned/(minutes+learned)}%"></div>`:''}<button class="small-link" data-action="nav" data-value="home">${pending?'今日委托 · 再练 '+pending+' 项':'今日目标已完成'}</button></section>
  <section class="recent-games"><h2>最近在玩 <small class="kana">RECENT</small></h2><div class="recent-strip">${recent.slice(0,3).map((g,i)=>`<button class="${i===0?'recent-game-feature':''}" data-game-detail="${gameKey(g)}">${gameArt(g)}<small>近两周 ${formatFood(g.recent/60)} h</small><strong>${esc(g.name)}</strong>${achievementsByGame.get(g.id)?.total?`<progress value="${achievementsByGame.get(g.id).done}" max="${achievementsByGame.get(g.id).total}"></progress>`: ''}</button>`).join('')||'<p>还没有可显示的近期游戏。</p>'}</div><button class="small-link" data-room-view="library">查看游戏库</button></section>
@@ -348,7 +361,7 @@ function renderGameRoom(paired) {
   case 'trophies':
    return `<h2>成就 <small>TROPHY</small></h2>${[...achievementsByGame].map(([id,a])=>`<section><h3>${esc(gameState('steam').snapshot?.games?.find(g=>g.id===id)?.name||id)} · ${a.done} / ${a.total}</h3><div class="badge-wall">${(a.badges||[]).map(b=>`<details class="trophy" data-rare="${b.percent!=null&&b.percent<10}"><summary>${icon('star',22)}${esc(b.name)}${b.unlocked&&Date.now()/1000-b.unlocked<7*86400?' <small>NEW</small>':''}</summary><p>${b.unlocked?esc(new Date(b.unlocked*1000).toLocaleDateString()):'已解锁'}${b.percent!=null?' · 全球 '+formatFood(b.percent)+'%':''}</p></details>`).join('')}</div></section>`).join('')||(gameState('steam').snapshot?.linked?'<button class="small-link" data-room-view="library">从游戏库选择游戏，读取成就</button>':'<p>连接 Steam 后，在游戏库选择游戏读取成就。</p><button class="small-link" data-room-view="accounts">账号与同步</button>')}`;
   default:
-   return paired?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录或米游社扫码。</p></details></section>`;
+   return paired||state.localGames.length?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录或米游社扫码。</p></details></section>`;
  }
 }
 function drawGames(){

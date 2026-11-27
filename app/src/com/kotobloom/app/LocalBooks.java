@@ -29,13 +29,14 @@ import org.xmlpull.v1.XmlPullParser;
 /** Keeps imported text and EPUB reading order in private app storage. */
 final class LocalBooks {
     static final int REQUEST = 39;
+    static final int RELINK_REQUEST = 40;
     private static final int MAX_TEXT = 4 * 1024 * 1024;
     private static final int MAX_ARCHIVE = 24 * 1024 * 1024;
     private final Context context;
 
     LocalBooks(Context context) { this.context = context; }
 
-    JSONObject importBook(Uri uri) throws Exception {
+    synchronized JSONObject importBook(Uri uri, String restoreId) throws Exception {
         String filename = filename(uri);
         String lower = filename.toLowerCase(Locale.ROOT);
         boolean epub = lower.endsWith(".epub");
@@ -49,16 +50,27 @@ final class LocalBooks {
                     .put("text", decodeText(OnlineBooks.readLimited(input, MAX_TEXT)));
         }
         if (!epub && pack.getString("text").trim().isEmpty()) throw new IOException("TXT 文件没有正文。");
-        String id = "local-" + UUID.randomUUID();
-        OnlineBooks.writeCache(book(id), pack.toString().getBytes(StandardCharsets.UTF_8));
+        String id = restoreId == null ? "local-" + UUID.randomUUID() : restoreId;
+        AtomicFile destination = book(id);
+        if (restoreId != null && destination.getBaseFile().exists())
+            throw new IOException("本机已有这本书的正文。");
+        OnlineBooks.writeCache(destination, pack.toString().getBytes(StandardCharsets.UTF_8));
         return new JSONObject().put("id", id).put("title", limit(pack.getString("title"), 160))
                 .put("author", limit(pack.optString("author"), 120)).put("kind", epub ? "EPUB" : "TXT");
     }
 
     InputStream read(String id) throws IOException { return book(id).openRead(); }
 
+    synchronized void remove(String id) throws IOException {
+        AtomicFile destination = book(id);
+        destination.delete();
+        if (destination.getBaseFile().exists()) throw new IOException("无法清除本机正文。");
+    }
+
+    static boolean validId(String id) { return id != null && id.matches("local-[a-f0-9-]{36}"); }
+
     private AtomicFile book(String id) throws IOException {
-        if (!id.matches("local-[a-f0-9-]{36}")) throw new IOException("书号无效。");
+        if (!validId(id)) throw new IOException("书号无效。");
         File directory = new File(context.getFilesDir(), "local-books");
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory())
             throw new IOException("无法创建本地读物目录。");

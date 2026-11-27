@@ -299,6 +299,9 @@ function bookContents() {
   const marks = bookBookmarks();
   dialog(`<h2>目录与书签</h2><div class="row wrap book-bookmarks">
     <button class="btn secondary" data-action="book-mark">${icon('star',18)} 记下此处</button>
+    <button class="small-link" data-action="book-toggle-favorite" aria-pressed="${state.books[book.id]?.favorite===true}">
+      ${state.books[book.id]?.favorite?localeText('取消收藏读物','Remove from favorites','お気に入りを解除'):localeText('收藏读物','Favorite this book','お気に入りに追加')}
+    </button>
 
     ${book.online&&!book.local?`<button class="small-link" data-action="online-book-source" data-value="${esc(book.id)}">青空文庫原页</button>`:''}</div>
     ${marks.length?`<ul class="book-mark-list">${marks.map((mark,index)=>`<li class="row between">
@@ -412,6 +415,13 @@ if(a==='book-speak'&&bookPeek)playStudyAudio(bookPeek.segment.lemma,'ja');
 if(a==='retry-live-book-page'&&currentBook?.online?.dynamic)prepareLiveBookPage(currentBook,bookPage);
 if(a==='book-back')closeBook();
 if(a==='book-mark')bookmarkBook();
+if(a==='book-toggle-favorite'&&currentBook){
+  const record=state.books[currentBook.id]||bookRecord();
+  if(updateLearning({books:{...state.books,[currentBook.id]:{...record,favorite:!record.favorite}}})){
+    bookContents();
+    $('#modal [data-action=book-toggle-favorite]')?.focus({preventScroll:true});
+  }
+}
 if(a==='book-goto-mark'){
   const mark=bookBookmarks()[Number(el.dataset.value)];
   if(mark){closeDialog();openBook(mark.page,currentBook,mark);}

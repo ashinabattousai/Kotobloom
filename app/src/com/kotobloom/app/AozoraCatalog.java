@@ -36,13 +36,13 @@ final class AozoraCatalog {
         this.assets = assets;
     }
 
-    synchronized JSONObject search(String query, int offset) throws Exception {
+    synchronized JSONObject search(String query, String style, int offset) throws Exception {
         loadSnapshot();
         String key = normalize(query);
         List<Work> exact = new ArrayList<>();
         List<Work> matches = new ArrayList<>();
         for (Work work : works.values()) {
-            if (!work.matches(key)) continue;
+            if (!work.matches(key) || !style.isEmpty() && !work.style.contains(style)) continue;
             if (work.titleKey.equals(key) || work.titleReadingKey.equals(key)) exact.add(work);
             else matches.add(work);
         }

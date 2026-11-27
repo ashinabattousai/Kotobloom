@@ -223,7 +223,9 @@ document.addEventListener('click',e=>{
  if(a==='due-review'){
   const dueBook=Object.entries(state.progress).some(([id,p])=>p.due<=Date.now()&&requiresBookData(id));
   const begin=()=>{const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');};
-  return dueBook&&!bookDataReady?withBookData(begin):withStudyResources(begin);
+  if(dueBook&&!bookDataReady)return afterResources(
+   ()=>Promise.all([loadBookData(),loadStudyResources()]),begin,'复习资料读取失败，请重试。');
+  return withStudyResources(begin);
  }
  if(a==='today-reading')return withStudyResources(()=>{const list=SENTENCES.filter(s=>s.annotated),p=list.find(s=>!state.completed['read-'+s.id])||list[0];openReader('sentence',p.id,list.map(s=>s.id));});
  if(a==='resume-study'&&state.lastStudy)return withStudyResources(()=>resumeCatalogReading(state.lastStudy.id));

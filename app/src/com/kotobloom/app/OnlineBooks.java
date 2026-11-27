@@ -47,8 +47,8 @@ final class OnlineBooks {
         return new JSONObject().put("cacheUrl","online-book-cache/"+id).put("prepared",prepared);
     }
 
-    JSONObject search(String query,int offset) throws Exception {
-        return catalog().search(query,offset);
+    JSONObject search(String query,String style,int offset) throws Exception {
+        return catalog().search(query,style,offset);
     }
 
     synchronized AozoraCatalog catalog() throws IOException {
