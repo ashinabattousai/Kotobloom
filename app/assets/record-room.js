@@ -186,7 +186,7 @@ function renderRecordLibraryFilters(){
  const groupKey=filter==='album'||filter==='artist'?filter:null;
  const groups=groupKey?[...new Set([...catalog.values()].map(song=>song[groupKey]||'-'))].sort((a,b)=>a.localeCompare(b)):[];
  const option=(key,label,selected)=>`<option value="${esc(key)}" ${key===selected?'selected':''}>${esc(label)}</option>`;
- target.hidden=filter==='queue';
+ target.hidden=filter==='queue'&&recordRoom.queue.length<=1;
  target.innerHTML=filter==='queue'?(recordRoom.queue.length>1
   ?'<button type="button" class="small-link" data-record-action="queueClear">'+localeText('清空后续队列','Clear queued tracks','以降のキューを消去')+'</button>':''):`
  ${groupKey?`<select data-record-group aria-label="${filter==='album'?'选择专辑':'选择歌手'}">${option('','全部',group)}
@@ -374,7 +374,11 @@ function receiveRecordEvent(name,data){
  room.rate=data.rate||1;
  room.a=data.a??-1;
  room.b=data.b??-1;
- if(data.queue)room.queue=data.queue;
+ if(data.queue){
+  const changedLength=room.queue.length!==data.queue.length;
+  room.queue=data.queue;
+  if(changedLength&&room.mode==='library'&&room.filter==='queue')renderRecordLibraryFilters();
+ }
  if(data.recent)room.recent=data.recent;
  if(changed){
   room.preview=null;room.lines=[];

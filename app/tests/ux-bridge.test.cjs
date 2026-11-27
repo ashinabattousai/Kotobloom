@@ -79,6 +79,13 @@ const server=createServer(async(request,response)=>{
   await page.locator('[data-record-action=sleepMenu]').click();
   await page.locator('[data-record-action=sleepSet][data-record-id="-1"]').click();
   assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===-1)));
+  await page.locator('.record-top-actions [data-record-action=library]').click();
+  await page.locator('[data-record-action=filter][data-record-id=queue]').click();
+  const clearQueue=page.locator('[data-record-action=queueClear]');
+  await clearQueue.click();
+  assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='queueClear')));
+  await page.evaluate(()=>receiveRecordEvent('musicState',{id:'b',position:0,duration:30000,queue:['b']}));
+  assert.equal(await clearQueue.isVisible(),false);
   await page.evaluate(()=>recordLookup({text:'abandon'}));
   await page.locator('[data-record-action=word][data-record-id=abandon]').click();
   await page.locator('.record-word-result strong').getByText('abandon',{exact:true}).waitFor();

@@ -76,7 +76,7 @@ final class MusicLibraryBridge {
             case "playOrdered":
                 if (value == null || value.length() > 80_000) return;
                 break;
-            case "shuffle": case "sleep": case "rate": case "loopA": case "loopB": case "loopClear":
+            case "shuffle": case "sleep": case "queueClear": case "rate": case "loopA": case "loopB": case "loopClear":
             case "toggle": case "previous": case "next": case "seek": case "repeat": case "snapshot": break;
             default: return;
         }

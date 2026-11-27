@@ -177,11 +177,17 @@ function buildFitnessPlan(area,equipment,minutes){
   const level=fitnessPlanLevels[minutes];
   const kind=part==='cardio_mobility'?'hiit':equipment==='gym'?'weights':equipment;
   const extras=minutes===25?0:minutes===45?2:3;
-  const selected=pattern?.parts||[part];
   const row=(muscle,index)=>({row:fitnessMoveLibrary[muscle][equipmentIndex][index],muscle});
-  const rows=pattern
-    ? [...selected.map(muscle=>row(muscle,0)),...selected.slice(0,extras).map(muscle=>row(muscle,1))]
-    : [...[0,1,2].map(index=>row(part,index)),...fitnessPlanSupport[part].slice(0,extras).map(muscle=>row(muscle,0))];
+  const push=area==='push'&&[
+    row('chest',0),row('shoulders',0),row('arms',equipment==='dumbbell'?2:1),
+    row('chest',1),row('shoulders',1),equipment==='bodyweight'?row('arms',2):row('chest',2)
+  ];
+  const pull=area==='pull'&&[
+    row('back',0),row('arms',0),row('core',0),row('back',1),
+    equipment==='dumbbell'?row('arms',1):equipment==='gym'?row('arms',2):row('back',2),row('core',1)
+  ];
+  const rows=pattern?(push||pull).slice(0,3+extras)
+    :[...[0,1,2].map(index=>row(part,index)),...fitnessPlanSupport[part].slice(0,extras).map(muscle=>row(muscle,0))];
   const moves=rows.map(({row,muscle},index)=>{
     const [zh,en,ja,cue,amount,timed]=row;
     const sets=index>=3?3:level.sets;

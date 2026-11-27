@@ -122,6 +122,7 @@ public final class MusicPlaybackService extends Service {
             case "loopA": loopA = bounded(time); loopB = -1; publish(false); schedule(); break;
             case "loopB":
                 if (loopA >= 0 && bounded(time) - loopA >= 300) {
+                    sleepAfterTrack = false;
                     loopB = bounded(time); seek(loopA); schedule();
                 }
                 break;
