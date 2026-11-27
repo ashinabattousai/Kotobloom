@@ -2,6 +2,7 @@ package com.kotobloom.app;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -9,15 +10,20 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
+import java.text.Normalizer;
 import java.util.*;
+import java.util.regex.Pattern;
 import javax.crypto.*;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.*;
 
-/** A Navidrome/OpenSubsonic account and the HTTPS requests it authorizes. */
+/** Music provider connections and shared HTTPS request utilities. */
 final class MusicSource {
     private static final String KEY = "kotobloom.music-source";
+    private static final Pattern SYNCED_LYRIC = Pattern.compile(
+            "(?m)^[\\t \\uFEFF]*(?:\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\])+[\\t ]*[^\\[\\s]");
+    private static long retryLyricsAfter;
     private final Context context;
 
     MusicSource(Context context) { this.context = context; }
@@ -157,6 +163,55 @@ final class MusicSource {
         String text = result.optString("value");
         return java.util.regex.Pattern.compile("(?m)^\\s*\\[\\d{1,3}:\\d{2}").matcher(text).find()
                 ? text.substring(0, Math.min(text.length(), 220_000)) : "";
+    }
+
+    static boolean hasSyncedLyrics(String text) {
+        return text != null && SYNCED_LYRIC.matcher(text).find();
+    }
+
+    static synchronized String lrclibLyrics(MusicCatalog.Song song) throws IOException, JSONException {
+        if (Thread.currentThread().isInterrupted() || SystemClock.elapsedRealtime() < retryLyricsAfter
+                || song.title.trim().isEmpty() || song.artist.trim().isEmpty()) return "";
+        Uri.Builder query = Uri.parse("https://lrclib.net/api/get").buildUpon()
+                .appendQueryParameter("track_name", song.title)
+                .appendQueryParameter("artist_name", song.artist);
+        if (!song.album.trim().isEmpty()) query.appendQueryParameter("album_name", song.album);
+        int seconds = Math.round(song.duration / 1000f);
+        if (seconds > 0 && seconds <= 3600) query.appendQueryParameter("duration", Integer.toString(seconds));
+
+        HttpsURLConnection link = connect(new URL(query.build().toString()));
+        try {
+            link.setConnectTimeout(3500);
+            link.setReadTimeout(4500);
+            link.setUseCaches(false);
+            link.setRequestProperty("User-Agent", "Kotobloom/0.13 (https://github.com/ashinabattousai/Kotobloom)");
+            link.setRequestProperty("Accept", "application/json");
+            int status = link.getResponseCode();
+            if (status == 429 || status == 503) {
+                int delay = status == 429 ? 30 : 1;
+                try { delay = Math.max(delay, Integer.parseInt(link.getHeaderField("Retry-After"))); }
+                catch (NumberFormatException ignored) { }
+                retryLyricsAfter = SystemClock.elapsedRealtime() + delay * 1000L;
+                return "";
+            }
+            if (status == 404) return "";
+            if (status != 200) throw new IOException("LRCLIB 返回 HTTP " + status + "。");
+            JSONObject result = new JSONObject(new String(bytes(link.getInputStream(), 256 * 1024), StandardCharsets.UTF_8));
+            if (result.optBoolean("instrumental") || !sameLyricName(song.title, result.optString("trackName"))
+                    || !sameLyricName(song.artist, result.optString("artistName"))) return "";
+            if (seconds > 0 && !(Math.abs(result.optDouble("duration") - seconds) <= 3)) return "";
+            String lyrics = result.optString("syncedLyrics", "");
+            return lyrics.length() <= 220_000 && hasSyncedLyrics(lyrics) ? lyrics : "";
+        } finally { link.disconnect(); }
+    }
+
+    private static boolean sameLyricName(String left, String right) {
+        return lyricName(left).equalsIgnoreCase(lyricName(right));
+    }
+
+    private static String lyricName(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFKD)
+                .replaceAll("(?<=\\p{IsLatin})\\p{M}+", "").trim().replaceAll("\\s+", " ");
     }
 
     static URL https(String raw, boolean allowQuery) throws IOException {

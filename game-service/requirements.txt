@@ -1,6 +1,4 @@
 fastapi>=0.115,<1
 uvicorn>=0.32,<1
-genshin==1.7.32
-qrcode[pil]>=7.4,<9
 keyring>=25,<27
 httpx>=0.27,<1

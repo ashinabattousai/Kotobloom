@@ -18,6 +18,7 @@ function syncRoomNavigation(){
  menu.hidden=!views;
  if(!views)return;
  menu.style.setProperty("--active-room",views.findIndex(([id])=>id===active));
+ menu.style.setProperty("--room-count",views.length);
  if(menu.dataset.section!==section){
   menu.dataset.section=section;
   menu.setAttribute('aria-label',section==='music'?'音乐导航':'游戏导航');

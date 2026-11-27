@@ -54,8 +54,10 @@ function renderLxSource(target){
  const platformNames={kw:'酷我',kg:'酷狗',tx:'QQ 音乐',wy:'网易云',mg:'咪咕'};
  const platforms=Object.keys(source.platforms||{}).map(key=>platformNames[key]||key).join(' · ');
  target.innerHTML=`<div class="record-source-title"><h2>洛雪音源</h2><div>
-  ${recordSourceButton('showNavidrome','Navidrome')}${recordSourceButton('lxSetup',source.name?'音源设置':'导入音源')}${recordSourceButton('cache','缓存设置')}
+  ${recordSourceButton('showNavidrome','Navidrome')}${source.name?recordSourceButton('lxSetup','音源设置'):''}${recordSourceButton('lxAdd','导入音源')}${recordSourceButton('cache','缓存设置')}
  </div></div>
+ ${source.sources?.length>1?`<label class="record-lx-switch">当前音源<select data-lx-select>${source.sources.map(item=>
+  `<option value="${esc(item.id)}" ${item.id===source.active?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>`:''}
  ${source.name?`<p data-user-copy><strong>${esc(source.name)}</strong><small> · ${esc(platforms)}</small></p>`:
  '<p class="record-source-placeholder">导入原始洛雪音源脚本后，可以播放已导入歌单中的曲目。</p>'}
  <form class="record-source-search" data-online-form="lxSearch">
@@ -66,8 +68,8 @@ function renderLxSource(target){
  <div class="record-online-tracks">${online.lxRows.map(track=>`<button type="button" data-online-action="lxPlay" data-online-id="${esc(track.id)}"><span class="record-list-mark" aria-hidden="true">♪</span><span data-user-copy><strong>${esc(track.title)}</strong><small>${esc(track.artist||track.album)}</small></span><time>${track.duration?recordClock(track.duration):''}</time></button>`).join('')}</div>`;
 }
 
-function lxSourceDialog(){
- const current=recordOnline.lx;
+function lxSourceDialog(add=false){
+ const current=add?{}:recordOnline.lx;
  dialog(`<h2>洛雪自定义源</h2><form class="record-dialog-form" data-online-form="lxScript">
   <label>允许访问的 HTTPS 域名<textarea name="hosts" maxlength="4096" rows="3" placeholder="api.example.com">${esc((current.hosts||[]).join('\n'))}</textarea></label>
   <p>请填入脚本服务和音频 CDN 的域名，每行一个。请使用你有权使用的原始洛雪脚本。</p>
@@ -106,7 +108,7 @@ function updateRecordCache(){
 function cacheDialog(){
  dialog(`<h2>音乐缓存</h2><form class="record-dialog-form">
   <label>磁盘缓存上限<select id="record-cache-limit">${[0,128,256,512,1024].map(value=>`<option value="${value}" ${recordOnline.limit===value?'selected':''}>${value?value+' MB':'关闭'}</option>`).join('')}</select></label>
-  <p id="record-cache-usage" data-user-copy></p><p>缓存包括下载的在线歌曲、封面与歌词。达到上限时优先移除最久未使用的缓存。</p>
+  <p id="record-cache-usage" data-user-copy></p><p>${localeText('缓存用于下载的在线歌曲和封面。达到上限时优先移除最久未使用的缓存。','The cache is used for downloaded songs and cover art. At the limit, the least recently used items are removed first.','キャッシュはダウンロードした曲とジャケット画像に使用します。上限に達すると、最も長く使われていない項目から削除します。')}</p>
   <div class="actions"><button class="btn secondary" type="button" data-online-action="clearCache">清除音乐缓存</button></div>
  </form>`);
  $('#record-cache-limit').onchange=event=>recordCommand('musicCacheLimit','',Number(event.target.value));
@@ -123,7 +125,9 @@ function recordOnlineEvent(data){
    if($('.record-dialog-form[data-online-form=lxScript]'))closeDialog();
    renderRecordOnline();toast('洛雪音源域名已保存。');break;
   case 'lxInstalled':
-   state.lx=data;state.message='';renderRecordOnline();toast('洛雪音源已导入。');break;
+   state.lx=data;
+   state.message=data.failed?.length?`已导入 ${data.imported} 个音源，${data.failed.join('、')} 未能加载。`:'';
+   renderRecordOnline();if(!state.message)toast('洛雪音源已导入。');break;
   case 'lxSearch':
    state.lxRows=data.items;state.lxQuery=data.query;state.message=data.items.length?'':'没有匹配的洛雪歌曲。';
    renderRecordOnline();break;
@@ -245,6 +249,7 @@ document.addEventListener('click',event=>{
   case 'showNavidrome':
    recordOnline.source='navidrome';recordOnline.message='';renderRecordOnline();break;
   case 'lxSetup':lxSourceDialog();break;
+  case 'lxAdd':lxSourceDialog(true);break;
   case 'lxForget':
    closeDialog();recordCommand('pause');recordCommand('lxForget');break;
   case 'pickLxList':recordCommand('lxPickList',id);break;
@@ -278,4 +283,8 @@ document.addEventListener('click',event=>{
   case 'deleteList':
    confirmDialog('移除这个练习歌单？','曲库里的歌曲和本地音频会保留。',()=>recordCommand('playlistDelete',id));break;
  }
+});
+
+document.addEventListener('change',event=>{
+ if(event.target.matches('[data-lx-select]'))recordCommand('lxSelect',event.target.value);
 });

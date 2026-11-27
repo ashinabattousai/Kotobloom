@@ -1,8 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
-from http.cookies import SimpleCookie
 import os
-from types import SimpleNamespace as Data
 import unittest
 from unittest.mock import AsyncMock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -27,6 +25,36 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
     async def call(self, path, **payload):
         return await self.client.post("/game/"+path, json=payload,
                                       headers={"Authorization":"Bearer "+self.token})
+
+    async def test_achievement_summary_keeps_partial_results(self):
+        self.vault["steam"] = "76561198000000000"
+
+        async def upstream(method, **params):
+            appid = params["appid"]
+            if appid == 7:
+                raise httpx.ReadTimeout("fixture timeout")
+            items = [{"achieved": 1}, {"achieved": 0}] if appid == 42 else []
+            return {"playerstats": {"success": True, "achievements": items}}
+
+        with patch.object(server, "steam_api", side_effect=upstream):
+            result = await self.call("steam/achievement-summary", appids=[42, 8, 7, 42])
+            self.assertEqual(result.json(), {"games": [
+                {"id": 42, "total": 2, "done": 1},
+                {"id": 8, "total": 0, "done": 0},
+                {"id": 7, "unavailable": True},
+            ]})
+            self.assertEqual((await self.call("steam/achievement-summary", appids=[True])).status_code,400)
+
+    async def test_cover_uses_revision_reported_by_steam_catalog(self):
+        self.vault["steam"] = "76561198000000000"
+        path = "a" * 40 + "/library_capsule_schinese.jpg"
+        prefix = "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/42/"
+        artwork = AsyncMock(side_effect=[None, None, "valid-image"])
+        with patch.object(server, "steam_catalog_assets", AsyncMock(return_value={"library_capsule": path})), \
+             patch.object(server, "steam_cover_image", artwork):
+            cover = await self.call("steam/cover", appid=42, variant="poster")
+        self.assertEqual(cover.json(), {"image": "valid-image", "layout": "poster"})
+        self.assertEqual(artwork.call_args.args[1], prefix + path)
 
     async def test_steam_login(self):
         self.assertEqual((await self.client.post("/game/steam/start")).status_code,401)
@@ -82,52 +110,9 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.call("steam/poll", ticket=second)).status_code, 410)
         self.assertEqual(self.vault, {})
 
-    async def test_miyoushe_consent_and_partial_data(self):
-        provider=AsyncMock()
-        provider._create_qrcode.return_value=Data(url="https://example.test/qr",ticket="upstream")
-        provider._check_qrcode.side_effect=[(Data(name="SCANNED"),SimpleCookie()),
-            (Data(name="CONFIRMED"),SimpleCookie("test_cookie=fixture"))]
-        provider.get_game_accounts.return_value=[Data(uid=123,game=server.genshin.Game.GENSHIN,nickname="旅行者",level=59,server_name="天空岛")]
-        provider.get_genshin_user.return_value=Data(stats=Data(achievements=80,spiral_abyss="10-3"),characters=[1,2])
-        provider.get_genshin_notes.side_effect=ValueError()
-        with patch.object(server.genshin,"Client",return_value=provider):
-            begin=(await self.call("miyoushe/start")).json()
-            self.assertTrue(begin["image"].startswith("iVBOR"))
-            self.assertFalse((await self.call("miyoushe/poll",ticket=begin["ticket"])).json()["linked"])
-            self.assertFalse(self.vault)
-            self.assertTrue((await self.call("miyoushe/poll",ticket=begin["ticket"])).json()["linked"])
-            server.pending.clear()
-            row=(await self.call("miyoushe/sync")).json()["accounts"][0]
-            self.assertEqual(row["characters"],2)
-            self.assertIn("statsUpdated",row)
-            self.assertNotIn("resin",row)
-            self.assertNotIn("notesUpdated",row)
-            provider.get_genshin_notes.assert_awaited_once_with(123,autoauth=False)
-            await self.call("miyoushe/unlink")
-            self.assertFalse((await self.call("miyoushe/sync")).json()["linked"])
-
-    async def test_miyoushe_verification_preserves_binding_and_available_stats(self):
-        saved = {"fixture": "old-session"}
-        self.vault["miyoushe"] = saved
-        provider = AsyncMock()
-        provider.get_game_accounts.return_value = [Data(
-            uid=123,game=server.genshin.Game.GENSHIN,nickname="旅行者",level=59,server_name="天空岛")]
-        provider.get_genshin_user.return_value = Data(
-            stats=Data(achievements=80,spiral_abyss="10-3"),characters=[1,2])
-        provider.get_genshin_notes.side_effect = server.genshin.errors.GeetestError({"retcode":5003})
-        provider._create_qrcode.return_value = Data(url="https://example.test/qr",ticket="upstream")
-        with patch.object(server.genshin,"Client",return_value=provider):
-            result=(await self.call("miyoushe/sync")).json()
-            self.assertTrue(result["linked"])
-            role=result["accounts"][0]
-            self.assertEqual(role["notesStatus"],"verification_required")
-            self.assertEqual(role["characters"],2)
-            self.assertNotIn("resin",role)
-            self.assertNotIn("notesUpdated",role)
-            token=(await self.call("miyoushe/start")).json()["ticket"]
-            self.assertEqual(self.vault["miyoushe"],saved)
-            self.assertEqual((await self.call("miyoushe/cancel",ticket=token)).status_code,200)
-            self.assertEqual(self.vault["miyoushe"],saved)
+    async def test_retired_routes_are_unavailable(self):
+        self.assertEqual((await self.call("miyoushe/sync")).status_code, 404)
+        self.assertEqual((await self.client.post("/integrations/hutao-notes/fixture")).status_code, 404)
 
 
 if __name__=="__main__":

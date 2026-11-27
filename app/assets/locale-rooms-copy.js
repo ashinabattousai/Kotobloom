@@ -134,17 +134,19 @@ addInterfaceCopy(`
 总览|Overview|概要
 游戏库|Game library|ゲームライブラリ
 成就|Achievements|実績
+搜索游戏|Search games|ゲームを検索
+选择游戏|Choose a game|ゲームを選択
+没有匹配的游戏|No matching games|該当するゲームがありません
+Steam 游戏库暂无游戏。|Your Steam library is empty.|Steam ライブラリにゲームがありません。
 账号与同步|Accounts and sync|アカウントと同期
 保存并连接|Save and connect|保存して接続
 自己的 HTTPS 服务地址|Your HTTPS service URL|同期サービスのHTTPS URL
 服务配对密钥|Service pairing key|ペアリングキー
-先输入自己的同步服务地址和配对密钥，再使用 Steam 登录或米游社扫码。|Enter your sync service URL and pairing key, then sign in to Steam or scan with Miyoushe.|同期サービスのURLとキーを入力し、Steamにログインするか米遊社でコードを読み取ってください。
+先输入自己的同步服务地址和配对密钥，再使用 Steam 登录。|Enter your sync service URL and pairing key, then sign in to Steam.|同期サービスのURLとキーを入力し、Steamにログインしてください。
 玩家卡|Player card|プレイヤーカード
 已连接|Connected|接続済み
 待连接|Not connected|未接続
 最近在玩|Recently played|最近プレイした作品
-实时便笺|Real-time notes|リアルタイムノート
-树脂|Resin|天然樹脂
 配对服务|Pair service|サービスをペアリング
 同步设置|Sync settings|同期設定
 账号已连接|Account connected|アカウント接続済み
@@ -153,7 +155,6 @@ addInterfaceCopy(`
 刷新|Refresh|更新
 正在同步…|Syncing…|同期中…
 在浏览器登录 Steam|Sign in to Steam in browser|ブラウザでSteamにログイン
-用米游社扫码|Scan with Miyoushe|米遊社でコードを読み取る
 `);
 
 
@@ -188,20 +189,7 @@ addInterfaceCopy(`
 `);
 
 addInterfaceCopy(`
-账号已绑定，部分原神数据需要米游社验证或重新授权。|Your account is linked. Miyoushe requires verification or renewed authorization for some Genshin data.|アカウントは接続済みです。一部の原神データには米遊社での確認または再認証が必要です。
-打开米游社官方工具|Open official Miyoushe tools|米遊社の公式ツールを開く
-重新扫码授权|Authorize again by QR|QRコードで再認証
-查看授权选项|View authorization options|認証オプションを確認
-需要米游社验证| requires Miyoushe verification|には米遊社での確認が必要です
-需要重新扫码授权| requires renewed QR authorization|にはQRコードでの再認証が必要です
-尚未开放读取| is not shared|は公開されていません
-暂不可读| is temporarily unavailable|は一時的に取得できません
-用同一米游社账号扫码确认。扫码完成之前，原绑定仍有效。|Scan with the same Miyoushe account. Your current link stays active until you confirm.|同じ米遊社アカウントで読み取って確認してください。確認するまでは既存の接続が維持されます。
-`);
-
-
-addInterfaceCopy(`
-配对后可连接 Steam 与米游社。|Pair the sync service to connect Steam and Miyoushe.|同期サービスをペアリングすると Steam と米遊社を接続できます。
+配对后可连接 Steam。|Pair the sync service to connect Steam.|同期サービスをペアリングすると Steam を接続できます。
 连接 Steam 后查看游戏与时长。|Connect Steam to view games and play time.|Steam を接続するとゲームとプレイ時間を表示できます。
 配对同步服务并连接 Steam 后，游戏会出现在这里。|Pair the sync service and connect Steam to see your games.|同期サービスをペアリングして Steam を接続すると、ここにゲームが表示されます。
 连接 Steam 后，在游戏库选择游戏读取成就。|Connect Steam, then choose a game to view achievements.|Steam を接続して、ゲームライブラリから実績を確認したいゲームを選んでください。

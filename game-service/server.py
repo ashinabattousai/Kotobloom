@@ -2,7 +2,6 @@
 import asyncio
 import base64
 from datetime import datetime, timezone
-import io
 import json
 import os
 import re
@@ -10,10 +9,8 @@ import secrets
 import time
 from urllib.parse import urlencode, urlsplit
 
-import genshin
 import httpx
 import keyring
-import qrcode
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
@@ -22,8 +19,8 @@ steam_login = "https://steamcommunity.com/openid/login"
 steam_ns = "http://specs.openid.net/auth/2.0"
 steam_select = steam_ns + "/identifier_select"
 pending = {}
-providers = {"steam", "miyoushe"}
-locks = {name: asyncio.Lock() for name in providers}
+steam_lock = asyncio.Lock()
+steam_summary_slots = asyncio.Semaphore(3)
 vault = "Kotobloom personal game accounts"
 
 
@@ -62,14 +59,14 @@ def remember(name, value):
         raise HTTPException(503, "无法更新系统凭据库。") from None
 
 
-def new_ticket(provider, value=None):
+def new_ticket():
     ticket = secrets.token_urlsafe(32)
-    pending[provider] = (ticket, time.monotonic() + 180, value)
+    pending["steam"] = (ticket, time.monotonic() + 180, None)
     return ticket
 
 
-def check_ticket(provider, ticket):
-    item = pending.get(provider)
+def check_ticket(ticket):
+    item = pending.get("steam")
     if not item or not secrets.compare_digest(item[0], ticket) or item[1] < time.monotonic():
         raise HTTPException(410, "登录已结束，请重新连接。")
     return item[2]
@@ -82,14 +79,119 @@ def steam_key():
     return key
 
 
-async def steam_api(method, **params):
-    async with httpx.AsyncClient(timeout=15) as client:
-        result = await client.get("https://api.steampowered.com/" + method,
-                                  params={"key": steam_key(), **params})
-        if result.status_code in (401, 403):
-            raise HTTPException(403, "Steam 拒绝读取，请检查 API 密钥与游戏隐私设置。")
-        result.raise_for_status()
-        return result.json()
+async def steam_api(method, client=None, **params):
+    if client is None:
+        async with httpx.AsyncClient(timeout=15) as connection:
+            return await steam_api(method, connection, **params)
+    result = await client.get("https://api.steampowered.com/" + method,
+                              params={"key": steam_key(), **params})
+    if result.status_code == 400 and method.startswith("ISteamUserStats/GetPlayerAchievements/"):
+        try:
+            stats = result.json().get("playerstats", {})
+        except (ValueError, AttributeError):
+            pass
+        else:
+            if stats.get("error") in ("Requested app has no stats", "Requested app has no achievements"):
+                return {"playerstats": {"success": True}}
+    if result.status_code in (401, 403):
+        raise HTTPException(403, "Steam 拒绝读取，请检查 API 密钥与游戏隐私设置。")
+    result.raise_for_status()
+    return result.json()
+
+
+def steam_appid(value):
+    return type(value) is int and 0 < value < 2**32
+
+
+async def steam_achievement_items(account, appid, **params):
+    data = await steam_api("ISteamUserStats/GetPlayerAchievements/v1/", steamid=account, appid=appid, **params)
+    stats = data.get("playerstats", {})
+    if not stats.get("success"):
+        raise HTTPException(404, "Steam 没有返回此游戏的成就，请检查游戏详情隐私设置。")
+    return stats.get("achievements", [])
+
+
+def achievement_counts(items):
+    return {"total": len(items), "done": sum(bool(item.get("achieved")) for item in items)}
+
+
+async def steam_achievement_summary(account, appid, client):
+    try:
+        async with steam_summary_slots:
+            items = await asyncio.wait_for(steam_achievement_items(account, appid, client=client), 8)
+        return {"id": appid, **achievement_counts(items)}
+    except (HTTPException, httpx.HTTPError, TimeoutError):
+        return {"id": appid, "unavailable": True}
+
+
+async def steam_catalog_assets(client, appid):
+    query = {"ids": [{"appid": appid}], "context": {"language": "schinese", "country_code": "CN"},
+             "data_request": {"include_assets": True}}
+    result = await client.get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/",
+                              params={"input_json": json.dumps(query, separators=(",", ":"))})
+    result.raise_for_status()
+    items = result.json().get("response", {}).get("store_items", [])
+    return next((item.get("assets", {}) for item in items if item.get("appid") == appid), {})
+
+
+async def steam_cover_image(client, url):
+    async with client.stream("GET", url) as response:
+        if response.status_code in (403, 404):
+            return None
+        response.raise_for_status()
+        data = bytearray()
+        async for chunk in response.aiter_bytes():
+            if len(data) + len(chunk) > 256 * 1024:
+                return None
+            data.extend(chunk)
+    return base64.b64encode(data).decode("ascii") if data[:3] == bytes.fromhex("ffd8ff") else None
+
+
+async def steam_cover(appid, variant):
+    library = f"https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}"
+    legacy = f"https://cdn.akamai.steamstatic.com/steam/apps/{appid}"
+    retryable = False
+    async with httpx.AsyncClient(timeout=4) as client:
+        async def find_cover(paths, layout):
+            nonlocal retryable
+            for path in dict.fromkeys(paths):
+                try:
+                    image = await steam_cover_image(client, path)
+                    if image:
+                        return {"image": image, "layout": layout}
+                except httpx.HTTPError:
+                    retryable = True
+            return None
+
+        file = "library_600x900.jpg" if variant == "poster" else "header.jpg"
+        layout = "poster" if variant == "poster" else "wide"
+        cover = await find_cover([library + "/" + file, legacy + "/" + file], layout)
+        if cover:
+            return cover
+
+        # Some newer releases only publish revisioned CDN paths in the store catalog.
+        try:
+            assets = await steam_catalog_assets(client, appid)
+        except (httpx.HTTPError, ValueError):
+            assets = {}
+            retryable = True
+        candidates = [("library_capsule", "poster"), ("header", "wide")] if variant == "poster" else [("header", "wide")]
+        for name, kind in candidates:
+            path = assets.get(name, "")
+            if isinstance(path, str) and re.fullmatch(
+                r"(?:[a-f0-9]{40}/)?(?:library_capsule|library_600x900|header)(?:_[a-z0-9-]{1,24})?\.jpg", path
+            ):
+                cover = await find_cover([library + "/" + path], kind)
+                if cover:
+                    return cover
+
+        if variant == "poster":
+            cover = await find_cover([library + "/header.jpg", legacy + "/header.jpg"], "wide")
+            if cover:
+                return cover
+    if retryable:
+        raise HTTPException(502, "Steam 封面服务暂时无法连接。")
+    raise HTTPException(404, "Steam 没有提供可显示的封面。")
 
 
 async def steam_snapshot(user):
@@ -112,48 +214,6 @@ async def steam_snapshot(user):
     return {"account": user, "visible": "game_count" in data or "games" in data, "games": games, **profile}
 
 
-def hoyo_read_status(error):
-    if isinstance(error, genshin.errors.GeetestError):
-        return "verification_required"
-    if isinstance(error, genshin.errors.CookieException):
-        return "authorization_required"
-    if isinstance(error, genshin.errors.DataNotPublic) or isinstance(error.__cause__, genshin.errors.DataNotPublic):
-        return "not_visible"
-    return "unavailable"
-
-
-async def hoyo_snapshot(cookies):
-    client = genshin.Client(cookies, game=genshin.Game.GENSHIN, region=genshin.Region.CHINESE,
-                            on_cookie_update=lambda updated: remember("miyoushe", dict(updated)))
-    rows = []
-    for account in await client.get_game_accounts():
-        if account.game != genshin.Game.GENSHIN:
-            continue
-        row = {"uid": str(account.uid), "name": account.nickname, "server": account.server_name,
-               "level": account.level}
-        results = await asyncio.gather(client.get_genshin_user(account.uid),
-                                       client.get_genshin_notes(account.uid, autoauth=False), return_exceptions=True)
-        stats, notes = results
-        if isinstance(stats, BaseException):
-            row["statsStatus"] = hoyo_read_status(stats)
-        else:
-            row.update(achievements=stats.stats.achievements, abyss=stats.stats.spiral_abyss,
-                       characters=len(stats.characters), statsUpdated=int(time.time()*1000))
-        if isinstance(notes, BaseException):
-            row["notesStatus"] = hoyo_read_status(notes)
-        else:
-            row.update(resin=notes.current_resin, capacity=notes.max_resin, expeditions=len(notes.expeditions),
-                       finished=sum(getattr(e, "status", None) == "Finished" for e in notes.expeditions),
-                       notesUpdated=int(time.time()*1000))
-            recovery = getattr(notes, "remaining_resin_recovery_time", None)
-            if recovery is not None:
-                row["recoverySeconds"] = int(recovery.total_seconds())
-            if hasattr(notes, "completed_commissions"):
-                row.update(tasksDone=notes.completed_commissions, tasksTotal=notes.max_commissions)
-        rows.append(row)
-    return {"accounts": rows}
-
-
 @app.middleware("http")
 async def no_store(request, call_next):
     response = await call_next(request)
@@ -161,91 +221,66 @@ async def no_store(request, call_next):
     return response
 
 
-@app.post("/game/{provider}/{action}", dependencies=[Depends(authorize)])
-async def operate(provider: str, action: str, request: Request):
-    if provider not in providers:
-        raise HTTPException(404)
-    if provider == "steam" and action == "cover":
-        appid = (await request.json()).get("appid")
-        if type(appid) is not int or not 0 < appid < 2**32 or not recall("steam"):
+@app.post("/game/steam/{action}", dependencies=[Depends(authorize)])
+async def operate(action: str, request: Request):
+    if action == "cover":
+        payload = await request.json()
+        appid = payload.get("appid")
+        if not steam_appid(appid) or not recall("steam"):
             raise HTTPException(400)
-        # Fixed host, path and size. Only JPEG thumbnails enter the local WebView.
-        url = f"https://cdn.akamai.steamstatic.com/steam/apps/{appid}/header.jpg"
-        async with httpx.AsyncClient(timeout=5) as client:
-            async with client.stream("GET", url) as response:
-                if response.status_code != 200:
-                    raise HTTPException(404)
-                data = bytearray()
-                async for chunk in response.aiter_bytes():
-                    data.extend(chunk)
-                    if len(data) > 256 * 1024:
-                        raise HTTPException(413)
-        if data[:3] != bytes.fromhex("ffd8ff"):
-            raise HTTPException(404)
-        return {"image": base64.b64encode(data).decode("ascii")}
-    # One login per provider. Unlink also invalidates any outstanding login.
-    async with locks[provider]:
+        try:
+            return await asyncio.wait_for(steam_cover(appid, payload.get("variant")), 22)
+        except TimeoutError:
+            raise HTTPException(504, "Steam 封面读取超时。") from None
+    if action == "achievement-summary":
+        account = recall("steam")
+        appids = (await request.json()).get("appids")
+        if not account or not isinstance(appids, list) or not 1 <= len(appids) <= 6 or not all(map(steam_appid, appids)):
+            raise HTTPException(400, "请选择最多六款 Steam 游戏。")
+        async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0)) as client:
+            games = await asyncio.gather(*(steam_achievement_summary(account, appid, client) for appid in dict.fromkeys(appids)))
+        return {"games": games}
+    # Unlink also invalidates any outstanding Steam login.
+    async with steam_lock:
         try:
             if action == "unlink":
-                pending.pop(provider, None)
-                remember(provider, None)
+                pending.pop("steam", None)
+                remember("steam", None)
                 return {"linked": False}
-            if action == "start" and provider == "steam":
+            if action == "start":
                 steam_key()
                 base = origin()
-                ticket = new_ticket(provider)
+                ticket = new_ticket()
                 params = {"openid.ns": steam_ns, "openid.mode": "checkid_setup", "openid.realm": base + "/",
                           "openid.return_to": base + "/game/return/" + ticket,
                           "openid.identity": steam_select, "openid.claimed_id": steam_select}
                 return {"url": steam_login + "?" + urlencode(params), "ticket": ticket}
-            if action == "start" and provider == "miyoushe":
-                client = genshin.Client(game=genshin.Game.GENSHIN, region=genshin.Region.CHINESE)
-                qr = await asyncio.wait_for(client._create_qrcode(), timeout=18)
-                ticket = new_ticket(provider, (client, qr.ticket))
-                image = io.BytesIO()
-                qrcode.make(str(qr.url)).save(image, format="PNG")
-                return {"image": base64.b64encode(image.getvalue()).decode(), "ticket": ticket}
             if action in ("poll", "cancel"):
                 ticket = (await request.json()).get("ticket", "")
                 if not isinstance(ticket, str) or len(ticket) > 100:
                     raise HTTPException(400)
-                value = check_ticket(provider, ticket)
+                value = check_ticket(ticket)
                 if action == "cancel":
-                    pending.pop(provider, None)
+                    pending.pop("steam", None)
                     return {}
-                if provider == "steam":
-                    if value is None:
-                        return {"linked": False}
-                    remember(provider, value)
-                else:
-                    client, remote_ticket = value
-                    status, cookies = await asyncio.wait_for(client._check_qrcode(remote_ticket), timeout=18)
-                    if status.name not in ("CONFIRMED", "SCANNED", "INIT", "CREATED"):
-                        raise HTTPException(410, "二维码已失效，请重新连接。")
-                    if status.name != "CONFIRMED":
-                        return {"linked": False}
-                    remember(provider, {k: v.value for k, v in cookies.items()})
-                pending.pop(provider, None)
+                if value is None:
+                    return {"linked": False}
+                remember("steam", value)
+                pending.pop("steam", None)
                 return {"linked": True}
             if action == "sync":
-                account = recall(provider)
+                account = recall("steam")
                 if account is None:
                     return {"linked": False}
-                read = steam_snapshot(account) if provider == "steam" else hoyo_snapshot(account)
-                result = await asyncio.wait_for(read, timeout=38)
+                result = await asyncio.wait_for(steam_snapshot(account), timeout=38)
                 return {"linked": True, "updated": int(time.time()*1000), **result}
-            if action == "achievements" and provider == "steam":
-                account = recall(provider)
+            if action == "achievements":
+                account = recall("steam")
                 appid = (await request.json()).get("appid")
-                if not account or not isinstance(appid, int) or not 0 < appid < 2**32:
+                if not account or not steam_appid(appid):
                     raise HTTPException(400)
-                data = await steam_api("ISteamUserStats/GetPlayerAchievements/v1/", steamid=account,
-                                       appid=appid, l="schinese")
-                stats = data.get("playerstats", {})
-                if not stats.get("success"):
-                    raise HTTPException(404, "本游戏的成就数据不可用。")
-                items = stats.get("achievements", [])
-                result = {"total": len(items), "done": sum(bool(i.get("achieved")) for i in items)}
+                items = await steam_achievement_items(account, appid, l="schinese")
+                result = achievement_counts(items)
                 badges = [{
                     "id": i.get("apiname", ""), "name": i.get("name") or i["apiname"],
                     "achieved": bool(i.get("achieved")), "unlocked": i.get("unlocktime", 0),
@@ -264,7 +299,7 @@ async def operate(provider: str, action: str, request: Request):
                         pass
                     badges.sort(key=lambda row: (row["achieved"], row["unlocked"]), reverse=True)
                     result["badges"] = [row for row in badges if row["achieved"]]
-                    result["allBadges"] = badges[:300]
+                    result["allBadges"] = badges
                 return result
             raise HTTPException(404)
         except HTTPException:
@@ -275,8 +310,8 @@ async def operate(provider: str, action: str, request: Request):
 
 @app.get("/game/return/{ticket}", response_class=PlainTextResponse)
 async def steam_return(ticket: str, request: Request):
-    async with locks["steam"]:
-        if check_ticket("steam", ticket) is not None:
+    async with steam_lock:
+        if check_ticket(ticket) is not None:
             raise HTTPException(410)
         fields = dict(request.query_params)
         signed = set(fields.get("openid.signed", "").split(","))

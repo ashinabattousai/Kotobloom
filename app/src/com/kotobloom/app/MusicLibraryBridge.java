@@ -34,6 +34,7 @@ final class MusicLibraryBridge {
         this.events = events;
         online = new MusicOnlineBridge(context, catalog, this::emit,
                 order -> command("playOrdered", order, 0), this::sendCatalog);
+        files.execute(catalog::removeLegacyBatchLyrics);
     }
 
     private final ServiceConnection connection = new ServiceConnection() {
@@ -109,7 +110,7 @@ final class MusicLibraryBridge {
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 .setType(request == PICK_AUDIO ? "audio/*" : "*/*");
-        if (request == PICK_AUDIO) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        if (request == PICK_AUDIO || request == PICK_LX_SCRIPT) intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try { activity.startActivityForResult(intent, request); }
         catch (RuntimeException failure) { notice("无法打开系统文件选择器。"); }
     }
@@ -118,8 +119,11 @@ final class MusicLibraryBridge {
         if (request != PICK_AUDIO && request != PICK_LYRICS && request != PICK_PLAYLIST && request != PICK_LX_SCRIPT) return false;
         if (closed || result != Activity.RESULT_OK || data == null) return true;
         if (request == PICK_LX_SCRIPT) {
-            Uri uri = data.getData();
-            if (uri != null && "content".equals(uri.getScheme()) && lxHosts != null) online.importLxScript(uri, lxHosts);
+            LinkedHashSet<Uri> scripts = new LinkedHashSet<>();
+            ClipData clip = data.getClipData();
+            if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) scripts.add(clip.getItemAt(i).getUri());
+            if (data.getData() != null) scripts.add(data.getData());
+            if (lxHosts != null && !scripts.isEmpty()) online.importLxScripts(scripts, lxHosts);
             lxHosts = null;
             return true;
         }

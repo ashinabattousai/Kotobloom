@@ -12,22 +12,21 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.addInitScript(()=>{
       window.Android={loadSettings:()=>'{"providers":[],"active":""}',stopSpeech(){},setTheme(){},
         gameOrigin:()=>'https://example.test',gameBrowser(){window.steamOpened=true;},
-        openMiyousheTools(){window.officialOpened=true;},
-        gameCall(key,path){
+        gameCall(key,path,payload){
           const [id,action]=path.split('/');
+          if(id!=='steam')throw new Error('Unexpected game provider '+id);
           if(sessionStorage.fixtureOffline){
             setTimeout(()=>NativeEvent('gameResult',{id:key,error:'fixture offline'}),10);
             return;
           }
           let data={linked:false};
-          if(action==='start')data=id==='steam'?{ticket:'fixture',url:'https://steamcommunity.com/openid/login'}:
-            {ticket:'fixture-cn',image:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FEAAAAASUVORK5CYII='};
-          if(action==='poll'&&id==='steam'){window.steamBound=true;data={linked:true};}
-          if(action==='sync'&&id==='steam'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[{id:42,name:'語彙の旅',minutes:90,recent:30}]};
-          if(action==='sync'&&id==='miyoushe')data={linked:true,updated:Date.now(),accounts:[
-            {uid:'123456789',name:'Fixture',server:'Test',notesStatus:'verification_required',characters:2,
-             abyss:'10-3',achievements:80,statsUpdated:Date.now()}]};
+          if(action==='start')data={ticket:'fixture',url:'https://steamcommunity.com/openid/login'};
+          if(action==='poll'){window.steamBound=true;data={linked:true};}
+          if(action==='sync'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[
+            {id:42,name:'語彙の旅',minutes:90,recent:30},{id:84,name:'Word Town',minutes:30,recent:0}]};
+          if(action==='achievement-summary')data={games:[{id:42,total:12,done:3},{id:84,total:1,done:1}]};
           if(action==='achievements')data={total:12,done:3,allBadges:[{name:'Fixture Locked',achieved:false,description:'Read 10 words'}]};
+          if(action==='achievements'&&JSON.parse(payload).appid===84)data={total:1,done:1,allBadges:[{name:'Town Complete',achieved:true}]};
           if(action==='unlink')window.steamBound=false;
           setTimeout(()=>NativeEvent('gameResult',{...data,id:key}),10);
         }};
@@ -92,28 +91,24 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.evaluate(()=>window.appBack());
     assert.equal(await page.evaluate(()=>route),'listen');
     await section('games');
-    await page.getByText('实时便笺需要米游社验证',{exact:true}).waitFor();
-    await page.getByText('深渊 10-3 · 角色 2 · 成就 80',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'查看授权选项'}).click();
-    const mi=page.locator('.game-platform').filter({hasText:'米游社 · 原神'});
-    await mi.getByRole('button',{name:'打开米游社官方工具'}).click();
-    await page.waitForFunction(()=>window.officialOpened);
-    await mi.getByRole('button',{name:'重新扫码授权'}).click();
-    await mi.locator('.game-qr').waitFor();
-    assert.match(await mi.innerText(),/原绑定仍有效/);
-    await mi.getByRole('button',{name:'取消本次等待'}).click();
-    await mi.getByRole('button',{name:'重新扫码授权'}).waitFor();
-    assert.match(await mi.innerText(),/账号已绑定/);
-    const link=page.locator('[data-platform="steam"][data-game-action=start]');
+    assert.deepEqual(await page.locator('.room-nav [data-room-view]').allTextContents(),['总览','游戏库','成就','账号与同步']);
+    const link=page.locator('[data-game-action=start]');
     await page.locator('.room-nav [data-room-view=accounts]').click();
     await link.click();
     await page.waitForFunction(()=>window.steamOpened);
-    await page.waitForSelector('[data-platform=steam][data-game-action=sync]');
+    await page.waitForSelector('[data-game-action=sync]');
     await page.locator('.room-nav [data-room-view=library]').click();
     await page.getByText('語彙の旅').waitFor();
+    const poster=await page.locator('.game-library-cover .game-cover').first().boundingBox();
+    assert.ok(Math.abs(poster.width/poster.height-2/3)<0.02,'game library uses portrait Steam artwork');
+    const tile=await page.locator('.game-list li').first().boundingBox();
+    const caption=await page.locator('.game-tile-copy').first().boundingBox();
+    assert.ok(poster.width>=tile.width-4&&caption.y>=poster.y+poster.height-1,'artwork spans the tile above the caption');
+    await page.locator('[data-sort-games=unfinished]').click();
+    await page.locator('.game-library-title[data-game-detail="steam-42"]').waitFor({timeout:2000});
+    await page.locator('[data-sort-games=recent]').click();
     await page.locator('.game-library-title[data-game-detail="steam-42"]').click();
-    await page.locator('[data-refresh-game-achievements]').click();
-    await page.locator('#game-achievement-filter').selectOption('locked');
+    await page.locator('#modal [data-achievement-filter]').selectOption('locked');
     await page.getByText('Read 10 words').waitFor();
     await page.locator('#modal .modal-close').click();
     await page.locator('[data-local-game-add]').click();
@@ -135,23 +130,39 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     assert.ok(await page.evaluate(()=>document.activeElement===window.gameSearchInput),
       'Filtering keeps the original input and its IME session');
     await page.locator('[data-game-search]').fill('');
-    await page.locator('[data-game-app="42"]').click();
-    await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();
-    await page.evaluate(()=>{sessionStorage.fixtureOffline='1';});
+    await page.locator('.room-nav [data-room-view=trophies]').click();
+    assert.equal(await page.locator('[data-trophy-results] .game-detail-achievements').count(),0);
+    const picker=page.locator('[data-trophy-game]');
+    assert.deepEqual(await picker.locator('option').allTextContents(),['选择游戏','語彙の旅','Word Town']);
+    await picker.selectOption('42');
+    await page.locator('[data-trophy-results]').getByText('3 / 12',{exact:true}).waitFor();
+    await page.locator('[data-trophy-search]').fill('Town');
+    await picker.selectOption('84');
+    await page.getByText('Town Complete',{exact:true}).waitFor();
+    assert.equal(await page.getByText('Fixture Locked',{exact:true}).count(),0);
+    await page.locator('[data-trophy-results] [data-achievement-filter]').selectOption('locked');
+    await page.getByText('当前筛选下没有成就条目。',{exact:true}).waitFor();
+    await page.evaluate(()=>{
+      const cache=JSON.parse(localStorage.getItem(gameCacheKey));
+      cache.snapshots.miyoushe={linked:true,accounts:[{name:'Retired account'}]};
+      localStorage.setItem(gameCacheKey,JSON.stringify(cache));
+      sessionStorage.fixtureOffline='1';
+    });
     await page.reload();
     await section('games');
     await page.locator('.room-nav [data-room-view=library]').click();
     await page.getByText('語彙の旅',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem(gameCacheKey)).snapshots)),['steam']);
     await page.getByText('Fixture Local',{exact:true}).click();
     assert.equal(await page.locator('#game-note').inputValue(),'Learned a phrase.');
     await page.locator('#modal .modal-close').click();
     await page.evaluate(()=>{sessionStorage.removeItem('fixtureOffline');window.steamBound=true;});
     await page.locator('.room-nav [data-room-view=accounts]').click();
     await page.locator('.game-platform').filter({hasText:'② Steam'}).locator('details summary').click();
-    await page.locator('[data-platform="steam"][data-game-action=unlink]').click();
+    await page.locator('[data-game-action=unlink]').click();
     await page.locator('#confirm-action').click();
     await link.waitFor();
     assert.deepEqual(errors,[]);
-    console.log('PASS responsive sections, intake touch, study/audio navigation and simulated Steam binding, sync, achievements, unlink, and Miyoushe authorization recovery');
+    console.log('PASS responsive sections, intake touch, study/audio navigation, Steam binding, library, achievements, cache upgrade and unlink');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

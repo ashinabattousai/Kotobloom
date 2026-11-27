@@ -10,9 +10,10 @@ import java.util.*;
 import java.util.regex.*;
 import org.json.*;
 
-/** Stores a user-selected script and resolves imported LX tracks on demand. */
+/** Stores user-selected scripts and resolves imported LX tracks with the active source. */
 final class LxMusic {
     static final int SCRIPT_LIMIT = 512 * 1024;
+    private static final int MAX_SOURCES = 12;
     private static final Object STORAGE = new Object();
     private final Context context;
     private final AtomicFile file;
@@ -41,15 +42,36 @@ final class LxMusic {
             throw new IOException("脚本没有声明可播放的洛雪平台。");
         JSONObject output = new JSONObject().put("name", label).put("hosts", new JSONArray(domains))
                 .put("platforms", declared).put("code", script);
-        write(output);
-        return publicSettings(output);
+        String id = sourceId(script);
+        synchronized (STORAGE) {
+            JSONObject config = read();
+            JSONObject sources = config.getJSONObject("sources");
+            if (!sources.has(id) && sources.length() >= MAX_SOURCES) throw new IOException("洛雪音源最多保存 12 个。");
+            sources.put(id, output);
+            config.put("active", id);
+            write(config);
+            return publicSettings(config);
+        }
     }
 
     JSONObject changeHosts(String domains) throws Exception {
-        JSONObject settings = require();
-        settings.put("hosts", new JSONArray(normalizeHosts(domains)));
-        write(settings);
-        return publicSettings(settings);
+        Set<String> names = normalizeHosts(domains);
+        synchronized (STORAGE) {
+            JSONObject config = read();
+            require(config).put("hosts", new JSONArray(names));
+            write(config);
+            return publicSettings(config);
+        }
+    }
+
+    JSONObject select(String id) throws Exception {
+        synchronized (STORAGE) {
+            JSONObject config = read();
+            if (!config.getJSONObject("sources").has(id)) throw new IOException("找不到此洛雪音源。");
+            config.put("active", id);
+            write(config);
+            return publicSettings(config);
+        }
     }
 
     private void write(JSONObject output) throws IOException {
@@ -64,17 +86,31 @@ final class LxMusic {
 
     JSONObject status() throws Exception { return publicSettings(read()); }
     boolean installed() { synchronized (STORAGE) { return file.getBaseFile().isFile(); } }
-    void remove() { synchronized (STORAGE) { file.delete(); } }
+    JSONObject remove() throws Exception {
+        synchronized (STORAGE) {
+            JSONObject config = read();
+            JSONObject sources = config.getJSONObject("sources");
+            sources.remove(config.optString("active"));
+            Iterator<String> remaining = sources.keys();
+            config.put("active", remaining.hasNext() ? remaining.next() : "");
+            if (sources.length() == 0) file.delete();
+            else write(config);
+            return publicSettings(config);
+        }
+    }
 
     URL audio(MusicCatalog.Song song) throws Exception {
-        JSONObject config = require();
+        JSONObject config = require(read());
         Object value = resolve(config, song, "musicUrl");
         if (!(value instanceof String) || ((String)value).isEmpty()) throw new IOException("洛雪音源没有返回可用播放地址。");
-        return LxScriptRuntime.allowedUrl((String)value, hosts(config.optJSONArray("hosts")));
+        String address = (String)value;
+        // Some scripts return an HTTP link for a CDN that also serves it over TLS.
+        if (address.regionMatches(true, 0, "http://", 0, 7)) address = "https" + address.substring(4);
+        return LxScriptRuntime.allowedUrl(address, hosts(config.optJSONArray("hosts")));
     }
 
     URL artwork(MusicCatalog.Song song) throws Exception {
-        JSONObject config = require();
+        JSONObject config = require(read());
         JSONObject capability = config.getJSONObject("platforms").optJSONObject(new JSONObject(song.remote).optString("source"));
         if (capability == null || !capability.optBoolean("pic")) return null;
         Object value = resolve(config, song, "pic");
@@ -83,7 +119,25 @@ final class LxMusic {
     }
 
     String lyrics(MusicCatalog.Song song) throws Exception {
-        JSONObject config = require();
+        return lyrics(require(read()), song);
+    }
+
+    String alternateLyrics(MusicCatalog.Song song) throws Exception {
+        JSONObject config = read();
+        JSONObject sources = config.getJSONObject("sources");
+        Iterator<String> ids = sources.keys();
+        while (ids.hasNext() && !Thread.currentThread().isInterrupted()) {
+            String id = ids.next();
+            if (id.equals(config.optString("active"))) continue;
+            try {
+                String text = lyrics(sources.getJSONObject(id), song);
+                if (MusicSource.hasSyncedLyrics(text)) return text;
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
+    private String lyrics(JSONObject config, MusicCatalog.Song song) throws Exception {
         JSONObject metadata = new JSONObject(song.remote);
         JSONObject capability = config.getJSONObject("platforms").optJSONObject(metadata.optString("source"));
         if (capability == null || !capability.optBoolean("lyric")) return "";
@@ -106,27 +160,42 @@ final class LxMusic {
                 hosts(settings.optJSONArray("hosts")));
     }
 
-    private JSONObject require() throws Exception {
-        JSONObject row = read();
-        if (!row.has("code")) throw new IOException("请先导入洛雪自定义音源。");
+    private JSONObject require(JSONObject config) throws Exception {
+        JSONObject row = config.getJSONObject("sources").optJSONObject(config.optString("active"));
+        if (row == null) throw new IOException("请先导入洛雪自定义音源。");
         return row;
     }
+
+    private static String sourceId(String script) { return MusicSource.stable("lx-source", script); }
 
     private JSONObject read() throws Exception {
         synchronized (STORAGE) {
             try (InputStream in = file.openRead()) {
-                return new JSONObject(new String(MusicSource.bytes(in, SCRIPT_LIMIT * 6 + 10_000), StandardCharsets.UTF_8));
-            } catch (FileNotFoundException missing) { return new JSONObject(); }
+                int limit = MAX_SOURCES * (SCRIPT_LIMIT * 6 + 10_000);
+                JSONObject row = new JSONObject(new String(MusicSource.bytes(in, limit), StandardCharsets.UTF_8));
+                if (row.has("sources")) return row;
+                String id = sourceId(row.getString("code"));
+                return new JSONObject().put("active", id).put("sources", new JSONObject().put(id, row));
+            } catch (FileNotFoundException missing) { return new JSONObject().put("sources", new JSONObject()); }
         }
     }
 
-    private JSONObject publicSettings(JSONObject row) throws JSONException {
+    private JSONObject publicSettings(JSONObject config) throws JSONException {
         JSONObject result = new JSONObject();
-        if (row.has("code")) {
+        JSONObject sources = config.getJSONObject("sources");
+        JSONArray list = new JSONArray();
+        Iterator<String> keys = sources.keys();
+        while (keys.hasNext()) {
+            String id = keys.next();
+            list.put(new JSONObject().put("id", id).put("name", sources.getJSONObject(id).getString("name")));
+        }
+        String active = config.optString("active");
+        JSONObject row = sources.optJSONObject(active);
+        if (row != null) {
             result.put("name", row.optString("name")).put("hosts", row.optJSONArray("hosts"))
                     .put("platforms", row.optJSONObject("platforms"));
         }
-        return result;
+        return result.put("active", active).put("sources", list);
     }
 
     private static Set<String> hosts(JSONArray hosts) {

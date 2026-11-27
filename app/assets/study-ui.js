@@ -81,7 +81,6 @@ function renderStudyHome(){
  const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p><div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
  $('#main').innerHTML=`<section class="welcome-strip">
    <h1>${state.nickname?esc(state.nickname)+'，':''}今天 <small class="kana" lang="ja">きょう</small></h1>
-   ${gameState('miyoushe').snapshot?.accounts?.some(a=>a.resin>=180)?'<button class="sticker" data-action="nav" data-value="games">'+icon('spark',16)+' 原神树脂接近上限</button>':''}
  </section>
  <div class="home-dashboard study-home-layout">
    <section class="home-study glass-hero tape-washi" aria-label="继续学习">${resume?resumeCard:quickCard}${cassetteArt()}</section>
