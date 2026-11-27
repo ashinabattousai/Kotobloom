@@ -47,35 +47,50 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
   const loggedMinutes=sessions.reduce((sum,e)=>sum+e.minutes,0);
   const hasRecent=state.foodDiary.workouts.some(e=>e.day<=day);
   return `<section class="card fitness-card" aria-labelledby="fitness-title">
-    <div class="fitness-head"><h2 id="fitness-title">${icon('dumbbell',19)}${localeText('能量与训练','Energy & training','エネルギーと運動')}</h2>
-    <div class="fitness-actions">
-      ${fbutton('fitness-add',localeText('＋ 记运动','＋ Log workout','＋ 運動を記録'),'','fitness-primary')}
-      ${fbutton('fitness-plan',localeText('训练计划','Training plan','運動プラン'))}
-      ${fbutton('fitness-profile',localeText('身体档案','Body profile','身体情報'),'','ghost')}
-      ${fbutton('fitness-week',localeText('近 7 日','Last 7 days','直近7日'),'','ghost')}
-    </div></div>
-    <div class="fitness-dashboard">
-      <div class="fitness-balance">
-        ${goal===null?`<p class="sub">${localeText('添加身体档案，查看当天热量目标。','Add a body profile to see your daily calorie target.','身体情報を追加すると、摂取目標が表示されます。')}</p>`:`
-        <div class="fitness-budget"><div><span>${localeText('当日摄入目标','Daily intake target','1日の摂取目標')}</span><strong class="fitness-target">${formatFood(goal)} <small>kcal</small></strong></div>
-        <div class="fitness-remaining"><span>${remaining<0?localeText('超出目标','Above target','目標超過'):localeText('距目标还差','Remaining to target','目標まで')}</span><strong>${formatFood(Math.abs(remaining))} kcal</strong></div></div>
-        <progress max="100" value="${percent}" aria-label="${localeText('摄入目标进度','Intake target progress','摂取目標の進捗')}"></progress>
-        <div class="fitness-budget-detail"><span>${localeText('已记摄入','Logged intake','記録済み摂取量')} ${formatFood(intake)} kcal</span>
-        ${p?`<span>${localeText('全天预计消耗','Estimated daily burn','1日の推定消費量')} ${cal(energy.total)}</span>`:''}</div>`}
-        ${p?`<div class="fitness-goals" role="group" aria-label="${localeText('目标模式','Goal mode','目標モード')}">${goalButtons}</div>
-        ${FoodDiary.goalOn(state.foodDiary,day)!=null?`<small>${localeText('当前使用手动摄入目标','Using your custom intake target','手動で設定した摂取目標を使用中')}</small>`:''}`:''}
+    <div class="fitness-head">
+      <h2 id="fitness-title"><span class="fitness-title-icon">${icon('dumbbell',20)}</span>${localeText('能量与训练','Energy & training','エネルギーと運動')}</h2>
+      <div class="fitness-utility">
+        ${fbutton('fitness-profile',localeText('身体档案','Body profile','身体情報'),'','ghost')}
+        ${fbutton('fitness-week',localeText('近 7 日','Last 7 days','直近7日'),'','ghost')}
       </div>
-      <div class="fitness-metrics">
+    </div>
+    <div class="fitness-dashboard">
+      <div class="fitness-balance" data-has-goal="${goal!==null}">
+        <div class="fitness-energy-lead">
+          <div class="fitness-budget">
+            <span>${goal===null?localeText('已记摄入','Logged intake','記録済み摂取量'):localeText('当日摄入目标','Daily intake target','1日の摂取目標')}</span>
+            <strong class="fitness-target">${formatFood(goal??intake)} <small>kcal</small></strong>
+            ${goal===null?`<p class="sub">${localeText('添加身体档案，查看当天热量目标。','Add a body profile to see your daily calorie target.','身体情報を追加すると、摂取目標が表示されます。')}</p>`:
+              `<span class="fitness-remaining">${remaining<0?localeText('超出目标','Above target','目標超過'):localeText('距目标还差','Remaining to target','目標まで')} <strong>${formatFood(Math.abs(remaining))} kcal</strong></span>`}
+          </div>
+          ${goal===null?`<div class="fitness-energy-ring" aria-hidden="true"><span>${icon('utensils',26)}</span></div>`:
+            `<div class="fitness-energy-ring" style="--fitness-progress:${percent}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+              aria-valuenow="${Math.round(percent)}" aria-label="${localeText('摄入目标进度','Intake target progress','摂取目標の進捗')}"><span>${Math.round(percent)}<small>%</small></span></div>`}
+        </div>
+        ${goal!==null?`<div class="fitness-budget-detail"><span>${localeText('已记摄入','Logged intake','記録済み摂取量')} <b>${formatFood(intake)} kcal</b></span>
+          ${p?`<span>${localeText('全天预计消耗','Estimated daily burn','1日の推定消費量')} <b>${cal(energy.total)}</b></span>`:''}</div>`:''}
+        ${p?`<div class="fitness-goals" role="group" aria-label="${localeText('目标模式','Goal mode','目標モード')}">${goalButtons}</div>
+          ${FoodDiary.goalOn(state.foodDiary,day)!=null?`<small>${localeText('当前使用手动摄入目标','Using your custom intake target','手動で設定した摂取目標を使用中')}</small>`:''}`:''}
+      </div>
+      <div class="fitness-metrics" aria-label="${localeText('身体与活动指标','Body and activity metrics','身体と活動の指標')}">
         ${metric(localeText('静息代谢','Resting energy','安静時消費量'),p?cal(energy.resting):'—')}
         ${metric(localeText('日常活动基线','Daily baseline','日常活動込み'),p?cal(energy.routine):'—')}
         ${metric(localeText('净运动消耗','Net exercise','運動の追加分'),'+'+cal(energy.training))}
         ${metric('BMI',p?formatFood(energy.bmi):'—')}
       </div>
     </div>
-    <div class="fitness-quick"><strong>${localeText('按部位开练','Train by area','部位から選ぶ')}</strong>
-      <div class="fitness-chips">${Object.entries(Fitness.parts).map(([id,label])=>`<button type="button" class="fitness-chip" data-action="fitness-plan" data-value="${id}">${fl(label)}</button>`).join('')}
-      ${hasRecent?`<button type="button" class="fitness-chip" data-action="fitness-recent">${localeText('复用最近运动','Repeat recent','最近の運動を再記録')}</button>`:''}</div>
+    <div class="fitness-training">
+      <div class="fitness-training-head">
+        <h3>${localeText('按部位开练','Train by area','部位から選ぶ')}</h3>
+        <div class="fitness-actions">
+          ${fbutton('fitness-plan',localeText('训练计划','Training plan','運動プラン'))}
+          ${fbutton('fitness-add',localeText('＋ 记运动','＋ Log workout','＋ 運動を記録'),'','fitness-primary')}
+        </div>
+      </div>
+      <div class="fitness-parts">${Object.entries(Fitness.parts).map(([id,label])=>`<button type="button" data-action="fitness-plan" data-value="${id}"><span>${fl(label)}</span>${icon('arrow',14)}</button>`).join('')}</div>
+      ${hasRecent?`<button type="button" class="small-link fitness-repeat" data-action="fitness-recent">${localeText('复用最近运动','Repeat recent','最近の運動を再記録')} ${icon('arrow',14)}</button>`:''}
     </div>
+    ${sessions.length?'':`<div class="fitness-log-empty"><strong>${localeText('当天运动','Workouts for this day','この日の運動')}</strong><span>${localeText('还没有运动记录','No workouts logged','運動記録なし')}</span></div>`}
     ${sessions.length?`<details class="fitness-log"${fitnessLogOpen?' open':''}><summary>${localeText('当天运动','Workouts for this day','この日の運動')} · ${sessions.length} · ${minutesLabel(loggedMinutes)} · +${cal(energy.training)}</summary>
      <ul>${sessions.map((e,index)=>`<li><button type="button" data-action="fitness-edit" data-value="${e.id}"><span><strong>${workoutLabel(e)}</strong>
      <small>${esc(workoutDetails(e))}</small></span><b>+${cal(energy.sessionBurns[index])}</b></button></li>`).join('')}</ul></details>`:''}

@@ -13,8 +13,8 @@ public class PackageApk {
     private static final Pattern SCRIPT_REGION =
             Pattern.compile("(?s)<!-- app-runtime:start -->(.*?)<!-- app-runtime:end -->");
     private static final Pattern SCRIPT = Pattern.compile("<script src=\"([a-z0-9-]+\\.js)\"></script>");
-    private static final Pattern LEGACY_IMPORT = Pattern.compile(
-            "(?m)^@import url\\(\"([a-z-]+\\.css)\"\\) layer\\(legacy\\);");
+    private static final Pattern LAYER_IMPORT = Pattern.compile(
+            "(?m)^@import url\\(\"([a-z-]+\\.css)\"\\) layer\\(([a-z-]+)\\);");
 
     private static String assetText(ZipFile apk, String normalizedPath) throws IOException {
         ZipEntry entry = apk.getEntry(normalizedPath);
@@ -26,15 +26,17 @@ public class PackageApk {
     }
 
     private static byte[] bundleStyles(ZipFile apk, Set<String> sources) throws IOException {
-        Matcher imports = LEGACY_IMPORT.matcher(assetText(apk, CASSETTE));
+        Matcher imports = LAYER_IMPORT.matcher(assetText(apk, CASSETTE));
         StringBuilder css = new StringBuilder();
         while (imports.find()) {
             String source = "assets/" + imports.group(1);
             if (!sources.add(source)) throw new IOException("Duplicate stylesheet: " + source);
-            String block = "@layer legacy {\n" + assetText(apk, source) + "\n}";
+            String block = "@layer " + imports.group(2) + " {\n" + assetText(apk, source) + "\n}";
             imports.appendReplacement(css, Matcher.quoteReplacement(block));
         }
         imports.appendTail(css);
+        if (Pattern.compile("(?m)^\\s*@import\\b").matcher(css).find())
+            throw new IOException("Unbundled stylesheet import in " + CASSETTE);
         return css.toString().getBytes(StandardCharsets.UTF_8);
     }
 

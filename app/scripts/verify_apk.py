@@ -19,11 +19,13 @@ def expected_assets(assets):
 
     def inline_style(match):
         content = expected.pop("assets/" + match[1].decode())
-        return b"@layer legacy {\n" + content + b"\n}"
+        return b"@layer " + match[2] + b" {\n" + content + b"\n}"
 
     css = "assets/cassette.css"
-    expected[css] = re.sub(rb'^@import url\("([a-z-]+\.css)"\) layer\(legacy\);',
+    expected[css] = re.sub(rb'^@import url\("([a-z-]+\.css)"\) layer\(([a-z-]+)\);',
                            inline_style, expected[css], flags=re.M)
+    if re.search(rb"^\s*@import\b", expected[css], re.M):
+        raise ValueError("Unbundled stylesheet import in cassette.css")
 
     index = "assets/index.html"
     region = re.compile(rb"<!-- app-runtime:start -->(.*?)<!-- app-runtime:end -->", re.S)
