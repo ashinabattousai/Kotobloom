@@ -8,10 +8,10 @@ param(
   [switch]$NovelTest
 )
 $ErrorActionPreference = 'Stop'
-$buildName = if ($NovelTest) { 'kotobloom-v0122-noveltest' } else { 'kotobloom-v0122' }
+$buildName = if ($NovelTest) { 'kotobloom-v0130-noveltest' } else { 'kotobloom-v0130' }
 if (!$Work) { $Work = Join-Path $env:TEMP ($buildName + '/build') }
 if (!$Output) {
-  $apkName = if ($NovelTest) { 'Kotobloom-0.12.2-洛雪音源测试.apk' } else { '放課後テープ-0.12.2.apk' }
+  $apkName = if ($NovelTest) { 'Kotobloom-0.13.0-洛雪音源测试.apk' } else { '放課後テープ-0.13.0.apk' }
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
 }
 if ($SigningDirectory) {

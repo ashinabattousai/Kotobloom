@@ -46,21 +46,23 @@ function homeFoodDiary() {
 
 function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
-  const energy=fitnessForDay(day);
-  const goal=FoodDiary.goalOn(state.foodDiary,day)??energy.total??null;
+  const workouts=dateWorkouts(day), energy=fitnessForDay(day,workouts);
+  const goal=FoodDiary.goalOn(state.foodDiary,day)??(energy.target==null?null:Math.round(energy.target));
   const known=new Set(FoodDiary.nutrients.filter(key=>entries.some(entry=>entry.food[key]!=null)));
-  const targets=FoodDiary.macroGoalOn(state.foodDiary,day)??energy.macro??null;
+  const profile=Fitness.effective(state.foodDiary.profiles,day);
+  const targets=FoodDiary.macroGoalOn(state.foodDiary,day)??(profile&&goal!=null?Fitness.macros(goal,profile.split):null);
   $('#main').innerHTML = '<div class="food-page">'+
     '<div class="food-heading"><div class="title-with-caption"><h1 class="page-title">'+icon("utensils",22)+'饮食记录</h1><span class="kana" lang="ja" aria-hidden="true">食事記録</span></div>'+
     '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="记录日期 '+day+'">'+
     icon('calendar',18)+'<span>'+foodDateFormatter().format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
-    fitnessMarkup(day,energy,values.kcal)+'<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
+    fitnessMarkup(day,energy,values.kcal,goal,workouts)+'<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
     (missing.size?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
     '<button class="btn secondary" data-action="food-templates">常用餐</button></div></div>'+
     '<div class="food-ledger">'+Object.entries(FoodDiary.meals).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
     '<button class="small-link food-credit" data-action="food-credit">食物成分表来源</button></div>';
-
+  const workoutLog=$('.fitness-log');
+  if(workoutLog)workoutLog.ontoggle=()=>{if(workoutLog.isConnected)fitnessLogOpen=workoutLog.open;};
 }
 
 function renderFoodMeal(meal,label,entries) {

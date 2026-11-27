@@ -14,6 +14,7 @@ const fixture = [
   "if(utils.crypto.md5('abc')!=='900150983cd24fb0d6963f7d28e17f72')throw Error('md5');",
   "on(EVENT_NAMES.request, async ({source,action,info})=>{",
   " if(source!=='wy'||info.musicInfo.songmid!=='321'||info.type!=='128k')throw Error('mapping');",
+  " if(action==='pic') return {url:'https://music.example.com/321.jpg'};",
   " if(action==='lyric') return {lyric:'[00:01.00]夜の街',tlyric:'[00:01.00]夜晚的街道'};",
   " if(action!=='musicUrl')throw Error('action');",
   " try { await fetch('http://127.0.0.1:PORT/protected'); throw Error('unexpected fetch'); }",
@@ -21,7 +22,7 @@ const fixture = [
   " return new Promise((resolve,reject)=>request('https://music.example.com/api',{method:'POST',form:{id:'321'}},",
   "  (err,response,body)=>{ if(err)reject(err);else if(response.statusCode===200)resolve(body.url);else reject(Error('http')); }));",
   "});",
-  "send(EVENT_NAMES.inited,{sources:{wy:{type:'music',actions:['musicUrl','lyric'],qualitys:['128k','320k']}}});"
+  "send(EVENT_NAMES.inited,{sources:{wy:{type:'music',actions:['musicUrl','lyric','pic'],qualitys:['128k','320k']}}});"
 ].join('\n');
 
 async function testSandbox(browser) {
@@ -62,12 +63,15 @@ async function testSandbox(browser) {
       }), {code:fixture.replace('PORT',port),action});
     }
     const inspection = await run('inspect');
-    assert.deepEqual(inspection.answer.value, {wy:{qualitys:['128k','320k'],lyric:true}});
+    assert.deepEqual(inspection.answer.value, {wy:{qualitys:['128k','320k'],lyric:true,pic:true}});
     const audio = await run('musicUrl');
     assert.equal(audio.answer.value, 'https://music.example.com/321.mp3');
     assert.equal(audio.httpCalls.length, 1);
     assert.equal(audio.httpCalls[0].method, 'POST');
     assert.equal(audio.httpCalls[0].body, 'id=321');
+    const cover = await run('pic');
+    assert.equal(cover.answer.value, 'https://music.example.com/321.jpg');
+    assert.equal(cover.httpCalls.length, 0);
     const lyrics = await run('lyric');
     assert.equal(lyrics.answer.value.lyric, '[00:01.00]夜の街');
     assert.equal(lyrics.answer.value.tlyric, '[00:01.00]夜晚的街道');

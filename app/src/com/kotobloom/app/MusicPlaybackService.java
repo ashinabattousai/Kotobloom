@@ -19,6 +19,8 @@ public final class MusicPlaybackService extends Service {
     private static final int NOTIFICATION = 74;
     private final Binder binder = new Connection();
     private final List<MusicCatalog.Song> queue = new ArrayList<>();
+    private final List<MusicCatalog.Song> orderedQueue = new ArrayList<>();
+    private final Deque<String> recentlyPlayed = new ArrayDeque<>();
     private HandlerThread thread;
     private Handler worker;
     private MusicCatalog catalog;
@@ -37,6 +39,10 @@ public final class MusicPlaybackService extends Service {
     private long lastPublished;
     private Integer pendingSeek;
     private boolean ready, seeking, wantPlay, playing, foreground, observe, focused;
+    private boolean shuffled, focusInterrupted;
+    private long sleepUntil;
+    private boolean sleepAfterTrack;
+    private final Runnable sleep = () -> { sleepUntil = 0; pause(); };
     private String error = "";
     private long lastSaved;
     private final Runnable clock = this::tick;
@@ -72,9 +78,7 @@ public final class MusicPlaybackService extends Service {
         audio = getSystemService(AudioManager.class);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(attributes()).setWillPauseWhenDucked(true)
-                .setOnAudioFocusChangeListener(change -> {
-                    if (change < 0) pause();
-                }, worker).build();
+                .setOnAudioFocusChangeListener(this::audioFocusChanged, worker).build();
         NotificationManager notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel(CHANNEL, "音乐播放", NotificationManager.IMPORTANCE_LOW));
         session = new MediaSession(this, "KotobloomMusic");
@@ -108,10 +112,17 @@ public final class MusicPlaybackService extends Service {
             case "play": select(value, false); break;
             case "playFavorite": select(value, true); break;
             case "playOrdered": ordered(value); break;
+            case "shuffle": toggleShuffle(); break;
+            case "sleep": setSleepTimer(time); break;
+            case "queueNext": editQueue(value, true); break;
+            case "queueAdd": editQueue(value, false); break;
+            case "queueRemove": remove(value); break;
+            case "queueClear": clearQueue(); break;
             case "rate": setRate(time); break;
             case "loopA": loopA = bounded(time); loopB = -1; publish(false); schedule(); break;
             case "loopB":
                 if (loopA >= 0 && bounded(time) - loopA >= 300) {
+                    sleepAfterTrack = false;
                     loopB = bounded(time); seek(loopA); schedule();
                 }
                 break;
@@ -140,10 +151,9 @@ public final class MusicPlaybackService extends Service {
             if (!songs.get(i).id.equals(id)) continue;
             boolean sameSong = current() != null && id.equals(current().id);
             int start = sameSong ? currentPosition() : 0;
-            queue.clear();
-            queue.addAll(songs);
-            if (sameSong && player != null) { index = i; save(); resume(); return; }
-            load(i, start, true);
+            int target = replaceQueue(songs, i);
+            if (sameSong && player != null) { index = target; save(); resume(); return; }
+            load(target, start, true);
             return;
         }
     }
@@ -163,9 +173,104 @@ public final class MusicPlaybackService extends Service {
                 if (track.id.equals(requested)) start = ordered.size();
                 ordered.add(track);
             }
-            if (!ordered.isEmpty()) { queue.clear(); queue.addAll(ordered); load(start, 0, true); }
+            if (!ordered.isEmpty()) {
+                MusicCatalog.Song selected = ordered.get(start);
+                int resumeAt = current() != null && current().id.equals(selected.id) ? currentPosition() : 0;
+                load(replaceQueue(ordered, start), resumeAt, true);
+            }
             else { error = "歌单里没有可用的曲目。"; publish(false); }
         } catch (JSONException ignored) { }
+    }
+
+    private int replaceQueue(List<MusicCatalog.Song> songs, int selected) {
+        MusicCatalog.Song currentSong = songs.get(selected);
+        orderedQueue.clear();
+        orderedQueue.addAll(songs);
+        queue.clear();
+        queue.addAll(songs);
+        if (!shuffled) return selected;
+        queue.remove(selected);
+        Collections.shuffle(queue);
+        queue.add(0, currentSong);
+        return 0;
+    }
+
+    private void toggleShuffle() {
+        shuffled = !shuffled;
+        if (current() == null) {
+            playback().edit().putBoolean("shuffled", shuffled).apply();
+        } else {
+            MusicCatalog.Song currentSong = current();
+            if (shuffled) {
+                List<MusicCatalog.Song> songs = new ArrayList<>(queue);
+                index = replaceQueue(songs, index);
+            } else {
+                queue.clear();
+                queue.addAll(orderedQueue);
+                index = queue.indexOf(currentSong);
+            }
+            save();
+        }
+        publish(true);
+    }
+
+    private void editQueue(String id, boolean next) {
+        if (current() == null || current().id.equals(id)) return;
+        MusicCatalog.Song target = null;
+        for (MusicCatalog.Song song : catalog.list()) {
+            if (id.equals(song.id)) { target = song; break; }
+        }
+        if (target == null) return;
+        MusicCatalog.Song currentSong = current();
+        if (next) {
+            queue.removeIf(item -> item.id.equals(id));
+            orderedQueue.removeIf(item -> item.id.equals(id));
+        } else if (queue.stream().anyMatch(item -> item.id.equals(id))) return;
+        index = queue.indexOf(currentSong);
+        queue.add(next ? index + 1 : queue.size(), target);
+        orderedQueue.add(next ? orderedQueue.indexOf(currentSong) + 1 : orderedQueue.size(), target);
+        save();
+        publish(true);
+    }
+
+    private void clearQueue() {
+        MusicCatalog.Song song = current();
+        if (song == null) return;
+        queue.clear();
+        orderedQueue.clear();
+        queue.add(song);
+        orderedQueue.add(song);
+        index = 0;
+        save();
+        publish(true);
+    }
+
+    private void setSleepTimer(int minutes) {
+        if (minutes < -1 || minutes > 120) return;
+        worker.removeCallbacks(sleep);
+        sleepAfterTrack = minutes == -1;
+        sleepUntil = minutes <= 0 ? 0 : SystemClock.elapsedRealtime() + minutes * 60_000L;
+        if (sleepUntil != 0) worker.postDelayed(sleep, minutes * 60_000L);
+        if (sleepAfterTrack && loopB >= 0) loopA = loopB = -1;
+        publish(false);
+    }
+
+    private void audioFocusChanged(int change) {
+        if (change == AudioManager.AUDIOFOCUS_GAIN) {
+            if (!focusInterrupted) return;
+            focusInterrupted = false;
+            if (wantPlay && ready && !seeking && player != null) begin();
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            pause();
+        } else if (change < 0 && wantPlay) {
+            focusInterrupted = true;
+            position = currentPosition();
+            if (playing && player != null) player.pause();
+            playing = false;
+            save();
+            publish(true);
+            schedule();
+        }
     }
 
     private int bounded(int position) { return Math.max(0, duration > 0 ? Math.min(duration, position) : position); }
@@ -299,6 +404,7 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void begin() {
+        if (focusInterrupted) return;
         if (!focused) {
             focused = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
             if (!focused) { fail("其他应用正在使用音频，稍后再试。"); return; }
@@ -307,6 +413,7 @@ public final class MusicPlaybackService extends Service {
             player.start();
             applyRate();
             playing = true;
+            rememberPlayed();
             publish(true);
             schedule();
         } catch (IllegalStateException failure) {
@@ -314,7 +421,17 @@ public final class MusicPlaybackService extends Service {
         }
     }
 
+    private void rememberPlayed() {
+        String id = current().id;
+        if (id.equals(recentlyPlayed.peekFirst())) return;
+        recentlyPlayed.remove(id);
+        recentlyPlayed.addFirst(id);
+        if (recentlyPlayed.size() > 40) recentlyPlayed.removeLast();
+        playback().edit().putString("recentlyPlayed", new JSONArray(recentlyPlayed).toString()).apply();
+    }
+
     private void pause() {
+        focusInterrupted = false;
         wantPlay = false;
         position = currentPosition();
         if (playing && player != null) player.pause();
@@ -345,6 +462,13 @@ public final class MusicPlaybackService extends Service {
 
     private void move(int delta, boolean finished) {
         if (current() == null) return;
+        if (finished && sleepAfterTrack) {
+            sleepAfterTrack = false;
+            playing = false;
+            position = duration;
+            pause();
+            return;
+        }
         boolean autoplay = finished || wantPlay;
         if (finished && loopB >= 0) { playing = false; seek(loopA); return; }
         if (finished && repeat == 2) { playing = false; seek(0); return; }
@@ -365,6 +489,7 @@ public final class MusicPlaybackService extends Service {
         MusicCatalog.Song song = current();
         if (song == null) return;
         if (!queue.removeIf(item -> item.id.equals(id))) return;
+        orderedQueue.removeIf(item -> item.id.equals(id));
         if (!song.id.equals(id)) {
             index = queue.indexOf(song);
             save();
@@ -446,7 +571,7 @@ public final class MusicPlaybackService extends Service {
         MusicCatalog.Song song = current();
         int at = currentPosition();
         int mediaState = song == null ? PlaybackState.STATE_NONE : playing ? PlaybackState.STATE_PLAYING
-                : wantPlay ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED;
+                : wantPlay && !focusInterrupted ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED;
         if (updateNotification) {
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                     | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
@@ -461,7 +586,10 @@ public final class MusicPlaybackService extends Service {
         MusicCatalog.put(data, "position", at);
         MusicCatalog.put(data, "duration", duration);
         MusicCatalog.put(data, "playing", playing);
-        MusicCatalog.put(data, "loading", wantPlay && !playing);
+        MusicCatalog.put(data, "loading", wantPlay && !playing && !focusInterrupted);
+        MusicCatalog.put(data, "shuffle", shuffled);
+        MusicCatalog.put(data, "sleepRemaining", Math.max(0, sleepUntil - SystemClock.elapsedRealtime()));
+        MusicCatalog.put(data, "sleepAfterTrack", sleepAfterTrack);
         MusicCatalog.put(data, "repeat", repeat);
         MusicCatalog.put(data, "rate", rate);
         MusicCatalog.put(data, "a", loopA);
@@ -472,6 +600,7 @@ public final class MusicPlaybackService extends Service {
             JSONArray ids = new JSONArray();
             for (MusicCatalog.Song item : queue) ids.put(item.id);
             MusicCatalog.put(data, "queue", ids);
+            MusicCatalog.put(data, "recent", new JSONArray(recentlyPlayed));
             queueChanged = false;
         }
         listener.accept(data);
@@ -499,7 +628,10 @@ public final class MusicPlaybackService extends Service {
         if (current() == null) return;
         JSONArray ids = new JSONArray();
         for (MusicCatalog.Song song : queue) ids.put(song.id);
+        JSONArray ordered = new JSONArray();
+        for (MusicCatalog.Song song : orderedQueue) ordered.put(song.id);
         playback().edit().putString("queue", ids.toString()).putString("track", current().id)
+                .putString("ordered", ordered.toString()).putBoolean("shuffled", shuffled)
                 .putInt("position", currentPosition()).putInt("repeat", repeat).apply();
         lastSaved = SystemClock.elapsedRealtime();
     }
@@ -507,6 +639,14 @@ public final class MusicPlaybackService extends Service {
     private void restore() {
         SharedPreferences saved = playback();
         repeat = saved.getInt("repeat", 0);
+        shuffled = saved.getBoolean("shuffled", false);
+        try {
+            JSONArray recent = new JSONArray(saved.getString("recentlyPlayed", "[]"));
+            for (int i = 0; i < recent.length() && i < 40; i++) {
+                String track = recent.optString(i);
+                if (MusicCatalog.validId(track)) recentlyPlayed.addLast(track);
+            }
+        } catch (JSONException ignored) { }
         String id = saved.getString("track", "");
         if (id.isEmpty()) return;
         Map<String, MusicCatalog.Song> available = new HashMap<>();
@@ -518,6 +658,14 @@ public final class MusicPlaybackService extends Service {
                 if (song != null) queue.add(song);
             }
         } catch (JSONException ignored) { }
+        try {
+            JSONArray ids = new JSONArray(saved.getString("ordered", "[]"));
+            for (int i = 0; i < ids.length(); i++) {
+                MusicCatalog.Song song = available.get(ids.optString(i));
+                if (song != null) orderedQueue.add(song);
+            }
+        } catch (JSONException ignored) { }
+        if (orderedQueue.isEmpty()) orderedQueue.addAll(queue);
         for (int i = 0; i < queue.size(); i++) {
             if (id.equals(queue.get(i).id)) { load(i, saved.getInt("position", 0), false); return; }
         }

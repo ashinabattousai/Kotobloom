@@ -73,6 +73,15 @@ final class LxMusic {
         return LxScriptRuntime.allowedUrl((String)value, hosts(config.optJSONArray("hosts")));
     }
 
+    URL artwork(MusicCatalog.Song song) throws Exception {
+        JSONObject config = require();
+        JSONObject capability = config.getJSONObject("platforms").optJSONObject(new JSONObject(song.remote).optString("source"));
+        if (capability == null || !capability.optBoolean("pic")) return null;
+        Object value = resolve(config, song, "pic");
+        if (!(value instanceof String) || ((String)value).isEmpty()) return null;
+        return LxScriptRuntime.allowedUrl((String)value, hosts(config.optJSONArray("hosts")));
+    }
+
     String lyrics(MusicCatalog.Song song) throws Exception {
         JSONObject config = require();
         JSONObject metadata = new JSONObject(song.remote);

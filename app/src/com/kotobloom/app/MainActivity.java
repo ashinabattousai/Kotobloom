@@ -47,9 +47,12 @@ public class MainActivity extends Activity {
     private int pendingBackupPicker;
     private final ExecutorService backupFiles=Executors.newSingleThreadExecutor();
     private final ExecutorService gameNetwork=networkPool();
+    private final ExecutorService gameCovers=new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
     private final ExecutorService foodNetwork=networkPool();
     private final ExecutorService bookNetwork=networkPool();
     private final OnlineBooks onlineBooks=new OnlineBooks(this);
+    private final LocalBooks localBooks=new LocalBooks(this);
+    private String relinkLocalBook;
     private final OnlineBookDictionary bookDictionary=new OnlineBookDictionary(this);
     private final ExecutorService bookCatalogNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
@@ -112,6 +115,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        if (b != null) relinkLocalBook=b.getString("relinkLocalBook");
         lessonRecording = new LessonRecording(this, (token, status, error) ->
             event("lessonRecording", obj("token", token, "status", status, "error", error)));
         coverPicker = new CoverPicker(this, (token, image, error) ->
@@ -144,6 +148,17 @@ public class MainActivity extends Activity {
                     if(path.startsWith(coverPrefix)&&path.endsWith(".jpg")) {
                         String id=path.substring(coverPrefix.length(),path.length()-4);
                         return new WebResourceResponse("image/jpeg",null,music.openCover(id));
+                    }
+                    String localPrefix="/local-book-cache/";
+                    if(path.startsWith(localPrefix)){
+                        try {
+                            WebResourceResponse body=new WebResourceResponse("application/json","UTF-8",localBooks.read(path.substring(localPrefix.length())));
+                            body.setResponseHeaders(Collections.singletonMap("X-Content-Type-Options","nosniff"));
+                            return body;
+                        } catch (IOException error) {
+                            return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",
+                                    Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+                        }
                     }
                     String prefix="/online-book-cache/";
                     if(path.startsWith(prefix)){
@@ -197,7 +212,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void musicCommand(String action, String value, int at) {
             runOnUiThread(() -> {
                 if(destroyed)return;
-                if("play".equals(action)||"playFavorite".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
+                if("play".equals(action)||"playFavorite".equals(action)||"playOrdered".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
                     personalListening.pause(); onlineSpeech.stop(); stopPlayer(); studySpeech.stop();
                 }
                 music.command(action,value,at);
@@ -272,7 +287,7 @@ public class MainActivity extends Activity {
                 event("gameResult",obj("id",id,"error","请重新配对游戏同步服务。"));
                 return;
             }
-            boolean accepted=submitNetwork(gameNetwork,()->{
+            boolean accepted=submitNetwork("steam/cover".equals(action)?gameCovers:gameNetwork,()->{
                 JSONObject value;
                 try { value=GameService.request(config,action,body); }
                 catch(Exception e) { value=obj("error","无法连接游戏服务，请检查地址、证书和网络。"); }
@@ -312,6 +327,15 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public void pickLocalBook() { runOnUiThread(()->openLocalBookPicker(null)); }
+        @JavascriptInterface public void relinkLocalBook(String id) {
+            if (LocalBooks.validId(id)) runOnUiThread(()->openLocalBookPicker(id));
+        }
+        @JavascriptInterface public void removeLocalBook(String id) {
+            if (!LocalBooks.validId(id) || destroyed) return;
+            try { localBooks.remove(id); }
+            catch (IOException error) { event("notice", "无法清除本机正文。"); }
+        }
         @JavascriptInterface public void openOnlineBook(String id, String token) {
             if (destroyed || id == null || token == null || !id.matches("aozora-[0-9]{1,8}")
                     || !token.matches("book-[0-9]{1,12}")) return;
@@ -328,11 +352,15 @@ public class MainActivity extends Activity {
             if(!accepted)event("onlineBook",obj("token",token,"error","正在打开其他书籍，请稍后重试。"));
         }
         @JavascriptInterface public void searchOnlineBooks(String query, int offset, String token) {
+            filterOnlineBooks(query,"",offset,token);
+        }
+        @JavascriptInterface public void filterOnlineBooks(String query, String style, int offset, String token) {
+            if (!"".equals(style) && !"新仮名".equals(style) && !"旧仮名".equals(style)) return;
             if (destroyed || query == null || query.length()>100 || offset<0
                     || token == null || !token.matches("catalog-[0-9]{1,12}")) return;
             boolean accepted=submitNetwork(bookCatalogNetwork,()->{
                 try {
-                    event("onlineBookCatalog",onlineBooks.search(query,offset).put("token",token));
+                    event("onlineBookCatalog",onlineBooks.search(query,style,offset).put("token",token));
                     AozoraCatalog catalog=onlineBooks.catalog();
                     if(catalog.beginRefresh()) submitNetwork(bookCatalogRefresh,()->{
                         try {
@@ -582,8 +610,45 @@ public class MainActivity extends Activity {
         if (!accepted) event("notice","无法处理备份，请重试。");
     }
 
+    private void openLocalBookPicker(String restoreId) {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","application/epub+zip","application/octet-stream"});
+        relinkLocalBook=restoreId;
+        try { startActivityForResult(intent,restoreId == null ? LocalBooks.REQUEST : LocalBooks.RELINK_REQUEST); }
+        catch (android.content.ActivityNotFoundException error) {
+            relinkLocalBook=null;
+            event("localBookImported",obj("error","无法打开文件选择器。"));
+        }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString("relinkLocalBook",relinkLocalBook);
+    }
+
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if (req==LocalBooks.REQUEST || req==LocalBooks.RELINK_REQUEST) {
+            String restoreId=req==LocalBooks.RELINK_REQUEST ? relinkLocalBook : null;
+            relinkLocalBook=null;
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null) {
+                if (req==LocalBooks.RELINK_REQUEST && !LocalBooks.validId(restoreId)) {
+                    event("localBookImported",obj("error","请重新关联正文。"));
+                    return;
+                }
+                Uri uri=data.getData();
+                if(!submitNetwork(bookNetwork,()->{
+                    try {
+                        JSONObject imported=localBooks.importBook(uri,restoreId);
+                        imported.put("relinked",restoreId!=null);
+                        event("localBookImported",imported);
+                    }
+                    catch (IOException error) { event("localBookImported",obj("error",error.getMessage())); }
+                    catch (Exception error) { event("localBookImported",obj("error","无法读取该 TXT 或 EPUB 文件。")); }
+                })) event("localBookImported",obj("error","正在读取其他书籍，请稍后重试。"));
+            }
+            return;
+        }
         if(music.picked(req,result,data))return;
         if (req==CoverPicker.REQUEST) { coverPicker.picked(result,data); return; }
         if (req==PersonalListening.REQUEST) { personalListening.picked(result,data); return; }
@@ -615,5 +680,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow(); gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

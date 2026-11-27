@@ -1,7 +1,7 @@
 // Sort the immutable corpus at build time. Queries only group matches by rank.
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'../assets'),c={};c.window=c;vm.createContext(c);
-for(const name of ['data','lexicon','library-data','typewords-data','work-data','book-data'])vm.runInContext(fs.readFileSync(path.join(root,name+'.js'),'utf8'),c);
+for(const name of ['data','lexicon','library-data','typewords-data','work-data','book-lookup'])vm.runInContext(fs.readFileSync(path.join(root,name+'.js'),'utf8'),c);
 const words=vm.runInContext('[...new Map(WORDS.concat(LEXICON,EXT_WORDS,TYPEWORDS_WORDS,WORK_WORDS,BOOK_WORDS).map(w=>[w.id,w])).values()].map(w=>({id:w.id,word:w.word}))',c);
 const compare=new Intl.Collator('zh-CN').compare,order=words.map((w,i)=>i).sort((a,b)=>compare(words[a].word,words[b].word));
 assert.equal(new Set(order).size,words.length);

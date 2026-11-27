@@ -25,7 +25,7 @@ function renderRecordOnline(){
    content=`<div class="record-playlist-heading">
     ${recordSourceButton('showPlaylists','返回歌单')}
     <h3 data-user-copy>${esc(list.name)}</h3>
-    ${recordSourceButton('playList','开始练习',list.id)}
+    ${recordSourceButton('playList','开始练习',list.id)}${recordSourceButton('editList','编辑歌单',list.id)}
    </div><div class="record-online-tracks">${tracks.map(track=>`<button type="button" data-online-action="playPracticeTrack" data-online-id="${esc(track.id)}"><span data-user-copy><strong>${esc(track.title)}</strong><small>${esc(track.artist)}</small></span><time>${track.duration?recordClock(track.duration):''}</time></button>`).join('')||'<p>这张歌单的曲目已移出曲库。</p>'}</div>`;
   }else{
    content=`<div class="record-playlist-grid">${online.playlists.map(item=>`<article class="record-playlist-card">
@@ -33,7 +33,7 @@ function renderRecordOnline(){
     ${recordSourceButton('deleteList','移除歌单',item.id)}
    </article>`).join('')||'<p class="record-list-empty">导入一张歌单，就能逐首跟练。</p>'}</div>`;
   }
-  target.innerHTML=`<div class="record-source-title"><h2>歌词练习</h2><div>${recordSourceButton('legacyPractice','本地听力材料')}${recordSourceButton('import','导入歌单')}</div></div>
+  target.innerHTML=`<div class="record-source-title"><h2>歌词练习</h2><div>${recordSourceButton('legacyPractice','磁带精听室')}${recordSourceButton('createList','新建歌单')}${recordSourceButton('import','导入歌单')}</div></div>
    <p class="record-source-status" role="status">${esc(online.message)}</p>${content}`;
   return;
  }
@@ -177,6 +177,15 @@ function recordOnlineEvent(data){
  }
 }
 
+function localPlaylistDialog(list){
+ const selected=new Set(list?.tracks||[]);
+ dialog(`<h2>${list?'编辑歌单':'新建歌单'}</h2><form class="record-dialog-form" data-online-form="localPlaylist" data-list="${esc(list?.id||'')}">
+  <label>歌单名称<input name="name" value="${esc(list?.name||'')}" maxlength="100" required></label>
+  <fieldset class="record-playlist-picker"><legend>选择曲目</legend>
+  ${[...recordRoom.catalog.values()].map(track=>`<label><input type="checkbox" name="track" value="${esc(track.id)}" ${selected.has(track.id)?'checked':''}><span data-user-copy>${esc(track.title)}${track.artist?' · '+esc(track.artist):''}</span></label>`).join('')||'<p>曲库暂无歌曲。</p>'}
+  </fieldset><button class="btn" type="submit">保存歌单</button></form>`);
+}
+
 function playPractice(list,selected=''){
  if(!list)return;
  recordMode('practicePlay');
@@ -202,6 +211,13 @@ document.addEventListener('submit',event=>{
  }else if(kind==='search'){
   const query=String(input.get('query')).trim();
   if(query){recordOnline.query=query;recordStatus('正在搜索…');recordCommand('onlineSearch',query);}
+ }else if(kind==='localPlaylist'){
+  const name=String(input.get('name')).trim(),checked=new Set(input.getAll('track'));
+  if(!name||!checked.size)return toast('请填写歌单名并选择曲目。');
+  const id=form.dataset.list, old=recordOnline.playlists.find(item=>item.id===id);
+  const tracks=(old?.tracks||[]).filter(track=>checked.delete(track)).concat([...checked]);
+  recordCommand('playlistSave',JSON.stringify({id,name,tracks}));
+  closeDialog();
  }else if(kind==='playlist'){
   const address=String(input.get('address')).trim();
   if(!address)return;
@@ -234,7 +250,7 @@ document.addEventListener('click',event=>{
   case 'pickLxList':recordCommand('lxPickList',id);break;
   case 'lxPlay':
    if(!recordOnline.lx.name){lxSourceDialog();break;}
-   recordMode('play');recordCommand('rate','',1000);recordCommand('lxPlay',id);break;
+   recordMode('play');recordCommand('lxPlay',id);break;
   case 'setup':sourceDialog();break;
   case 'forget':
    closeDialog();recordOnline.lists=[];recordOnline.search=[];recordOnline.query='';recordOnline.art.clear();
@@ -248,11 +264,13 @@ document.addEventListener('click',event=>{
    if(route!=='music')nav('music');
    recordOnline.source='navidrome';recordMode('online');recordStatus('正在读取歌单…');recordCommand('onlineLists');break;
   case 'previewList': recordStatus('正在读取歌单…');recordCommand('onlinePreview',id);break;
-  case 'playSearch': recordMode('play');recordCommand('rate','',1000);recordCommand('onlinePlay',id);break;
+  case 'playSearch': recordMode('play');recordCommand('onlinePlay',id);break;
   case 'file':closeDialog();recordCommand('playlistFile');break;
   case 'import':playlistDialog();break;
   case 'commit': button.disabled=true;recordCommand('playlistCommit',id);break;
   case 'legacyPractice': nav('music-practice');break;
+  case 'createList':localPlaylistDialog(null);break;
+  case 'editList':localPlaylistDialog(recordOnline.playlists.find(list=>list.id===id));break;
   case 'viewList': recordOnline.selected=id;renderRecordOnline();break;
   case 'showPlaylists':recordOnline.selected='';renderRecordOnline();break;
   case 'playList':playPractice(id);break;

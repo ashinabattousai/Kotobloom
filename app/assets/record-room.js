@@ -1,11 +1,15 @@
 'use strict';
 
 const recordRoom={
- catalog:new Map(), queue:[], track:'', speed:0, at:0, received:0, duration:0,
- loading:false, repeat:0, rate:1, a:-1, b:-1, mode:'play', lines:[], active:-1, frame:0,
- count:72, query:'', filter:'all', preview:null, view:null, lastError:''
+ catalog:new Map(), queue:[], recent:[], track:'', speed:0, at:0, received:0, duration:0,
+ loading:false, repeat:0, shuffle:false, sleepRemaining:0, sleepAfterTrack:false, rate:1, a:-1, b:-1, mode:'play', lines:[], active:-1, frame:0,
+ count:72, query:'', filter:'all', group:'', sort:'added', preview:null, view:null, lastError:''
 };
 const recordsAvailable=()=>typeof Android!=='undefined'&&typeof Android.musicCommand==='function';
+const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停止','Stop after this track','この曲の終了後に停止'):
+ room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
+  'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
+ localeText('睡眠定时','Sleep timer','スリープタイマー');
 const recordCommand=(action,value='',at=0)=>Android.musicCommand(action,value,Math.round(at));
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
@@ -42,7 +46,8 @@ function renderRecordRoom(){
    <section class="record-library" aria-label="曲库" hidden>
     <div class="record-filters">
      <input type="search" enterkeyhint="search" maxlength="100" autocomplete="off" aria-label="搜索本地歌曲" placeholder="搜索歌曲、歌手或专辑" value="${esc(room.query)}">
-     <div role="group" aria-label="曲库视图">${[['all','全部'],['favorites','收藏'],['queue','队列']].map(([id,label])=>`<button type="button" data-record-action="filter" data-record-id="${id}" aria-pressed="${room.filter===id}">${label}</button>`).join('')}</div>
+     <div role="group" aria-label="曲库视图">${[['all','全部'],['favorites','收藏'],['album','专辑'],['artist','歌手'],['recent','最近播放'],['queue','队列']].map(([id,label])=>`<button type="button" data-record-action="filter" data-record-id="${id}" aria-pressed="${room.filter===id}">${label}</button>`).join('')}</div>
+     <div class="record-library-selects" hidden></div>
     </div>
     <div class="record-list"></div>
    </section>
@@ -89,14 +94,17 @@ function renderRecordStage(){
   <div class="record-utility">
    ${recordCanOnline()&&song.kind!=='local'?'<button type="button" data-record-action="cacheTrack">缓存本曲</button>':''}
    <button type="button" data-record-action="focus">沉浸歌词</button>
+   <button type="button" class="record-shuffle" data-record-action="shuffle" aria-pressed="${room.shuffle}">随机播放</button>
+   <button type="button" class="record-sleep" data-record-action="sleepMenu">${recordSleepLabel(room)}</button>
    <button type="button" class="record-remove" data-record-action="remove">移出曲库</button>
   </div>
+  <details class="record-practice-panel" ${room.mode==='practicePlay'?'open':''}><summary>练歌工具</summary>
   <div class="record-practice-tools">
    <label>倍速<select class="record-rate">${[.6,.8,1,1.2].map(speed=>`<option value="${speed}" ${room.rate===speed?'selected':''}>${speed}×</option>`).join('')}</select></label>
    <button type="button" data-record-action="loopA">设 A 点</button><button type="button" data-record-action="loopB">设 B 点</button>
    <button type="button" data-record-action="loopLine">循环本句</button><button type="button" data-record-action="loopClear">清除循环</button>
    <output class="record-practice-loop" data-user-copy></output>
-  </div>
+  </div></details>
  </div>`;
  const cover=view.stage.querySelector('.record-album img');
  const selectColor=()=>{
@@ -158,20 +166,55 @@ function renderRecordLines(){
  room.active=-1;
 }
 
+function recordLibrarySongs(q=recordRoom.query.trim().toLocaleLowerCase()){
+ const room=recordRoom, {filter,group,sort}=room;
+ const ids=filter==='queue'?room.queue:filter==='recent'?room.recent:null;
+ let source=ids?ids.map(id=>room.catalog.get(id)).filter(Boolean):[...room.catalog.values()];
+ if(filter==='favorites')source=source.filter(song=>song.favorite);
+ if(group&&(filter==='artist'||filter==='album'))source=source.filter(song=>(song[filter]||'-')===group);
+ if(q)source=source.filter(song=>[song.title,song.artist,song.album].some(value=>value.toLocaleLowerCase().includes(q)));
+ if(sort!=='added'&&filter!=='queue'){
+  source.sort((a,b)=>sort==='duration'?b.duration-a.duration:(a[sort]||'').localeCompare(b[sort]||''));
+ }
+ return source;
+}
+
+function renderRecordLibraryFilters(){
+ const {view,filter,group,sort,catalog}=recordRoom;
+ if(!view?.library.isConnected)return;
+ const target=view.library.querySelector('.record-library-selects');
+ const groupKey=filter==='album'||filter==='artist'?filter:null;
+ const groups=groupKey?[...new Set([...catalog.values()].map(song=>song[groupKey]||'-'))].sort((a,b)=>a.localeCompare(b)):[];
+ const option=(key,label,selected)=>`<option value="${esc(key)}" ${key===selected?'selected':''}>${esc(label)}</option>`;
+ target.hidden=filter==='queue'&&recordRoom.queue.length<=1;
+ target.innerHTML=filter==='queue'?(recordRoom.queue.length>1
+  ?'<button type="button" class="small-link" data-record-action="queueClear">'+localeText('清空后续队列','Clear queued tracks','以降のキューを消去')+'</button>':''):`
+ ${groupKey?`<select data-record-group aria-label="${filter==='album'?'选择专辑':'选择歌手'}">${option('','全部',group)}
+ ${groups.map(key=>option(key,key==='-'?localeText('未知','Unknown','不明'):key,group)).join('')}</select>`:''}
+ <select data-record-sort aria-label="歌曲排序">${[['added','默认顺序'],['title','歌名'],['artist','歌手'],['album','专辑'],['duration','时长']].map(([key,label])=>option(key,label,sort)).join('')}</select>`;
+ target.querySelector('[data-record-group]')?.addEventListener('change',event=>{
+  recordRoom.group=event.target.value;recordRoom.count=72;renderRecordList();
+ });
+ target.querySelector('[data-record-sort]')?.addEventListener('change',event=>{
+  recordRoom.sort=event.target.value;recordRoom.count=72;renderRecordList();
+ });
+}
+
 function renderRecordList(){
  const room=recordRoom, view=room.view;
  if(!view?.list.isConnected)return;
  const q=room.query.trim().toLocaleLowerCase();
- let source=room.filter==='queue'?room.queue.map(id=>room.catalog.get(id)).filter(Boolean):[...room.catalog.values()];
- if(room.filter==='favorites')source=source.filter(song=>song.favorite);
- if(q)source=source.filter(song=>[song.title,song.artist,song.album].some(value=>value.toLocaleLowerCase().includes(q)));
- const shown=source.slice(0,room.count);
+ const source=recordLibrarySongs(q), shown=source.slice(0,room.count);
  view.list.innerHTML=shown.map(song=>`<div class="record-entry ${song.id===room.track?'selected':''}">
    <button type="button" class="record-entry-main" data-record-action="select" data-record-id="${esc(song.id)}">
     ${recordArtwork(song.id,'record-thumb').replace('decoding','loading="lazy" decoding')}
     <span data-user-copy><strong>${esc(song.title)}</strong>${song.artist||song.album?`<small>${esc([song.artist,song.album].filter(Boolean).join(' · '))}</small>`:''}</span>
     ${song.duration?`<time>${recordClock(song.duration)}</time>`:''}
    </button>
+   ${room.track&&(song.id!==room.track||room.filter==='queue')?`<details class="record-queue-actions"><summary aria-label="播放队列操作">⋯</summary>
+     ${(room.filter==='queue'?(song.id===room.track?[['queueRemove','从队列移除']]:[['queueNext','下一首播放'],['queueRemove','从队列移除']]):
+     [['queueNext','下一首播放'],['queueAdd','加入队列']]).map(([action,label])=>`<button type="button" data-record-action="${action}" data-record-id="${esc(song.id)}">${label}</button>`).join('')}
+   </details>`:''}
    <button type="button" class="record-icon record-row-favorite" data-record-action="favorite" data-record-id="${esc(song.id)}" aria-pressed="${song.favorite}" aria-label="${song.favorite?'取消收藏':'收藏歌曲'}">${icon('star',21)}</button>
   </div>`).join('')+(source.length>shown.length?'<button type="button" class="record-more" data-record-action="more">显示更多</button>':'');
  if(!source.length)view.list.innerHTML='<p class="record-list-empty">'+(q?'没有匹配的歌曲。':room.filter==='favorites'?'还没有收藏的歌曲。':room.filter==='queue'?'选一首歌开始播放。':'还没有导入歌曲。')+'</p>';
@@ -187,7 +230,7 @@ function updateRecordMode(){
  for(const button of view.root.querySelectorAll('.record-top-actions button')) {
   if(button.dataset.recordAction===current)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
  }
- if(mode==='library')renderRecordList();
+ if(mode==='library'){renderRecordLibraryFilters();renderRecordList();}
  renderRecordOnline();
  recordRoom.active=-1;
  if(view.viewport)for(const line of view.viewport.querySelectorAll('.is-current'))line.classList.remove('is-current');
@@ -307,7 +350,7 @@ function receiveRecordEvent(name,data){
   room.catalog=new Map(data.songs.map(song=>[song.id,song]));
   if(route==='music'){
    if(!current||!room.view?.stage.querySelector('.record-deck'))renderRecordStage();
-   if(room.mode==='library')renderRecordList();
+   if(room.mode==='library'){renderRecordLibraryFilters();renderRecordList();}
    if(room.mode==='practice')renderRecordOnline();
   }
   updateRecordControls();
@@ -321,10 +364,22 @@ function receiveRecordEvent(name,data){
  room.speed=data.playing?1:0;
  room.loading=data.loading;
  room.repeat=data.repeat;
+ room.shuffle=!!data.shuffle;
+ room.sleepRemaining=data.sleepRemaining||0;
+ room.sleepAfterTrack=data.sleepAfterTrack===true;
+ const shuffle=room.view?.stage.querySelector('.record-shuffle');
+ shuffle?.setAttribute('aria-pressed',String(room.shuffle));
+ const timer=room.view?.stage.querySelector('.record-sleep');
+ if(timer)timer.textContent=recordSleepLabel(room);
  room.rate=data.rate||1;
  room.a=data.a??-1;
  room.b=data.b??-1;
- if(data.queue)room.queue=data.queue;
+ if(data.queue){
+  const changedLength=room.queue.length!==data.queue.length;
+  room.queue=data.queue;
+  if(changedLength&&room.mode==='library'&&room.filter==='queue')renderRecordLibraryFilters();
+ }
+ if(data.recent)room.recent=data.recent;
  if(changed){
   room.preview=null;room.lines=[];
   if(room.track){
@@ -362,11 +417,28 @@ function bindRecordLinePress(viewport){
  },true);
 }
 
-async function recordLookup(selected){
+let recordWordSerial=0;
+async function showRecordWord(word,lang){
+ const output=$('.record-word-result');
+ if(!output)return;
+ const serial=++recordWordSerial;
+ if(!lookupResourcesReady)output.textContent='正在读取本机词库…';
+ try{
+  await loadLookupResources();
+ }catch{
+  if(output.isConnected&&serial===recordWordSerial)output.textContent='词库读取失败，点选词语重试。';
+  return;
+ }
+ if(!output.isConnected||serial!==recordWordSerial||!$('#modal').open)return;
+ const term=lookupNorm(word);
+ const card=lookupMatches(word).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
+ output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
+}
+
+function recordLookup(selected){
  const room=recordRoom;
  const line=selected||room.lines[recordLineAt(room.lines,recordTime())];
  if(!line){toast('播放到有歌词的位置后再查词。');return;}
- await loadStudyResources().catch(()=>{});
  if(route!=='music')return;
  const isJapanese=/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(line.text);
  const lang=isJapanese?'ja':'en';
@@ -397,14 +469,17 @@ document.addEventListener('click',event=>{
    break;
   case 'import': recordCommand('import'); recordMode('library'); break;
   case 'filter':
-   room.filter=id;room.count=72;
+   room.filter=id;room.group='';room.count=72;
    for(const filter of room.view.root.querySelectorAll('[data-record-action=filter]'))
     filter.setAttribute('aria-pressed',String(filter.dataset.recordId===id));
-   renderRecordList();break;
+   renderRecordLibraryFilters();renderRecordList();break;
   case 'more': room.count+=72;renderRecordList();break;
   case 'select':
-   recordCommand('rate','',1000);
-   recordCommand({all:'play',favorites:'playFavorite',queue:'select'}[room.filter],id);recordMode('play');break;
+   if(room.filter==='queue')recordCommand('select',id);
+   else if(room.query.trim()||room.sort!=='added'||!['all','favorites'].includes(room.filter)){
+    recordCommand('playOrdered',JSON.stringify({tracks:recordLibrarySongs().map(song=>song.id),selected:id}));
+   }else recordCommand(room.filter==='favorites'?'playFavorite':'play',id);
+   recordMode('play');break;
   case 'favorite': recordCommand('favorite',id||room.track);break;
   case 'attach': recordCommand('attach',room.track);break;
   case 'cacheTrack': recordCommand('musicCacheTrack',room.track);break;
@@ -427,12 +502,16 @@ document.addEventListener('click',event=>{
    const line=room.lines[Number(id)];if(line)seekRecord(line.at);break;
   }
   case 'lookup': recordLookup();break;
-  case 'word': {
-   const term=lookupNorm(id), output=$('.record-word-result');
-   const card=studyResourcesReady?lookupMatches(id).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term)):null;
-   if(output)output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
+  case 'word': showRecordWord(id,lang);break;
+  case 'queueNext': case 'queueAdd': case 'queueRemove':
+   button.closest('details')?.removeAttribute('open');
+   recordCommand(action,id);break;
+  case 'queueClear': recordCommand('queueClear');break;
+  case 'sleepMenu':
+   dialog('<h2>睡眠定时</h2><div class="row wrap">'+[0,-1,15,30,45,60].map(minutes=>
+    `<button class="btn secondary" data-record-action="sleepSet" data-record-id="${minutes}">${minutes===-1?localeText('播完本首','After this track','この曲の終了後'):minutes?minutes+' 分钟':'关闭定时'}</button>`).join('')+'</div>');
    break;
-  }
-  case 'previous': case 'toggle': case 'next': case 'repeat': recordCommand(action);break;
+  case 'sleepSet': recordCommand('sleep','',Number(id));closeDialog();break;
+  case 'previous': case 'toggle': case 'next': case 'repeat': case 'shuffle': recordCommand(action);break;
  }
 });

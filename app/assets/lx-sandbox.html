@@ -22,13 +22,13 @@ function workerMain() {
     if(!['kw','kg','tx','wy','mg'].includes(key)||!entry||!Array.isArray(entry.actions))continue;
     if(!entry.actions.includes('musicUrl'))continue;
     result[key]={qualitys:qualities.filter(q=>Array.isArray(entry.qualitys)&&entry.qualitys.includes(q)),
-     lyric:entry.actions.includes('lyric')};
+     lyric:entry.actions.includes('lyric'),pic:entry.actions.includes('pic')};
    }
    finish(null,result);
    return;
   }
   if(!allow||!Array.isArray(allow.actions)||!allow.actions.includes(request.action)||typeof handler!=='function'){
-   finish(request.action==='lyric'?'unsupported':'platform'); return;
+   finish(['lyric','pic'].includes(request.action)?'unsupported':'platform'); return;
   }
   const supported=qualities.filter(q=>Array.isArray(allow.qualitys)&&allow.qualitys.includes(q));
   const onTrack=Array.isArray(request.qualities)?supported.filter(q=>request.qualities.includes(q)):supported;
@@ -38,7 +38,7 @@ function workerMain() {
    source:request.source,action:request.action,info:{type:quality,musicInfo:request.musicInfo}
   })).then(value=>{
    if(typeof value==='string')finish(null,value.slice(0,215000));
-   else if(request.action==='musicUrl'&&typeof value?.url==='string')finish(null,value.url.slice(0,2200));
+   else if(['musicUrl','pic'].includes(request.action)&&typeof value?.url==='string')finish(null,value.url.slice(0,2200));
    else if(value&&typeof value==='object'&&request.action==='lyric'){
     const data={};
     for(const key of ['lyric','tlyric','rlyric','lxlyric'])

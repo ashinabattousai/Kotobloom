@@ -55,7 +55,8 @@ final class MusicOnlineBridge {
 
     boolean command(String action, String value, int at) {
         if (action == null) return false;
-        if (value == null || value.length() > 4096) value = "";
+        int limit = action.equals("playlistSave") ? 80_000 : 4096;
+        if (value == null || value.length() > limit) value = "";
         final String input = value;
         switch (action) {
             case "onlineStatus": run("settings", () -> {
@@ -97,6 +98,7 @@ final class MusicOnlineBridge {
             case "playlistUrl": run("preview", () -> urlPreview(input)); return true;
             case "playlistCommit": commit(input); return true;
             case "playlistDelete": deleteList(input); return true;
+            case "playlistSave": savePlaylist(input); return true;
             case "playlistPlay": playList(input); return true;
             case "onlinePlay": playSearch(input, search); return true;
             case "onlineArt": if (MusicCatalog.validId(input)) attachments.execute(() -> artwork(input)); return true;
@@ -294,6 +296,36 @@ final class MusicOnlineBridge {
         event("playlists", data);
     }
 
+    private void savePlaylist(String input) {
+        try {
+            JSONObject request = new JSONObject(input);
+            String name = request.getString("name").trim();
+            if (name.isEmpty() || name.length() > 100) { fail("playlist", "请输入歌单名称。"); return; }
+            String id = request.optString("id");
+            JSONArray rows = storedLists(), requested = request.getJSONArray("tracks");
+            Map<String, MusicCatalog.Song> songs = catalogMap();
+            Set<String> ids = new LinkedHashSet<>();
+            for (int i = 0; i < requested.length() && i < MusicCatalog.MAX_SONGS; i++) {
+                String track = requested.optString(i);
+                if (songs.containsKey(track)) ids.add(track);
+            }
+            if (ids.isEmpty()) { fail("playlist", "请至少选择一首曲目。"); return; }
+            int index = rows.length();
+            if (id.isEmpty()) {
+                if (index >= 80) { fail("playlist", "歌单已达 80 张。"); return; }
+                id = UUID.randomUUID().toString();
+            } else {
+                for (int i = 0; i < rows.length(); i++) {
+                    if (id.equals(rows.getJSONObject(i).optString("id"))) { index = i; break; }
+                }
+                if (index == rows.length()) return;
+            }
+            rows.put(index, new JSONObject().put("id", id).put("name", name).put("tracks", new JSONArray(ids)));
+            playlists.edit().putString("lists", rows.toString()).apply();
+            showPlaylists();
+        } catch (JSONException failure) { fail("playlist", "歌单保存失败。"); }
+    }
+
     private void deleteList(String id) {
         JSONArray rows = storedLists(), kept = new JSONArray();
         for (int i = 0; i < rows.length(); i++) {
@@ -325,17 +357,17 @@ final class MusicOnlineBridge {
         for (MusicCatalog.Song song : results) if (song.id.equals(id)) { target = song; break; }
         if (target == null) return;
         Map<String, MusicCatalog.Song> all = catalogMap();
-        JSONArray order = new JSONArray();
-        for (MusicCatalog.Song song : results) {
-            if (!all.containsKey(song.id) && all.size() >= MusicCatalog.MAX_SONGS) continue;
-            all.putIfAbsent(song.id, song);
-            order.put(song.id);
+        if (!all.containsKey(id)) {
+            if (all.size() >= MusicCatalog.MAX_SONGS) {
+                fail("search", "曲库已满，请先移除不用的曲目。");
+                return;
+            }
+            all.put(id, target);
+            catalog.save(new ArrayList<>(all.values()));
+            refreshCatalog.run();
         }
-        if (!all.containsKey(id)) { fail("search", "曲库已满，请先移除不用的曲目。"); return; }
-        catalog.save(new ArrayList<>(all.values()));
-        refreshCatalog.run();
         JSONObject args = new JSONObject();
-        MusicCatalog.put(args, "tracks", order);
+        MusicCatalog.put(args, "tracks", new JSONArray().put(id));
         MusicCatalog.put(args, "selected", id);
         play.accept(args.toString());
     }
@@ -371,12 +403,18 @@ final class MusicOnlineBridge {
     private void artwork(String id) {
         try {
             MusicCatalog.Song song = catalogMap().get(id);
-            if (song == null || !song.kind.equals("navidrome") || song.art.isEmpty()) return;
-            source.forSong(song);
+            if (song == null) return;
+            boolean isLx = song.kind.equals("lx");
+            if (!isLx) {
+                if (!song.kind.equals("navidrome") || song.art.isEmpty()) return;
+                source.forSong(song);
+            }
             byte[] bytes;
             try { bytes = MusicSource.bytes(cache.open(id, "cover"), 1024 * 1024); }
             catch (IOException missing) {
-                HttpsURLConnection connection = MusicSource.connect(source.artwork(song));
+                java.net.URL url = isLx ? lx.artwork(song) : source.artwork(song);
+                if (url == null) return;
+                HttpsURLConnection connection = MusicSource.connect(url);
                 try {
                     if (connection.getResponseCode() != 200 || connection.getContentType() == null
                             || !connection.getContentType().startsWith("image/")) return;

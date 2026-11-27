@@ -12,7 +12,11 @@ async function showMusicWords(s,index){
  const target=document.querySelector('.music-words'), cue=s.material.cues[index];
  if(!target)return;
  if(!cue){target.replaceChildren();return;}
- await loadStudyResources();
+ try{await loadStudyVocabulary();}
+ catch{
+  if(target.isConnected&&s===personalSession&&s.current===index)target.textContent='词库读取失败，请重试。';
+  return;
+ }
  if(!target.isConnected||s!==personalSession||s.current!==index)return;
  if(!musicDictionary){
   musicDictionary=new Map();

@@ -40,20 +40,7 @@ document.addEventListener('click',event=>{
   }
   syncRoomNavigation();musicMini();window.scrollTo(0,0);
  }
- const sheet=document.querySelector('.quick-tools');
- if(sheet?.open&&!sheet.contains(event.target))sheet.open=false;
 });
-document.addEventListener('keydown',e=>{
- const sheet=document.querySelector('.quick-tools[open]');
- if(sheet&&e.key==='Escape'){sheet.open=false;sheet.querySelector('summary').focus();}
-});
-document.addEventListener('pointermove',e=>{
- if(matchMedia('(prefers-reduced-motion:reduce)').matches||document.body.classList.contains('reduce-transparency'))return;
- const card=e.target.closest('.glass-hero,.player-id');
- if(!card)return;
- const r=card.getBoundingClientRect();
- card.style.setProperty('--glint',((e.clientX-r.left)/r.width*16-8)+'px');
-},{passive:true});
 function materialHue(value){
  let hash=0;
  for(const char of String(value))hash=(hash*31+char.codePointAt(0))|0;

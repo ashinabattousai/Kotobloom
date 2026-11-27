@@ -76,8 +76,9 @@ for leaf in leaves:
             ids.append(token_ids[key])
         leaf['paragraphs'][i]=ids
 book.update(pages=leaves,tokens=token_pool,chapters=chapters,startPage=3,characters=characters,glosses=curated)
-payload='window.BOOK_DATA='+json.dumps(book,ensure_ascii=False,separators=(',',':'))+';\nwindow.BOOK_WORDS='+json.dumps(extra,ensure_ascii=False,separators=(',',':'))+';\nwindow.BOOK_FORM_INDEX='+json.dumps(index,ensure_ascii=False,separators=(',',':'))+';'
-(ROOT/'assets/book-data.js').write_text(payload,encoding='utf-8')
+payload='window.BOOK_DATA='+json.dumps(book,ensure_ascii=False,separators=(',',':'))+';\nwindow.BOOK_FORM_INDEX='+json.dumps(index,ensure_ascii=False,separators=(',',':'))+';'
+(ROOT/'assets/book-data.js').write_text(payload+'\n',encoding='utf-8')
+(ROOT/'assets/book-lookup.js').write_text('window.BOOK_WORDS='+json.dumps(extra,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
 meta={'book':source['title'],'pdfPages':source['pdfPages'],'readingPages':len(leaves),'characters':characters,'chapters':len(chapters),'supplementalWords':len(extra),'sourceSha256':source['sourceSha256'],'dictionarySha256':record['sha256'],'dependencies':{n:importlib.metadata.version(n) for n in ['fugashi','unidic-lite']},'extractionDependencies':source['dependencies']}
 (ROOT/'resources/books/build.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
 (ROOT/'assets/licenses/JMdict.txt').write_text('JMdict / EDICT2\nCopyright James William BREEN and The Electronic Dictionary Research and Development Group.\nCC BY-SA 4.0.\nhttps://www.edrdg.org/edrdg/licence.html\nhttps://creativecommons.org/licenses/by-sa/4.0/\nKotobloom derives a subset for words appearing in the user-provided reading copy; Chinese supplements retain their existing attribution.\n',encoding='utf-8')

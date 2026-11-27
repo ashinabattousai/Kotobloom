@@ -15,6 +15,10 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
         openMiyousheTools(){window.officialOpened=true;},
         gameCall(key,path){
           const [id,action]=path.split('/');
+          if(sessionStorage.fixtureOffline){
+            setTimeout(()=>NativeEvent('gameResult',{id:key,error:'fixture offline'}),10);
+            return;
+          }
           let data={linked:false};
           if(action==='start')data=id==='steam'?{ticket:'fixture',url:'https://steamcommunity.com/openid/login'}:
             {ticket:'fixture-cn',image:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2FEAAAAASUVORK5CYII='};
@@ -23,7 +27,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
           if(action==='sync'&&id==='miyoushe')data={linked:true,updated:Date.now(),accounts:[
             {uid:'123456789',name:'Fixture',server:'Test',notesStatus:'verification_required',characters:2,
              abyss:'10-3',achievements:80,statsUpdated:Date.now()}]};
-          if(action==='achievements')data={total:12,done:3};
+          if(action==='achievements')data={total:12,done:3,allBadges:[{name:'Fixture Locked',achieved:false,description:'Read 10 words'}]};
           if(action==='unlink')window.steamBound=false;
           setTimeout(()=>NativeEvent('gameResult',{...data,id:key}),10);
         }};
@@ -77,7 +81,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
       await page.waitForSelector('#section-food-diary:checked',{timeout:1000});
       await section('music');
       await page.waitForSelector('#section-music:checked');
-      await page.getByRole('heading',{name:/夕暮れレコード/}).waitFor();
+      await page.getByRole('heading',{name:/磁带精听室/}).waitFor();
       await page.locator('#personal-subtitle-file').waitFor({state:'attached'});
       await page.evaluate(()=>window.appBack());
       await page.waitForSelector('#section-home:checked');
@@ -107,8 +111,41 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.waitForSelector('[data-platform=steam][data-game-action=sync]');
     await page.locator('.room-nav [data-room-view=library]').click();
     await page.getByText('語彙の旅').waitFor();
+    await page.locator('.game-library-title[data-game-detail="steam-42"]').click();
+    await page.locator('[data-refresh-game-achievements]').click();
+    await page.locator('#game-achievement-filter').selectOption('locked');
+    await page.getByText('Read 10 words').waitFor();
+    await page.locator('#modal .modal-close').click();
+    await page.locator('[data-local-game-add]').click();
+    await page.locator('#local-game-name').fill('Fixture Local');
+    await page.locator('#local-game-platform').selectOption('Switch');
+    await page.locator('#local-game-minutes').fill('90');
+    await page.locator('#local-game-lang').selectOption('ja');
+    await page.locator('#local-game-form [type=submit]').click();
+    assert.match(await page.locator('.game-detail-hero').innerText(),/1\.5 h/);
+    assert.deepEqual(await page.evaluate(()=>Core.validateImport(state).localGames.map(game=>[game.minutes,game.lang])),[[90,'ja']]);
+    await page.locator('#game-note').fill('Learned a phrase.');
+    await page.locator('#game-details-form [name=status]').selectOption('playing');
+    await page.locator('#game-details-form [name=rating]').selectOption('8');
+    await page.locator('#game-details-form [type=submit]').click();
+    await page.locator('#modal .modal-close').click();
+    await page.locator('[data-game-search]').evaluate(input=>{window.gameSearchInput=input;});
+    await page.locator('[data-game-search]').fill('Fixture');
+    assert.equal(await page.locator('.game-list li').count(),1);
+    assert.ok(await page.evaluate(()=>document.activeElement===window.gameSearchInput),
+      'Filtering keeps the original input and its IME session');
+    await page.locator('[data-game-search]').fill('');
     await page.locator('[data-game-app="42"]').click();
     await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();
+    await page.evaluate(()=>{sessionStorage.fixtureOffline='1';});
+    await page.reload();
+    await section('games');
+    await page.locator('.room-nav [data-room-view=library]').click();
+    await page.getByText('語彙の旅',{exact:true}).waitFor();
+    await page.getByText('Fixture Local',{exact:true}).click();
+    assert.equal(await page.locator('#game-note').inputValue(),'Learned a phrase.');
+    await page.locator('#modal .modal-close').click();
+    await page.evaluate(()=>{sessionStorage.removeItem('fixtureOffline');window.steamBound=true;});
     await page.locator('.room-nav [data-room-view=accounts]').click();
     await page.locator('.game-platform').filter({hasText:'② Steam'}).locator('details summary').click();
     await page.locator('[data-platform="steam"][data-game-action=unlink]').click();

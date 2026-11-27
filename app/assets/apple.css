@@ -85,4 +85,4 @@ body dialog[open]{animation:sheet-arrive 240ms cubic-bezier(.2,.8,.2,1)}
 .app{overflow-x:clip}
 body[data-route=home] .continue-card{background:#ffffffc7;border-radius:18px;padding:16px 20px;margin-top:14px;min-height:72px;text-align:left}
 /* The visual press scale must leave at least48px of visible touch area. */
-body :is(button,summary,a[href]){min-height:50px!important}
+body :is(button:not(.book-token),summary,a[href]){min-height:50px!important}

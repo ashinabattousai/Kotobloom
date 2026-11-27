@@ -62,10 +62,13 @@ const server=http.createServer((request,response)=>{
    assert.equal(await page.locator('body').getAttribute('data-ja-font'),'serif');
    assert.equal(await page.locator('body').getAttribute('data-en-font'),'sans');
    await click('nav','books');
+   await click('book-view','list');
    await click('book-open','work-handoff');
+   await page.locator('.book-token').first().waitFor();
    await page.evaluate(()=>document.fonts.ready);
    assert.ok((await actualFont('.book-token')).some(font=>font.isCustomFont));
    await click('book-back');
+   await click('nav','words');
    await page.locator('.dock-search').click();
    await page.locator('#lookup-input').fill('あれこれ');
    await page.locator('#lookup-input').press('Enter');

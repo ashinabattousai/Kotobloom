@@ -16,6 +16,52 @@
   outline-offset:-3px;
 }
 
+.header-chinese-switch {
+  display:inline-flex; align-items:center; gap:8px; width:max-content;
+  min-height:44px; padding:4px 8px; margin:0; cursor:pointer; color:var(--ink);
+}
+.header-chinese-switch .chinese-switch-label { font-size:.75rem; font-weight:650; white-space:nowrap; }
+.zh-bb8-toggle__container {
+  position:relative; isolation:isolate; display:block; flex:none; overflow:hidden;
+  width:50.6px; height:22.5px; border-radius:100px;
+  background:linear-gradient(135deg,#334b72,#202947);
+  box-shadow:inset 0 1px 3px #0008,inset 0 -1px #ffffff38;
+  transition:background-color .24s ease;
+}
+.zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container {
+  background:linear-gradient(145deg,#a85a64,#723b59);
+}
+.chinese-switch-orbit {
+  position:absolute; inset:4px 5px; transform:rotate(-14deg);
+  border:1px solid #e4ebfa72; border-radius:50%;
+}
+.chinese-switch-orbit::before,.chinese-switch-orbit::after {
+  content:""; position:absolute; width:3px; height:3px; border-radius:50%; background:#fff5ce;
+}
+.chinese-switch-orbit::before { inset:1px 9px auto auto; }
+.chinese-switch-orbit::after { inset:auto auto 0 8px; }
+.zh-bb8 {
+  position:absolute; inset:2px auto auto 2px; width:18.5px; height:18.5px;
+  transition:transform .28s cubic-bezier(.23,1.22,.46,1);
+  border-radius:50%; box-shadow:0 0 0 3px #ffffff24,0 0 0 7px #ffffff17,0 0 0 11px #ffffff0e;
+}
+.zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .zh-bb8 { transform:translateX(28px); }
+.zh-bb8__body {
+  display:grid; width:100%; height:100%; place-items:center; overflow:hidden; border-radius:50%;
+  background:#eef3fb; color:#253451; box-shadow:0 1px 4px #1117,inset 0 1px #fff;
+}
+.zh-bb8__body b {
+  grid-area:1/1; font:750 9px/1 system-ui,sans-serif; transition:opacity .20s ease,transform .24s ease;
+}
+.chinese-stamp { opacity:0; transform:translateY(10px); }
+.zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .chinese-stamp {
+  opacity:1; transform:none; color:#7c3047; font-size:11px;
+}
+.zh-bb8-toggle__checkbox:checked + .zh-bb8-toggle__container .chinese-language { opacity:0; transform:translateY(-9px); }
+@media(prefers-reduced-motion:reduce) {
+  .zh-bb8,.zh-bb8__body b { transition:none; }
+}
+
 body[data-show-chinese=false] :is(.zh-hint,.phrase-zh,.translation-block,.book-translation,[data-chinese-hint]) {
   display:none!important;
 }

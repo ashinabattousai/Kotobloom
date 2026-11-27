@@ -332,3 +332,92 @@ addInterfaceCopy(`
 请先导入洛雪自定义音源。|Import an LX Music script first.|先にLX Musicの音源スクリプトを取り込んでください。
 当前洛雪脚本不支持这首歌的平台。|The current LX Music script does not support this track's platform.|現在のLX Musicスクリプトはこの曲のプラットフォームに対応していません。
 `);
+
+addInterfaceCopy(`
+阅读设置|Reader settings|読書設定
+纸张|Paper|用紙
+跟随应用|Use app setting|アプリの設定に従う
+文库暖纸|Warm paper|文庫紙
+羊皮雅黄|Sepia|セピア
+松霜护眼|Sage|セージ
+静谧暗夜|Night|夜間
+明朝体|Mincho|明朝体
+黑体|Gothic|ゴシック体
+系统字体|System font|システムフォント
+行距|Line spacing|行間
+紧凑|Compact|狭い
+标准|Standard|標準
+宽松|Relaxed|広い
+振假名|Furigana|ふりがな
+中文注释|Chinese notes|中国語の注釈
+目录与书签|Contents and bookmarks|目次としおり
+记下此处|Add bookmark here|ここにしおりを追加
+回到书签|Go to bookmark|しおりへ移動
+移除书签|Remove bookmark|しおりを削除
+带原句收藏|Save word with sentence|原文の一文と保存
+已收藏原句|Saved with sentence|原文と一緒に保存済み
+继续阅读|Continue reading|続きを読む
+稀有成就|Rare achievements|レア実績
+本页假名遣|Kana spelling on this page|このページの仮名遣い
+来源|Source|出典
+页数|Pages|ページ数
+书架状态|Shelf status|本棚の状態
+可加入书架|Available to add|本棚に追加できます
+搜索书架|Search your shelf|本棚を検索
+搜索书名或作者|Search titles or authors|書名や著者名で検索
+书架排序|Sort bookshelf|本棚の並び順
+最近阅读|Recently read|最近読んだ順
+书名|Title|書名
+未读|Unread|未読
+导入 TXT / EPUB|Import TXT / EPUB|TXT / EPUB を取り込む
+本地读物|Local books|端末内の本
+没有符合条件的读物。|No books match these filters.|条件に一致する本がありません。
+已导入书架。|Added to your shelf.|本棚に追加しました。
+磁带精听室|Tape listening studio|カセット精聴室
+随机播放|Shuffle|シャッフル
+睡眠定时|Sleep timer|スリープタイマー
+关闭定时|Turn off timer|タイマーを解除
+练歌工具|Practice tools|練習ツール
+播放队列操作|Queue actions|再生キューの操作
+下一首播放|Play next|次に再生
+加入队列|Add to queue|キューに追加
+从队列移除|Remove from queue|キューから削除
+最近播放|Recently played|最近再生した曲
+选择专辑|Select album|アルバムを選ぶ
+选择歌手|Select artist|アーティストを選ぶ
+歌曲排序|Sort songs|曲の並び順
+默认顺序|Default order|既定の順序
+歌名|Song title|曲名
+新建歌单|Create playlist|プレイリストを作成
+编辑歌单|Edit playlist|プレイリストを編集
+保存歌单|Save playlist|プレイリストを保存
+歌单名称|Playlist name|プレイリスト名
+选择曲目|Select tracks|曲を選ぶ
+添加本地游戏|Add local game|ゲームを手動で追加
+编辑本地游戏|Edit local game|手動で追加したゲームを編集
+打开本地游戏库|Open local game library|端末内のゲームライブラリを開く
+游戏名称|Game title|ゲーム名
+搜索游戏或平台|Search games or platforms|ゲームやプラットフォームを検索
+游玩状态|Play status|プレイ状況
+全部状态|All statuses|すべての状況
+想玩|Want to play|遊びたい
+在玩|Playing|プレイ中
+暂停游玩|Paused|中断中
+已放弃|Dropped|プレイを中止
+我的评分|My rating|マイ評価
+未评分|Unrated|未評価
+游玩笔记|Game notes|プレイメモ
+保存笔记|Save notes|メモを保存
+编辑游戏|Edit game|ゲームを編集
+保存游戏|Save game|ゲームを保存
+游戏生词|Words from this game|ゲームで出会った単語
+加入自建词库|Add to personal vocabulary|マイ単語帳に追加
+刷新成就|Refresh achievements|実績を更新
+已解锁|Unlocked|解除済み
+未解锁|Locked|未解除
+列表视图|List view|リスト表示
+海报视图|Cover view|カバー表示
+没有符合条件的游戏。|No games match these filters.|条件に一致するゲームがありません。
+还没有读取此游戏的成就。|Achievements haven’t been loaded yet.|実績はまだ読み込まれていません。
+此筛选下没有已读取的成就。|No loaded achievements match this filter.|条件に一致する実績がありません。
+`);
