@@ -9,9 +9,21 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
 
 const assets = path.resolve(__dirname, '../assets');
 const fixture = [
+  '/**',
+  ' * @name Fixture',
+  ' * @version 1.2.3',
+  ' * @author Fixture Author',
+  ' * @description Fixture source metadata',
+  ' * @homepage https://music.example.com/',
+  ' */',
   "const {EVENT_NAMES, send, on, request, utils}=globalThis.lx;",
   "if(typeof Android!=='undefined'||typeof document!=='undefined')throw Error('unexpected host');",
   "if(utils.crypto.md5('abc')!=='900150983cd24fb0d6963f7d28e17f72')throw Error('md5');",
+  "const script=globalThis.lx.currentScriptInfo;",
+  "if(script.name!=='Fixture'||script.version!=='1.2.3'||script.author!=='Fixture Author'||script.description!=='Fixture source metadata'||script.homepage!=='https://music.example.com/')throw Error('script metadata');",
+  "if(!script.rawScript.startsWith('/**')||!script.rawScript.includes(script.version))throw Error('script contents');",
+  "if(utils.buffer.bufToString(utils.buffer.from([0,255,128]),'hex')!=='00ff80')throw Error('buffer hex');",
+  "if(utils.buffer.bufToString(String.fromCharCode(0,255,128),'base64')!=='AP+A')throw Error('binary string');",
   "on(EVENT_NAMES.request, async ({source,action,info})=>{",
   " if(source!=='wy'||info.musicInfo.songmid!=='321'||info.type!=='128k')throw Error('mapping');",
   " if(action==='pic') return {url:'https://music.example.com/321.jpg'};",
@@ -37,7 +49,7 @@ async function testSandbox(browser) {
   const port = server.address().port;
   const page = await browser.newPage();
   try {
-    async function run(action) {
+    async function run(action, code = fixture.replace('PORT',port)) {
       await page.goto('http://127.0.0.1:' + port + '/sandbox');
       return page.evaluate(({code,action}) => new Promise((resolve,reject) => {
         const channel = new MessageChannel();
@@ -60,7 +72,7 @@ async function testSandbox(browser) {
         channel.port1.postMessage(JSON.stringify({
           type:'start',name:'fixture',action,code,source:'wy',qualities:['128k'],musicInfo:{songmid:'321'}
         }));
-      }), {code:fixture.replace('PORT',port),action});
+      }), {code,action});
     }
     const inspection = await run('inspect');
     assert.deepEqual(inspection.answer.value, {wy:{qualitys:['128k','320k'],lyric:true,pic:true}});
@@ -75,6 +87,8 @@ async function testSandbox(browser) {
     const lyrics = await run('lyric');
     assert.equal(lyrics.answer.value.lyric, '[00:01.00]夜の街');
     assert.equal(lyrics.answer.value.tlyric, '[00:01.00]夜晚的街道');
+    const rejected = await run('inspect', "Promise.resolve().then(()=>{throw Error('initialization fixture')});");
+    assert.equal(rejected.answer.error, 'init');
     assert.equal(unexpectedRequests, 0);
   } finally {
     await page.close();

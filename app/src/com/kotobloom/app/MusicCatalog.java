@@ -136,6 +136,23 @@ final class MusicCatalog {
         return source.isFile() ? decode(read(new FileInputStream(source))) : "";
     }
 
+    void removeLegacyBatchLyrics() {
+        String migrated = "removed-lyrics-batch-v66";
+        if (prefs.getBoolean(migrated, false)) return;
+        File[] abandoned = assets.listFiles((directory, name) ->
+                name.matches("[0-9a-f-]{36}\\.online\\.lrc(?:\\.(?:new|bak))?"));
+        if (abandoned == null && assets.exists()) return;
+        int removed = 0;
+        boolean complete = true;
+        if (abandoned != null) for (File entry : abandoned) {
+            if (!entry.isFile()) continue;
+            if (entry.delete()) removed++;
+            else complete = false;
+        }
+        if (removed > 0) android.util.Log.i("KotobloomMusic", "Removed temporary batch lyric files: " + removed);
+        if (complete) prefs.edit().putBoolean(migrated, true).apply();
+    }
+
     void saveLyrics(String id, String text) throws IOException {
         if (!ensureAssets()) throw new IOException();
         AtomicFile target = new AtomicFile(file(id, ".lrc"));

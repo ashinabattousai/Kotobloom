@@ -108,7 +108,7 @@ function updateRecordCache(){
 function cacheDialog(){
  dialog(`<h2>音乐缓存</h2><form class="record-dialog-form">
   <label>磁盘缓存上限<select id="record-cache-limit">${[0,128,256,512,1024].map(value=>`<option value="${value}" ${recordOnline.limit===value?'selected':''}>${value?value+' MB':'关闭'}</option>`).join('')}</select></label>
-  <p id="record-cache-usage" data-user-copy></p><p>缓存包括下载的在线歌曲、封面与歌词。达到上限时优先移除最久未使用的缓存。</p>
+  <p id="record-cache-usage" data-user-copy></p><p>${localeText('缓存用于下载的在线歌曲和封面。达到上限时优先移除最久未使用的缓存。','The cache is used for downloaded songs and cover art. At the limit, the least recently used items are removed first.','キャッシュはダウンロードした曲とジャケット画像に使用します。上限に達すると、最も長く使われていない項目から削除します。')}</p>
   <div class="actions"><button class="btn secondary" type="button" data-online-action="clearCache">清除音乐缓存</button></div>
  </form>`);
  $('#record-cache-limit').onchange=event=>recordCommand('musicCacheLimit','',Number(event.target.value));

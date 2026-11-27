@@ -34,6 +34,7 @@ final class MusicLibraryBridge {
         this.events = events;
         online = new MusicOnlineBridge(context, catalog, this::emit,
                 order -> command("playOrdered", order, 0), this::sendCatalog);
+        files.execute(catalog::removeLegacyBatchLyrics);
     }
 
     private final ServiceConnection connection = new ServiceConnection() {

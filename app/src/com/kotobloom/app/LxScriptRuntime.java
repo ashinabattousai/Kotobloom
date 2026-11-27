@@ -16,6 +16,7 @@ import org.json.*;
 /** Executes one request in a dedicated WebView, with a bounded network broker. */
 final class LxScriptRuntime {
     private static final String ORIGIN = "https://lx-sandbox.invalid/";
+    private static final String INSECURE_HTTP = "洛雪音源使用 HTTP，无法连接。请选择支持 HTTPS 的音源。";
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final Semaphore SLOTS = new Semaphore(2);
 
@@ -108,6 +109,7 @@ final class LxScriptRuntime {
                         case "platform": fail("当前洛雪脚本不支持这首歌的平台。"); break;
                         case "unsupported": result.complete(null); break;
                         case "result": fail("洛雪音源没有返回可用播放地址。"); break;
+                        case "init": fail(networkHint != null ? networkHint : "当前洛雪音源初始化失败，请在在线音源中检查或切换音源。"); break;
                         case "script": fail(networkHint != null ? networkHint : "脚本运行失败，可能需要尚未实现的洛雪接口。"); break;
                         default: result.complete(message.opt("value")); break;
                     }
@@ -137,7 +139,8 @@ final class LxScriptRuntime {
                     UI.post(() -> {
                         if (pending.remove(id) == null) return;
                         String messageText = answer.optString("error");
-                        if (messageText.startsWith("洛雪音源需要你允许")) networkHint = messageText;
+                        if (messageText.startsWith("洛雪音源需要你允许") || messageText.equals(INSECURE_HTTP))
+                            networkHint = messageText;
                         reply(id, answer);
                     });
                 }));
@@ -168,6 +171,7 @@ final class LxScriptRuntime {
     }
 
     static URL allowedUrl(String raw, Set<String> domains) throws Exception {
+        if (raw != null && raw.regionMatches(true, 0, "http://", 0, 7)) throw new IOException(INSECURE_HTTP);
         URL url = MusicSource.https(raw, true);
         String host = url.getHost().toLowerCase(Locale.ROOT);
         if (!domains.contains(host) || (url.getPort() != -1 && url.getPort() != 443))

@@ -103,7 +103,10 @@ final class LxMusic {
         JSONObject config = require(read());
         Object value = resolve(config, song, "musicUrl");
         if (!(value instanceof String) || ((String)value).isEmpty()) throw new IOException("洛雪音源没有返回可用播放地址。");
-        return LxScriptRuntime.allowedUrl((String)value, hosts(config.optJSONArray("hosts")));
+        String address = (String)value;
+        // Some scripts return an HTTP link for a CDN that also serves it over TLS.
+        if (address.regionMatches(true, 0, "http://", 0, 7)) address = "https" + address.substring(4);
+        return LxScriptRuntime.allowedUrl(address, hosts(config.optJSONArray("hosts")));
     }
 
     URL artwork(MusicCatalog.Song song) throws Exception {
@@ -116,7 +119,25 @@ final class LxMusic {
     }
 
     String lyrics(MusicCatalog.Song song) throws Exception {
-        JSONObject config = require(read());
+        return lyrics(require(read()), song);
+    }
+
+    String alternateLyrics(MusicCatalog.Song song) throws Exception {
+        JSONObject config = read();
+        JSONObject sources = config.getJSONObject("sources");
+        Iterator<String> ids = sources.keys();
+        while (ids.hasNext() && !Thread.currentThread().isInterrupted()) {
+            String id = ids.next();
+            if (id.equals(config.optString("active"))) continue;
+            try {
+                String text = lyrics(sources.getJSONObject(id), song);
+                if (MusicSource.hasSyncedLyrics(text)) return text;
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
+    private String lyrics(JSONObject config, MusicCatalog.Song song) throws Exception {
         JSONObject metadata = new JSONObject(song.remote);
         JSONObject capability = config.getJSONObject("platforms").optJSONObject(metadata.optString("source"));
         if (capability == null || !capability.optBoolean("lyric")) return "";

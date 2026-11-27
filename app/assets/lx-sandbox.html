@@ -13,6 +13,16 @@ function workerMain() {
  const events=Object.freeze({inited:'inited',request:'request',updateAlert:'updateAlert'});
  const qualities=['128k','320k','flac','flac24bit'];
  function finish(error,value) { send({type:'result',error,value}); }
+ function scriptInfo(code,name){
+  const info={name,description:undefined,version:undefined,author:undefined,homepage:undefined,rawScript:code};
+  const header=/^\s*\/\*[\s\S]*?\*\//.exec(code)?.[0];
+  if(header){
+   for(const [,key,value] of header.matchAll(/^[\t ]*\*[\t ]*@(name|description|version|author|homepage)[\t ]+([^\r\n]+)/gm)){
+    if(value.trim())info[key]=value.trim();
+   }
+  }
+  return Object.freeze(info);
+ }
  function run(){
   if(!boot||!capabilities)return;
   const allow=request.source&&capabilities[request.source];
@@ -52,14 +62,15 @@ function workerMain() {
   if(typeof input!=='string')bytes=new Uint8Array(input);
   else if(format==='base64')bytes=Uint8Array.from(atob(input),c=>c.charCodeAt(0));
   else if(format==='hex')bytes=Uint8Array.from(input.match(/.{1,2}/g)||[],c=>parseInt(c,16));
+  else if(format==='binary'||format==='latin1')bytes=Uint8Array.from({length:input.length},(_,index)=>input.charCodeAt(index));
   else bytes=new TextEncoder().encode(input);
   Object.defineProperty(bytes,'toString',{value:(encoding='utf8')=>{
    if(encoding==='hex')return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
-   if(encoding==='base64'){
+   if(['base64','binary','latin1'].includes(encoding)){
     let result='';for(let i=0;i<bytes.length;i+=8192)result+=String.fromCharCode(...bytes.subarray(i,i+8192));
-    return btoa(result);
+    return encoding==='base64'?btoa(result):result;
    }
-   return new TextDecoder().decode(bytes);
+   return new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes);
   }});
   return bytes;
  }
@@ -118,7 +129,7 @@ function workerMain() {
   if(data.type!=='start'||request)return;
   request=data;
   const api=Object.freeze({
-   env:'mobile',version:'2.0.0',EVENT_NAMES:events,currentScriptInfo:Object.freeze({name:data.name}),
+   env:'mobile',version:'2.0.0',EVENT_NAMES:events,currentScriptInfo:scriptInfo(data.code,data.name),
    on(event,fn){if(event===events.request&&typeof fn==='function')handler=fn;},
    send(event,value){
     if(event!==events.inited||capabilities)return;
@@ -126,14 +137,17 @@ function workerMain() {
     if(boot)run();
    },
    request:http,
-   utils:Object.freeze({buffer:Object.freeze({from:bufferFrom}),crypto:Object.freeze({md5,
+   utils:Object.freeze({buffer:Object.freeze({from:bufferFrom,bufToString:(value,format)=>bufferFrom(value,'binary').toString(format)}),crypto:Object.freeze({md5,
     randomBytes:size=>bufferFrom(crypto.getRandomValues(new Uint8Array(Math.min(65536,Math.max(0,Number(size)||0)))))})})
   });
   Object.defineProperty(self,'lx',{value:api});
+  self.addEventListener('unhandledrejection',()=>{
+   if(!capabilities)finish('init');
+  });
   try{
    const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
-   Promise.resolve(new AsyncFunction(data.code)()).then(()=>{boot=true;run();},()=>finish('script'));
-  }catch{finish('script');}
+   Promise.resolve(new AsyncFunction(data.code)()).then(()=>{boot=true;run();},()=>finish(capabilities?'script':'init'));
+  }catch{finish('init');}
  };
 }
 function frameMain(){

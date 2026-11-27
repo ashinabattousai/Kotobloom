@@ -59,10 +59,15 @@ final class MusicOnlineBridge {
         if (value == null || value.length() > limit) value = "";
         final String input = value;
         switch (action) {
-            case "onlineStatus": run("settings", () -> {
-                MusicSource.Profile profile = source.profile();
-                event("settings", profile == null ? new JSONObject() : profile.publicInfo());
-            }); showPlaylists(); cacheStatus(); lxStatus(); return true;
+            case "onlineStatus":
+                run("settings", () -> {
+                    MusicSource.Profile profile = source.profile();
+                    event("settings", profile == null ? new JSONObject() : profile.publicInfo());
+                });
+                showPlaylists();
+                cacheStatus();
+                lxStatus();
+                return true;
             case "onlineSetup": run("settings", () -> {
                 MusicSource.Profile next = new MusicSource.Profile(new JSONObject(input));
                 next.request("ping");
@@ -398,20 +403,35 @@ final class MusicOnlineBridge {
                 String attached = catalog.lyrics(id);
                 if (!attached.isEmpty()) { response.accept(attached); return; }
                 MusicCatalog.Song song = catalogMap().get(id);
-                if (song == null || !song.kind.equals("navidrome") && !song.kind.equals("lx")) { response.accept(""); return; }
-                boolean isLx = song.kind.equals("lx");
-                if (isLx && !lx.installed()) { response.accept(""); return; }
-                if (!isLx) source.forSong(song);
-                String text;
-                try { text = new String(MusicSource.bytes(cache.open(id, "lyrics"), 1024 * 1024), StandardCharsets.UTF_8); }
-                catch (IOException missing) {
-                    text = isLx ? lx.lyrics(song) : source.lyrics(song);
-                    if (!text.isEmpty()) cache.put(id, "lyrics", text.getBytes(StandardCharsets.UTF_8));
-                    cacheStatus();
+                if (song == null || !song.kind.equals("lx") && !song.kind.equals("navidrome")) {
+                    response.accept("");
+                    return;
                 }
-                response.accept(text);
+                String text = onlineLyrics(song);
+                attached = catalog.lyrics(id);
+                response.accept(attached.isEmpty() ? text : attached);
             } catch (Exception failure) { response.accept(""); }
         });
+    }
+
+    private String onlineLyrics(MusicCatalog.Song song) throws Exception {
+        boolean isLx = song.kind.equals("lx");
+        try {
+            String text = isLx ? LxPlatformLyrics.lookup(song) : source.lyrics(song);
+            if (MusicSource.hasSyncedLyrics(text)) return text;
+        } catch (Exception ignored) { }
+        if (!isLx || Thread.currentThread().isInterrupted()) return "";
+        if (lx.installed()) {
+            try {
+                String text = lx.lyrics(song);
+                if (MusicSource.hasSyncedLyrics(text)) return text;
+            } catch (Exception ignored) { }
+        }
+        try {
+            String text = MusicSource.lrclibLyrics(song);
+            if (!text.isEmpty()) return text;
+        } catch (IOException | JSONException ignored) { }
+        return Thread.currentThread().isInterrupted() ? "" : lx.alternateLyrics(song);
     }
 
     private void artwork(String id) {
