@@ -308,16 +308,6 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));
             } catch(Exception e) { event("notice","无法打开 Steam 官方登录页面。"); }
         }); }
-        @JavascriptInterface public void openMiyousheTools() { runOnUiThread(() -> {
-            try {
-                Uri address = Uri.parse("https://act.miyoushe.com/puzzle/bbs/pz_ys5M3WP6KK/index.html");
-                Intent intent = new Intent(Intent.ACTION_VIEW, address);
-                intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                startActivity(intent);
-            } catch (RuntimeException e) {
-                event("notice", "无法打开米游社官方工具。");
-            }
-        }); }
         @JavascriptInterface public boolean isStudyForeground(){return studyForeground;}
         @JavascriptInterface public void openExternal(String value){runOnUiThread(()->{
             try{

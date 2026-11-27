@@ -6,7 +6,7 @@ function cassetteArt(){
 
 const roomViews={
  music:[['playing','正在听','play'],['shelf','磁带架','tape'],['saved','收藏句','star'],['import','导入','plus']],
- games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['genshin','原神','spark'],['accounts','账号与同步','settings']]
+ games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['accounts','账号与同步','settings']]
 };
 let musicView='playing',gameView='overview';
 function syncRoomNavigation(){

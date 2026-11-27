@@ -1,65 +1,40 @@
 'use strict';
 
-const gamePlatforms = {steam:'Steam',miyoushe:'米游社 · 原神'};
 const gameRequests=requestQueue(60000);
-const gameRows = {};
 let gameSerial=0, gameEpoch=0, steamDataGeneration=0;
-const gameState = id => gameRows[id] ||= {snapshot:null, message:'', busy:false, lastTry:0, ticket:null};
+const newSteamGameState=()=>({snapshot:null, message:'', busy:false, lastTry:0, ticket:null});
+let steamGame=newSteamGameState();
 let configuredGameOrigin;
 function gameOrigin() { return configuredGameOrigin ??= window.Android?.gameOrigin?.() || ''; }
 
-function gameCall(id, action, params={}) {
+function gameCall(action, params={}) {
   return new Promise((resolve,reject)=>{
     if (!window.Android?.gameCall) return reject(new Error('账号连接需要 Android 客户端。'));
     const key='game-'+(++gameSerial);
     const sent=gameRequests.send(key,value=>{
       if(value.error)reject(Object.assign(new Error(value.error),{code:value.code}));
       else resolve(value);
-    },{error:'服务响应超时，请重试。'},()=>Android.gameCall(key,id+'/'+action,JSON.stringify(params)));
+    },{error:'服务响应超时，请重试。'},()=>Android.gameCall(key,'steam/'+action,JSON.stringify(params)));
     if(!sent)reject(new Error('无法发送游戏同步请求，请重试。'));
   });
 }
 function receiveGameResult(value) {
   gameRequests.receive(value?.id,value);
 }
-function gameButton(action,id,label,disabled=false) {
-  return `<button class="small-link" data-game-action="${action}" data-platform="${id}" ${disabled?'disabled':''}>${label}</button>`;
+function gameButton(action,label,disabled=false) {
+  return `<button class="small-link" data-game-action="${action}" ${disabled?'disabled':''}>${label}</button>`;
 }
-function gameUpdated(label,time) {
-  return Number.isFinite(time)?' <small class="sub">'+label+' '+esc(new Date(time).toLocaleString())+'</small>':'';
-}
-function hoyoActionNeeded(role) {
-  return [role.notesStatus,role.statsStatus].some(
-    status=>['verification_required','authorization_required'].includes(status));
-}
-
-function hoyoRecovery(row) {
-  if(!row.snapshot?.accounts?.some(hoyoActionNeeded))return '';
-  const waiting=row.busy||!!row.ticket;
-  return `<p class="sub">账号已绑定，部分原神数据需要米游社验证或重新授权。</p>
-    <div class="actions">${gameButton('official','miyoushe','打开米游社官方工具')}
-    ${gameButton('start','miyoushe','重新扫码授权',waiting)}</div>`;
-}
-
-function hoyoStatusLabel(status,feature) {
-  if(status==='verification_required')return feature+'需要米游社验证';
-  if(status==='authorization_required')return feature+'需要重新扫码授权';
-  if(status==='not_visible')return feature+'尚未开放读取';
-  return feature+'暂不可读';
-}
-
-function platformView(id) {
-  const row=gameState(id), data=row.snapshot;
+function steamAccountView() {
+  const row=steamGame, data=row.snapshot;
   const connected=data?.linked;
   const content=connected?'<p>账号已连接</p>':'';
-  const profile=connected&&id==='steam'?'<p>'+esc(data.nickname||'Steam')+' · '+maskedAccount(data.account)+'</p>':'';
-  return `<section class="game-platform"><div class="game-heading"><h2>${id==='steam'?'② Steam':'③ 米游社 · 原神'}</h2>
-    <div>${connected ? gameButton('sync',id,'刷新',row.busy)+'<details><summary aria-label="账号操作">⋯</summary>'+gameButton('unlink',id,'解除连接',row.busy)+'</details>'
-      : gameOrigin() ? gameButton('start',id,id==='steam'?'在浏览器登录 Steam':'用米游社扫码',row.busy||!!row.ticket)+
-        (row.message&&!row.ticket?gameButton('sync',id,'重试同步',row.busy):'') : ''}</div></div>
-    ${row.image?`<img class="game-qr" alt="用米游社应用扫码并确认登录" src="data:image/png;base64,${row.image}">`:''}
-    <p class="sub" role="status">${esc(row.message || (row.busy?'正在同步…':connected?(id==='steam'?'上次同步 ':'角色列表更新 ')+new Date(data.updated).toLocaleString():''))}</p>
-    ${row.ticket&&id==='miyoushe'?'<time data-qr-expiry="'+row.deadline+'"></time>':''}${row.ticket?gameButton('cancel',id,'取消本次等待'):''}${content}${profile}${id==='miyoushe'?hoyoRecovery(row):''}</section>`;
+  const profile=connected?'<p>'+esc(data.nickname||'Steam')+' · '+maskedAccount(data.account)+'</p>':'';
+  return `<section class="game-platform"><div class="game-heading"><h2>② Steam</h2>
+    <div>${connected ? gameButton('sync','刷新',row.busy)+'<details><summary aria-label="账号操作">⋯</summary>'+gameButton('unlink','解除连接',row.busy)+'</details>'
+      : gameOrigin() ? gameButton('start','在浏览器登录 Steam',row.busy||!!row.ticket)+
+        (row.message&&!row.ticket?gameButton('sync','重试同步',row.busy):'') : ''}</div></div>
+    <p class="sub" role="status">${esc(row.message || (row.busy?'正在同步…':connected?'上次同步 '+new Date(data.updated).toLocaleString():''))}</p>
+    ${row.ticket?gameButton('cancel','取消本次等待'):''}${content}${profile}</section>`;
 }
 const achievementsByGame=new Map();
 const gameAchievementSummaries=new Map();
@@ -91,17 +66,16 @@ function restoreGameCache(){
  try{
   const cache=JSON.parse(localStorage.getItem(gameCacheKey)||'null');
   if(cache?.version!==1||!gameOrigin()||cache.origin!==gameOrigin())return;
-  for(const id of Object.keys(gamePlatforms)){
-   const snapshot=cache.snapshots?.[id];
-   if(snapshot?.linked===true)gameState(id).snapshot=snapshot;
+  if(cache.snapshots?.steam?.linked===true){
+   steamGame.snapshot=cache.snapshots.steam;
+   for(const [id,result] of cache.achievements||[])achievementsByGame.set(id,result);
+   for(const [id,summary] of cache.summaries||[])gameAchievementSummaries.set(id,summary);
+   for(const [key,cover] of cache.art||[]){
+    if(typeof key==='string'&&/^(wide|poster):[0-9]+$/.test(key)&&
+       /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(cover?.url))gameCovers.set(key,cover);
+   }
   }
-  if(!gameState('steam').snapshot?.linked)return;
-  for(const [id,result] of cache.achievements||[])achievementsByGame.set(id,result);
-  for(const [id,summary] of cache.summaries||[])gameAchievementSummaries.set(id,summary);
-  for(const [key,cover] of cache.art||[]){
-   if(typeof key==='string'&&/^(wide|poster):[0-9]+$/.test(key)&&
-      /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(cover?.url))gameCovers.set(key,cover);
-  }
+  if(Object.keys(cache.snapshots||{}).some(id=>id!=='steam'))saveGameCache();
  }catch{}
 }
 
@@ -109,10 +83,7 @@ function saveGameCache(){
  clearTimeout(gameCacheTimer);
  const origin=gameOrigin();
  if(!origin)return;
- const snapshots=Object.fromEntries(Object.keys(gamePlatforms).flatMap(id=>{
-  const info=gameState(id).snapshot;
-  return info?.linked?[[id,info]]:[];
- }));
+ const snapshots=steamGame.snapshot?.linked?{steam:steamGame.snapshot}:{};
  const snapshot={version:1,origin,snapshots,
   achievements:[...achievementsByGame].slice(-20),summaries:[...gameAchievementSummaries].slice(-300),
   art:[...gameCovers].slice(-24)};
@@ -152,7 +123,7 @@ function loadVisibleGameCovers(){
   const variant=tile.dataset.coverVariant, key=variant+':'+id;
   if(gameCovers.has(key)||gameCoverRequests.has(key)||missingGameCovers.has(key))continue;
   const epoch=steamDataGeneration;
-  const request=gameCall('steam','cover',{appid:id,variant}).then(value=>{
+  const request=gameCall('cover',{appid:id,variant}).then(value=>{
    if(epoch!==steamDataGeneration||typeof value.image!=='string'||value.image.length>350000||!/^[A-Za-z0-9+/=]+$/.test(value.image))return;
    const image={url:'data:image/jpeg;base64,'+value.image,layout:value.layout==='poster'?'poster':'wide'};
    gameCovers.set(key,image);
@@ -230,11 +201,11 @@ function gameScanMarkup(data){
 }
 function updateGameScan(){
  const panel=$('[data-achievement-scan]');
- if(panel)panel.innerHTML=gameScanMarkup(gameState('steam').snapshot);
+ if(panel)panel.innerHTML=gameScanMarkup(steamGame.snapshot);
 }
 async function scanGameAchievements(){
  if(route!=='games'||gameView!=='library'||!scansAchievements()||achievementScan||achievementScanMessage)return;
- const games=gameState('steam').snapshot?.games||[];
+ const games=steamGame.snapshot?.games||[];
  const queue=games.filter(game=>!gameAchievementProgress(game)&&!achievementScanFailed.has(game.id))
   .sort((a,b)=>(b.recent||0)-(a.recent||0)||(b.minutes||0)-(a.minutes||0));
  if(!queue.length)return;
@@ -245,7 +216,7 @@ async function scanGameAchievements(){
   for(let start=0;start<queue.length;start+=6){
    if(scan!==achievementScan||route!=='games'||gameView!=='library'||!scansAchievements())break;
    const appids=queue.slice(start,start+6).map(game=>game.id);
-   const result=await gameCall('steam','achievement-summary',{appids});
+   const result=await gameCall('achievement-summary',{appids});
    if(scan!==achievementScan||scan.epoch!==steamDataGeneration)return;
    if(!Array.isArray(result.games))throw new Error('同步服务未返回成就进度。');
    for(const id of appids){
@@ -294,7 +265,7 @@ function gameShelfResults(data){
 function syncGameShelf(){
  const results=$('#game-library-results');
  if(!results)return;
- const view=gameShelfResults(gameState('steam').snapshot);
+ const view=gameShelfResults(steamGame.snapshot);
  $('[data-game-count]').textContent=view.count;
  if(results.gameShelfHtml!==view.html){
   results.gameShelfHtml=view.html;
@@ -307,7 +278,7 @@ function syncGameShelf(){
 }
 
 function findGame(key){
- return state.localGames.find(game=>game.id===key)||gameState('steam').snapshot?.games?.find(game=>gameKey(game)===key);
+ return state.localGames.find(game=>game.id===key)||steamGame.snapshot?.games?.find(game=>gameKey(game)===key);
 }
 
 function editLocalGame(game){
@@ -412,7 +383,7 @@ function openGameDetails(key){
   button.disabled=true;
   status.textContent='正在从 Steam 读取成就…';
   try{
-   const data=await gameCall('steam','achievements',{appid:game.id});
+   const data=await gameCall('achievements',{appid:game.id});
    if(epoch!==steamDataGeneration)return;
    achievementsByGame.set(game.id,data);
    gameAchievementSummaries.set(game.id,{done:data.done,total:data.total});
@@ -426,52 +397,8 @@ function openGameDetails(key){
  draw();
  if(!cached||cached.total>(cached.allBadges||[]).length)void refresh();
 }
-function roleHud(a){
- const fullAt=a.notesUpdated+a.recoverySeconds*1000;
- const forwarded=a.notesSource==='hutao';
- const notesLabel=forwarded?'胡桃转发':a.notesStatus?'上次读取':'便笺更新';
- return `<article class="role-hud genshin-role"><header><h3>${esc(a.name)}</h3><small>${esc(a.server)}${Number.isFinite(a.level)?' · Lv.'+a.level:''} · UID ${maskedAccount(a.uid)}</small></header>
-  <div class="genshin-role-panels"><section><h4>实时便笺</h4>
-   ${a.resin==null?'':`<div class="genshin-resin"><b>${a.resin} <span>/ ${a.capacity}</span></b><small>原粹树脂</small>
-   <progress value="${a.resin}" max="${a.capacity}" aria-label="上次同步的原粹树脂"></progress></div>
-   ${a.recoverySeconds>0?`<p>预计回满 · ${esc(new Date(fullAt).toLocaleString([],{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</p>`:''}
-   ${a.expeditions!=null?`<p>探索派遣 · ${a.expeditions} 支${a.finished==null?'':' · 已完成 '+a.finished}</p>`:''}
-   ${a.tasksDone==null?'':'<p>每日委托 · '+a.tasksDone+' / '+a.tasksTotal+'</p>'}
-   ${gameUpdated(notesLabel,a.notesUpdated)}`}
-   ${!forwarded&&(a.notesStatus||a.resin==null)?`<p class="sub">${hoyoStatusLabel(a.notesStatus,'实时便笺')}</p>`:''}</section>
-   <section><h4>角色战绩</h4>
-   ${a.abyss==null?'':`<p class="genshin-stats">深渊 ${esc(a.abyss)} · 角色 ${a.characters} · 成就 ${a.achievements}</p>${gameUpdated(a.statsStatus?'上次读取':'战绩更新',a.statsUpdated)}`}
-   ${a.statsStatus||a.abyss==null?`<p class="sub">${hoyoStatusLabel(a.statsStatus,'角色战绩')}</p>`:''}</section></div>
-  ${hoyoActionNeeded(a)?'<button class="small-link" data-room-view="accounts">查看授权选项</button>':''}</article>`;
-}
-
-function genshinRoom(){
- const row=gameState('miyoushe'), snapshot=row.snapshot;
- return `<div class="genshin-room"><div class="game-heading"><div><h2>原神</h2><p class="sub">${snapshot?.linked?'米游社已绑定':'通过米游社同步角色'}</p></div>
- <div class="actions">${snapshot?.linked?gameButton('sync','miyoushe','刷新原神',row.busy):'<button class="small-link" data-room-view="accounts">连接米游社</button>'}
- ${gameButton('official','miyoushe','打开米游社官方工具')}</div></div>
- ${snapshot?.linked?(snapshot.accounts||[]).map(roleHud).join('')||'<p>这个账号下暂无可读取的原神角色。</p>':''}</div>`;
-}
-
-function retainGenshinReadings(previous, current){
- if(!previous?.linked||!current.linked)return current;
- const groups=[
-  ['notesStatus','notesUpdated','resin','capacity','expeditions','finished','tasksDone','tasksTotal','recoverySeconds','notesSource'],
-  ['statsStatus','statsUpdated','achievements','abyss','characters']
- ];
- for(const role of current.accounts||[]){
-  const old=previous.accounts?.find(account=>account.uid===role.uid);
-  if(!old)continue;
-  for(const [status,time,...fields] of groups){
-   if(role[status]&&!role[time]&&old[time]){
-    for(const field of [time,...fields])if(old[field]!=null)role[field]=old[field];
-   }
-  }
- }
- return current;
-}
 function gameOverview(){
- const steam=gameState('steam').snapshot,hoyo=gameState('miyoushe').snapshot;
+ const steam=steamGame.snapshot;
  const games=steam?.games||[], local=state.localGames;
  const rare=[...achievementsByGame.values()].reduce((n,a)=>n+(a.badges||[]).filter(b=>b.percent!=null&&b.percent<10).length,0);
  const recent=games.filter(g=>g.recent>0).sort((a,b)=>b.recent-a.recent);
@@ -483,45 +410,42 @@ function gameOverview(){
  const pending=Math.max(0,state.goal-(state.daily[Core.day()]||0));
  return `<div class="arcade-grid"><section class="player-id glass-hero"><div class="avatar-ring">${icon('star',30)}</div><h2>${esc(steam?.nickname||'玩家卡')}</h2>${steam?.visible?'<details><summary class="sticker">Lv.'+level+'</summary>从 Lv.1 起，每累计 100 小时游戏时长升一级。</details>':''}${steam?.linked?maskedAccount(steam.account):''}<div class="game-totals">${steam?.visible? `<span><b>${games.length+local.length}</b>游戏数</span><span><b>${formatFood(minutes/60)} h</b>近两周</span><span><b>${[...achievementsByGame.values()].reduce((n,a)=>n+a.done,0)}</b>已读取成就</span><span><b>${rare}</b>稀有成就</span>`:local.length?`<span><b>${local.length}</b>${localeText('本地游戏','Local games','ローカルゲーム')}</span><span><b>${formatFood(local.reduce((sum,game)=>sum+(game.minutes||0),0)/60)} h</b>${localeText('记录时长','Logged playtime','記録したプレイ時間')}</span>`:'<p>'+localeText('Steam 游戏详情待同步','Steam details awaiting sync','Steam のゲーム情報は未同期です')+'</p>'}</div>
  ${focus?`<button class="small-link" data-game-detail="${gameKey(focus)}">${localeText('正在玩','Playing','プレイ中')} · ${esc(focus.name)}</button>`:''}
- ${Object.keys(gamePlatforms).map(id=>`<small class="platform-dot" data-linked="${!!gameState(id).snapshot?.linked}">${gamePlatforms[id]} · ${gameState(id).snapshot?.linked?'已连接':'待连接'}</small>`).join('')}
+ <small class="platform-dot" data-linked="${!!steam?.linked}">Steam · ${steam?.linked?'已连接':'待连接'}</small>
  <h3>学习 × 游戏</h3><small>近两周学习 ${studyDuration(learned*60000)}${steam?.visible?' · 游戏 '+formatFood(minutes/60)+' 小时':''}</small>${steam?.visible&&minutes+learned?`<div class="game-balance" role="img" aria-label="学习与游戏时长比例" style="--study-part:${100*learned/(minutes+learned)}%"></div>`:''}<button class="small-link" data-action="nav" data-value="home">${pending?'今日委托 · 再练 '+pending+' 项':'今日目标已完成'}</button></section>
  <section class="recent-games"><h2>最近在玩 <small class="kana">RECENT</small></h2><div class="recent-strip">${recent.slice(0,3).map((g,i)=>`<button class="${i===0?'recent-game-feature':''}" data-game-detail="${gameKey(g)}">${gameArt(g)}<small>近两周 ${formatFood(g.recent/60)} h</small><strong>${esc(g.name)}</strong>${achievementsByGame.get(g.id)?.total?`<progress value="${achievementsByGame.get(g.id).done}" max="${achievementsByGame.get(g.id).total}"></progress>`: ''}</button>`).join('')||'<p>还没有可显示的近期游戏。</p>'}</div><button class="small-link" data-room-view="library">查看游戏库</button></section>
- <section class="game-notes"><h2>原神</h2><p>${hoyo?.linked?(hoyo.accounts?.length||0)+' 个米游社角色':'连接米游社，同步角色'}</p>
- <button class="small-link" data-room-view="genshin">查看原神面板</button></section></div>`;
+ </div>`;
 }
 function renderGameRoom(paired) {
  switch(gameView){
   case 'accounts':
-   return `<div class="account-steps"><section><h2>① 配对服务</h2>${paired?esc(new URL(gameOrigin()).hostname)+' '+gameButton('config','','同步设置'):'<p>配对后可连接 Steam 与米游社。</p>'+gameButton('config','','配对同步服务')}</section>${Object.keys(gamePlatforms).map(platformView).join('')}</div>`;
-  case 'library': return steamShelf(gameState('steam').snapshot);
-  case 'genshin': return genshinRoom();
+   return `<div class="account-steps"><section><h2>① 配对服务</h2>${paired?esc(new URL(gameOrigin()).hostname)+' '+gameButton('config','同步设置'):'<p>配对后可连接 Steam。</p>'+gameButton('config','配对同步服务')}</section>${steamAccountView()}</div>`;
+  case 'library': return steamShelf(steamGame.snapshot);
   case 'trophies':
-   return `<h2>成就 <small>TROPHY</small></h2>${[...achievementsByGame].map(([id,a])=>`<section><h3>${esc(gameState('steam').snapshot?.games?.find(g=>g.id===id)?.name||id)} · ${a.done} / ${a.total}</h3><div class="badge-wall">${(a.badges||[]).map(b=>`<details class="trophy" data-rare="${b.percent!=null&&b.percent<10}"><summary>${icon('star',22)}${esc(b.name)}${b.unlocked&&Date.now()/1000-b.unlocked<7*86400?' <small>NEW</small>':''}</summary><p>${b.unlocked?esc(new Date(b.unlocked*1000).toLocaleDateString()):'已解锁'}${b.percent!=null?' · 全球 '+formatFood(b.percent)+'%':''}</p></details>`).join('')}</div></section>`).join('')||(gameState('steam').snapshot?.linked?'<button class="small-link" data-room-view="library">从游戏库选择游戏，读取成就</button>':'<p>连接 Steam 后，在游戏库选择游戏读取成就。</p><button class="small-link" data-room-view="accounts">账号与同步</button>')}`;
+   return `<h2>成就 <small>TROPHY</small></h2>${[...achievementsByGame].map(([id,a])=>`<section><h3>${esc(steamGame.snapshot?.games?.find(g=>g.id===id)?.name||id)} · ${a.done} / ${a.total}</h3><div class="badge-wall">${(a.badges||[]).map(b=>`<details class="trophy" data-rare="${b.percent!=null&&b.percent<10}"><summary>${icon('star',22)}${esc(b.name)}${b.unlocked&&Date.now()/1000-b.unlocked<7*86400?' <small>NEW</small>':''}</summary><p>${b.unlocked?esc(new Date(b.unlocked*1000).toLocaleDateString()):'已解锁'}${b.percent!=null?' · 全球 '+formatFood(b.percent)+'%':''}</p></details>`).join('')}</div></section>`).join('')||(steamGame.snapshot?.linked?'<button class="small-link" data-room-view="library">从游戏库选择游戏，读取成就</button>':'<p>连接 Steam 后，在游戏库选择游戏读取成就。</p><button class="small-link" data-room-view="accounts">账号与同步</button>')}`;
   default:
-   return paired||state.localGames.length?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录或米游社扫码。</p></details></section>`;
+   return paired||state.localGames.length?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录。</p></details></section>`;
  }
 }
 function drawGames(){
  if(route!=='games')return;
  maskGameAccounts();
- const rows=Object.values(gameRows);
  const offline=!gameOrigin();
- const syncing=rows.some(r=>r.busy);
+ const syncing=steamGame.busy;
  const status=syncing?'正在同步…':'';
- const messages=!offline&&gameView!=='accounts'?Object.keys(gamePlatforms).filter(id=>gameState(id).message)
-  .map(id=>`<p role="status">${esc(gameState(id).message)} ${gameButton('sync',id,'重试同步',gameState(id).busy)}</p>`).join(''):'';
+ const messages=!offline&&gameView!=='accounts'&&steamGame.message
+  ?`<p role="status">${esc(steamGame.message)} ${gameButton('sync','重试同步',syncing)}</p>`:'';
  const current=$('.game-hub[data-game-view=library]');
  if(gameView==='library'&&current){
   current.dataset.syncing=String(syncing);
   $('[data-game-sync-status]').textContent=status;
   $('[data-game-sync-messages]').innerHTML=messages;
-  $('[data-game-library-connection]').innerHTML=gameLibraryConnection(gameState('steam').snapshot);
+  $('[data-game-library-connection]').innerHTML=gameLibraryConnection(steamGame.snapshot);
   syncGameShelf();
   return;
  }
  libraryObserver?.disconnect();
  $('#main').innerHTML=`<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
- observeGameCovers();updateQrTime();observeGameLibraryPage();
+ observeGameCovers();observeGameLibraryPage();
  void scanGameAchievements();
 }
 function observeGameLibraryPage(){
@@ -573,15 +497,6 @@ document.addEventListener('click',e=>{
 });
 
 
-let qrClock;
-function updateQrTime(){
- clearTimeout(qrClock);
- const clock=document.querySelector('[data-qr-expiry]');
- if(!clock)return;
- const seconds=Math.max(0,Math.ceil((Number(clock.dataset.qrExpiry)-Date.now())/1000));
- clock.textContent='二维码有效期 '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
- if(seconds)qrClock=setTimeout(updateQrTime,1000);
-}
 function maskGameAccounts(){
  for(const b of document.querySelectorAll('[data-account-id]'))b.textContent=b.dataset.accountId.slice(0,3)+'••••'+b.dataset.accountId.slice(-2);
  window.Android?.privateGameScreen?.(false);
@@ -590,44 +505,40 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)maskGameAcc
 function renderGames() {
   restoreGameCache();
   drawGames();
-  if(gameOrigin())for(const id of Object.keys(gamePlatforms)){
-    const row=gameState(id);
-    if(!row.busy&&!row.ticket&&Date.now()-row.lastTry>300000)gameAction(id,'sync');
-  }
+  if(gameOrigin()&&!steamGame.busy&&!steamGame.ticket&&Date.now()-steamGame.lastTry>300000)gameAction('sync');
 }
 function forgetGameTicket(row) {
   clearTimeout(row.pollTimer);
-  row.ticket=null;row.image='';
+  row.ticket=null;
 }
-async function pollGame(id,row,epoch){
+async function pollGame(row,epoch){
   const ticket=row.ticket;
   if(!ticket)return;
   try {
-    const result=await gameCall(id,'poll',{ticket});
+    const result=await gameCall('poll',{ticket});
     if(gameEpoch!==epoch||row.ticket!==ticket)return;
-    if(result.linked){forgetGameTicket(row);return gameAction(id,'sync');}
+    if(result.linked){forgetGameTicket(row);return gameAction('sync');}
     if(Date.now()>=row.deadline)throw new Error('登录已过期，请重新连接。');
-    row.pollTimer=setTimeout(()=>pollGame(id,row,epoch),2800);
+    row.pollTimer=setTimeout(()=>pollGame(row,epoch),2800);
   }catch(error){
     if(gameEpoch!==epoch||row.ticket!==ticket)return;
     forgetGameTicket(row);row.message=error.message;drawGames();
   }
 }
-async function gameAction(id,action) {
-  const row=gameState(id), epoch=gameEpoch;
+async function gameAction(action) {
+  const row=steamGame, epoch=gameEpoch;
   if(row.busy)return;
   row.busy=true;row.message='';row.lastTry=Date.now();drawGames();
   try {
-    const value=await gameCall(id,action);
+    const value=await gameCall(action);
     if(epoch!==gameEpoch)return;
     if(action==='start'){
       row.ticket=value.ticket;row.deadline=Date.now()+180000;
-      if(id==='steam'){Android.gameBrowser(value.url);row.message='登录 Steam 后返回这里。';}
-      else{row.image=value.image;row.message=row.snapshot?.linked?'用同一米游社账号扫码确认。扫码完成之前，原绑定仍有效。':'用另一台设备打开米游社扫码确认。';}
-      row.pollTimer=setTimeout(()=>pollGame(id,row,epoch),2000);
+      Android.gameBrowser(value.url);row.message='登录 Steam 后返回这里。';
+      row.pollTimer=setTimeout(()=>pollGame(row,epoch),2000);
     }else{
-      if(id==='steam'&&(!value.linked||row.snapshot?.account&&row.snapshot.account!==value.account))clearSteamGameData();
-      row.snapshot=id==='miyoushe'&&action==='sync'?retainGenshinReadings(row.snapshot,value):value;
+      if(!value.linked||row.snapshot?.account&&row.snapshot.account!==value.account)clearSteamGameData();
+      row.snapshot=value;
       if(action==='unlink'){forgetGameTicket(row);row.message='已解除连接。';}
       saveGameCache();
     }
@@ -635,7 +546,7 @@ async function gameAction(id,action) {
     if(epoch===gameEpoch){
       row.message=error.message;
       if(error.code===401){
-        if(id==='steam')clearSteamGameData();
+        clearSteamGameData();
         row.snapshot=null;saveGameCache();
       }
     }
@@ -656,30 +567,29 @@ function configureGames() {
     gameEpoch++;clearSteamGameData();gameLimit=24;
     clearTimeout(gameCacheTimer);
     try{localStorage.removeItem(gameCacheKey);}catch{}
-    for(const id of Object.keys(gameRows)){forgetGameTicket(gameRows[id]);delete gameRows[id];}
+    forgetGameTicket(steamGame);steamGame=newSteamGameState();
     gameView='accounts';closeDialog();renderGames();syncRoomNavigation();
   };
 }
 document.addEventListener('click',async event=>{
   const b=event.target.closest('[data-game-action]');
   if(!b)return;
-  const id=b.dataset.platform,action=b.dataset.gameAction;
+  const action=b.dataset.gameAction;
   if(action==='config')configureGames();
-  else if(action==='official')window.Android?.openMiyousheTools?.();
-  else if(action==='unlink')confirmDialog('解除账号连接？','同步服务会移除此平台的绑定信息。',()=>gameAction(id,action));
+  else if(action==='unlink')confirmDialog('解除账号连接？','同步服务会移除 Steam 绑定。',()=>gameAction(action));
   else if(action==='cancel'){
-    const row=gameState(id), ticket=row.ticket, epoch=gameEpoch;
+    const row=steamGame, ticket=row.ticket, epoch=gameEpoch;
     forgetGameTicket(row);
     row.busy=true; row.message=''; drawGames();
-    try { await gameCall(id,'cancel',{ticket}); }
+    try { await gameCall('cancel',{ticket}); }
     catch(error){if(error.code!==410)row.message=error.message;}
     finally {
       row.busy=false;
       if(epoch===gameEpoch){
         if(row.message)drawGames();
-        else await gameAction(id,'sync');
+        else await gameAction('sync');
       }
     }
   }
-  else if(id in gamePlatforms)gameAction(id,action);
+  else gameAction(action);
 });

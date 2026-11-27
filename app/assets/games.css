@@ -5,8 +5,6 @@
 .game-list { list-style:none; margin:8px 0; padding:0; }
 .game-list li { display:grid; align-items:center; gap:10px; border-bottom:1px solid var(--line); padding:5px 0; }
 .game-list small { display:block; }
-.game-qr { display:block; width:min(230px,90%); height:auto; margin:12px auto; }
-.game-role p { margin-top:4px; }
 #game-config .btn { margin-top:12px; }
 
 button[data-more-games] {
@@ -72,17 +70,6 @@ body[data-section=games] .game-list[data-layout=grid] li {
 .game-detail-achievements li { padding:10px 0; border-top:1px solid var(--line); }
 .game-detail-achievements small { display:block; color:var(--muted); }
 .game-detail-achievements li[data-achieved=false] strong { color:var(--muted); }
-.genshin-room { display:grid; gap:16px; max-width:65rem; }
-.genshin-role { display:grid; gap:16px; align-items:start; padding:clamp(14px,3vw,24px); border:1px solid var(--line); border-radius:18px; background:var(--panel); }
-.genshin-role h3,.genshin-role h4 { margin:0; }
-.genshin-role-panels { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); gap:12px; }
-.genshin-role-panels section { padding:14px; border-radius:12px; background:var(--panel-raised); min-width:0; }
-.genshin-role-panels p { margin-block:8px; }
-.genshin-role > button { justify-self:start; }
-.genshin-resin { display:grid; justify-items:start; margin:8px 0; gap:5px; }
-.genshin-resin b { font-size:1.55rem; font-variant-numeric:tabular-nums; }
-.genshin-resin b span { font-size:.9rem; color:var(--muted); }
-.genshin-resin progress { width:100%; height:6px; }
 @media(max-width:480px) {
   .game-library-filters { grid-template-columns:minmax(0,1fr) auto; }
   .game-library-filters input { grid-column:1/-1; }

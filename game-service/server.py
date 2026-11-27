@@ -2,7 +2,6 @@
 import asyncio
 import base64
 from datetime import datetime, timezone
-import io
 import json
 import os
 import re
@@ -10,10 +9,8 @@ import secrets
 import time
 from urllib.parse import urlencode, urlsplit
 
-import genshin
 import httpx
 import keyring
-import qrcode
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
@@ -22,8 +19,7 @@ steam_login = "https://steamcommunity.com/openid/login"
 steam_ns = "http://specs.openid.net/auth/2.0"
 steam_select = steam_ns + "/identifier_select"
 pending = {}
-providers = {"steam", "miyoushe"}
-locks = {name: asyncio.Lock() for name in providers}
+steam_lock = asyncio.Lock()
 steam_summary_slots = asyncio.Semaphore(3)
 vault = "Kotobloom personal game accounts"
 
@@ -63,14 +59,14 @@ def remember(name, value):
         raise HTTPException(503, "无法更新系统凭据库。") from None
 
 
-def new_ticket(provider, value=None):
+def new_ticket():
     ticket = secrets.token_urlsafe(32)
-    pending[provider] = (ticket, time.monotonic() + 180, value)
+    pending["steam"] = (ticket, time.monotonic() + 180, None)
     return ticket
 
 
-def check_ticket(provider, ticket):
-    item = pending.get(provider)
+def check_ticket(ticket):
+    item = pending.get("steam")
     if not item or not secrets.compare_digest(item[0], ticket) or item[1] < time.monotonic():
         raise HTTPException(410, "登录已结束，请重新连接。")
     return item[2]
@@ -218,104 +214,6 @@ async def steam_snapshot(user):
     return {"account": user, "visible": "game_count" in data or "games" in data, "games": games, **profile}
 
 
-def hoyo_read_status(error):
-    if isinstance(error, genshin.errors.GeetestError):
-        return "verification_required"
-    if isinstance(error, genshin.errors.CookieException):
-        return "authorization_required"
-    if isinstance(error, genshin.errors.DataNotPublic) or isinstance(error.__cause__, genshin.errors.DataNotPublic):
-        return "not_visible"
-    return "unavailable"
-
-
-async def hoyo_snapshot(cookies):
-    client = genshin.Client(cookies, game=genshin.Game.GENSHIN, region=genshin.Region.CHINESE,
-                            on_cookie_update=lambda updated: remember("miyoushe", dict(updated)))
-    rows = []
-    accounts = await client.get_game_accounts()
-    role_ids = sorted(str(account.uid) for account in accounts if account.game == genshin.Game.GENSHIN)
-    forwarded = {}
-    if recall("hutao-notes-token"):
-        if recall("hutao-note-roles") != role_ids:
-            remember("hutao-note-roles", role_ids)
-            remember("hutao-notes", None)
-        forwarded = recall("hutao-notes") or {}
-    for account in accounts:
-        if account.game != genshin.Game.GENSHIN:
-            continue
-        row = {"uid": str(account.uid), "name": account.nickname, "server": account.server_name,
-               "level": account.level}
-        results = await asyncio.gather(client.get_genshin_user(account.uid),
-                                       client.get_genshin_notes(account.uid, autoauth=False), return_exceptions=True)
-        stats, notes = results
-        if isinstance(stats, BaseException):
-            row["statsStatus"] = hoyo_read_status(stats)
-        else:
-            row.update(achievements=stats.stats.achievements, abyss=stats.stats.spiral_abyss,
-                       characters=len(stats.characters), statsUpdated=int(time.time()*1000))
-        if isinstance(notes, BaseException):
-            row["notesStatus"] = hoyo_read_status(notes)
-        else:
-            row.update(resin=notes.current_resin, capacity=notes.max_resin, expeditions=len(notes.expeditions),
-                       finished=sum(getattr(e, "status", None) == "Finished" for e in notes.expeditions),
-                       notesUpdated=int(time.time()*1000))
-            recovery = getattr(notes, "remaining_resin_recovery_time", None)
-            if recovery is not None:
-                row["recoverySeconds"] = int(recovery.total_seconds())
-            if hasattr(notes, "completed_commissions"):
-                row.update(tasksDone=notes.completed_commissions, tasksTotal=notes.max_commissions)
-        pushed = forwarded.get(row["uid"], {})
-        if pushed.get("notesUpdated", 0) > row.get("notesUpdated", 0):
-            row.update(pushed)
-        rows.append(row)
-    return {"accounts": rows}
-
-
-def forwarded_note(body):
-    resin, capacity = body.get("current_resin"), body.get("max_resin")
-    if type(resin) is not int or type(capacity) is not int or not 0 <= resin <= capacity <= 1000 or not capacity:
-        raise HTTPException(400, "无效的树脂数据。")
-    note = {"resin": resin, "capacity": capacity, "notesUpdated": int(time.time()*1000), "notesSource": "hutao"}
-    expeditions = body.get("expeditions")
-    if isinstance(expeditions, list) and all(isinstance(item, dict) for item in expeditions):
-        note.update(expeditions=len(expeditions), finished=sum(item.get("status") == "Finished" for item in expeditions))
-    timer = str(body.get("resin_recovery_time", ""))
-    if re.fullmatch(r"[0-9]{1,6}", timer):
-        note["recoverySeconds"] = int(timer)
-    daily = body.get("daily_task")
-    done, total = ((daily.get("finished_num"), daily.get("total_num")) if isinstance(daily, dict)
-                   else (body.get("finished_task_num"), body.get("total_task_num")))
-    if type(done) is int and type(total) is int and 0 <= done <= total <= 1000:
-        note.update(tasksDone=done, tasksTotal=total)
-    return note
-
-
-@app.post("/integrations/hutao-notes/{token}", status_code=204)
-async def receive_hutao_note(token: str, request: Request):
-    expected = recall("hutao-notes-token")
-    if not expected or not secrets.compare_digest(token.encode(), expected.encode()):
-        raise HTTPException(404)
-    uid = request.headers.get("x-uid", "")
-    payload = bytearray()
-    async for chunk in request.stream():
-        if len(payload) + len(chunk) > 32 * 1024:
-            raise HTTPException(413)
-        payload.extend(chunk)
-    try:
-        body = json.loads(payload)
-    except (ValueError, UnicodeError):
-        raise HTTPException(400) from None
-    if not isinstance(body, dict):
-        raise HTTPException(400)
-    note = forwarded_note(body)
-    async with locks["miyoushe"]:
-        if not recall("miyoushe") or uid not in (recall("hutao-note-roles") or []):
-            raise HTTPException(403, "只接收 Kotobloom 已同步的角色。")
-        notes = recall("hutao-notes") or {}
-        notes[uid] = note
-        remember("hutao-notes", notes)
-
-
 @app.middleware("http")
 async def no_store(request, call_next):
     response = await call_next(request)
@@ -323,11 +221,9 @@ async def no_store(request, call_next):
     return response
 
 
-@app.post("/game/{provider}/{action}", dependencies=[Depends(authorize)])
-async def operate(provider: str, action: str, request: Request):
-    if provider not in providers:
-        raise HTTPException(404)
-    if provider == "steam" and action == "cover":
+@app.post("/game/steam/{action}", dependencies=[Depends(authorize)])
+async def operate(action: str, request: Request):
+    if action == "cover":
         payload = await request.json()
         appid = payload.get("appid")
         if not steam_appid(appid) or not recall("steam"):
@@ -336,7 +232,7 @@ async def operate(provider: str, action: str, request: Request):
             return await asyncio.wait_for(steam_cover(appid, payload.get("variant")), 22)
         except TimeoutError:
             raise HTTPException(504, "Steam 封面读取超时。") from None
-    if provider == "steam" and action == "achievement-summary":
+    if action == "achievement-summary":
         account = recall("steam")
         appids = (await request.json()).get("appids")
         if not account or not isinstance(appids, list) or not 1 <= len(appids) <= 6 or not all(map(steam_appid, appids)):
@@ -344,65 +240,42 @@ async def operate(provider: str, action: str, request: Request):
         async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, connect=5.0)) as client:
             games = await asyncio.gather(*(steam_achievement_summary(account, appid, client) for appid in dict.fromkeys(appids)))
         return {"games": games}
-    # One login per provider. Unlink also invalidates any outstanding login.
-    async with locks[provider]:
+    # Unlink also invalidates any outstanding Steam login.
+    async with steam_lock:
         try:
             if action == "unlink":
-                pending.pop(provider, None)
-                remember(provider, None)
-                if provider == "miyoushe" and recall("hutao-notes-token"):
-                    remember("hutao-note-roles", None)
-                    remember("hutao-notes", None)
+                pending.pop("steam", None)
+                remember("steam", None)
                 return {"linked": False}
-            if action == "start" and provider == "steam":
+            if action == "start":
                 steam_key()
                 base = origin()
-                ticket = new_ticket(provider)
+                ticket = new_ticket()
                 params = {"openid.ns": steam_ns, "openid.mode": "checkid_setup", "openid.realm": base + "/",
                           "openid.return_to": base + "/game/return/" + ticket,
                           "openid.identity": steam_select, "openid.claimed_id": steam_select}
                 return {"url": steam_login + "?" + urlencode(params), "ticket": ticket}
-            if action == "start" and provider == "miyoushe":
-                client = genshin.Client(game=genshin.Game.GENSHIN, region=genshin.Region.CHINESE)
-                qr = await asyncio.wait_for(client._create_qrcode(), timeout=18)
-                ticket = new_ticket(provider, (client, qr.ticket))
-                image = io.BytesIO()
-                qrcode.make(str(qr.url)).save(image, format="PNG")
-                return {"image": base64.b64encode(image.getvalue()).decode(), "ticket": ticket}
             if action in ("poll", "cancel"):
                 ticket = (await request.json()).get("ticket", "")
                 if not isinstance(ticket, str) or len(ticket) > 100:
                     raise HTTPException(400)
-                value = check_ticket(provider, ticket)
+                value = check_ticket(ticket)
                 if action == "cancel":
-                    pending.pop(provider, None)
+                    pending.pop("steam", None)
                     return {}
-                if provider == "steam":
-                    if value is None:
-                        return {"linked": False}
-                    remember(provider, value)
-                else:
-                    client, remote_ticket = value
-                    status, cookies = await asyncio.wait_for(client._check_qrcode(remote_ticket), timeout=18)
-                    if status.name not in ("CONFIRMED", "SCANNED", "INIT", "CREATED"):
-                        raise HTTPException(410, "二维码已失效，请重新连接。")
-                    if status.name != "CONFIRMED":
-                        return {"linked": False}
-                    if recall("hutao-notes-token"):
-                        remember("hutao-note-roles", None)
-                        remember("hutao-notes", None)
-                    remember(provider, {k: v.value for k, v in cookies.items()})
-                pending.pop(provider, None)
+                if value is None:
+                    return {"linked": False}
+                remember("steam", value)
+                pending.pop("steam", None)
                 return {"linked": True}
             if action == "sync":
-                account = recall(provider)
+                account = recall("steam")
                 if account is None:
                     return {"linked": False}
-                read = steam_snapshot(account) if provider == "steam" else hoyo_snapshot(account)
-                result = await asyncio.wait_for(read, timeout=38)
+                result = await asyncio.wait_for(steam_snapshot(account), timeout=38)
                 return {"linked": True, "updated": int(time.time()*1000), **result}
-            if action == "achievements" and provider == "steam":
-                account = recall(provider)
+            if action == "achievements":
+                account = recall("steam")
                 appid = (await request.json()).get("appid")
                 if not account or not steam_appid(appid):
                     raise HTTPException(400)
@@ -437,8 +310,8 @@ async def operate(provider: str, action: str, request: Request):
 
 @app.get("/game/return/{ticket}", response_class=PlainTextResponse)
 async def steam_return(ticket: str, request: Request):
-    async with locks["steam"]:
-        if check_ticket("steam", ticket) is not None:
+    async with steam_lock:
+        if check_ticket(ticket) is not None:
             raise HTTPException(410)
         fields = dict(request.query_params)
         signed = set(fields.get("openid.signed", "").split(","))

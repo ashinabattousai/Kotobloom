@@ -418,8 +418,8 @@ body[data-theme][data-tape-theme].reduce-transparency {
  .app,#main,.home-dashboard>*{min-width:0}
 }
 @layer glass {
- :is(.glass-hero,.glass-tool,.glass-card,.personal-player,.personal-subtitles,.personal-material,.recent-games,.game-notes,.account-steps>section,.today-plans,.study-log-card,.typing-setup){border:1px solid var(--frame);border-radius:26px;background:linear-gradient(135deg,var(--foil),var(--sheet));box-shadow:inset 0 1px 0 #fffc,inset 0 -1px 0 #14505a18,0 14px 40px -18px var(--tint);padding:clamp(16px,2vw,28px)}
- .glass-hero,.personal-player,.game-notes{position:relative;backdrop-filter:blur(28px) saturate(1.8)}
+ :is(.glass-hero,.glass-tool,.glass-card,.personal-player,.personal-subtitles,.personal-material,.recent-games,.account-steps>section,.today-plans,.study-log-card,.typing-setup){border:1px solid var(--frame);border-radius:26px;background:linear-gradient(135deg,var(--foil),var(--sheet));box-shadow:inset 0 1px 0 #fffc,inset 0 -1px 0 #14505a18,0 14px 40px -18px var(--tint);padding:clamp(16px,2vw,28px)}
+ .glass-hero,.personal-player{position:relative;backdrop-filter:blur(28px) saturate(1.8)}
  .glass-hero::after,.player-id::after{content:none}
  .glass-hero::before{content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(145deg,#fffffff2,#fff3 40%,#ffffff0d 60%,#ffffffb3);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
  :is(.study-log-card,.personal-subtitles,.recent-games,.personal-material,.practice-packs button,.game-platform,.study-shortcut,.plan-step,.food-meal,.scene-tile,.library-shortcuts button){backdrop-filter:none}
@@ -595,9 +595,9 @@ body[data-theme][data-tape-theme].reduce-transparency {
  .tape-shelf .personal-material summary{min-width:44px;min-height:44px}
  .tape-shelf .import-tile{min-height:148px}.import-tile,.empty-tape,.arcade-empty,.music-skeleton{padding:26px;border:1px dashed var(--frame);border-radius:24px;background:var(--sheet);text-align:center}.music-skeleton i{display:block;height:20px;margin:12px;border-radius:12px;background:var(--foil)}.music-skeleton i:first-child{height:110px}
  .empty-tape{padding:clamp(30px,7vw,86px)}.arcade-empty{padding:clamp(20px,4vw,44px)}.arcade-machine{position:relative;margin:0 auto 20px;width:160px;padding:24px 8px 48px;background:linear-gradient(145deg,#7165bd,#263454);border:4px solid #b7c8ef;border-radius:18px 18px 8px 8px;box-shadow:inset 0 -12px #222f55,6px 9px #192037}.arcade-machine b{display:block;background:#142339;border:5px solid #313658;color:#7cf3e4;padding:22px 0;font-family:monospace}.arcade-machine i{position:absolute;bottom:18px;left:26px;width:14px;height:14px;border-radius:50%;background:#ff7eb6;box-shadow:64px 4px #7cf3e4,82px 4px #efd16c}
- .game-hub{max-width:none}.arcade-grid{display:grid;grid-template-columns:minmax(180px,.85fr) minmax(220px,1.3fr) minmax(190px,.85fr);gap:16px}.arcade-grid>*{min-width:0}.player-id{background:linear-gradient(115deg,#80fff32a,#bc8fff3a,#ffbf903a),var(--sheet)}.avatar-ring{width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:conic-gradient(#81e4e2,#ffb5ce,#9891e4,#81e4e2);color:#15394a}.platform-dot{display:block}.platform-dot:before{content:"● ";color:#8d90aa}.platform-dot[data-linked=true]:before{color:#7ee8c6}.recent-strip{display:grid;gap:8px}.recent-strip button{position:relative;text-align:start;padding:12px;border-radius:14px;overflow:hidden;color:#fff;min-height:88px;background:#242d4a}.recent-strip .game-cover{position:absolute;inset:0}.recent-strip :is(small,strong){display:block;position:relative}.game-cover{display:grid;place-items:end;padding:8px;background:linear-gradient(105deg,#182139ea,hsl(var(--h) 60% 40%));color:#fffb}.player-id progress{display:block;width:100%;height:6px;accent-color:var(--cover-a)}.resin-ring{width:110px}.badge-wall{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}.badge-wall span{display:grid;justify-items:center;max-width:120px}.account-steps{display:grid;gap:16px}
- @media(max-width:820px){.arcade-grid{grid-template-columns:1fr 1fr}.recent-games{grid-column:1/-1;order:2}.personal-layout{grid-template-columns:1fr}.album-art{height:120px;width:180px}}
- @media(max-width:560px){.arcade-grid{grid-template-columns:minmax(0,1fr)}.game-notes{order:-2}.recent-games{order:-1}.personal-current{text-align:center;font-size:22px}.personal-cue{min-width:0}.personal-layout{gap:12px}.quick-panel{z-index:60}}
+ .game-hub{max-width:none}.arcade-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}.arcade-grid>*{min-width:0}.player-id{background:linear-gradient(115deg,#80fff32a,#bc8fff3a,#ffbf903a),var(--sheet)}.avatar-ring{width:64px;height:64px;display:grid;place-items:center;border-radius:20px;background:conic-gradient(#81e4e2,#ffb5ce,#9891e4,#81e4e2);color:#15394a}.platform-dot{display:block}.platform-dot:before{content:"● ";color:#8d90aa}.platform-dot[data-linked=true]:before{color:#7ee8c6}.recent-strip{display:grid;gap:8px}.recent-strip button{position:relative;text-align:start;padding:12px;border-radius:14px;overflow:hidden;color:#fff;min-height:88px;background:#242d4a}.recent-strip .game-cover{position:absolute;inset:0}.recent-strip :is(small,strong){display:block;position:relative}.game-cover{display:grid;place-items:end;padding:8px;background:linear-gradient(105deg,#182139ea,hsl(var(--h) 60% 40%));color:#fffb}.player-id progress{display:block;width:100%;height:6px;accent-color:var(--cover-a)}.badge-wall{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}.badge-wall span{display:grid;justify-items:center;max-width:120px}.account-steps{display:grid;gap:16px}
+ @media(max-width:820px){.arcade-grid{grid-template-columns:1fr 1fr}.personal-layout{grid-template-columns:1fr}.album-art{height:120px;width:180px}}
+ @media(max-width:560px){.arcade-grid{grid-template-columns:minmax(0,1fr)}.recent-games{order:-1}.personal-current{text-align:center;font-size:22px}.personal-cue{min-width:0}.personal-layout{gap:12px}.quick-panel{z-index:60}}
 }
 @layer motion {
  @keyframes aurora{to{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.05)}}
@@ -610,14 +610,14 @@ body[data-theme][data-tape-theme].reduce-transparency {
  body:not(.reduce-transparency) .personal-player.disc-playing .reels b{animation-play-state:running}
  body:not(.reduce-transparency) :is(.study-home-layout,.arcade-grid,.personal-layout)>*{animation:enter-card .42s cubic-bezier(.22,1,.36,1) backwards}
  body:not(.reduce-transparency) :is(.study-home-layout,.arcade-grid,.personal-layout)>:nth-child(2){animation-delay:50ms}
- body:not(.reduce-transparency) :is(.study-home-layout,.arcade-grid)>:nth-child(3){animation-delay:100ms}
+ body:not(.reduce-transparency) .study-home-layout>:nth-child(3){animation-delay:100ms}
  body:not(.reduce-transparency) .study-home-layout>:nth-child(4){animation-delay:150ms}
  .room-light.arrive{animation:room-in .6s ease-out}
  }
 }
 @layer utilities{
  [hidden]{display:none}
- body.reduce-transparency :is(.glass-hero,.personal-player,.personal-subtitles,.recent-games,.game-notes,.today-plans,.study-log-card,.player-id,.role-hud){backdrop-filter:none;background:var(--panel)}
+ body.reduce-transparency :is(.glass-hero,.personal-player,.personal-subtitles,.recent-games,.today-plans,.study-log-card,.player-id){backdrop-filter:none;background:var(--panel)}
  body.reduce-transparency .room-light{animation:none}
  body:is(.in-reader,.keyboard-open) #app-sections,body.in-reader #header{display:none}
 }
@@ -632,7 +632,7 @@ body[data-theme][data-tape-theme].reduce-transparency {
 
 @layer accessibility {
  /* Reserve expensive live blur for the hero and navigation surfaces. */
- body :where(*):not(.glass-hero,.personal-player,.game-notes,.quick-panel,#app-sections,#nav,.room-nav,.dock-search,dialog){backdrop-filter:none!important}
+ body :where(*):not(.glass-hero,.personal-player,.quick-panel,#app-sections,#nav,.room-nav,.dock-search,dialog){backdrop-filter:none!important}
  body.reduce-transparency *,body.reduce-transparency *::before,body.reduce-transparency *::after{backdrop-filter:none!important}
 }
 @layer components {
@@ -672,8 +672,7 @@ body[data-theme][data-tape-theme].reduce-transparency {
  .personal-current{background-image:linear-gradient(90deg,var(--accent) var(--fill,0%),var(--ink) 0);-webkit-background-clip:text;background-clip:text;color:transparent}
  #music-mini{position:fixed;bottom:calc(84px + var(--safe-bottom,0px));left:50%;transform:translateX(-50%);z-index:34;max-width:96vw;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--frame);border-radius:24px;padding:4px 10px;box-shadow:var(--float-shadow)}
  #music-mini[hidden]{display:none}#music-mini button{min-height:44px;white-space:nowrap}#music-mini strong{display:block;max-width:28vw;overflow:hidden;text-overflow:ellipsis}
- .dispatch-dots{display:flex;gap:6px}.dispatch-dots i{width:9px;height:9px;background:#fff3;border-radius:50%}.dispatch-dots .away{background:#9eacca}.dispatch-dots .finished{background:#7cf3e4;box-shadow:0 0 6px #7cf3e4}
- .game-hub[data-syncing=true] .arcade-grid{opacity:.78}.game-platform details button{color:#f887a4}.game-qr{border:9px solid white;border-radius:13px}
+ .game-hub[data-syncing=true] .arcade-grid{opacity:.78}.game-platform details button{color:#f887a4}
  .music-skeleton i{background:linear-gradient(105deg,var(--sheet) 25%,var(--foil) 50%,var(--sheet) 75%);background-size:220% 100%}
  @media(min-width:960px) and (orientation:landscape){#music-mini{left:12px;bottom:12px;transform:none}.composer{bottom:12px}}
  @media(max-width:560px){.glass-dock .room-nav{width:100%;justify-content:space-evenly}.personal-player{position:relative}.personal-layout[data-mode=blind] .music-words{visibility:hidden}.album-art{height:100px}.personal-subtitles #personal-cue-list{max-height:50vh;overflow-y:auto}.tape-shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -759,10 +758,8 @@ body[data-theme][data-tape-theme].reduce-transparency {
 }
 @layer motion{
  @property --goal{syntax:"<percentage>";inherits:false;initial-value:0%}
- @keyframes resin-glow{to{filter:brightness(1.2)}}
  @media(prefers-reduced-motion:no-preference){
   body:not(.reduce-transparency) .goal-ring{transition:--goal 800ms ease-out}
-  body:not(.reduce-transparency) .resin-ring[data-full=true]{animation:resin-glow 2s ease-in-out infinite alternate}
  }
 }
 
