@@ -134,6 +134,10 @@ addInterfaceCopy(`
 总览|Overview|概要
 游戏库|Game library|ゲームライブラリ
 成就|Achievements|実績
+搜索游戏|Search games|ゲームを検索
+选择游戏|Choose a game|ゲームを選択
+没有匹配的游戏|No matching games|該当するゲームがありません
+Steam 游戏库暂无游戏。|Your Steam library is empty.|Steam ライブラリにゲームがありません。
 账号与同步|Accounts and sync|アカウントと同期
 保存并连接|Save and connect|保存して接続
 自己的 HTTPS 服务地址|Your HTTPS service URL|同期サービスのHTTPS URL

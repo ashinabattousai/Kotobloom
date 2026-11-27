@@ -12,7 +12,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.addInitScript(()=>{
       window.Android={loadSettings:()=>'{"providers":[],"active":""}',stopSpeech(){},setTheme(){},
         gameOrigin:()=>'https://example.test',gameBrowser(){window.steamOpened=true;},
-        gameCall(key,path){
+        gameCall(key,path,payload){
           const [id,action]=path.split('/');
           if(id!=='steam')throw new Error('Unexpected game provider '+id);
           if(sessionStorage.fixtureOffline){
@@ -22,9 +22,11 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
           let data={linked:false};
           if(action==='start')data={ticket:'fixture',url:'https://steamcommunity.com/openid/login'};
           if(action==='poll'){window.steamBound=true;data={linked:true};}
-          if(action==='sync'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[{id:42,name:'語彙の旅',minutes:90,recent:30}]};
-          if(action==='achievement-summary')data={games:[{id:42,total:12,done:3}]};
+          if(action==='sync'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[
+            {id:42,name:'語彙の旅',minutes:90,recent:30},{id:84,name:'Word Town',minutes:30,recent:0}]};
+          if(action==='achievement-summary')data={games:[{id:42,total:12,done:3},{id:84,total:1,done:1}]};
           if(action==='achievements')data={total:12,done:3,allBadges:[{name:'Fixture Locked',achieved:false,description:'Read 10 words'}]};
+          if(action==='achievements'&&JSON.parse(payload).appid===84)data={total:1,done:1,allBadges:[{name:'Town Complete',achieved:true}]};
           if(action==='unlink')window.steamBound=false;
           setTimeout(()=>NativeEvent('gameResult',{...data,id:key}),10);
         }};
@@ -106,7 +108,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.locator('.game-library-title[data-game-detail="steam-42"]').waitFor({timeout:2000});
     await page.locator('[data-sort-games=recent]').click();
     await page.locator('.game-library-title[data-game-detail="steam-42"]').click();
-    await page.locator('#game-achievement-filter').selectOption('locked');
+    await page.locator('#modal [data-achievement-filter]').selectOption('locked');
     await page.getByText('Read 10 words').waitFor();
     await page.locator('#modal .modal-close').click();
     await page.locator('[data-local-game-add]').click();
@@ -129,7 +131,17 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
       'Filtering keeps the original input and its IME session');
     await page.locator('[data-game-search]').fill('');
     await page.locator('.room-nav [data-room-view=trophies]').click();
-    await page.getByRole('heading',{name:/3 \/ 12/}).waitFor();
+    assert.equal(await page.locator('[data-trophy-results] .game-detail-achievements').count(),0);
+    const picker=page.locator('[data-trophy-game]');
+    assert.deepEqual(await picker.locator('option').allTextContents(),['选择游戏','語彙の旅','Word Town']);
+    await picker.selectOption('42');
+    await page.locator('[data-trophy-results]').getByText('3 / 12',{exact:true}).waitFor();
+    await page.locator('[data-trophy-search]').fill('Town');
+    await picker.selectOption('84');
+    await page.getByText('Town Complete',{exact:true}).waitFor();
+    assert.equal(await page.getByText('Fixture Locked',{exact:true}).count(),0);
+    await page.locator('[data-trophy-results] [data-achievement-filter]').selectOption('locked');
+    await page.getByText('当前筛选下没有成就条目。',{exact:true}).waitFor();
     await page.evaluate(()=>{
       const cache=JSON.parse(localStorage.getItem(gameCacheKey));
       cache.snapshots.miyoushe={linked:true,accounts:[{name:'Retired account'}]};

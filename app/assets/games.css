@@ -54,7 +54,12 @@ body[data-section=games] .game-list[data-layout=grid] li {
 .game-tile-achievements span { white-space:nowrap; }
 .game-list .game-tile-achievements progress { width:min(52%,90px); height:5px; }
 .game-achievement-scan { display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; color:var(--muted); font-size:.8rem; }
-.game-achievement-scan:empty,#game-achievement-status:empty { display:none; }
+.game-achievement-scan:empty,[data-achievement-status]:empty { display:none; }
+.game-trophy-picker { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:8px; max-width:44rem; }
+.game-trophy-picker :is(input,select) { width:100%; min-width:0; margin:0; }
+.game-trophy-results { max-width:52rem; margin-top:20px; }
+.game-trophy-results:empty { display:none; }
+.game-trophy-results h3 { overflow-wrap:anywhere; }
 .recent-strip button::before { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#141627ee,transparent); z-index:1; pointer-events:none; }
 .recent-strip button :is(small,strong) { z-index:2; }
 .game-detail-hero { min-height:152px; display:grid; align-items:end; position:relative; isolation:isolate; }
@@ -71,6 +76,7 @@ body[data-section=games] .game-list[data-layout=grid] li {
 .game-detail-achievements small { display:block; color:var(--muted); }
 .game-detail-achievements li[data-achieved=false] strong { color:var(--muted); }
 @media(max-width:480px) {
+  .game-trophy-picker { grid-template-columns:minmax(0,1fr); }
   .game-library-filters { grid-template-columns:minmax(0,1fr) auto; }
   .game-library-filters input { grid-column:1/-1; }
 }

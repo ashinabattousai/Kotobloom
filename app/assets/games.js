@@ -38,6 +38,8 @@ function steamAccountView() {
 }
 const achievementsByGame=new Map();
 const gameAchievementSummaries=new Map();
+const gameAchievementRequests=new Map();
+let trophyGameId=null,trophyGameQuery='';
 let achievementScan=null;
 const achievementScanFailed=new Set();
 let achievementScanMessage='';
@@ -105,6 +107,9 @@ function clearSteamGameData(){
  steamDataGeneration++;
  achievementsByGame.clear();
  gameAchievementSummaries.clear();
+ gameAchievementRequests.clear();
+ trophyGameId=null;
+ trophyGameQuery='';
  achievementScanFailed.clear();
  achievementScanMessage='';
  achievementScan=null;
@@ -312,10 +317,57 @@ function gameAchievementsMarkup(result,filter,limit){
  const visible=badges.filter(badge=>filter==='all'||(badge.achieved??true)===(filter==='done'));
  return `<p class="sub">${result.done} / ${result.total}</p><ul class="game-detail-achievements">
    ${visible.slice(0,limit).map(badge=>`<li data-achieved="${badge.achieved!==false}"><strong>${esc(badge.name)}</strong>
-   <small>${badge.achieved===false?'未解锁':'已解锁'}${badge.percent!=null?' · 全球 '+formatFood(badge.percent)+'%':''}</small>
+   <small>${badge.achieved===false?'未解锁':'已解锁'}${badge.unlocked>0?' · '+esc(new Date(badge.unlocked*1000).toLocaleDateString()):''}${badge.percent!=null?' · 全球 '+formatFood(badge.percent)+'%':''}</small>
    ${badge.description?`<p>${esc(badge.description)}</p>`:''}</li>`).join('')}</ul>
    ${visible.length?'':'<p class="sub">当前筛选下没有成就条目。</p>'}
    ${visible.length>limit?'<button class="small-link" data-more-badges>显示更多成就</button>':''}`;
+}
+
+function gameAchievementControls(){
+ return `<div class="row wrap"><label>显示<select data-achievement-filter><option value="all">全部</option><option value="done">已解锁</option><option value="locked">未解锁</option></select></label>
+   <button class="small-link" data-refresh-game-achievements>刷新成就</button></div>
+   <p class="sub" data-achievement-status role="status"></p><div data-achievement-results></div>`;
+}
+
+function readGameAchievements(id){
+ const pending=gameAchievementRequests.get(id);
+ if(pending)return pending;
+ const epoch=steamDataGeneration;
+ const request=gameCall('achievements',{appid:id}).then(data=>{
+  if(epoch!==steamDataGeneration)return;
+  achievementsByGame.set(id,data);
+  gameAchievementSummaries.set(id,{done:data.done,total:data.total});
+  achievementScanFailed.delete(id);
+  saveGameCache();syncGameShelf();
+ }).finally(()=>{
+  if(gameAchievementRequests.get(id)===request)gameAchievementRequests.delete(id);
+ });
+ gameAchievementRequests.set(id,request);
+ return request;
+}
+
+function bindGameAchievementPanel(section,id){
+ const filter=section.querySelector('[data-achievement-filter]');
+ const result=section.querySelector('[data-achievement-results]');
+ const button=section.querySelector('[data-refresh-game-achievements]');
+ const status=section.querySelector('[data-achievement-status]');
+ const cached=achievementsByGame.get(id);
+ let limit=80;
+ const draw=()=>{result.innerHTML=gameAchievementsMarkup(achievementsByGame.get(id),filter.value,limit);};
+ filter.onchange=()=>{limit=80;draw();};
+ result.onclick=event=>{if(event.target.closest('[data-more-badges]')){limit+=80;draw();}};
+ const refresh=async()=>{
+  button.disabled=true;
+  status.textContent='正在从 Steam 读取成就…';
+  try{
+   await readGameAchievements(id);
+   status.textContent='';draw();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+ };
+ button.onclick=refresh;
+ draw();
+ if(!cached||cached.total>(cached.allBadges||[]).length)void refresh();
 }
 
 function hasGameNoteCapacity(key){
@@ -327,12 +379,9 @@ function hasGameNoteCapacity(key){
 function openGameDetails(key){
  const game=findGame(key);
  if(!game)return;
- const details=gameDetails(game), cached=achievementsByGame.get(game.id);
+ const details=gameDetails(game);
  dialog(`<div class="game-detail-hero">${gameArt(game)}<div><h2>${esc(game.name)}</h2><p>${game.platform||'Steam'}${game.platform?` · 总计 ${formatFood((game.minutes||0)/60)} h`:` · 总计 ${formatFood(game.minutes/60)} h · 近两周 ${formatFood(game.recent/60)} h`}</p></div></div>
- ${game.platform?'':`<section class="game-achievements-section"><h3>Steam 成就</h3>
-   <div class="row wrap"><label>显示<select id="game-achievement-filter"><option value="all">全部</option><option value="done">已解锁</option><option value="locked">未解锁</option></select></label>
-   <button class="small-link" data-refresh-game-achievements>刷新成就</button></div>
-   <p class="sub" id="game-achievement-status" role="status"></p><div id="game-detail-achievements"></div></section>`}
+ ${game.platform?'':`<section class="game-achievements-section"><h3>Steam 成就</h3>${gameAchievementControls()}</section>`}
  <form id="game-details-form"><div class="game-detail-fields">
   <label>游玩状态<select name="status">${Object.entries(gameStatuses).map(([k,label])=>
    `<option value="${k}" ${details.status===k?'selected':''}>${label}</option>`).join('')}</select></label>
@@ -371,32 +420,47 @@ function openGameDetails(key){
     closeDialog();openGameDetails(key);toast('已加入自建词库。');
   }
  };
- if(game.platform)return;
- const filter=$('#game-achievement-filter'), result=$('#game-detail-achievements');
- const button=$('[data-refresh-game-achievements]'), status=$('#game-achievement-status');
- let limit=80;
- const draw=()=>{result.innerHTML=gameAchievementsMarkup(achievementsByGame.get(game.id),filter.value,limit);};
- filter.onchange=()=>{limit=80;draw();};
- result.onclick=event=>{if(event.target.closest('[data-more-badges]')){limit+=80;draw();}};
- const refresh=async()=>{
-  const epoch=steamDataGeneration;
-  button.disabled=true;
-  status.textContent='正在从 Steam 读取成就…';
-  try{
-   const data=await gameCall('achievements',{appid:game.id});
-   if(epoch!==steamDataGeneration)return;
-   achievementsByGame.set(game.id,data);
-   gameAchievementSummaries.set(game.id,{done:data.done,total:data.total});
-   achievementScanFailed.delete(game.id);
-   saveGameCache();syncGameShelf();
-   status.textContent='';draw();
-  }catch(error){status.textContent=error.message;}
-  finally{button.disabled=false;}
- };
- button.onclick=refresh;
- draw();
- if(!cached||cached.total>(cached.allBadges||[]).length)void refresh();
+ if(!game.platform)bindGameAchievementPanel($('#modal .game-achievements-section'),game.id);
 }
+
+function trophyRoom(data){
+ const games=data?.visible?data.games||[]:[];
+ if(!games.length)return `<h2>成就</h2>${gameLibraryConnection(data)||'<p class="sub">Steam 游戏库暂无游戏。</p>'}`;
+ return `<h2>成就</h2><div class="game-trophy-picker">
+   <input type="search" data-trophy-search aria-label="搜索游戏" placeholder="搜索游戏">
+   <select data-trophy-game aria-label="选择游戏"></select>
+ </div><section class="game-trophy-results" data-trophy-results></section>`;
+}
+
+function bindTrophyRoom(){
+ const select=$('[data-trophy-game]');
+ if(!select)return;
+ const search=$('[data-trophy-search]'), panel=$('[data-trophy-results]');
+ const games=steamGame.snapshot.games;
+ search.value=trophyGameQuery;
+ if(!games.some(game=>game.id===trophyGameId))trophyGameId=null;
+ const updateOptions=()=>{
+  trophyGameQuery=search.value;
+  const query=trophyGameQuery.trim().toLocaleLowerCase();
+  const options=games.filter(game=>game.id===trophyGameId||game.name.toLocaleLowerCase().includes(query));
+  select.innerHTML=`<option value="">${options.length?'选择游戏':'没有匹配的游戏'}</option>${
+    options.map(game=>`<option value="${Number(game.id)}">${esc(game.name)}</option>`).join('')}`;
+  select.value=trophyGameId??'';
+ };
+ const showSelection=()=>{
+  const game=games.find(entry=>entry.id===trophyGameId);
+  panel.innerHTML=game?`<h3>${esc(game.name)}</h3>${gameAchievementControls()}`:'';
+  if(game)bindGameAchievementPanel(panel,game.id);
+ };
+ search.oninput=event=>{if(!event.isComposing)updateOptions();};
+ search.oncompositionend=updateOptions;
+ select.onchange=()=>{
+  trophyGameId=select.value?Number(select.value):null;
+  updateOptions();showSelection();
+ };
+ updateOptions();showSelection();
+}
+
 function gameOverview(){
  const steam=steamGame.snapshot;
  const games=steam?.games||[], local=state.localGames;
@@ -420,8 +484,7 @@ function renderGameRoom(paired) {
   case 'accounts':
    return `<div class="account-steps"><section><h2>① 配对服务</h2>${paired?esc(new URL(gameOrigin()).hostname)+' '+gameButton('config','同步设置'):'<p>配对后可连接 Steam。</p>'+gameButton('config','配对同步服务')}</section>${steamAccountView()}</div>`;
   case 'library': return steamShelf(steamGame.snapshot);
-  case 'trophies':
-   return `<h2>成就 <small>TROPHY</small></h2>${[...achievementsByGame].map(([id,a])=>`<section><h3>${esc(steamGame.snapshot?.games?.find(g=>g.id===id)?.name||id)} · ${a.done} / ${a.total}</h3><div class="badge-wall">${(a.badges||[]).map(b=>`<details class="trophy" data-rare="${b.percent!=null&&b.percent<10}"><summary>${icon('star',22)}${esc(b.name)}${b.unlocked&&Date.now()/1000-b.unlocked<7*86400?' <small>NEW</small>':''}</summary><p>${b.unlocked?esc(new Date(b.unlocked*1000).toLocaleDateString()):'已解锁'}${b.percent!=null?' · 全球 '+formatFood(b.percent)+'%':''}</p></details>`).join('')}</div></section>`).join('')||(steamGame.snapshot?.linked?'<button class="small-link" data-room-view="library">从游戏库选择游戏，读取成就</button>':'<p>连接 Steam 后，在游戏库选择游戏读取成就。</p><button class="small-link" data-room-view="accounts">账号与同步</button>')}`;
+  case 'trophies': return trophyRoom(steamGame.snapshot);
   default:
    return paired||state.localGames.length?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录。</p></details></section>`;
  }
@@ -445,6 +508,7 @@ function drawGames(){
  }
  libraryObserver?.disconnect();
  $('#main').innerHTML=`<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
+ if(gameView==='trophies')bindTrophyRoom();
  observeGameCovers();observeGameLibraryPage();
  void scanGameAchievements();
 }
