@@ -32,10 +32,13 @@ assert.deepEqual(Fitness.effective(backup.foodDiary.profiles,'2026-11-25'),profi
 assert.equal(Fitness.effective(backup.foodDiary.profiles,'2026-11-24'),null);
 
 
-assert.equal(Object.keys(Fitness.kinds).length,29);
+assert.equal(Object.keys(Fitness.kinds).length,42);
 for(const kind of Object.keys(Fitness.kinds)){
   const record=Fitness.exercise({...workout,kind});
-  assert.ok(record&&Number.isFinite(Fitness.burn(record)),kind);
+  assert.ok(record,kind);
+  const estimate=Fitness.estimate(record);
+  if(estimate.method==='missing')assert.equal(estimate.net,null);
+  else assert.ok(Number.isFinite(estimate.net),kind);
 }
 const diagnostics={...workout,weight:70};
 const run={...diagnostics,elevation:300};
@@ -66,7 +69,7 @@ for(const estimate of Object.values(targets)){
   near(estimate.macro.protein*4+estimate.macro.fat*9+estimate.macro.carbs*4,estimate.target);
 }
 const {buildFitnessPlan,fitnessMoveLibrary}=require('../assets/fitness-plans.js');
-assert.equal(Object.values(fitnessMoveLibrary).flat(2).length,72);
+assert.equal(Object.values(fitnessMoveLibrary).flat(2).length,120);
 for(const part of Object.keys(Fitness.parts)){
   for(const equipment of ['bodyweight','dumbbell','gym']){
     for(const [minutes,count] of [[25,3],[45,5],[60,6]]){
@@ -126,6 +129,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
 
     assert.equal(await page.evaluate(()=>assetScriptLoads.has('fitness-plans')),false);
     const labels=['maintain','cut_mild','cut','bulk'];
+    await page.locator('[data-action=fitness-view][data-value=energy]').click();
     for(const mode of labels){
       await page.locator('[data-action=fitness-goal][data-value='+mode+']').click();
       const target=await page.locator('.fitness-target').innerText();
@@ -147,10 +151,11 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' width');
     }
     await page.setViewportSize({width:390,height:844});
+    await page.locator('[data-action=fitness-view][data-value=training]').click();
     await action('fitness-add').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),29);
+    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),42);
     await page.locator('[data-category=sports]').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),6);
+    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),12);
     await page.locator('[data-category=cardio]').click();
     await page.locator('#fitness-workout [name=kind]').selectOption('swim');
     await fill('#fitness-workout','swimMetres',750);
@@ -168,6 +173,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'cable');
     assert.equal(await page.locator('#fitness-workout [name=load]').inputValue(),'35');
     await page.keyboard.press('Escape');
+    await page.locator('.fitness-area-list summary').click();
     await page.locator('[data-action=fitness-plan][data-value=back]').click();
     const form=page.locator('#fitness-plan-form');
     await form.waitFor();
@@ -213,6 +219,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     assert.equal(await page.locator('#toast.show').count(),0);
     assert.equal(await page.locator('h1').innerText(),'Food diary');
+    await page.locator('[data-action=fitness-view][data-value=energy]').click();
     assert.match(await page.locator('.fitness-balance').innerText(),/Estimated daily burn/);
     assert.doesNotMatch(await page.locator('#main').innerText(),/\p{Script=Han}/u);
     if(process.env.KOTOBLOOM_QA_OUT){
@@ -243,6 +250,6 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts.length),2);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('PASS: 29 activities, 72 plan variants, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
+    console.log('PASS: 42 activities, 120 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

@@ -309,3 +309,49 @@
   .fitness-week-stats span { text-wrap: balance; }
   #modal .fitness-field :is(input, select:not(.choice-native), .choice-trigger) { padding-inline: 7px; }
 }
+
+.fitness-training { margin-top: 12px; padding: 16px 0; border-block: 1px solid var(--line); }
+.fitness-training-head h3 { margin: 0 0 4px; font-size: 1.25rem; }
+.fitness-search-entry { display: flex; align-items: center; gap: 12px; width: 100%; margin: 14px 0 6px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 12px; color: var(--ink); background: var(--panel); text-align: start; }
+.fitness-area-list summary,.fitness-phases label { display: block; padding: 12px 0; cursor: pointer; }
+.fitness-library, .fitness-library-tools, .fitness-phases { display: grid; gap: 8px; }
+.fitness-library-tools { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+.fitness-library input[type=search] { width: 100%; min-height: 48px; }
+.fitness-result { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+.fitness-result > button:first-child { display: grid; flex: 1; min-width: 0; gap: 4px; padding: 12px 4px; background: transparent; color: var(--ink); border: 0; text-align: start; }
+.fitness-result small, .fitness-plan-moves summary span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fitness-session-layout { display: grid; min-width: 0; gap: 16px; }
+.fitness-session-layout aside,.fitness-session-layout ol { min-width: 0; }
+.fitness-session-layout .fitness-plan-moves { counter-reset: movement; }
+.fitness-plan-moves details[data-expand] > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; }
+.fitness-plan-moves details[open][data-expand] > summary strong { color: var(--accent); }
+.fitness-set-row { display: grid; grid-template-columns: 48px repeat(2,minmax(0,1fr)); align-items: end; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.fitness-set-options { grid-column: 2/-1; }
+.fitness-set-options summary { cursor: pointer; color: var(--muted); padding-block: 5px; font-size: .85rem; }
+.fitness-session-layout [hidden],#fitness-plan-form [hidden] { display:none; }
+.fitness-library button,.fitness-session-layout button,.fitness-training button,.fitness-history-set button { min-height: 48px; }
+.fitness-set-row input[aria-invalid],.fitness-field input[aria-invalid=true] { border-color: var(--danger); }
+.fitness-session-layout input,.fitness-set-row select { width: 100%; min-width: 0; }
+.fitness-session-layout input[type=checkbox] { width: auto; }
+.fitness-session-layout .fitness-chips { margin-block: 10px; }
+.fitness-history-set { margin-block: 12px; }
+#modal:has(.fitness-session-layout) { width: min(1000px,calc(100vw - 16px)); max-width: calc(100vw - 16px); }
+#fitness-plan-form .fitness-form-footer { position: static; }
+@media (min-width: 760px) {
+  .fitness-session-layout { grid-template-columns: minmax(200px, .7fr) minmax(0,1.5fr); gap: 24px; }
+  .fitness-session-layout aside { border-inline-end: 1px solid var(--line); padding-inline-end: 18px; }
+}
+
+.fitness-card .fitness-dashboard[hidden],.fitness-card .fitness-training[hidden] { display: none; }
+.fitness-views { display: inline-flex; gap: 2px; padding: 3px; margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.fitness-views .fitness-chip { min-width: 80px; min-height: 44px; border-radius: 9px; border: 0; }
+
+#modal .fitness-set-options > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 4px 8px; background: transparent; color: var(--muted); }
+#modal .fitness-set-options[open] { padding-bottom: 8px; }
+.fitness-draft-note { margin: 6px 0; font-size: .9rem; color: var(--muted); }
+.fitness-mark[aria-pressed=true] { color: var(--action); font-weight: 700; }
+
+.fitness-constraints { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; grid-column: 1/-1; }
+.fitness-constraints label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+
+.fitness-template-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

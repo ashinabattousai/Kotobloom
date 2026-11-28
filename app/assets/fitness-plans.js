@@ -170,14 +170,32 @@ const fitnessPlanPatterns={
   pull:{label:['拉类组合','Pull day','プル'],parts:['back','arms','core']}
 };
 
-function buildFitnessPlan(area,equipment,minutes){
+function fitsSessionConstraints(name,constraints){
+  if(constraints.quiet&&/jump|burpee|rope wave|high pull|thruster|swing|mountain climber/i.test(name))return false;
+  if(constraints.noBench&&/bench|incline dumbbell|preacher|chest.supported/i.test(name))return false;
+  return true;
+}
+function fitnessMovementPattern(englishName,cue){
+  if(/triceps|wall push.up|arm extension|rope pushdown|kickback/i.test(englishName))return 'push';
+  if(/curl/i.test(englishName))return 'pull';
+  if(['push','press','overhead','triceps','fly'].includes(cue))return 'push';
+  if(['row','pulldown','curl'].includes(cue))return 'pull';
+  return cue;
+}
+function buildFitnessPlan(area,equipment,minutes,effort,variation=0,constraints={}){
   const pattern=Object.hasOwn(fitnessPlanPatterns,area)?fitnessPlanPatterns[area]:null;
   const part=pattern?.parts[0]||area;
   const equipmentIndex=Object.keys(fitnessEquipment).indexOf(equipment);
-  const level=fitnessPlanLevels[minutes];
+  const preset=fitnessPlanLevels[minutes]||fitnessPlanLevels[25];
+  const level=effort?Object.values(fitnessPlanLevels).find(l=>l.effort===effort)||preset:preset;
   const kind=part==='cardio_mobility'?'hiit':equipment==='gym'?'weights':equipment;
-  const extras=minutes===25?0:minutes===45?2:3;
-  const row=(muscle,index)=>({row:fitnessMoveLibrary[muscle][equipmentIndex][index],muscle});
+  const extras=minutes<=30?0:minutes<=45?2:3;
+  const pool=muscle=>fitnessMoveLibrary[muscle][equipmentIndex].filter(r=>
+    fitsSessionConstraints(r[1],constraints)&&(muscle!=='arms'||!pattern||fitnessMovementPattern(r[1],r[3])===area));
+  const row=(muscle,index)=>{
+    const choices=pool(muscle);
+    return {row:choices[(index+variation)%choices.length],muscle};
+  };
   const push=area==='push'&&[
     row('chest',0),row('shoulders',0),row('arms',equipment==='dumbbell'?2:1),
     row('chest',1),row('shoulders',1),equipment==='bodyweight'?row('arms',2):row('chest',2)
@@ -186,24 +204,37 @@ function buildFitnessPlan(area,equipment,minutes){
     row('back',0),row('arms',0),row('core',0),row('back',1),
     equipment==='dumbbell'?row('arms',1):equipment==='gym'?row('arms',2):row('back',2),row('core',1)
   ];
-  const rows=pattern?(push||pull).slice(0,3+extras)
+  const candidates=pattern?(push||pull).slice(0,3+extras)
     :[...[0,1,2].map(index=>row(part,index)),...fitnessPlanSupport[part].slice(0,extras).map(muscle=>row(muscle,0))];
+  const seen=new Set();
+  const rows=candidates.filter(({row})=>row&&!seen.has(row[1])&&seen.add(row[1]));
   const moves=rows.map(({row,muscle},index)=>{
     const [zh,en,ja,cue,amount,timed]=row;
-    const sets=index>=3?3:level.sets;
+    const sets=minutes<=10?1:minutes<=20?2:index>=3?3:level.sets;
     const count=Math.max(5,Math.round(amount*level.scale));
     const activeSeconds=timed?count:count*3.5;
     const met=(muscle==='cardio_mobility'?5.8:muscle==='fullbody'?6.6:muscle==='core'?4.1:5.1)
-      +(minutes===25?-0.6:minutes===60?0.7:0);
+      +(level.effort==='light'?-0.6:level.effort==='vigorous'?0.7:0);
     return {label:[zh,en,ja],cue:fitnessMoveCues[cue],muscle,sets,count,timed,rest:level.rest,activeSeconds,met};
   });
-  const active=moves.reduce((sum,move)=>sum+move.sets*move.activeSeconds,0);
   // The time budget includes setup, recovery, warm-up and cool-down.
-  const phases=minutes===60?{warm:6,finish:12,cool:4}:minutes===45?{warm:5,finish:0,cool:4}:{warm:4,finish:0,cool:3};
+  const phases=minutes<=10?{warm:1,finish:0,cool:1}:minutes<=20?{warm:2,finish:0,cool:2}:minutes===60?{warm:6,finish:12,cool:4}:minutes===45?{warm:5,finish:0,cool:4}:{warm:4,finish:0,cool:3};
   const available=(minutes-phases.warm-phases.finish-phases.cool)*60;
+  // Leave time to change movements and recover. Scale the displayed prescription too.
+  const transitions=Math.max(0,moves.length-1)*15;
+  const minimumRest=moves.reduce((sum,m)=>sum+(m.sets-1)*15,0);
+  const workLimit=Math.max(1,available-transitions-minimumRest);
+  const requested=moves.reduce((sum,m)=>sum+m.sets*m.activeSeconds,0);
+  if(requested>workLimit){
+    for(const m of moves){
+      m.count=Math.max(1,Math.floor(m.count*workLimit/requested));
+      m.activeSeconds=m.timed?m.count:m.count*3.5;
+    }
+  }
+  const active=moves.reduce((sum,m)=>sum+m.sets*m.activeSeconds,0);
   const activeBudget=Math.min(active,available);
   const restSlots=moves.reduce((sum,move)=>sum+move.sets-1,0);
-  const restBudget=Math.floor((available-activeBudget)/Math.max(1,restSlots));
+  const restBudget=Math.floor((available-transitions-activeBudget)/Math.max(1,restSlots));
   for(const move of moves)move.rest=Math.min(move.rest,Math.max(1,restBudget));
   const scale=activeBudget/active;
   const recovery=available-active*scale;
@@ -212,167 +243,103 @@ function buildFitnessPlan(area,equipment,minutes){
   return {part,equipment,minutes,moves,kind,effort:level.effort,phases,planMet};
 }
 
-if(typeof module!=='undefined')module.exports={buildFitnessPlan,fitnessMoveLibrary};
 
-function showFitnessPlan(requestedPart){
-  const day=foodDate(), profile=Fitness.effective(state.foodDiary.profiles,day);
-  const parts={...Fitness.parts,...Object.fromEntries(Object.entries(fitnessPlanPatterns).map(([key,pattern])=>[key,pattern.label]))};
-  const initial=Object.hasOwn(parts,requestedPart)?requestedPart:'fullbody';
-  const levels=Object.entries(fitnessPlanLevels).map(([value,level])=>[value,value+' min · '+fl(level.label)]);
-  dialog(`<h2>${localeText('训练计划','Training plan','運動プラン')}</h2>
-    <p class="sub">${esc(day)}</p>
-    <form id="fitness-plan-form" class="fitness-form">
-      <div class="fitness-fields">
-        ${fselect('area',localeText('训练部位','Training area','トレーニング部位'),byLabel(parts),initial)}
-        ${fselect('equipment',localeText('器械','Equipment','器具'),byLabel(fitnessEquipment),'bodyweight')}
-        ${fselect('duration',localeText('训练时长','Plan duration','予定時間'),levels,25)}
-        ${fnumber('weight',localeText('运动时体重 kg','Weight during exercise (kg)','運動時体重 (kg)'),profile?.kg,30,400,0.1,true)}
-      </div>
-      <div class="fitness-plan-content"></div>
-      <div class="fitness-form-footer fitness-plan-footer">
-        <div class="fitness-rest" hidden>
-          <p><span>${localeText('组间休息','Rest between sets','セット間の休憩')}</span> <strong data-rest-time></strong></p>
-          <button type="button" class="fitness-chip" data-rest-action="extend">+15 s</button>
-          <button type="button" class="fitness-chip" data-rest-action="skip">${localeText('跳过','Skip','スキップ')}</button>
-        </div>
-        <output class="fitness-estimate fitness-plan-status" role="status"></output>
-        <div class="fitness-actions">
-          <button type="submit" class="btn" disabled>${localeText('完成并计入当天消耗','Finish and log workout','完了して運動を記録')}</button>
-          <button type="button" class="btn ghost" data-rest-action="reset" hidden>${localeText('重置进度','Reset progress','進捗をリセット')}</button>
-        </div>
-      </div>
-    </form>`);
-  const form=$('#fitness-plan-form');
-  const controls=form.elements;
-  const selectors=[controls.area,controls.equipment,controls.duration];
-  const content=form.querySelector('.fitness-plan-content');
-  const status=form.querySelector('output');
-  const estimateLabel=localeText('计划净消耗','Estimated plan burn','プランの推定追加消費');
-  const loggedLabel=localeText('已完成净消耗','Completed net burn','完了分の推定追加消費');
-  const timerPanel=form.querySelector('.fitness-rest');
-  const timerValue=timerPanel.querySelector('[data-rest-time]');
-  const submit=form.querySelector('[type=submit]');
-  const reset=form.querySelector('[data-rest-action=reset]');
-  const modal=$('#modal');
-  let plan, finished, startedAt=0, deadline=0, timer;
 
-  function stopRest(){
-    clearTimeout(timer);
-    deadline=0;
-    timerPanel.hidden=true;
-  }
-
-  function tick(){
-    if(!modal.open||!form.isConnected){stopRest();return;}
-    const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-    timerValue.textContent=remaining+' s';
-    if(!remaining){
-      stopRest();
-      if(native&&typeof Android.haptic==='function')Android.haptic();
-      return;
-    }
-    timer=setTimeout(tick,Math.min(1000,Math.max(30,deadline-Date.now()-(remaining-1)*1000)));
-  }
-
-  modal.addEventListener('close',stopRest,{once:true});
-
-  function actualWorkout(){
-    if(!startedAt)return null;
-    const completed=plan.moves.filter((_,index)=>finished[index].size);
-    if(!completed.length)return null;
-    let active=0, weighted=0;
-    for(const [index,move] of plan.moves.entries()){
-      const seconds=finished[index].size*move.activeSeconds;
-      active+=seconds;
-      weighted+=seconds*move.met;
-    }
-    const duration=Math.min(plan.minutes,Math.max(active/60,(Date.now()-startedAt)/60000));
-    const minutes=Math.ceil(duration*10)/10;
-    const idle=Math.max(0,minutes*60-active);
-    return Fitness.exercise({
-      kind:plan.kind,effort:plan.effort,weight:controls.weight.valueAsNumber,minutes,
-      targetPart:plan.part,planMet:(weighted+idle*2.2)/(active+idle),planItems:completed.length
-    });
-  }
-
-  function updateStatus(){
-    const weight=controls.weight.valueAsNumber;
-    const total=plan.moves.reduce((sum,move)=>sum+move.sets,0);
-    const completed=finished.reduce((sum,sets)=>sum+sets.size,0);
-    const estimate=actualWorkout();
-    const expected=Fitness.exercise({...plan,targetPart:plan.part,weight});
-    submit.disabled=!estimate;
-    reset.hidden=!completed;
-    for(const selection of selectors)selection.disabled=completed>0;
-    const count=localeText('已完成 '+completed+' / '+total+' 组',completed+' / '+total+' sets completed',completed+' / '+total+' セット完了');
-    const energy=estimate?loggedLabel+' +'+cal(Fitness.burn(estimate,profile))
-      :expected?estimateLabel+' +'+cal(Fitness.burn(expected,profile))
-      :localeText('输入体重后显示热量估算','Enter your weight for a calorie estimate','体重を入力すると消費量を推定');
-    status.textContent=count+' · '+energy;
-  }
-
-  function setupPlan(){
-    stopRest();
-    startedAt=0;
-    plan=buildFitnessPlan(controls.area.value,controls.equipment.value,Number(controls.duration.value));
-    finished=plan.moves.map(()=>new Set());
-    const phase=(label,minutes,cue)=>`<div class="fitness-plan-phase"><div><strong>${label}</strong><span>${minutesLabel(minutes)}</span></div><p>${cue}</p></div>`;
-    content.innerHTML=phase(localeText('热身','Warm-up','ウォームアップ'),plan.phases.warm,localeText(
-      '轻步走，活动本次训练涉及的关节，再做一轮轻负荷动作。','Walk gently, move the joints you will use, then rehearse the first move at an easy load.','軽く歩き、使う関節を動かしてから、最初の動作を軽い負荷で試します。'
-    ))+`<ol class="fitness-plan-moves">${plan.moves.map((move,index)=>{
-      const unit=move.timed?' s':localeText(' 次',' reps',' 回');
-      const text=`${move.sets} × ${move.count}${unit} · ${localeText('休息','Rest','休憩')} ${move.rest} s`;
-      return `<li><div class="fitness-plan-move-head"><strong>${fl(move.label)}</strong><span>${fl(Fitness.parts[move.muscle])}</span></div>
-        <p class="fitness-plan-volume">${text}</p><p class="fitness-plan-cue">${fl(move.cue)}</p>
-        <div class="fitness-set-checks" role="group" aria-label="${esc(fl(move.label))}">
-          ${Array.from({length:move.sets},(_,set)=>`<button type="button" class="fitness-chip" data-move="${index}" data-set="${set}" aria-pressed="false"
-            aria-label="${localeText('第 '+(set+1)+' 组','Set '+(set+1),'セット '+(set+1))}">${set+1}</button>`).join('')}
-        </div></li>`;
-    }).join('')}</ol>`+(plan.phases.finish?phase(localeText('有氧收尾','Cardio finish','有酸素の仕上げ'),plan.phases.finish,
-      localeText('选择快走或单车，保持可持续的节奏。','Walk briskly or cycle at a sustainable pace.','速歩またはバイクを続けられるペースで行います。')):'')+
-      phase(localeText('放松','Cool-down','クールダウン'),plan.phases.cool,localeText(
-        '放慢节奏，让呼吸恢复，再轻柔拉伸训练部位。','Slow down, recover your breath, and gently stretch the muscles you used.','ペースを落として呼吸を整え、使った筋肉をやさしく伸ばします。'));
-    updateStatus();
-  }
-
-  form.addEventListener('change',event=>{if(selectors.includes(event.target))setupPlan();});
-  controls.weight.addEventListener('input',updateStatus);
-  form.addEventListener('click',event=>{
-    const button=event.target.closest('button');
-    if(!button)return;
-    if(button.hasAttribute('data-set')){
-      const index=Number(button.dataset.move), set=Number(button.dataset.set), checks=finished[index];
-      const wasChecked=checks.has(set);
-      if(wasChecked)checks.delete(set);
-      else{
-        if(!startedAt)startedAt=Date.now()-plan.moves[index].activeSeconds*1000;
-        checks.add(set);
-      }
-      button.setAttribute('aria-pressed',String(!wasChecked));
-      const hasCompleted=finished.some(group=>group.size);
-      if(!hasCompleted)startedAt=0;
-      stopRest();
-      if(!wasChecked&&checks.size<plan.moves[index].sets){
-        deadline=Date.now()+plan.moves[index].rest*1000;
-        timerPanel.hidden=false;
-        tick();
-      }
-      updateStatus();
-    }else if(button.dataset.restAction==='skip'){
-      stopRest();
-    }else if(button.dataset.restAction==='extend'&&deadline){
-      clearTimeout(timer);
-      deadline+=15000;
-      tick();
-    }else if(button.dataset.restAction==='reset'){
-      setupPlan();
-      selectors[0].focus();
+// Additional entries share the same movement cues, equipment filters and session editor.
+const extraMovements={
+  chest:[
+    ['墙壁俯卧撑|Wall push-up|壁腕立て','上斜俯卧撑|Incline push-up|インクラインプッシュアップ'],
+    ['交替地板卧推|Alternating floor press|交互フロアプレス','单臂地板卧推|Single arm floor press|片腕フロアプレス'],
+    ['坐姿推胸|Machine chest press|チェストプレス','蝴蝶机夹胸|Pec deck|ペックデック']],
+  back:[
+    ['俯卧 Y 提拉|Prone Y raise|プローンYレイズ','俯卧 T 提拉|Prone T raise|プローンTレイズ'],
+    ['双哑铃俯身划船|Bent over dumbbell row|ダンベルベントロウ','哑铃上拉|Dumbbell pullover|ダンベルプルオーバー'],
+    ['坐姿窄握划船|Close grip seated row|ナローシーテッドロウ','直臂下压|Straight arm pulldown|ストレートアームプルダウン']],
+  shoulders:[
+    ['肩胛俯卧撑|Scapular push-up|スキャプラプッシュアップ','靠墙滑臂|Wall slide|ウォールスライド'],
+    ['哑铃前平举|Dumbbell front raise|ダンベルフロントレイズ','阿诺德推举|Arnold press|アーノルドプレス'],
+    ['绳索肩外旋|Cable external rotation|ケーブル外旋','杠铃耸肩|Barbell shrug|バーベルシュラッグ']],
+  arms:[
+    ['窄距墙推|Close grip wall push-up|ナローウォールプッシュアップ','自阻力臂伸展|Self resisted triceps extension|自己抵抗トライセプス伸展'],
+    ['交替旋后弯举|Alternating supinating curl|交互回外カール','哑铃腕弯举|Dumbbell wrist curl|リストカール'],
+    ['绳索弯举|Cable curl|ケーブルカール','绳索过顶臂屈伸|Overhead cable extension|ケーブルオーバーヘッドエクステンション']],
+  core:[
+    ['仰卧交替触踵|Heel touches|ヒールタッチ','侧卧卷腹|Side lying crunch|サイドクランチ'],
+    ['哑铃侧屈|Dumbbell side bend|ダンベルサイドベンド','哑铃俄罗斯转体|Dumbbell Russian twist|ダンベルツイスト'],
+    ['绳索伐木|Cable wood chop|ケーブルウッドチョップ','器械卷腹|Machine crunch|マシンクランチ']],
+  legs:[
+    ['单腿臀桥|Single leg glute bridge|片脚ヒップリフト','站姿提踵|Standing calf raise|スタンディングカーフレイズ'],
+    ['哑铃侧弓步|Dumbbell lateral lunge|ダンベルサイドランジ','哑铃提踵|Dumbbell calf raise|ダンベルカーフレイズ'],
+    ['坐姿腿屈伸|Leg extension|レッグエクステンション','坐姿腿弯举|Seated leg curl|シーテッドレッグカール']],
+  fullbody:[
+    ['熊爬|Bear crawl|ベアクロール','侧向爬行|Lateral crawl|ラテラルクロール'],
+    ['哑铃相扑硬拉|Dumbbell sumo deadlift|ダンベルスモウデッドリフト','哑铃交替提拉|Alternating dumbbell high pull|交互ダンベルハイプル'],
+    ['壶铃硬拉|Kettlebell deadlift|ケトルベルデッドリフト','地雷杆推举|Landmine press|ランドマインプレス']],
+  cardio_mobility:[
+    ['站姿侧移|Standing side step|サイドステップ','站姿交替提膝|Standing knee lifts|交互ニーリフト'],
+    ['单哑铃原地踏步|Single dumbbell march|片手ダンベルマーチ','轻哑铃交替前伸|Light alternating reach|軽負荷交互リーチ'],
+    ['椭圆机热身|Elliptical warm-up|クロストレーナー準備運動','跑步机平地步行|Level treadmill walk|トレッドミル平地歩行']]
+};
+for(const [part,groups] of Object.entries(extraMovements)){
+  groups.forEach((entries,i)=>{
+    for(const names of entries){
+      const timed=part==='cardio_mobility';
+      fitnessMoveLibrary[part][i].push([...names.split('|'),'general',timed?40:10,timed]);
     }
   });
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    const data=actualWorkout();
-    if(data)saveFitnessWorkout(day,data);
-  });
-  setupPlan();
 }
+const loadLabels={
+  total:['总重量 kg','Total kg','合計 kg'],pair:['两只哑铃 · 每只 kg','Two dumbbells · kg each','両手・片手あたり kg'],
+  single:['单侧 kg','Single side kg','片側 kg'],machine:['器械标重 kg','Machine stack kg','マシン表示 kg'],
+  body:['自重','Bodyweight','自重'],added:['额外负重 kg','Added kg','追加負荷 kg'],
+  assisted:['辅助减重 kg','Assistance kg','補助 kg'],band:['弹力带','Resistance band','バンド']
+};
+const rowUnits={reps:['次','reps','回'],seconds:['秒','seconds','秒'],metres:['米','metres','m']};
+const fitnessMoves=Object.entries(fitnessMoveLibrary).flatMap(([part,groups])=>groups.flatMap((rows,i)=>rows.map(row=>({
+  id:row[1].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),part,equipment:Object.keys(fitnessEquipment)[i],
+  label:row.slice(0,3),count:row[4],unit:row[5]?'seconds':'reps',cue:fitnessMoveCues[row[3]],pattern:fitnessMovementPattern(row[1],row[3])
+}))));
+const movementById=new Map(fitnessMoves.map(m=>[m.id,m]));
+const fitnessAliases={'卧推':'wotui wt chest press','下拉':'xiala xl pull down','深蹲':'shendun sd squat','划船':'huachuan hc rowing','硬拉':'yingla yl deadlift','俯卧撑':'fuwocheng fwc pushup','侧平举':'cepingju cpj','跑步':'paobu pb','步行':'buxing bx','游泳':'youyong yy','羽毛球':'yumaoqiu ymq'};
+const catalogFitness=typeof module!=='undefined'?require('./fitness.js'):Fitness;
+const catalogFood=typeof module!=='undefined'?require('./food-diary.js'):FoodDiary;
+const catalogue=fitnessMoves.map(m=>({...m,type:'move'})).concat(Object.entries(catalogFitness.kinds).map(([id,k])=>({id,type:'activity',label:k.label,equipment:'',part:''})));
+for(const item of catalogue){
+  item.terms=[...item.label,...Object.entries(fitnessAliases).filter(([zh])=>item.label[0].includes(zh)).flatMap(([,a])=>a.split(' '))].map(catalogFood.normalize);
+}
+const fitnessFavorites=()=>state.foodDiary.favoriteMoves||[];
+function showFitnessCatalog(query='',equipment='',favoritesOnly=false,adding=false){
+  const title=fl(['搜运动或动作','Search activities and movements','運動・種目を検索']);
+  dialog(`<h2>${title}</h2><div class="fitness-library"><input type="search" id="move-query" aria-label="${title}" placeholder="${esc(fl(['名称、拼音或英文','Name, pinyin or English','名前・英語で検索']))}" value="${esc(query)}">
+    <div class="fitness-library-tools">${fselect('equipment',fl(['可用器材','Equipment','器具']),[['',fl(['全部','All','すべて'])],...byLabel(fitnessEquipment)],equipment)}
+    <button type="button" class="fitness-chip" id="move-favorites" aria-pressed="${favoritesOnly}">${fl(['我的收藏','Favourites','お気に入り'])}</button></div><div class="fitness-search-results"></div></div>`);
+  const field=$('#move-query'),filter=$('#modal [name=equipment]'),results=$('#modal .fitness-search-results');
+  let limit=12;
+  function render(){
+    const text=FoodDiary.normalize(field.value.trim()),fav=fitnessFavorites();
+    const ranked=catalogue.flatMap(item=>{
+      if(adding&&item.type!=='move')return [];
+      if(filter.value&&item.equipment!==filter.value||favoritesOnly&&!fav.includes(item.id))return [];
+      const rank=!text?3:item.terms.includes(text)?0:item.terms.some(s=>s.startsWith(text))?1:item.terms.some(s=>s.includes(text))?2:4;
+      return rank===4?[]:[{item,rank}];
+    }).sort((a,b)=>a.rank-b.rank||Number(fav.includes(b.item.id))-Number(fav.includes(a.item.id)));
+    results.innerHTML=ranked.slice(0,limit).map(({item})=>`<div class="fitness-result"><button type="button" data-choose="${item.id}"><strong>${esc(fl(item.label))}</strong><small>${item.part?fl(Fitness.parts[item.part])+' · '+fl(fitnessEquipment[item.equipment]):fl(Fitness.categories[Fitness.kinds[item.id].category])}</small></button><button type="button" class="fitness-chip" data-star="${item.id}" aria-pressed="${fav.includes(item.id)}" aria-label="${esc(fl(['收藏','Favourite','お気に入り'])+' '+fl(item.label))}">${fav.includes(item.id)?'★':'☆'}</button></div>`).join('')||
+      `<p>${fl(['没有匹配项','No matches','該当なし'])}</p><button class="btn secondary" data-custom>${(adding?fl(['清空筛选','Clear filters','絞り込みを解除']):fl(['自定义运动','Log a custom activity','自由入力で記録']))}</button>`;
+    if(ranked.length>limit)results.insertAdjacentHTML('beforeend',`<button class="btn ghost" data-more>${fl(['更多结果','More results','さらに表示'])}</button>`);
+  }
+  field.oninput=filter.onchange=()=>{limit=12;render();};
+  $('#move-favorites').onclick=e=>{favoritesOnly=!favoritesOnly;e.currentTarget.setAttribute('aria-pressed',favoritesOnly);render();};
+  results.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-more')){limit+=24;render();return;}
+    if(b.dataset.star){const fav=fitnessFavorites(),id=b.dataset.star;updateFoodDiary({...state.foodDiary,favoriteMoves:fav.includes(id)?fav.filter(x=>x!==id):[...fav,id]});render();return;}
+    const item=catalogue.find(x=>x.id===b.dataset.choose);
+    if(item?.type==='move'){showFitnessPlan('',item);return;}
+    if(adding&&!item){field.value='';filter.value='';favoritesOnly=false;render();return;}
+    showFitnessWorkout({kind:item?.id||'other',movement:item?'':field.value,effort:'moderate'});
+  };
+  render();field.focus();
+}
+
+
+if(typeof module!=='undefined')module.exports={buildFitnessPlan,fitnessMoveLibrary,fitnessMoves};

@@ -106,6 +106,16 @@
       const profile = fitness.profile(data);
       if (validDate(day) && (profile || data === null)) result.profiles[day] = profile;
     }
+    if(Array.isArray(value.workoutTemplates)){
+      result.workoutTemplates=uniqueList(value.workoutTemplates.slice(0,50),t=>{
+        if(!validId(t?.id)||!textField(t.name,60))return null;
+        const record=fitness.exercise(t.record);
+        return record?.setLog?.length?{id:t.id,name:textField(t.name,60),record}:null;
+      });
+    }
+    if(Array.isArray(value.favoriteMoves)){
+      result.favoriteMoves=[...new Set(value.favoriteMoves.filter(id=>typeof id==='string'&&/^[a-z0-9_-]{1,100}$/.test(id)))].slice(0,512);
+    }
     result.workouts = uniqueList(value.workouts, item=>{
       if (!item || !validDate(item.day) || !validId(item.id)) return null;
       const workout=fitness.exercise(item);
