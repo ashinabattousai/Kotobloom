@@ -19,11 +19,14 @@
     backstroke:['仰泳','Backstroke','背泳ぎ'],butterfly:['蝶泳','Butterfly','バタフライ']
   });
   const formats=Object.freeze({
+    climb:{boulder:['抱石','Bouldering','ボルダリング'],easy:['攀岩 · 低至中等难度','Climbing · easy to moderate','クライミング・低～中難度']},
+    dance:{contemporary:['现代舞','Contemporary','コンテンポラリー'],jazz:['爵士舞','Jazz dance','ジャズダンス']},
+
     badminton:{doubles:['双打','Doubles','ダブルス'],singles:['单打','Singles','シングルス']},
     tennis:{doubles:['双打','Doubles','ダブルス'],singles:['单打','Singles','シングルス']},
     basketball:{shooting:['投篮','Shooting drills','シュート練習'],half:['半场','Half court','ハーフコート'],full:['全场','Full court','フルコート']}
   });
-  const formatLevels={badminton:{doubles:5.5,singles:7},tennis:{doubles:5,singles:7.3},
+  const formatLevels={climb:{boulder:8.8,easy:5.8},dance:{contemporary:3.8,jazz:4.5},badminton:{doubles:5.5,singles:7},tennis:{doubles:5,singles:7.3},
     basketball:{shooting:4.5,half:6.5,full:8}};
   const strength=['targetPart','movement','load','sets','reps','rest'];
   const kinds=Object.freeze(Object.fromEntries([
@@ -55,9 +58,18 @@
     ['yoga','mobility',['瑜伽','Yoga','ヨガ'],['movement'],[2.5,3.3,4]],
     ['pilates','mobility',['普拉提','Pilates','ピラティス'],['movement'],[2.8,3,4.5]],
     ['stretching','mobility',['拉伸与放松','Stretching','ストレッチ'],['movement'],[2.3,2.3,2.3]],
+    ...[
+      ['trail','cardio',['越野跑','Trail running','トレイルラン']],['commute','cardio',['骑车通勤','Bicycle commute','自転車通勤']],
+      ['dance','cardio',['舞蹈','Dance','ダンス']],['skate','sports',['轮滑','Inline skating','インラインスケート']],
+      ['volleyball','sports',['排球','Volleyball','バレーボール']],['climb','sports',['攀岩与抱石','Climbing & bouldering','クライミング']],
+      ['kayak','sports',['皮划艇','Kayaking','カヤック']],['baseball','sports',['棒球','Baseball','野球']],
+      ['ski','sports',['高山滑雪（滑行时段）','Downhill skiing (active time)','アルペンスキー（滑走時間）']],['tai_chi','mobility',['太极','Tai chi','太極拳']],
+      ['band','strength',['弹力带训练','Resistance bands','バンドトレーニング']],['circuit','strength',['循环训练','Circuit training','サーキット']],
+      ['mobility','mobility',['关节活动度','Mobility drills','可動域運動']]
+    ].map(([id,cat,label])=>[id,cat,label,cat==='strength'?strength:['movement']]),
     ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement'],[2.5,4,7]]
-  ].map(([id,category,label,fields,levels])=>[id,{category,label,fields,levels}])));
-  const ranges={distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
+  ].map(([id,category,label,fields,levels])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels}])));
+  const ranges={activeMinutes:[0,720],distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
     floors:[0,3000],steps:[0,100000],level:[0,100],load:[0,1000],sets:[1,1000],
     reps:[1,1000],rest:[0,3600],watts:[0,2000],swimMetres:[1,30000],jumpCount:[1,50000],avgHr:[40,230]};
   const factors=[1.2,1.35,1.5,1.65];
@@ -78,10 +90,61 @@
     return result;
   }
 
+  // A set stores the load convention explicitly so two dumbbells are counted only once.
+  const loadModes=['total','pair','single','machine','body','assisted','added','band'];
+  function cleanSets(rows){
+    if(!Array.isArray(rows)||rows.length>250)return null;
+    const clean=[];
+    for(const r of rows){
+      if(!r||typeof r.name!=='string'||!r.name.trim()||!loadModes.includes(r.mode)||
+        !['reps','seconds','metres'].includes(r.unit)||!number(r.count,0.1,9000)||
+        (r.unit==='reps'&&!Number.isInteger(r.count))||
+        (r.kg!=null&&!number(r.kg,0,1000))||
+        (r.side!=null&&!['left','right'].includes(r.side))||
+        (r.seconds!=null&&!number(r.seconds,0.1,7200))||
+        (r.rir!=null&&(!Number.isInteger(r.rir)||!number(r.rir,0,10))))return null;
+      clean.push({moveId:String(r.moveId||'').slice(0,90),name:r.name.trim().slice(0,80),mode:r.mode,unit:r.unit,
+        count:r.count,kg:r.kg??null,warm:r.warm===true,side:r.side||null,
+        seconds:r.seconds??null,rir:r.rir??null,equipmentNote:typeof r.equipmentNote==='string'?r.equipmentNote.trim().slice(0,60):''});
+    }
+    return clean;
+  }
+  function volume(rows,includeWarm=false){
+    return rows.reduce((sum,r)=>r.unit==='reps'&&(includeWarm||!r.warm)&&['pair','single','total','machine','added'].includes(r.mode)
+      ?sum+(r.kg||0)*r.count*(r.mode==='pair'?2:1):sum,0);
+  }
+  function inputIssue(e){
+    for(const key of ['sets','reps','jumpCount','floors','steps']){
+      if(e[key]!=null&&!Number.isInteger(e[key]))return key;
+    }
+    if(e.activeMinutes!=null&&e.activeMinutes>e.minutes)return 'activeMinutes';
+    if(e.sets>1&&e.rest*(e.sets-1)>60*e.minutes)return 'rest';
+    return '';
+  }
+
   function exercise(e){
     if(!e||!Object.hasOwn(kinds,e.kind)||!number(e.minutes,0.1,720)||
-       !['moderate','vigorous','light'].includes(e.effort)||!number(e.weight,30,400))return null;
+       !['moderate','vigorous','light'].includes(e.effort)||(e.weight==null?e.version!==2:!number(e.weight,30,400)))return null;
     const result={kind:e.kind,minutes:e.minutes,effort:e.effort,weight:e.weight};
+    if(e.version===2){
+      if(inputIssue(e))return null;
+      result.version=2;
+      if(e.setLog!=null){
+        const rows=cleanSets(e.setLog);
+        if(!rows)return null;
+        result.setLog=rows;
+      }
+      if(number(e.pausedSeconds,0,604800))result.pausedSeconds=e.pausedSeconds;
+      if(e.phases&&typeof e.phases==='object'){
+        result.phases=Object.fromEntries(['warm','cool','finish'].filter(k=>number(e.phases[k],0,60)).map(k=>[k,e.phases[k]]));
+      }
+      if(number(e.workSeconds,0,e.minutes*60+0.01))result.workSeconds=e.workSeconds;
+      if(e.snapshot?.version===2&&[e.snapshot.net,e.snapshot.gross].every(v=>number(v,0,100000))&&
+         number(e.snapshot.intensity,0,100)&&Object.hasOwn(methods,e.snapshot.method)){
+        const {net,gross,intensity,method}=e.snapshot;
+        result.snapshot={version:2,net,gross,intensity,method};
+      }
+    }
     if(e.kind==='swim'&&e.swimMetres==null&&number(e.distance,0.001,30))e={...e,swimMetres:e.distance*1000};
     if(e.kind==='jump_rope'&&e.jumpCount==null&&e.reps!=null)e={...e,jumpCount:e.reps};
     for(const name of kinds[e.kind].fields){
@@ -99,7 +162,7 @@
     if(Object.hasOwn(parts,e.targetPart))result.targetPart=e.targetPart;
     if(result.targetPart&&number(e.planMet,1.2,15)){
       result.planMet=e.planMet;
-      if(Number.isInteger(e.planItems)&&number(e.planItems,1,6))result.planItems=e.planItems;
+      if(Number.isInteger(e.planItems)&&number(e.planItems,1,e.version===2?30:6))result.planItems=e.planItems;
     }
     if(e.manual!=null){
       if(!number(e.manual,0,6000)||!['active','total'].includes(e.manualType))return null;
@@ -156,7 +219,7 @@
     const intervalRatio=active/(active+recovery);
     const measuredRatio=active/(e.minutes*60);
     const density=clamp(0.45*intervalRatio+0.55*measuredRatio,0.12,0.75);
-    const heavy=e.load>=0.7*e.weight?1.08:1;
+    const heavy=e.version!==2&&e.load>=0.7*e.weight?1.08:1;
     return clamp((starting+(density-0.24)*4)*heavy,2.8,e.kind==='kettlebell'?9.8:6.8);
   }
 
@@ -166,6 +229,10 @@
     if(format&&Object.hasOwn(format,e.movement))return format[e.movement];
     const speed=e.distance!=null?60*e.distance/e.minutes:e.pace?60/e.pace:0;
     const metresPerMinute=speed*1000/60;
+    if(referenceActivities[e.kind])return referenceActivities[e.kind][1];
+    // Downhill active time (19150 / 19160 / 19170); circuit (02034 / 02035 / 02040).
+    if(e.kind==='ski')return [4.3,6.3,8][index];
+    if(e.kind==='circuit')return [3.5,5,7.5][index];
     switch(e.kind){
       case 'run':
         return (speed?step(speed,runningBands):[6.5,7.5,10.5][index])+climbingMet(e,speed);
@@ -209,7 +276,8 @@
     if(e.planMet!=null)return e.planMet;
     const index=effortIndex[e.effort]??1;
     const estimate=activityMet(e,index);
-    if(!p||!e.avgHr||e.distance||e.pace||e.watts!=null||e.swimMetres||e.steps||e.floors||e.jumpCount||
+    if(e.version===2&&e.activeMinutes!=null&&e.minutes)return (estimate*e.activeMinutes+(e.minutes-e.activeMinutes)*1.3)/e.minutes;
+    if(e.version===2||!p||!e.avgHr||e.distance||e.pace||e.watts!=null||e.swimMetres||e.steps||e.floors||e.jumpCount||
       kinds[e.kind]?.category==='strength'||kinds[e.kind]?.category==='mobility')return estimate;
     // Tanaka et al., PMID 11153730. Age-predicted maximum supports a small intensity adjustment.
     const maximum=208-0.7*p.age;
@@ -219,14 +287,50 @@
     return estimate*clamp(1+(ratio-anchor)*0.45,0.9,1.1);
   }
 
+  const methods={
+    device:['设备活动热量','Device active energy','機器の活動量'],total:['设备总热量减静息','Device total less resting energy','機器の総量から安静時を除く'],
+    plan:['按已完成训练与恢复估算','Completed work and recovery','完了分と休憩から推定'],legacy:['旧版计划摘要','Legacy plan estimate','旧プランの推定値'],
+    speed:['按配速或距离与时间','Pace or distance and time','ペースまたは距離と時間'],power:['按平均功率','Average power','平均出力'],
+    form:['按运动形式','Activity format','種目の形式'],effort:['按项目与主观强度粗估','Activity and perceived effort','種目と主観的強度'],
+    count:['按动作频率','Movement rate','運動の頻度'],level:['按器械档位粗估','Machine level estimate','機器レベルから推定'],
+    density:['按强度及组间密度粗估','Effort and set density','強度とセット密度'],fixed:['按项目平均值粗估','Typical activity estimate','種目の平均値'],
+    intervals:['按实打时间和休息粗估','Active play and breaks','実働と休憩から推定'],missing:['暂缺估算依据','Insufficient data','推定データ不足']
+  };
+  // Adult Compendium 2024, 19–59 years. Fixed entries describe a reference activity.
+  const referenceActivities={
+    trail:['12140',9.3,'running'],skate:['15590',7,'sports'],commute:['01011',6.8,'bicycling'],volleyball:['15710',4,'sports'],baseball:['15620',5,'sports'],
+    tai_chi:['15670',3.3,'sports'],kayak:['18100',5,'water-activities']
+  };
+  function estimateMethod(e){
+    if(e.manual!=null)return e.manualType==='active'?'device':'total';
+    if(e.weight==null)return 'missing';
+    if(e.planMet!=null)return e.setLog?'plan':'legacy';
+    if(e.version===2&&e.activeMinutes!=null&&(referenceActivities[e.kind]||kinds[e.kind].levels||formatLevels[e.kind]?.[e.movement]))return 'intervals';
+    if(e.version===2&&e.kind==='other')return 'missing';
+    if(Object.hasOwn(formats[e.kind]||{},e.movement))return 'form';
+    if(['bike','row','outdoor_bike'].includes(e.kind)&&e.watts!=null)return 'power';
+    if(['run','treadmill','walk','outdoor_bike'].includes(e.kind)&&(e.distance||e.pace))return 'speed';
+    if((e.kind==='stairs'&&(e.steps||e.floors))||e.jumpCount)return 'count';
+    if(['stairs','elliptical'].includes(e.kind)&&e.level>0)return 'level';
+    if(strengthLevels[e.kind]&&e.sets&&e.reps&&e.rest!=null)return 'density';
+    if(referenceActivities[e.kind])return 'fixed';
+    if(['ski','circuit'].includes(e.kind))return 'effort';
+    if(e.kind==='stretching')return 'fixed';
+    if(!strengthLevels[e.kind]&&!kinds[e.kind].levels&&['trail','commute','dance','skate','volleyball','climb','kayak','baseball','ski','tai_chi','band','circuit','mobility'].includes(e.kind))return 'missing';
+    return 'effort';
+  }
   function estimate(e,p,restingRate=p?base(p).resting/1440:null){
+    if(e.snapshot)return e.snapshot;
+    const adultReference=referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
+    const method=adultReference&&p?.age>=60&&e.manual==null?'missing':estimateMethod(e);
+    if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total'))return {method:'missing',net:null,gross:null,intensity:0};
     const standardRate=0.0175*e.weight;
     const resting=(restingRate??standardRate)*e.minutes;
     const intensity=met(e,p);
     const gross=e.manual==null?intensity*standardRate*e.minutes
       :e.manualType==='active'?e.manual+resting:e.manual;
     const net=e.manual!=null&&e.manualType==='active'?e.manual:Math.max(0,gross-resting);
-    return {intensity,gross,net};
+    return {intensity,gross:e.weight==null&&restingRate==null&&method==='device'?null:gross,net,method};
   }
 
   function burn(e,p){return estimate(e,p).net;}
@@ -247,7 +351,7 @@
     return Object.fromEntries(['protein','fat','carbs'].map((key,i)=>[key,kcal*split[i]/100/(i===1?9:4)]));
   }
 
-  const api={kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,summary,macros,parsePace,paceOf,distanceOf};
+  const api={referenceActivities,methods,volume,cleanSets,inputIssue,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,summary,macros,parsePace,paceOf,distanceOf};
   root.Fitness=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
