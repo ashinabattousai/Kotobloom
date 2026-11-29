@@ -57,6 +57,7 @@ assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn
     await p.keyboard.press('Escape');await p.reload();await enter();
     assert.match(await p.locator('[data-action=fitness-plan]').first().innerText(),/继续/);
     await action('fitness-plan');
+    await form.waitFor();
     assert.equal(await form.locator('[data-set][aria-pressed=true]').count(),3);
     assert.match(await form.locator('[data-session=clock]').innerText(),/继续计时/);
     await p.clock.fastForward(5*60000);
