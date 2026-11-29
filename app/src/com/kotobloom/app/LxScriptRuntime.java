@@ -20,13 +20,19 @@ final class LxScriptRuntime {
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final Semaphore SLOTS = new Semaphore(2);
 
+    interface Broker { JSONObject call(JSONObject input) throws Exception; }
+
     static Object execute(Context context, JSONObject input, Set<String> allowedHosts) throws Exception {
+        return execute(context,input,allowedHosts,null);
+    }
+
+    static Object execute(Context context, JSONObject input, Set<String> allowedHosts, Broker broker) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Music script on UI thread");
         if (!SLOTS.tryAcquire(8, TimeUnit.SECONDS)) throw new IOException("洛雪音源正在处理其他歌曲，请重试。");
         Job job = null;
         try {
             String shell = new String(MusicSource.bytes(context.getAssets().open("lx-sandbox.html"), 48_000), StandardCharsets.UTF_8);
-            job = new Job(input, allowedHosts);
+            job = new Job(input, allowedHosts, broker);
             Job running = job;
             UI.post(() -> running.start(context.getApplicationContext(), shell));
             return running.result.get(16, TimeUnit.SECONDS);
@@ -50,13 +56,16 @@ final class LxScriptRuntime {
         final Map<Integer, Future<?>> pending = new HashMap<>();
         final JSONObject input;
         final Set<String> allowed;
+        final Broker broker;
         WebView view;
         WebMessagePort port;
         boolean closed;
         int requests;
         String networkHint;
 
-        Job(JSONObject input, Set<String> allowed) { this.input = input; this.allowed = allowed; }
+        Job(JSONObject input, Set<String> allowed, Broker broker) {
+            this.input=input;this.allowed=allowed;this.broker=broker;
+        }
 
         void start(Context context, String shell) {
             if (closed) return;
@@ -110,7 +119,7 @@ final class LxScriptRuntime {
                         case "unsupported": result.complete(null); break;
                         case "result": fail("洛雪音源没有返回可用播放地址。"); break;
                         case "init": fail(networkHint != null ? networkHint : "当前洛雪音源初始化失败，请在在线音源中检查或切换音源。"); break;
-                        case "script": fail(networkHint != null ? networkHint : "脚本运行失败，可能需要尚未实现的洛雪接口。"); break;
+                        case "script": fail(broker!=null?"音乐插件未能完成操作。":networkHint != null ? networkHint : "脚本运行失败，可能需要尚未实现的洛雪接口。"); break;
                         default: result.complete(message.opt("value")); break;
                     }
                     return;
@@ -121,17 +130,18 @@ final class LxScriptRuntime {
                     if (task != null) task.cancel(true);
                     return;
                 }
-                if (!type.equals("http") || pending.containsKey(id)) return;
+                if ((broker==null&&!type.equals("http")) || pending.containsKey(id)) return;
                 if (++requests > 16 || pending.size() >= 4) {
                     reply(id, new JSONObject().put("error", "请求次数已达上限。"));
                     return;
                 }
                 pending.put(id, io.submit(() -> {
                     JSONObject response;
-                    try { response = request(message, allowed); }
+                    try { response = broker==null?request(message, allowed):broker.call(message); }
                     catch (Exception failure) {
                         response = new JSONObject();
-                        MusicCatalog.put(response, "error", failure.getClass() == IOException.class &&
+                        if(broker!=null)MusicCatalog.put(response,"error","插件宿主拒绝请求或请求失败。");
+                        else MusicCatalog.put(response, "error", failure.getClass() == IOException.class &&
                                 failure.getMessage() != null && failure.getMessage().startsWith("洛雪")
                                 ? failure.getMessage() : "洛雪音源请求失败。");
                     }

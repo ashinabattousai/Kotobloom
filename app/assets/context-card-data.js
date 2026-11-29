@@ -11,7 +11,7 @@
   if(ref.kind==='book'){
    if(!boundedInt(source.page,9999)||!boundedInt(source.paragraph,9999)||!boundedInt(source.from,1e8))return {};
    Object.assign(ref,{page:source.page,paragraph:source.paragraph,from:source.from});
-  }else if(ref.kind==='listening'){
+  }else if(['listening','music'].includes(ref.kind)){
    if(!boundedInt(source.startMs,2147483647)||!boundedInt(source.endMs,2147483647)||source.endMs<=source.startMs||
       source.endMs-source.startMs>maxClipMs||!boundedInt(source.cue,3999))return {};
    Object.assign(ref,{startMs:source.startMs,endMs:source.endMs,cue:source.cue});
@@ -19,7 +19,7 @@
   const result={sourceRef:ref,createdAt:boundedInt(card.createdAt,8640000000000000)?card.createdAt:0};
   if(typeof card.dictTitle==='string')result.dictTitle=card.dictTitle.slice(0,160);
   if(Array.isArray(card.pitch))result.pitch=[...new Set(card.pitch.filter(n=>boundedInt(n,100)))].slice(0,6);
-  if(ref.kind==='listening'&&typeof card.audioClip==='string'&&mediaPattern.test(card.audioClip)){
+  if(['listening','music'].includes(ref.kind)&&typeof card.audioClip==='string'&&mediaPattern.test(card.audioClip)){
    result.audioClip=card.audioClip;
    result.audioDurationMs=ref.endMs-ref.startMs;
   }

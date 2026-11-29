@@ -178,7 +178,7 @@ function showTapeDraft(draft){
     <button type="button" class="small-link" data-tape-expand="before">加前一句</button>
     <button type="button" class="small-link" data-tape-expand="after">加后一句</button>
     <button type="button" class="small-link" id="tape-draft-reset">只用本句</button>
-    ${draft.material?`<button type="button" class="small-link" id="tape-draft-preview">试听原声</button>`:''}
+    ${draft.session?`<button type="button" class="small-link" id="tape-draft-preview">试听原声</button>`:''}
    </div>
    ${draft.material&&!draft.hasAudio?'<p class="sub">原音频尚未就绪，这张卡可先保存字幕和出处。</p>':''}
    <p class="sub" id="tape-range-status" role="status"></p>
@@ -231,7 +231,11 @@ async function saveTapeDraft(draft,form){
    await tapePrune;
    if(draft.previewing)pausePersonal();
    status.textContent='正在保存原声…';
-   card.audioClip=await captureTapeAudio(draft.material,range);
+   if(draft.ref.kind==='music'){
+    const result=await requestTapeMedia('captureMusicCardAudio',draft.ref.mediaId,range.startMs,range.endMs);
+    if(!TapeCards.mediaPattern.test(result.name))throw Error('原声片段格式无效。');
+    card.audioClip=result.name;
+   }else card.audioClip=await captureTapeAudio(draft.material,range);
    card.audioDurationMs=range.endMs-range.startMs;
   }
   if(!form.isConnected||!$('#modal').open)return;
@@ -365,6 +369,18 @@ async function jumpTapeSource(card){
  if(!card?.sourceRef)return;
  const source=card.sourceRef;
  if($('#modal').open)closeDialog();
+ if(source.kind==='music'){
+  if(!recordsAvailable())return toast('请在 Android 唱片室打开歌曲。');
+  nav('music');
+  recordMode('play');
+  if(recordRoom.track===source.mediaId&&!recordRoom.loading&&recordRoom.duration>0)
+   recordCommand('seek','',source.startMs);
+  else {
+   recordTapeJump={id:source.mediaId,at:source.startMs};
+   recordCommand('playOrdered',JSON.stringify({tracks:[source.mediaId],selected:source.mediaId}));
+  }
+  return;
+ }
  if(source.kind==='book')return openBookSource({bookSource:{book:source.mediaId,page:source.page,paragraph:source.paragraph,from:source.from}});
  try{
   const navigation=navigationVersion;

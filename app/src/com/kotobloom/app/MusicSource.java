@@ -21,6 +21,7 @@ import org.json.*;
 /** Music provider connections and shared HTTPS request utilities. */
 final class MusicSource {
     private static final String KEY = "kotobloom.music-source";
+    private static final Object ACCOUNTS=new Object();
     private static final Pattern SYNCED_LYRIC = Pattern.compile(
             "(?m)^[\\t \\uFEFF]*(?:\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\])+[\\t ]*[^\\[\\s]");
     private static long retryLyricsAfter;
@@ -28,9 +29,38 @@ final class MusicSource {
 
     MusicSource(Context context) { this.context = context; }
 
+    private android.content.SharedPreferences profilesPrefs(){return context.getSharedPreferences(KEY,Context.MODE_PRIVATE);}
+
     Profile profile() throws Exception {
-        String encrypted = context.getSharedPreferences(KEY, Context.MODE_PRIVATE).getString("account", "");
-        if (encrypted.isEmpty()) return null;
+        synchronized(ACCOUNTS){
+            android.content.SharedPreferences prefs=profilesPrefs();
+            String active=prefs.getString("active","");
+            return decodeProfile(prefs.getString(active.isEmpty()?"account":"profile."+active,""));
+        }
+    }
+
+    JSONArray profiles() throws Exception {
+        synchronized(ACCOUNTS){
+            android.content.SharedPreferences prefs=profilesPrefs();
+            JSONArray rows=new JSONArray();
+            for(String key:new TreeSet<>(prefs.getAll().keySet())){
+                if(!key.startsWith("profile.")&&!key.equals("account"))continue;
+                Profile profile=decodeProfile(prefs.getString(key,""));
+                if(profile!=null)rows.put(profile.publicInfo());
+            }
+            return rows;
+        }
+    }
+
+    void select(String id) throws Exception {
+        synchronized(ACCOUNTS){
+            if(!MusicCatalog.validId(id)||!profilesPrefs().contains("profile."+id)
+                    ||!profilesPrefs().edit().putString("active",id).commit())throw new IOException("找不到这个服务器。");
+        }
+    }
+
+    private Profile decodeProfile(String encrypted) throws Exception{
+        if(encrypted.isEmpty())return null;
         String[] parts = encrypted.split(":", 2);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, secret(), new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
@@ -44,11 +74,31 @@ final class MusicSource {
         row.put("server", profile.base).put("user", profile.user).put("secret", profile.password);
         String encrypted = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP) + ":"
                 + Base64.encodeToString(cipher.doFinal(row.toString().getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
-        if (!context.getSharedPreferences(KEY, Context.MODE_PRIVATE).edit().putString("account", encrypted).commit())
-            throw new IOException("无法保存音源设置。");
+        synchronized(ACCOUNTS){
+            android.content.SharedPreferences prefs=profilesPrefs();
+            String key="profile."+profile.account;
+            android.content.SharedPreferences.Editor write=prefs.edit().remove("account");
+            String legacy=prefs.getString("account","");
+            Profile previous=decodeProfile(legacy);
+            if(!prefs.contains(key)&&profiles().length()>=12&&(previous==null||!previous.account.equals(profile.account)))
+                throw new IOException("已达到服务器数量上限。");
+            if(previous!=null&&!previous.account.equals(profile.account))write.putString("profile."+previous.account,legacy);
+            if(!write.putString(key,encrypted).putString("active",profile.account).commit())throw new IOException("无法保存音源设置。");
+        }
     }
 
-    void forget() { context.getSharedPreferences(KEY, Context.MODE_PRIVATE).edit().remove("account").apply(); }
+    void forget() throws Exception {
+        synchronized(ACCOUNTS){
+            android.content.SharedPreferences prefs=profilesPrefs();
+            String active=prefs.getString("active","");
+            String removed=active.isEmpty()?"account":"profile."+active;
+            android.content.SharedPreferences.Editor edit=prefs.edit().remove(removed).remove("active");
+            for(String key:new TreeSet<>(prefs.getAll().keySet())){
+                if(key.startsWith("profile.")&&!key.equals(removed)){edit.putString("active",key.substring(8));break;}
+            }
+            if(!edit.commit())throw new IOException("无法移除服务器。");
+        }
+    }
 
     private static synchronized SecretKey secret() throws Exception {
         KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
@@ -73,7 +123,7 @@ final class MusicSource {
             account = stable("navidrome", base + "\n" + user);
         }
 
-        JSONObject publicInfo() throws JSONException { return new JSONObject().put("server", base).put("user", user); }
+        JSONObject publicInfo() throws JSONException { return new JSONObject().put("id",account).put("server", base).put("user", user); }
 
         URL endpoint(String method, String... pairs) throws Exception {
             String salt = UUID.randomUUID().toString().replace("-", "");
@@ -115,9 +165,15 @@ final class MusicSource {
     }
 
     Profile forSong(MusicCatalog.Song song) throws Exception {
-        Profile account = require();
-        if (!account.account.equals(song.account)) throw new IOException("请连接这首歌原来所属的 Navidrome 音源。");
-        return account;
+        synchronized(ACCOUNTS){
+            if(MusicCatalog.validId(song.account)){
+                Profile saved=decodeProfile(profilesPrefs().getString("profile."+song.account,""));
+                if(saved!=null)return saved;
+            }
+            Profile account=require();
+            if(!account.account.equals(song.account))throw new IOException("请连接这首歌原来所属的 Navidrome 音源。");
+            return account;
+        }
     }
 
     URL audio(MusicCatalog.Song song) throws Exception {
@@ -166,7 +222,9 @@ final class MusicSource {
     }
 
     static boolean hasSyncedLyrics(String text) {
-        return text != null && SYNCED_LYRIC.matcher(text).find();
+        return text != null && (SYNCED_LYRIC.matcher(text).find()
+                || java.util.regex.Pattern.compile("(?m)^\\s*\\[\\d+,\\d+\\]").matcher(text).find()
+                || java.util.regex.Pattern.compile("<(?:[\\w-]+:)?tt[\\s>]").matcher(text).find());
     }
 
     static synchronized String lrclibLyrics(MusicCatalog.Song song) throws IOException, JSONException {

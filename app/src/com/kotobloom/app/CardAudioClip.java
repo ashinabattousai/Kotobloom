@@ -10,19 +10,30 @@ import android.os.SystemClock;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.FileDescriptor;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 final class CardAudioClip {
     private CardAudioClip() {}
 
-    static byte[] decode(Context context, Uri uri, int startMs, int endMs) throws IOException {
+    static byte[] decode(Context context,Uri uri,int startMs,int endMs) throws IOException {
+        return decode(source->source.setDataSource(context,uri,null),startMs,endMs);
+    }
+
+    static byte[] decode(FileDescriptor file,int startMs,int endMs) throws IOException {
+        return decode(source->source.setDataSource(file),startMs,endMs);
+    }
+
+    private interface Source { void open(MediaExtractor extractor) throws IOException; }
+
+    private static byte[] decode(Source input,int startMs,int endMs) throws IOException {
         if (startMs < 0 || endMs <= startMs || endMs - startMs > 20000) throw new IOException("原声区间无效。");
         final long start = startMs * 1000L, end = endMs * 1000L;
         MediaExtractor source = new MediaExtractor();
         MediaCodec decoder = null;
         try {
-            source.setDataSource(context, uri, null);
+            input.open(source);
             MediaFormat track = null;
             for (int i = 0; i < source.getTrackCount(); i++) {
                 MediaFormat candidate = source.getTrackFormat(i);

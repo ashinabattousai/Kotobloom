@@ -43,7 +43,8 @@ public final class MusicPlaybackService extends Service {
     private long sleepUntil;
     private boolean sleepAfterTrack;
     private final Runnable sleep = () -> { sleepUntil = 0; pause(); };
-    private String error = "";
+    private String error = "", substitute = "";
+    private PluginMediaSource pluginMedia;
     private long lastSaved;
     private final Runnable clock = this::tick;
     private final Runnable expireNotification = () -> {
@@ -288,6 +289,7 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void load(int target, int at, boolean autoplay) {
+        substitute="";
         releasePlayer();
         index = target;
         loopA = loopB = -1;
@@ -319,6 +321,39 @@ public final class MusicPlaybackService extends Service {
     private void openPlayer(MusicCatalog.Song song) {
         MediaPlayer next = new MediaPlayer();
         player = next;
+        if(song.kind.equals("plugin")){
+            pendingResolution=sourceResolver.submit(()->{
+                PluginMediaSource data=null;
+                java.net.URL fallback=null;
+                String error=null;
+                try(java.io.FileInputStream cached=mediaCache.open(song.id,"audio")){
+                    // A cached copy remains playable offline.
+                }catch(java.io.FileNotFoundException missing){
+                    try{
+                        data=new PluginMediaSource(MusicPluginTracks.resolve(this,song),mediaCache,song.id);
+                        data.getSize();
+                    }catch(Exception failure){
+                        if(data!=null)data.close();
+                        data=null;
+                        try{fallback=MusicPluginTracks.fallback(this,song);}catch(Exception ignored){}
+                        if(fallback==null)error="插件曲目暂不可播，也没有匹配的洛雪替补。";
+                    }
+                }catch(Exception failure){error="无法读取音频缓存。";}
+                PluginMediaSource resolved=data;
+                java.net.URL substitute=fallback;
+                String reason=error;
+                worker.post(()->{
+                    if(next!=player){if(resolved!=null)resolved.close();return;}
+                    pendingResolution=null;
+                    if(reason!=null)fail(reason);
+                    else {
+                        if(substitute!=null)this.substitute="洛雪";
+                        preparePlayer(next,song,substitute,resolved);
+                    }
+                });
+            });
+            return;
+        }
         if (song.kind.equals("lx")) {
             pendingResolution = sourceResolver.submit(() -> {
                 java.net.URL resolved = null;
@@ -346,16 +381,23 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void preparePlayer(MediaPlayer next, MusicCatalog.Song song, java.net.URL resolved) {
+        preparePlayer(next,song,resolved,null);
+    }
+
+    private void preparePlayer(MediaPlayer next, MusicCatalog.Song song, java.net.URL resolved,PluginMediaSource pluginSource) {
         try {
             next.setAudioAttributes(attributes());
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
-            if (song.kind.equals("local")) next.setDataSource(this, song.uri);
+            if(pluginSource!=null){pluginMedia=pluginSource;next.setDataSource(pluginSource);}
+            else if(song.kind.equals("plugin")&&resolved!=null)
+                next.setDataSource(this,android.net.Uri.parse(resolved.toString()),Collections.singletonMap("android-allow-cross-domain-redirect","0"));
+            else if (song.kind.equals("local")) next.setDataSource(this, song.uri);
             else {
                 if (song.kind.equals("navidrome")) source.forSong(song);
                 try (java.io.FileInputStream cached = mediaCache.open(song.id, "audio")) {
                     next.setDataSource(cached.getFD());
                 } catch (java.io.FileNotFoundException missing) {
-                    java.net.URL url = resolved != null ? resolved : song.kind.equals("lx") ? null : source.audio(song);
+                    java.net.URL url = resolved != null ? resolved : (song.kind.equals("lx")||song.kind.equals("plugin")) ? null : source.audio(song);
                     if (url == null) throw new java.io.IOException("缓存已被清除，请重新播放。");
                     next.setDataSource(this, android.net.Uri.parse(url.toString()),
                             Collections.singletonMap("android-allow-cross-domain-redirect", "0"));
@@ -380,14 +422,38 @@ public final class MusicPlaybackService extends Service {
             });
             next.setOnCompletionListener(p -> { if (p == player) move(1, true); });
             next.setOnErrorListener((p, what, extra) -> {
-                if (p == player) fail("这首歌无法播放。请检查文件权限或音频格式。");
+                if(p==player){
+                    if(song.kind.equals("plugin")&&substitute.isEmpty())retryPluginFallback(song);
+                    else fail("这首歌无法播放。请检查文件权限或音频格式。");
+                }
                 return true;
             });
             next.prepareAsync();
         } catch (Exception failure) {
+            if(pluginSource!=null)pluginSource.close();
+            if(song.kind.equals("plugin")&&substitute.isEmpty()){retryPluginFallback(song);return;}
             fail(song.kind.equals("local") ? "无法打开这首歌。请检查原文件是否仍在。"
                     : "在线音频无法播放，请检查音源连接或曲目权限。");
         }
+    }
+
+    private void retryPluginFallback(MusicCatalog.Song song){
+        position=currentPosition();
+        releasePlayer();
+        substitute="洛雪";
+        MediaPlayer next=new MediaPlayer();
+        player=next;
+        pendingResolution=sourceResolver.submit(()->{
+            java.net.URL alternate=null;
+            try{alternate=MusicPluginTracks.fallback(this,song);}catch(Exception ignored){}
+            java.net.URL result=alternate;
+            worker.post(()->{
+                if(next!=player)return;
+                pendingResolution=null;
+                if(result==null){substitute="";fail("插件曲目暂不可播，也没有匹配的洛雪替补。");}
+                else preparePlayer(next,song,result);
+            });
+        });
     }
 
     private void resume() {
@@ -587,6 +653,7 @@ public final class MusicPlaybackService extends Service {
         MusicCatalog.put(data, "duration", duration);
         MusicCatalog.put(data, "playing", playing);
         MusicCatalog.put(data, "loading", wantPlay && !playing && !focusInterrupted);
+        MusicCatalog.put(data, "substitute", substitute);
         MusicCatalog.put(data, "shuffle", shuffled);
         MusicCatalog.put(data, "sleepRemaining", Math.max(0, sleepUntil - SystemClock.elapsedRealtime()));
         MusicCatalog.put(data, "sleepAfterTrack", sleepAfterTrack);
@@ -678,6 +745,7 @@ public final class MusicPlaybackService extends Service {
         }
         if (player != null) player.release();
         player = null;
+        if(pluginMedia!=null){pluginMedia.close();pluginMedia=null;}
         ready = seeking = playing = false;
         pendingSeek = null;
         worker.removeCallbacks(clock);

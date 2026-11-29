@@ -2,7 +2,7 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-当前源码版本为 **v0.14.2**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
+当前源码版本为 **v0.14.3**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
@@ -32,6 +32,10 @@
 读小说时点词，或在「我的听力材料」定位一句字幕，再点「收进磁带词卡」。可以把前后句纳入例句。听力卡可保存最长 20 秒的 WAV 原声，离线复习时可直接播放。小说卡保留页码、段落和点词位置。
 
 在 **资料库 → 磁带词卡 → 按作品出处** 可以只复习某本书或某份听力的到期卡。词卡详情和复习页都提供「回到原处」。在 Android 的 **设置 → 学习数据** 导出时，含词卡原声的备份会保存为 .kotobackup.zip，也可选「仅导出 JSON」。
+
+## 唱片室音源
+
+Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛雪脚本和音乐 .kotoplug。支持插件扫码登录、逐字歌词、罗马音切换和歌词制卡。插件编写与授权见[自定义音乐插件](docs/music-plugins.md)。
 
 ## 饮食记录
 

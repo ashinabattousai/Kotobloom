@@ -14,7 +14,7 @@ import java.util.function.BiConsumer;
 import org.json.*;
 
 final class MusicLibraryBridge {
-    static final int PICK_AUDIO = 31, PICK_LYRICS = 32, PICK_PLAYLIST = 33, PICK_LX_SCRIPT = 34;
+    static final int PICK_AUDIO = 31, PICK_LYRICS = 32, PICK_PLAYLIST = 33, PICK_LX_SCRIPT = 34, PICK_PLUGIN = 42;
     private final Activity activity;
     private final Context context;
     private final MusicCatalog catalog;
@@ -57,6 +57,7 @@ final class MusicLibraryBridge {
         if (action == null || online.command(action, value, position)) return;
         switch (action) {
             case "playlistFile": pick(PICK_PLAYLIST); return;
+            case "pluginPick": pick(PICK_PLUGIN); return;
             case "lxScriptFile":
                 if (value != null && value.length() <= 4096) { lxHosts = value; pick(PICK_LX_SCRIPT); }
                 return;
@@ -116,8 +117,13 @@ final class MusicLibraryBridge {
     }
 
     boolean picked(int request, int result, Intent data) {
-        if (request != PICK_AUDIO && request != PICK_LYRICS && request != PICK_PLAYLIST && request != PICK_LX_SCRIPT) return false;
+        if (request != PICK_AUDIO && request != PICK_LYRICS && request != PICK_PLAYLIST && request != PICK_LX_SCRIPT && request != PICK_PLUGIN) return false;
         if (closed || result != Activity.RESULT_OK || data == null) return true;
+        if (request == PICK_PLUGIN) {
+            Uri uri=data.getData();
+            if(uri!=null&&"content".equals(uri.getScheme()))online.inspectPlugin(uri);
+            return true;
+        }
         if (request == PICK_LX_SCRIPT) {
             LinkedHashSet<Uri> scripts = new LinkedHashSet<>();
             ClipData clip = data.getClipData();
@@ -220,9 +226,7 @@ final class MusicLibraryBridge {
     private void importLyrics(String id, Uri uri) {
         try {
             String text = MusicCatalog.readLyrics(context.getContentResolver().openInputStream(uri));
-            if (!java.util.regex.Pattern.compile("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\]").matcher(text).find()) {
-                throw new IOException("这份 LRC 没有可识别的歌词时间戳。");
-            }
+            if (!MusicSource.hasSyncedLyrics(text)) throw new IOException("没有识别到 LRC、TTML 或逐字歌词时间戳。");
             catalog.saveLyrics(id, text);
             emitLyrics(id, text);
             notice("歌词已添加。");

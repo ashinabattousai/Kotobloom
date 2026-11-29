@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
     private void pauseMusic(){ music.command("pause","",0); }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
-        @JavascriptInterface public int musicOnlineVersion() { return 2; }
+        @JavascriptInterface public int musicOnlineVersion() { return 3; }
         @JavascriptInterface public void musicCommand(String action, String value, int at) {
             runOnUiThread(() -> {
                 if(destroyed)return;
@@ -497,6 +497,28 @@ public class MainActivity extends Activity {
             runCardMedia(token,()->obj("name",cardMedia.put(
                     CardAudioClip.decode(MainActivity.this,personalListening.sourceUri(id),start,end))));
         }
+        @JavascriptInterface public void musicCardInfo(String id,String token) {
+            if(!validTapeRequest(token)||!MusicCatalog.validId(id))return;
+            runCardMedia(token,()->{
+                MusicCatalog.Song song=cardSong(id);
+                if(song.kind.equals("local"))return new JSONObject().put("available",true);
+                try(FileInputStream ignored=new MusicMediaCache(MainActivity.this).open(id,"audio")){
+                    return new JSONObject().put("available",true);
+                }catch(IOException missing){return new JSONObject().put("available",false);}
+            });
+        }
+        @JavascriptInterface public void captureMusicCardAudio(String id,int start,int end,String token) {
+            if(!validTapeRequest(token)||!MusicCatalog.validId(id))return;
+            runCardMedia(token,()->{
+                MusicCatalog.Song song=cardSong(id);
+                byte[] clip;
+                if(song.kind.equals("local"))clip=CardAudioClip.decode(MainActivity.this,song.uri,start,end);
+                else try(FileInputStream input=new MusicMediaCache(MainActivity.this).open(id,"audio")){
+                    clip=CardAudioClip.decode(input.getFD(),start,end);
+                }
+                return obj("name",cardMedia.put(clip));
+            });
+        }
         @JavascriptInterface public void availableCardMedia(String names, String token) {
             if (!validTapeRequest(token) || names==null || names.length()>800000) return;
             runCardMedia(token,()->new JSONObject().put("available",cardMedia.available(new JSONArray(names))));
@@ -635,6 +657,11 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
+    private MusicCatalog.Song cardSong(String id) throws IOException {
+        for(MusicCatalog.Song song:new MusicCatalog(this).list())if(song.id.equals(id))return song;
+        throw new IOException("这首歌已不在本机曲库。");
+    }
+
     private interface CardMediaTask { JSONObject run() throws Exception; }
 
     private boolean validTapeRequest(String token) {

@@ -10,6 +10,7 @@ function workerMain() {
  const send=self.postMessage.bind(self);
  const waiting=new Map();
  let serial=0, boot=false, capabilities, handler, request;
+ const kotoPending=new Map();
  const events=Object.freeze({inited:'inited',request:'request',updateAlert:'updateAlert'});
  const qualities=['128k','320k','flac','flac24bit'];
  function finish(error,value) { send({type:'result',error,value}); }
@@ -111,9 +112,58 @@ function workerMain() {
   send({type:'http',id,url:String(url),method:String(opt.method||'GET'),headers:opt.headers||{},body});
   return ()=>{waiting.delete(id);send({type:'cancel',id});};
  }
+ function runKoto(start) {
+  const nativeSend=send;
+  const rpc=(type,fields)=>new Promise((resolve,reject)=>{
+   const id=++serial;
+   kotoPending.set(id,{resolve,reject});
+   nativeSend({...fields,type,id});
+  });
+  const store=type=>Object.freeze({
+   get:key=>rpc(type,{key,op:'get'}).then(reply=>reply.value),
+   set:(key,value)=>rpc(type,{key,value,op:'set'}),
+   remove:key=>rpc(type,{key,op:'remove'})
+  });
+  const operation=(op,data)=>rpc('crypto',{op,...(typeof data==='object'?data:{data})}).then(reply=>reply.value);
+  const koto=Object.freeze({
+   http:Object.freeze({request:fields=>rpc('http',fields)}),
+   storage:store('storage'),credentials:store('credentials'),
+   encoding:Object.freeze({base64:value=>bufferFrom(value).toString('base64'),hex:value=>bufferFrom(value).toString('hex')}),
+   crypto:Object.freeze(Object.fromEntries(['md5','sha1','sha256','hmac','aes','rsaRaw'].map(op=>[op,data=>operation(op,data)])))
+  });
+  Object.defineProperty(self,'koto',{value:koto});
+  const modules=new Map();
+  const load=path=>{
+   if(modules.has(path))return modules.get(path).exports;
+   if(!Object.hasOwn(start.scripts,path))throw Error('Unknown module');
+   const module={exports:{}};
+   modules.set(path,module);
+   const require=relative=>{
+    if(typeof relative!=='string'||!relative.startsWith('./'))throw Error('Only relative modules are supported');
+    const local=relative.slice(2);
+    if(!/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/.test(local))throw Error('Invalid module path');
+    const folder=path.includes('/')?path.slice(0,path.lastIndexOf('/')+1):'';
+    const target=folder+local;
+    return load(target.endsWith('.js')?target:target+'.js');
+   };
+   new Function('module','exports','require','koto','"use strict";\n'+start.scripts[path])(module,module.exports,require,koto);
+   return module.exports;
+  };
+  Promise.resolve().then(()=>{
+   const api=load('main.js');
+   if(!Object.hasOwn(api,start.action)||typeof api[start.action]!=='function')throw Error('Missing method');
+   return api[start.action](start.args||{});
+  }).then(value=>finish(undefined,value),()=>finish('script'));
+ }
  self.onmessage=event=>{
   const data=event.data;
   if(data.type==='response'){
+   const task=kotoPending.get(data.id);
+   if(task){
+    kotoPending.delete(data.id);
+    if(data.error)task.reject(new Error(data.error));else task.resolve(data);
+    return;
+   }
    const callback=waiting.get(data.id);
    if(!callback)return;
    waiting.delete(data.id);
@@ -128,6 +178,7 @@ function workerMain() {
   }
   if(data.type!=='start'||request)return;
   request=data;
+  if(data.mode==='koto'){runKoto(data);return;}
   const api=Object.freeze({
    env:'mobile',version:'2.0.0',EVENT_NAMES:events,currentScriptInfo:scriptInfo(data.code,data.name),
    on(event,fn){if(event===events.request&&typeof fn==='function')handler=fn;},
