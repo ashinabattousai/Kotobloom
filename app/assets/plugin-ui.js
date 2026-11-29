@@ -88,7 +88,7 @@ function showMusicPluginLogin(id){
 }
 
 function showSourcePluginLogin(source,options){
- if(!source?.capabilities.includes('login'))return;
+ if(!source||(options.supportsLogin??source.capabilities?.includes('login'))!==true)return;
  stopPluginLogin();
  const {id}=source,epoch=++pluginLoginEpoch;
  pluginLogin={id,epoch,expires:Date.now()+180000,...options};

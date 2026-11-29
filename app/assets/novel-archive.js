@@ -226,6 +226,7 @@ function openArchiveSelection(event) {
       <div><dt>书架状态</dt><dd>${onlineShelfIds().includes(selected.id)?'已加入书架':'可加入书架'}</dd></div></dl></div>`);
     return;
   }
+  if(selected.id.startsWith('ln-'))return openNovelDetail(selected.id);
   const action=findReadingBook(selected.id)?'book-open':'open-online-book';
   view.caption.querySelector(`[data-action="${action}"]`)?.click();
 }

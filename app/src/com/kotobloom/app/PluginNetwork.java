@@ -36,17 +36,38 @@ final class PluginNetwork {
         return url;
     }
 
+    interface Cookies {
+        String header(URL url) throws Exception;
+        void accept(URL url,List<String> headers) throws Exception;
+    }
+
     static JSONObject request(JSONObject input,MusicPluginPackage plugin) throws Exception {
+        return request(input,plugin.domains,plugin.methods,null,8*1024*1024,false);
+    }
+
+    static JSONObject novelRequest(JSONObject input,Set<String> domains,Cookies cookies,int limit) throws Exception {
+        JSONObject headers=input.optJSONObject("headers");
+        if(headers!=null)for(Iterator<String> keys=headers.keys();keys.hasNext();){
+            String key=keys.next();
+            if(key.equalsIgnoreCase("cookie")||key.equalsIgnoreCase("cookie2"))
+                throw new IOException("由书源宿主管理登录会话。");
+        }
+        return request(input,domains,new HashSet<>(Arrays.asList("GET","POST","HEAD")),
+                input.optBoolean("credentials",true)?cookies:null,limit,true);
+    }
+
+    private static JSONObject request(JSONObject input,Set<String> domains,Set<String> methods,Cookies jar,
+                                      int limit,boolean privateCookies) throws Exception {
         String method=input.optString("method","GET").toUpperCase(Locale.ROOT);
-        if(!plugin.methods.contains(method))throw new IOException("插件未获此请求方法的授权。");
+        if(!methods.contains(method))throw new IOException("插件未获此请求方法的授权。");
         String encoding=input.optString("responseType","text");
         if(!Arrays.asList("text","json","bytes").contains(encoding))throw new IOException("插件响应类型不受支持。");
         byte[] body=null;
         if(input.has("bodyBase64"))body=Base64.decode(input.getString("bodyBase64"),Base64.DEFAULT);
         else if(input.has("body")&&!input.isNull("body"))body=input.getString("body").getBytes(StandardCharsets.UTF_8);
         if(body!=null&&(!method.equals("POST")||body.length>65536))throw new IOException("插件请求体无效或过大。");
-        HttpsURLConnection link=open(input.getString("url"),plugin,method,input.optJSONObject("headers"),body,null,
-                Math.max(1000,Math.min(8000,input.optInt("timeoutMs",6500))));
+        HttpsURLConnection link=open(input.getString("url"),domains,methods,method,input.optJSONObject("headers"),body,null,
+                Math.max(1000,Math.min(8000,input.optInt("timeoutMs",6500))),jar);
         try {
             int status=link.getResponseCode();
             JSONObject headers=new JSONObject();
@@ -54,11 +75,11 @@ final class PluginNetwork {
             for(Map.Entry<String,List<String>> entry:link.getHeaderFields().entrySet()){
                 if(entry.getKey()==null)continue;
                 if(entry.getKey().equalsIgnoreCase("Set-Cookie")){
-                    for(String cookie:entry.getValue())cookies.put(cookie);
+                    if(!privateCookies)for(String cookie:entry.getValue())cookies.put(cookie);
                 } else headers.put(entry.getKey().toLowerCase(Locale.ROOT),String.join(", ",entry.getValue()));
             }
             InputStream stream=status>=400?link.getErrorStream():link.getInputStream();
-            byte[] bytes=stream==null?new byte[0]:MusicSource.bytes(stream,8*1024*1024);
+            byte[] bytes=stream==null?new byte[0]:MusicSource.bytes(stream,limit);
             JSONObject result=new JSONObject().put("status",status).put("url",link.getURL().toString())
                     .put("headers",headers).put("setCookies",cookies);
             if(encoding.equals("bytes"))return result.put("bytesBase64",Base64.encodeToString(bytes,Base64.NO_WRAP));
@@ -71,12 +92,12 @@ final class PluginNetwork {
 
     static HttpsURLConnection stream(String url,MusicPluginPackage plugin,JSONObject headers,String method,String range) throws Exception {
         if(!plugin.methods.contains("GET"))throw new IOException("插件未获取流授权。");
-        return open(url,plugin,method,headers,null,range,8000);
+        return open(url,plugin.domains,plugin.methods,method,headers,null,range,8000,null);
     }
 
-    private static HttpsURLConnection open(String raw,MusicPluginPackage plugin,String method,JSONObject headers,
-                                          byte[] body,String range,int timeout) throws Exception {
-        URL url=allowed(raw,plugin.domains);
+    private static HttpsURLConnection open(String raw,Set<String> domains,Set<String> methods,String method,JSONObject headers,
+                                          byte[] body,String range,int timeout,Cookies jar) throws Exception {
+        URL url=allowed(raw,domains);
         boolean includeHeaders=true;
         for(int hops=0;;hops++){
             HttpsURLConnection link=(HttpsURLConnection)url.openConnection(Proxy.NO_PROXY);
@@ -98,21 +119,27 @@ final class PluginNetwork {
                         link.setRequestProperty(key,value);
                     }
                 }
+                if(jar!=null){
+                    String cookies=jar.header(url);
+                    if(!cookies.isEmpty())link.setRequestProperty("Cookie",cookies);
+                }
                 if(body!=null){
                     link.setDoOutput(true);link.setFixedLengthStreamingMode(body.length);
                     try(OutputStream out=link.getOutputStream()){out.write(body);}
                 }
                 int status=link.getResponseCode();
+                if(jar!=null)for(Map.Entry<String,List<String>> header:link.getHeaderFields().entrySet())
+                    if("set-cookie".equalsIgnoreCase(header.getKey()))jar.accept(url,header.getValue());
                 if(!Arrays.asList(301,302,303,307,308).contains(status)){keep=true;return link;}
                 String next=link.getHeaderField("Location");
                 if(hops==5||next==null)throw new IOException("插件重定向无效或次数过多。");
-                URL target=allowed(new URL(url,next).toString(),plugin.domains);
+                URL target=allowed(new URL(url,next).toString(),domains);
                 if(!url.getHost().equalsIgnoreCase(target.getHost())){
                     includeHeaders=false;
                     if(body!=null&&status!=303)throw new IOException("插件不能跨域重定向请求体。");
                 }
                 if(status==303&&!method.equals("HEAD") || (status==301||status==302)&&method.equals("POST")){
-                    if(!plugin.methods.contains("GET"))throw new IOException("插件未获重定向请求方法授权。");
+                    if(!methods.contains("GET"))throw new IOException("插件未获重定向请求方法授权。");
                     method="GET";body=null;
                 }
                 url=target;

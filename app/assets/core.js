@@ -195,10 +195,10 @@
     clean.trainingNotes={};for(const [id,text] of Object.entries(s.trainingNotes||{}))if(/^training-r\d{1,3}$/.test(id)&&typeof text==='string')clean.trainingNotes[id]=text.slice(0,4000);
     clean.books={};
     clean.onlineBooks=Array.isArray(s.onlineBooks)
-      ? [...new Set(s.onlineBooks.slice(0,100).filter(id=>typeof id==='string'&&/^aozora-\d{1,8}$/.test(id)))] : [];
+      ? [...new Set(s.onlineBooks.slice(0,100).filter(id=>typeof id==='string'&&/^(?:aozora-\d{1,8}|ln-[a-f0-9-]{36})$/.test(id)))] : [];
     clean.bookContextCards={};
     for(const [id,item] of Object.entries(s.bookContextCards||{}).slice(0,1500)){
-      if(!/^bookctx-(aozora-[0-9]{1,8}|local-[a-f0-9-]{36})-\d{1,4}-\d{1,4}-\d{1,8}$/.test(id)||!item||typeof item.word!=='string')continue;
+      if(!/^bookctx-(aozora-[0-9]{1,8}|(?:local|ln)-[a-f0-9-]{36})-\d{1,4}-\d{1,4}-\d{1,8}$/.test(id)||!item||typeof item.word!=='string')continue;
       clean.bookContextCards[id]=Object.fromEntries(Object.entries({word:160,lemma:160,reading:160,meaning:600,sentence:300,title:160})
         .map(([field,limit])=>[field,String(item[field]||'').slice(0,limit)]));
     }
@@ -210,8 +210,14 @@
     clean.onlineBookInfo={};
     for(const id of clean.onlineBooks){
       const item=s.onlineBookInfo?.[id];
-      if(!item||typeof item.title!=='string'||!item.title.trim()||
-          typeof item.sourceUrl!=='string'||!/^https:\/\/www\.aozora\.gr\.jp\/cards\/\d{6}\/card\d+\.html$/.test(item.sourceUrl))continue;
+      if(!item||typeof item.title!=='string'||!item.title.trim())continue;
+      if(id.startsWith('ln-')){
+        clean.onlineBookInfo[id]={id,title:item.title.slice(0,160),author:String(item.author||'').slice(0,120),
+          source:'轻小说书源',kind:'轻小说',summary:String(item.summary||'').slice(0,600),cover:'plum',dynamic:true,
+          ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})};
+        continue;
+      }
+      if(typeof item.sourceUrl!=='string'||!/^https:\/\/www\.aozora\.gr\.jp\/cards\/\d{6}\/card\d+\.html$/.test(item.sourceUrl))continue;
       clean.onlineBookInfo[id]={id,title:item.title.slice(0,160),author:String(item.author||'').slice(0,120),
         source:'青空文庫',kind:String(item.kind||'').slice(0,32),summary:String(item.summary||'').slice(0,230),
         cover:['moss','plum','indigo'].includes(item.cover)?item.cover:'moss',sourceUrl:item.sourceUrl,dynamic:item.dynamic===true,

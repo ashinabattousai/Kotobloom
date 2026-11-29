@@ -16,6 +16,8 @@ import org.json.*;
 /** Executes one request in a dedicated WebView, with a bounded network broker. */
 final class LxScriptRuntime {
     private static final String ORIGIN = "https://lx-sandbox.invalid/";
+    private static final String NOVEL_ORIGIN = "https://lnreader-sandbox.invalid/";
+    private static volatile String novelShell;
     private static final String INSECURE_HTTP = "洛雪音源使用 HTTP，无法连接。请选择支持 HTTPS 的音源。";
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static final Semaphore SLOTS = new Semaphore(2);
@@ -30,17 +32,18 @@ final class LxScriptRuntime {
         if (Looper.myLooper() == Looper.getMainLooper()) throw new IllegalStateException("Music script on UI thread");
         if (!SLOTS.tryAcquire(8, TimeUnit.SECONDS)) throw new IOException("洛雪音源正在处理其他歌曲，请重试。");
         Job job = null;
+        boolean novel=input.optString("mode").equals("lnreader");
         try {
-            String shell = new String(MusicSource.bytes(context.getAssets().open("lx-sandbox.html"), 48_000), StandardCharsets.UTF_8);
-            job = new Job(input, allowedHosts, broker);
+            String shell=novel?novelShell(context):new String(MusicSource.bytes(context.getAssets().open("lx-sandbox.html"),48_000),StandardCharsets.UTF_8);
+            job = new Job(input, allowedHosts, broker, novel);
             Job running = job;
             UI.post(() -> running.start(context.getApplicationContext(), shell));
-            return running.result.get(16, TimeUnit.SECONDS);
+            return running.result.get(novel?65:16, TimeUnit.SECONDS);
         } catch (TimeoutException timeout) {
-            throw new IOException("洛雪音源响应超时。");
+            throw new IOException(novel?"书源响应超时。":"洛雪音源响应超时。");
         } catch (ExecutionException error) {
             if (error.getCause() instanceof IOException) throw (IOException)error.getCause();
-            throw new IOException("洛雪音源脚本运行失败。");
+            throw new IOException(novel?"书源脚本运行失败。":"洛雪音源脚本运行失败。");
         } finally {
             Job finished = job;
             UI.post(() -> {
@@ -50,6 +53,15 @@ final class LxScriptRuntime {
         }
     }
 
+    private static String novelShell(Context context) throws IOException {
+        String loaded=novelShell;
+        if(loaded!=null)return loaded;
+        String html=new String(MusicSource.bytes(context.getAssets().open("lnreader-sandbox.html"),48_000),StandardCharsets.UTF_8);
+        byte[] vendor=MusicSource.bytes(context.getAssets().open("lnreader-libs.js"),900_000);
+        novelShell=html.replace("__LNREADER_VENDOR_BASE64__",android.util.Base64.encodeToString(vendor,android.util.Base64.NO_WRAP));
+        return novelShell;
+    }
+
     private static final class Job {
         final CompletableFuture<Object> result = new CompletableFuture<>();
         final ExecutorService io = Executors.newFixedThreadPool(2);
@@ -57,14 +69,17 @@ final class LxScriptRuntime {
         final JSONObject input;
         final Set<String> allowed;
         final Broker broker;
+        final boolean novel;
+        final String origin;
         WebView view;
         WebMessagePort port;
         boolean closed;
         int requests;
         String networkHint;
 
-        Job(JSONObject input, Set<String> allowed, Broker broker) {
-            this.input=input;this.allowed=allowed;this.broker=broker;
+        Job(JSONObject input, Set<String> allowed, Broker broker, boolean novel) {
+            this.input=input;this.allowed=allowed;this.broker=broker;this.novel=novel;
+            origin=novel?NOVEL_ORIGIN:ORIGIN;
         }
 
         void start(Context context, String shell) {
@@ -89,7 +104,7 @@ final class LxScriptRuntime {
                         fail("洛雪音源运行环境已退出。"); close(); return true;
                     }
                     @Override public void onPageFinished(WebView v, String url) {
-                        if (closed || port != null || !ORIGIN.equals(url)) return;
+                        if (closed || port != null || !origin.equals(url)) return;
                         try {
                             WebMessagePort[] channel = v.createWebMessageChannel();
                             port = channel[0];
@@ -98,17 +113,17 @@ final class LxScriptRuntime {
                                     receive(message.getData());
                                 }
                             }, UI);
-                            v.postWebMessage(new WebMessage("lx-connect", new WebMessagePort[]{channel[1]}), Uri.parse(ORIGIN));
+                            v.postWebMessage(new WebMessage("lx-connect", new WebMessagePort[]{channel[1]}), Uri.parse(origin));
                             port.postMessage(new WebMessage(input.toString()));
                         } catch (RuntimeException error) { fail("无法启动洛雪音源运行环境。"); }
                     }
                 });
-                view.loadDataWithBaseURL(ORIGIN, shell, "text/html", "UTF-8", null);
+                view.loadDataWithBaseURL(origin, shell, "text/html", "UTF-8", null);
             } catch (RuntimeException error) { fail("无法启动洛雪音源运行环境。"); }
         }
 
         void receive(String raw) {
-            if (closed || result.isDone() || raw == null || raw.length() > 300_000) return;
+            if (closed || result.isDone() || raw == null || raw.length() > (novel?1_600_000:300_000)) return;
             try {
                 JSONObject message = new JSONObject(raw);
                 String type = message.optString("type");
@@ -116,10 +131,12 @@ final class LxScriptRuntime {
                 if (type.equals("result")) {
                     switch (message.optString("error", "")) {
                         case "platform": fail("当前洛雪脚本不支持这首歌的平台。"); break;
-                        case "unsupported": result.complete(null); break;
+                        case "auth": fail("书源需要登录，或服务器拒绝访问。"); break;
+                        case "unsupported": if(novel)fail("此书源使用了当前版本不支持的插件接口。");
+                                            else result.complete(null); break;
                         case "result": fail("洛雪音源没有返回可用播放地址。"); break;
                         case "init": fail(networkHint != null ? networkHint : "当前洛雪音源初始化失败，请在在线音源中检查或切换音源。"); break;
-                        case "script": fail(broker!=null?"音乐插件未能完成操作。":networkHint != null ? networkHint : "脚本运行失败，可能需要尚未实现的洛雪接口。"); break;
+                        case "script": fail(novel?"书源未能返回有效内容。":broker!=null?"音乐插件未能完成操作。":networkHint != null ? networkHint : "脚本运行失败，可能需要尚未实现的洛雪接口。"); break;
                         default: result.complete(message.opt("value")); break;
                     }
                     return;
@@ -131,7 +148,7 @@ final class LxScriptRuntime {
                     return;
                 }
                 if ((broker==null&&!type.equals("http")) || pending.containsKey(id)) return;
-                if (++requests > 16 || pending.size() >= 4) {
+                if (++requests > (novel?64:16) || pending.size() >= 4) {
                     reply(id, new JSONObject().put("error", "请求次数已达上限。"));
                     return;
                 }

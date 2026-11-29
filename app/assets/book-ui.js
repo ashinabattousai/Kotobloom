@@ -191,7 +191,7 @@ function bookParagraphsHTML(leaf,waiting) {
 function bookPointLookupStatus(leaf) {
  return leaf.preparationError ?
    `<p class="book-tokenize-status sub" role="status">${esc(leaf.preparationError)} <button class="small-link" data-action="retry-live-book-page">重试</button></p>` :
-   '<p class="book-tokenize-status sub" role="status">正在准备本页点词…</p>';
+   `<p class="book-tokenize-status sub" role="status">${leaf.paragraphs.length?'正在准备本页点词…':'正在打开章节…'}</p>`;
 }
 function bookReaderHeader(book) {
  const back=bookSourceVisit?(review?'返回复习':'返回收藏'):(bookReturnRoute==='words'?'资料库':'书架');
@@ -203,9 +203,9 @@ function bookReaderHeader(book) {
 }
 function bookReaderToolbar(book) {
  return `<div class="book-toolbar" aria-label="阅读工具">
-   <button class="book-turn" data-action="book-previous" aria-label="上一页" ${bookPage===0?'disabled':''}>${icon('back',19)}<span>上一页</span></button>
+   <button class="book-turn" data-action="book-previous" aria-label="${book.online?.novel?'上一章':'上一页'}" ${bookPage===0?'disabled':''}>${icon('back',19)}<span>${book.online?.novel?'上一章':'上一页'}</span></button>
    <button class="book-turn book-page-count" data-action="book-contents" aria-label="目录、书签与跳页">${icon('book',20)}<span>${bookPage+1} / ${book.pages.length}</span></button>
-   <button class="book-turn" data-action="book-next" aria-label="下一页" ${bookPage===book.pages.length-1?'disabled':''}>${icon('arrow',19)}<span>下一页</span></button>
+   <button class="book-turn" data-action="book-next" aria-label="${book.online?.novel?'下一章':'下一页'}" ${bookPage===book.pages.length-1?'disabled':''}>${icon('arrow',19)}<span>${book.online?.novel?'下一章':'下一页'}</span></button>
  </div>`;
 }
 const defaultBookAppearance={paper:'',font:'',lineHeight:'normal',showRuby:true,showNotes:true};
@@ -268,7 +268,7 @@ function renderBook(){
      ${bookReaderToolbar(book)}`;
    paper=main.querySelector('.book-prose');
  }
- const pageKey=bookPage+':'+(waiting?'plain':'annotated');
+ const pageKey=bookPage+':'+(waiting?'plain:'+leaf.paragraphs.length:'annotated');
  if(paper.dataset.pageKey!==pageKey){
    const chapter=leaf.heading||book.chapters.reduce((title,item)=>item.page<=bookPage?item.title:title,'正文');
    paper.innerHTML=`<div class="book-reader-meta"><span>${esc(chapter)}</span><span>${bookPage+1} / ${book.pages.length}</span></div>

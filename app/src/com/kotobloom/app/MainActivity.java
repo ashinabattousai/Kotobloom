@@ -43,6 +43,11 @@ public class MainActivity extends Activity {
     private VideoSources videoSources;
     private final ExecutorService videoFiles=Executors.newSingleThreadExecutor();
     private static final int THEATER_PICKER=44;
+    private static final int NOVEL_PICKER=47;
+    private final ExecutorService novelNetwork=networkPool();
+    private final LnReaderLogin novelLogin=new LnReaderLogin();
+    private LnReaderBridge novelSources;
+    private String novelPicker;
     private String theaterPick, theaterPickToken;
     private JSONArray pendingBackupMedia;
     private MusicLibraryBridge music;
@@ -137,6 +142,10 @@ public class MainActivity extends Activity {
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        novelSources=new LnReaderBridge(this,new LnReaderBridge.Vault(){
+            public String read(String field) throws Exception{return readSecret(field,"");}
+            public void write(String field,String value) throws Exception{writeSecret(field,value);}
+        },localBooks);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
@@ -239,6 +248,33 @@ public class MainActivity extends Activity {
     private void pauseMusic(){ music.command("pause","",0); }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public void novelCommand(String action,String raw,String token){
+            if(destroyed||action==null||raw==null||raw.length()>20000||token==null||!token.matches("novel-[0-9]{1,10}"))return;
+            try{
+                JSONObject input=new JSONObject(raw);
+                if(action.equals("pick")){runOnUiThread(()->pickNovelSource(token));return;}
+                runNovel(token,()->novelSources.command(action,input));
+            }catch(Exception error){replyNovel(token,null,"书源请求无效。");}
+        }
+
+        @JavascriptInterface public void novelWebLogin(String id,String token){
+            if(destroyed||id==null||id.length()>64||token==null||!token.matches("novel-[0-9]{1,10}"))return;
+            if(!submitNetwork(novelNetwork,()->{
+                try{
+                    JSONObject target=novelSources.loginTarget(id);
+                    runOnUiThread(()->{
+                        if(destroyed)return;
+                        try{
+                            novelLogin.open(MainActivity.this,target,cookies->{
+                                if(destroyed)return;
+                                if(cookies==null){replyNovel(token,obj("cancelled","true"),null);return;}
+                                runNovel(token,()->{novelSources.takeBrowserCookies(id,cookies);return new JSONObject();});
+                            });
+                        }catch(Exception error){replyNovel(token,null,"无法打开书源登录页面。");}
+                    });
+                }catch(Exception error){replyNovel(token,null,"该书源未安装。");}
+            }))replyNovel(token,null,"书源正在处理其他操作。");
+        }
         @JavascriptInterface public int musicOnlineVersion() { return 3; }
         @JavascriptInterface public boolean theaterAvailable(){return true;}
         @JavascriptInterface public void theaterCommand(String action,String raw,String token) {
@@ -700,6 +736,45 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
+    private interface NovelTask { JSONObject run() throws Exception; }
+
+    private void runNovel(String token,NovelTask task){
+        if(!submitNetwork(novelNetwork,()->{
+            try{replyNovel(token,task.run(),null);}
+            catch(IOException error){replyNovel(token,null,error.getMessage());}
+            catch(Exception error){replyNovel(token,null,"无法读取书源，请检查当前来源。");}
+        }))replyNovel(token,null,"书源正在处理其他操作。");
+    }
+
+    private void replyNovel(String token,JSONObject result,String error){
+        JSONObject data=result==null?new JSONObject():result;
+        MusicCatalog.put(data,"token",token);
+        if(error!=null)MusicCatalog.put(data,"error",error);
+        event("novelResult",data);
+    }
+
+    private void pickNovelSource(String token){
+        if(novelPicker!=null){replyNovel(token,null,"请先完成文件选择。");return;}
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{
+            startActivityForResult(intent,NOVEL_PICKER);
+            novelPicker=token;
+        }catch(RuntimeException error){replyNovel(token,null,"无法打开系统文件选择器。");}
+    }
+
+    private void novelPicked(int result,Intent data){
+        String token=novelPicker;
+        novelPicker=null;
+        if(token==null)return;
+        Uri uri=data==null?null:data.getData();
+        if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+            replyNovel(token,obj("cancelled","true"),null);
+            return;
+        }
+        runNovel(token,()->novelSources.inspect(uri));
+    }
+
     private void theaterCommand(String action,JSONObject input,String token) {
         switch(action){
             case "layout":runOnUiThread(()->theater.layout(input.optInt("x"),input.optInt("y"),
@@ -909,6 +984,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
         if(req==THEATER_PICKER){theaterPicked(result,data);return;}
+        if(req==NOVEL_PICKER){novelPicked(result,data);return;}
         if (req==DICTIONARY_PICKER) { dictionaryPicked(result,data); return; }
         if (req==LocalBooks.REQUEST || req==LocalBooks.RELINK_REQUEST) {
             String restoreId=req==LocalBooks.RELINK_REQUEST ? relinkLocalBook : null;
@@ -962,5 +1038,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

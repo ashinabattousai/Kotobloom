@@ -30,6 +30,7 @@
 @import url("fitness.css") layer(components);
 @import url("context-card.css") layer(components);
 @import url("theater.css") layer(components);
+@import url("book-sources.css") layer(components);
 /* Shared light and dark palette for the original look and all three covers. */
 @layer tokens {
 body {
@@ -919,6 +920,10 @@ body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none
   display:grid; grid-template-columns:repeat(3,minmax(64px,1fr)); gap:4px; padding:4px 10px;
   width:min(272px,calc(100vw - 28px)); border-radius:999px; background:var(--archive-glass);
   border:1px solid var(--line); box-shadow:0 5px 16px #00000012; transform:none;
+ }
+ .archive-dock:has([data-value=sources]) {
+  width:min(324px,calc(100vw - 28px));
+  grid-template-columns:repeat(4,minmax(0,1fr));
  }
  .archive-dock button {
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
