@@ -8,17 +8,21 @@ import org.json.*;
 
 final class MusicPluginActions {
     private final Context context;
+    private final String kind;
     final MusicPluginStore store;
     private byte[] pending;
     private String ticket;
     private MusicPluginPackage candidate;
 
-    MusicPluginActions(Context context){this.context=context;store=new MusicPluginStore(context);}
+    MusicPluginActions(Context context){this(context,"music");}
+
+    MusicPluginActions(Context context,String kind){this.context=context;this.kind=kind;store=new MusicPluginStore(context,kind);}
 
     JSONObject inspect(Uri uri) throws Exception{
         pending=null;ticket=null;candidate=null;
         byte[] bytes=MusicSource.bytes(context.getContentResolver().openInputStream(uri),MusicPluginPackage.LIMIT);
         MusicPluginPackage plugin=MusicPluginPackage.read(bytes);
+        if(!plugin.kind.equals(kind))throw new IOException("插件类型与当前来源页不匹配。");
         pending=bytes;candidate=plugin;ticket=UUID.randomUUID().toString();
         return plugin.info().put("ticket",ticket);
     }

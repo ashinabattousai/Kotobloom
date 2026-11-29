@@ -135,6 +135,7 @@ window.UserDictionaries = (() => {
  if (available) document.addEventListener('click',managerClick);
  return {
   available, search, book, paintBook, changed,
+  query:(text,lang,withinText)=>bridge?.lookupUserDictionaries?lookup(text,lang,withinText):Promise.resolve({}),
   receive(value) {
    const accept = requests.get(value.token);
    requests.delete(value.token);

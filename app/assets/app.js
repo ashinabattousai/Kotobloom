@@ -128,6 +128,8 @@ function nav(to, restoring=false){
   settingsOrigin=from;
   settingsScroll=scrollY;
  }
+ if(from==='theater'&&to!=='theater')leaveTheater();
+ if(to==='music'||to==='theater')try{localStorage.setItem('kotobloom.media.stage',to);}catch{}
  if(to==='music-practice'||to==='music'&&!recordsAvailable()){
   audioFromMusic=true;
   to='personal-listening';
@@ -170,7 +172,7 @@ const routeViews = {
  home:renderStudyHome, words:renderCatalog, listen:renderListen, chat:renderChat,
  lookup:renderLookup, settings:renderSettings, reader:renderReader, typing:renderTyping,
  work:renderWork, training:renderTraining, books:renderBooks, book:renderBook,
- cover:renderCoverEditor, music:renderRecordRoom, 'personal-listening':renderPersonalListening, 'skill-review':renderSkillReview,
+ cover:renderCoverEditor, music:renderRecordRoom, theater:renderTheater, 'personal-listening':renderPersonalListening, 'skill-review':renderSkillReview,
  accent:renderAccentSearch, 'food-diary':renderFoodDiary, games:renderGames
 };
 function render(){
@@ -270,14 +272,14 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
  if(a==='word-detail')return wordDialog(v);if(a==='add-word')return addWordDialog();if(a==='close')return closeDialog();
  if(a==='delete-word')return confirmDialog('删除这个词条？','对应的复习进度也将删除。',()=>{
   if(tapeSaving||backupBusy)return toast('请等词卡或备份操作完成。');
-  const clip=state.custom.find(w=>w.id===v)?.audioClip;
+  const media=TapeCards.mediaRefs({custom:state.custom.filter(w=>w.id===v)});
   const custom=state.custom.filter(w=>w.id!==v);
   const progress={...state.progress},saved={...state.saved},typingStats={...state.typingStats};
   delete progress[v];
   delete saved[v];
   delete typingStats['type-'+v];
   if(!updateLearning({custom,progress,saved,typingStats}))return;
-  if(clip)releaseTapeMedia([clip]);
+  if(media.length)releaseTapeMedia(media);
   review=null;
   render();
  });
@@ -359,10 +361,12 @@ window.NativeEvent=(name,value)=>{
  if(name==='userDictionaryChanged')return window.UserDictionaries.changed(value);
  if(name==='api')return aiRequests.receive(value?.id,value);
  if(name==='recognition'){if(value.target.startsWith('local-chat:'))return acceptLocalRecognition(value.target,value.text);if(value.target.startsWith('shadow:')&&(route!=='listen'||lessonMode!=='shadow'||value.target!=='shadow:'+currentLessonDraftKey()))return toast('识别已结束，当前句已切换。');const el=value.target==='reader'?$('#reader-shadow-text'):value.target==='chat'?$('#chat-input'):$('#shadow-text');if(el){if(el.closest('details'))el.closest('details').open=true;el.value=value.text;el.dispatchEvent(new Event('input',{bubbles:true}));if(value.target==='reader'&&reader)reader.drafts[state.shadowLang]=value.text;el.focus();toast('识别完成，可以编辑文字。');}else toast('识别已结束，请回到对应练习重新输入。');}
+ if(name==='theaterState')return receiveTheaterState(value);
+ if(name==='theaterResult')return receiveTheaterResult(value);
  if(name==='tapeMedia')return tapeMediaEvent(value);
  if(name==='tapeBackup')return previewLearningBackup(value.raw,value);
  if(name==='import')return previewLearningBackup(value);
 };
-window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='play')return recordMode('play');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
+window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='play')return recordMode('play');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
 render();initStudyLog();if(migratedFoodGoal)save();if(storageWarning)toast(storageWarning);

@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream;
 final class CardMediaStore {
     static final int CLIP_LIMIT = 8 * 1024 * 1024;
     private static final long ARCHIVE_LIMIT = 512L * 1024 * 1024;
-    private static final int ENTRY_LIMIT = 5002;
+    private static final int ENTRY_LIMIT = 10002;
     private static final String PREFIX = "card-media/";
     private final File pool;
     private final File cache;
@@ -39,7 +39,7 @@ final class CardMediaStore {
     }
 
     static boolean valid(String name) {
-        return name != null && name.matches("clip-[a-f0-9]{64}\\.wav");
+        return name != null && name.matches("(?:clip-[a-f0-9]{64}\\.(?:wav|m4a)|snap-[a-f0-9]{64}\\.webp)");
     }
 
     InputStream open(String name) throws IOException {
@@ -47,9 +47,12 @@ final class CardMediaStore {
         return new FileInputStream(new File(pool, name));
     }
 
-    synchronized String put(byte[] bytes) throws Exception {
+    synchronized String put(byte[] bytes) throws Exception { return put(bytes,"wav"); }
+
+    synchronized String put(byte[] bytes,String format) throws Exception {
+        if(!format.equals("wav")&&!format.equals("m4a")&&!format.equals("webp"))throw new IOException("Unsupported card media");
         if (bytes.length > CLIP_LIMIT) throw new IOException("原声片段太大。");
-        String name = mediaName(MessageDigest.getInstance("SHA-256").digest(bytes));
+        String name = mediaName(MessageDigest.getInstance("SHA-256").digest(bytes),format);
         File target = new File(directory(pool), name);
         if (target.isFile()) return name;
         File temp = File.createTempFile("tape-", ".part", pool);
@@ -128,7 +131,7 @@ final class CardMediaStore {
                     try (OutputStream file = new FileOutputStream(new File(stage,name))) {
                         total += copy(zip, file, CLIP_LIMIT, digest);
                     }
-                    if (!name.equals(mediaName(digest.digest()))) throw new IOException("词卡音频校验失败。");
+                    if (!name.equals(mediaName(digest.digest(),name.substring(name.lastIndexOf('.')+1)))) throw new IOException("词卡音频校验失败。");
                 } else if (!entry.isDirectory() || !path.equals(PREFIX) || zip.read()!=-1) {
                     throw new IOException("备份包含不受支持的文件。");
                 }
@@ -205,10 +208,10 @@ final class CardMediaStore {
         return names;
     }
 
-    private static String mediaName(byte[] sha) {
-        StringBuilder name = new StringBuilder("clip-");
+    private static String mediaName(byte[] sha,String format) {
+        StringBuilder name = new StringBuilder(format.equals("webp")?"snap-":"clip-");
         for (byte b : sha) name.append(String.format(Locale.ROOT,"%02x",b&255));
-        return name.append(".wav").toString();
+        return name.append('.').append(format).toString();
     }
 
     private static void clear(File folder) {

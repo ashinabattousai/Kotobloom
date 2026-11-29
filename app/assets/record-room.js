@@ -32,6 +32,7 @@ function renderRecordRoom(){
  const room=recordRoom;
  $('#main').innerHTML=`<section class="record-room" data-record-mode="${room.mode}">
   <header class="record-header">
+   ${renderMediaStages('music')}
    <h1 lang="ja">夕暮れレコード</h1>
    <div class="record-top-actions" role="group" aria-label="音乐导航">
     <button type="button" data-record-action="player">正在播放</button><button type="button" data-record-action="library">曲库</button>

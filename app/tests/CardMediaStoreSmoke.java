@@ -22,7 +22,12 @@ public final class CardMediaStoreSmoke {
         byte[] learning = "{\"version\":1,\"custom\":[]}".getBytes(StandardCharsets.UTF_8);
         String name = source.put(wave);
         check(name.equals(source.put(wave)), "same audio must have one stored name");
-        JSONArray names = new JSONArray().put(name);
+        byte[] photo = "test webp".getBytes(StandardCharsets.UTF_8);
+        byte[] aac = "test m4a".getBytes(StandardCharsets.UTF_8);
+        String image = source.put(photo,"webp"), audio = source.put(aac,"m4a");
+        check(image.startsWith("snap-")&&image.endsWith(".webp"),"video screenshot name");
+        check(audio.startsWith("clip-")&&audio.endsWith(".m4a"),"video audio name");
+        JSONArray names = new JSONArray().put(name).put(image).put(audio);
         source.remove(names,names);
         try (InputStream media = source.open(name)) {
             check(Arrays.equals(wave,media.readAllBytes()),"retained audio must remain readable");
@@ -32,7 +37,7 @@ public final class CardMediaStoreSmoke {
         byte[] archive=exported.toByteArray();
         JSONObject preview=target.prepareArchive(new ByteArrayInputStream(archive),1024);
         check(preview.getString("raw").equals(new String(learning,StandardCharsets.UTF_8)),"learning metadata round trip");
-        check(preview.getJSONArray("media").getString(0).equals(name),"media manifest round trip");
+        check(preview.getJSONArray("media").length()==3,"media manifest round trip");
         missing(target,name);
         target.discard(preview.getString("token"));
         missing(target,name);
@@ -41,7 +46,13 @@ public final class CardMediaStoreSmoke {
         try (InputStream media = target.open(name)) {
             check(Arrays.equals(wave,media.readAllBytes()),"restored bytes match original");
         }
+        try (InputStream frame = target.open(image); InputStream clip = target.open(audio)) {
+            check(Arrays.equals(photo,frame.readAllBytes()),"restored screenshot bytes");
+            check(Arrays.equals(aac,clip.readAllBytes()),"restored M4A bytes");
+        }
         target.remove(names,new JSONArray());
+        missing(target,image);
+        missing(target,audio);
         missing(target,name);
         corruptRejected(target,archive,false);
         corruptRejected(target,archive,true);
@@ -56,7 +67,7 @@ public final class CardMediaStoreSmoke {
                 String path=entry.getName();
                 byte[] data=in.readAllBytes();
                 if (path.startsWith("card-media/") && !traversal) data[0]^=1;
-                out.putNextEntry(new ZipEntry(path.startsWith("card-media/") && traversal?"card-media/../wrong.wav":path));
+                out.putNextEntry(new ZipEntry(path.startsWith("card-media/") && traversal?"card-media/../"+path.substring("card-media/".length()):path));
                 out.write(data);
                 out.closeEntry();
             }

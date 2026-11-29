@@ -10,7 +10,9 @@ import javax.net.ssl.HttpsURLConnection;
 final class PluginMediaSource extends MediaDataSource {
     private static final int BLOCK=256*1024, SMALL_FILE=8*1024*1024;
     private static final Pattern CONTENT_RANGE=Pattern.compile("bytes (\\d+)-(\\d+)/(\\d+)");
-    private final MusicPluginTracks.Stream stream;
+    interface Opener { HttpsURLConnection open(String range) throws Exception; }
+    private final Opener stream;
+    private final boolean video;
     private final MusicMediaCache cache;
     private final String trackId;
     private MusicMediaCache.Capture capture;
@@ -20,7 +22,11 @@ final class PluginMediaSource extends MediaDataSource {
     private String validator;
 
     PluginMediaSource(MusicPluginTracks.Stream stream,MusicMediaCache cache,String trackId){
-        this.stream=stream;this.cache=cache;this.trackId=trackId;
+        this.stream=stream::connect;this.cache=cache;this.trackId=trackId;video=false;
+    }
+
+    PluginMediaSource(Opener stream,boolean video){
+        this.stream=stream;this.video=video;cache=null;trackId="";
     }
 
     @Override public synchronized int readAt(long position,byte[] target,int offset,int size) throws IOException{
@@ -46,12 +52,12 @@ final class PluginMediaSource extends MediaDataSource {
         try{
             long end=position>Long.MAX_VALUE-BLOCK?Long.MAX_VALUE:position+BLOCK-1;
             if(length>0)end=Math.min(end,length-1);
-            link=stream.connect("bytes="+position+"-"+end);
+            link=stream.open("bytes="+position+"-"+end);
             int status=link.getResponseCode();
             String mime=link.getContentType();
             if(mime!=null&&!mime.startsWith("audio/")&&!mime.startsWith("video/mp4")
-                    &&!mime.startsWith("application/ogg")&&!mime.startsWith("application/octet-stream"))
-                throw new IOException("插件返回的内容不是音频。");
+                    &&!mime.startsWith("application/ogg")&&!mime.startsWith("application/octet-stream")&&!(video&&mime.startsWith("video/")))
+                throw new IOException("源返回的内容不是可播放媒体。");
             String identity=link.getHeaderField("ETag");
             if(identity==null)identity=link.getHeaderField("Last-Modified");
             if(length<0)validator=identity;
@@ -60,7 +66,7 @@ final class PluginMediaSource extends MediaDataSource {
                 byte[] all=MusicSource.bytes(link.getInputStream(),SMALL_FILE);
                 if(all.length==0)throw new IOException("音源返回空文件。");
                 buffer=all;length=all.length;first=0;
-                capture=cache.capture(trackId,length);
+                if(cache!=null)capture=cache.capture(trackId,length);
                 if(capture!=null)capture.write(first,buffer);
                 return;
             }
@@ -71,7 +77,7 @@ final class PluginMediaSource extends MediaDataSource {
                 throw new IOException("音源返回了无效的字节范围。");
             byte[] part=MusicSource.bytes(link.getInputStream(),BLOCK);
             if(part.length!=last-begin+1)throw new IOException("音频范围响应不完整。");
-            if(length<0)capture=cache.capture(trackId,total);
+            if(length<0&&cache!=null)capture=cache.capture(trackId,total);
             first=begin;length=total;buffer=part;
             if(capture!=null)capture.write(first,buffer);
         }catch(IOException failure){throw failure;}

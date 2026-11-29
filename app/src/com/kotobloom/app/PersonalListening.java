@@ -85,8 +85,8 @@ final class PersonalListening {
                 String name = fileName(uri);
                 if ("subtitle".equals(kind)) {
                     String extension = name.toLowerCase(Locale.ROOT);
-                    if (!extension.endsWith(".srt") && !extension.endsWith(".vtt")) {
-                        throw new IOException("请选 SRT 或 WebVTT 字幕文件。");
+                    if (!extension.matches(".*\\.(?:srt|vtt|ass|ssa)$")) {
+                        throw new IOException("请选 SRT、WebVTT、ASS 或 SSA 字幕文件。");
                     }
                     pickerResult(token, kind, "", name, readSubtitle(uri), "");
                 } else {

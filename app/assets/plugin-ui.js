@@ -80,16 +80,23 @@ function stopPluginLogin(){
 }
 
 function showMusicPluginLogin(id){
- stopPluginLogin();
  const source=musicPlugins.items.find(item=>item.id===id);
+ showSourcePluginLogin(source,{
+  send:payload=>recordCommand('pluginLogin',JSON.stringify(payload)),
+  done:account=>{musicPlugins.account.set(id,account);renderRecordOnline();}
+ });
+}
+
+function showSourcePluginLogin(source,options){
  if(!source?.capabilities.includes('login'))return;
- const epoch=++pluginLoginEpoch;
- pluginLogin={id,epoch,expires:Date.now()+180000};
+ stopPluginLogin();
+ const {id}=source,epoch=++pluginLoginEpoch;
+ pluginLogin={id,epoch,expires:Date.now()+180000,...options};
  dialog(`<h2>扫码登录</h2><p class="sub" data-user-copy>${esc(source.name)}</p>
   <div id="plugin-qr" hidden></div><p id="plugin-qr-status" role="status">正在获取二维码…</p>
   <button class="btn secondary" type="button" id="plugin-qr-refresh" hidden>刷新二维码</button>`);
- $('#plugin-qr-refresh').onclick=()=>showMusicPluginLogin(id);
- recordCommand('pluginLogin',JSON.stringify({id,epoch,op:'begin'}));
+ $('#plugin-qr-refresh').onclick=()=>showSourcePluginLogin(source,options);
+ options.send({id,epoch,op:'begin'});
 }
 
 function renderPluginQr(qr,target){
@@ -132,8 +139,7 @@ function receivePluginLogin(data){
  if(data.state==='done'){
   clearTimeout(pluginLoginTimer);
   status.textContent='已登录。';$('#plugin-qr').hidden=true;
-  musicPlugins.account.set(active.id,data.account||{loggedIn:true});
-  renderRecordOnline();return;
+  active.done(data.account||{loggedIn:true});return;
  }
  if(data.state==='failed'||!data.session)return pluginLoginFailed(data.message||'二维码已失效，请刷新。');
  if(data.qr)try{renderPluginQr(data.qr,$('#plugin-qr'));}catch{return pluginLoginFailed('二维码无法显示，请刷新。');}
@@ -142,7 +148,7 @@ function receivePluginLogin(data){
  pluginLoginTimer=setTimeout(()=>{
   if(pluginLogin!==active||!$('#modal').open||!status.isConnected)return;
   if(Date.now()>=active.expires)return pluginLoginFailed('二维码已过期，请刷新。');
-  recordCommand('pluginLogin',JSON.stringify({id:active.id,epoch:active.epoch,op:'poll',session:data.session}));
+  active.send({id:active.id,epoch:active.epoch,op:'poll',session:data.session});
  },Math.max(1200,Math.min(10000,data.pollMs||2000)));
 }
 

@@ -12,7 +12,7 @@ import org.json.*;
 final class MusicPluginPackage {
     static final int LIMIT = 8 * 1024 * 1024;
     final JSONObject manifest, scripts;
-    final String id;
+    final String id,kind;
     String fingerprint;
     final Set<String> capabilities, permissions, domains, methods;
 
@@ -20,16 +20,18 @@ final class MusicPluginPackage {
         manifest = spec;
         this.scripts = scripts;
         id = spec.getString("id");
-        if (spec.getInt("schema")!=1 || !validId(id) || !"music".equals(spec.getString("kind")))
-            throw new IOException("请选择格式 1 的音乐插件。");
+        kind=spec.getString("kind");
+        if (spec.getInt("schema")!=1 || !validId(id) || !Arrays.asList("music","video").contains(kind))
+            throw new IOException("请选择格式 1 的音乐或视频插件。");
         for (String key : Arrays.asList("name","version")) {
             String value=spec.getString(key);
             if (value.trim().isEmpty() || value.length()>120) throw new IOException("插件身份信息无效。");
         }
         capabilities=values(spec.getJSONArray("capabilities"),20);
         permissions=values(spec.getJSONArray("permissions"),4);
-        if(capabilities.isEmpty() || !Arrays.asList("home","search","playlist","album","artist","stream","lyrics",
-                "lyricsSearch","lyricsFetch","login","account").containsAll(capabilities)
+        List<String> available=kind.equals("music")?Arrays.asList("home","search","playlist","album","artist","stream","lyrics",
+                "lyricsSearch","lyricsFetch","login","account"):Arrays.asList("home","search","categories","detail","streams","login","account");
+        if(capabilities.isEmpty() || !available.containsAll(capabilities)
                 || !Arrays.asList("network","storage","credentials").containsAll(permissions))
             throw new IOException("插件能力或权限不受支持。");
         JSONObject network=spec.optJSONObject("network");
@@ -77,7 +79,7 @@ final class MusicPluginPackage {
     }
 
     JSONObject info() throws Exception {
-        return new JSONObject().put("id",id).put("name",manifest.getString("name")).put("version",manifest.getString("version"))
+        return new JSONObject().put("id",id).put("kind",kind).put("name",manifest.getString("name")).put("version",manifest.getString("version"))
                 .put("capabilities",new JSONArray(capabilities)).put("domains",new JSONArray(domains))
                 .put("methods",new JSONArray(methods)).put("permissions",new JSONArray(permissions));
     }

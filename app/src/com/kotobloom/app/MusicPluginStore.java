@@ -18,11 +18,16 @@ final class MusicPluginStore {
     private static final Object LOCK=new Object();
     private static final String KEY_ALIAS="kotobloom.music-plugin.credentials";
     private final File root;
+    private final String kind;
     private final SharedPreferences trusted;
 
-    MusicPluginStore(Context context){
-        root=new File(context.getFilesDir(),"music-plugins");
-        trusted=context.getSharedPreferences("music-plugins",Context.MODE_PRIVATE);
+    MusicPluginStore(Context context){this(context,"music");}
+
+    MusicPluginStore(Context context,String kind){
+        this.kind=kind;
+        String namespace=kind+"-plugins";
+        root=new File(context.getFilesDir(),namespace);
+        trusted=context.getSharedPreferences(namespace,Context.MODE_PRIVATE);
     }
 
     MusicPluginPackage load(String id) throws Exception {
@@ -33,7 +38,7 @@ final class MusicPluginStore {
             byte[] archive=MusicSource.bytes(new AtomicFile(bundle(id,hash)).openRead(),MusicPluginPackage.LIMIT);
             if(!hash.equals(MusicPluginPackage.hash(archive)))throw new IOException("插件已偏离确认过的版本，请重新导入。");
             MusicPluginPackage pack=MusicPluginPackage.read(archive);
-            if(!pack.id.equals(id))throw new IOException("插件身份无效。");
+            if(!pack.id.equals(id)||!pack.kind.equals(kind))throw new IOException("插件身份无效。");
             pack.fingerprint=hash;
             return pack;
         }
@@ -50,6 +55,7 @@ final class MusicPluginStore {
 
     void install(MusicPluginPackage pack,byte[] archive) throws Exception {
         synchronized(LOCK){
+            if(!pack.kind.equals(kind))throw new IOException("插件类型与当前来源页不匹配。");
             if(!trusted.contains(pack.id)&&trusted.getAll().size()>=24)throw new IOException("已达到音乐插件数量上限。");
             if(!root.isDirectory()&&!root.mkdirs()&&!root.isDirectory())throw new IOException("无法创建插件目录。");
             String hash=MusicPluginPackage.hash(archive);
@@ -91,13 +97,13 @@ final class MusicPluginStore {
             switch(op){
                 case "get":
                     Object value=part.opt(key);
-                    if(credential&&value!=null)value=decrypt(pack.id,key,part.getString(key));
+                    if(credential&&value!=null)value=decrypt(aadId(pack.id),key,part.getString(key));
                     return new JSONObject().put("value",value==null?JSONObject.NULL:value);
                 case "set":
                     Object next=message.get("value");
                     if(credential){
                         if(!(next instanceof String)||((String)next).length()>16_384)throw new IOException("凭据格式无效。");
-                        next=encrypt(pack.id,key,(String)next);
+                        next=encrypt(aadId(pack.id),key,(String)next);
                     }
                     part.put(key,next);
                     break;
@@ -110,6 +116,8 @@ final class MusicPluginStore {
             return new JSONObject();
         }
     }
+
+    private String aadId(String id){return kind.equals("music")?id:kind+"/"+id;}
 
     private File bundle(String id,String hash){return new File(root,id+"-"+hash+".kotoplug");}
 

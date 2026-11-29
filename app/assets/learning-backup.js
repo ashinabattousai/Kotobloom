@@ -97,7 +97,7 @@ async function exportLearningBackup(lightweight=false) {
   if(media.length&&!lightweight&&hasNativeTapeMedia()){
    Android.exportCardBackup(JSON.stringify(data),JSON.stringify(media));
   }else{
-   if(media.length)data.custom=data.custom.map(({audioClip,audioDurationMs,...card})=>card);
+   if(media.length)data.custom=data.custom.map(({audioClip,audioDurationMs,imageSnap,...card})=>card);
    Android.exportBackup(JSON.stringify(data));
   }
  } catch {

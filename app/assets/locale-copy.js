@@ -5,6 +5,26 @@ addInterfaceCopy(`
 学习|Study|学習
 饮食|Nutrition|食事
 音乐|Music|音楽
+影音|Media|メディア
+影音舞台|Media rooms|メディアルーム
+唱片室|Record room|レコード室
+放映室|Theater|上映室
+放映|Screen|上映
+片库|Video library|映像ライブラリ
+导入视频|Import video|動画をインポート
+导入视频插件|Import video plugin|動画プラグインをインポート
+台词栏|Transcript|セリフ欄
+搜索台词|Search dialogue|セリフを検索
+导入主字幕|Import primary subtitles|主字幕をインポート
+导入副字幕|Import secondary subtitles|副字幕をインポート
+副字幕 · 显示|Secondary subtitles · Show|副字幕 · 表示
+副字幕 · 遮罩|Secondary subtitles · Blur|副字幕 · ぼかし
+副字幕 · 隐藏|Secondary subtitles · Hide|副字幕 · 非表示
+截本句卡|Make a card from this line|このセリフをカードに保存
+单句循环|Loop this line|一文リピート
+设 A 点|Set point A|A点を設定
+设 B 点|Set point B|B点を設定
+取消 A–B|Stop A–B loop|A–Bリピートを解除
 游戏|Games|ゲーム
 今天|Today|今日
 资料库|Library|ライブラリ

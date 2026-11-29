@@ -53,7 +53,7 @@ async function tapeMediaWrite(write){
 async function captureTapeAudio(material,range){
  if(hasNativeTapeMedia()){
   const result=await requestTapeMedia('captureCardAudio',material.audioId||material.id,range.startMs,range.endMs);
-  if(!TapeCards.mediaPattern.test(result.name))throw Error('原声片段格式无效。');
+  if(!TapeCards.audioPattern.test(result.name))throw Error('原声片段格式无效。');
   return result.name;
  }
  if(!material.blob)throw Error('请先重新关联原音频。');
@@ -160,7 +160,7 @@ function paintTapeDraft(){
  const preview=$('#tape-draft-preview');
  if(preview){preview.disabled=!range||!draft.hasAudio||tapeSaving;preview.textContent=range?'试听原声 · '+((range.endMs-range.startMs)/1000).toFixed(1)+' 秒':'试听原声';}
  form.querySelector('[type=submit]').disabled=tapeSaving||!!draft.material&&!range;
- $('#tape-range-status').textContent=draft.material&&!range?'字幕区间超出音频范围，或超过 20 秒。':'';
+ $('#tape-range-status').textContent=draft.material&&!range?'字幕区间超出媒体范围，或超过 20 秒。':'';
 }
 
 function showTapeDraft(draft){
@@ -180,7 +180,7 @@ function showTapeDraft(draft){
     <button type="button" class="small-link" id="tape-draft-reset">只用本句</button>
     ${draft.session?`<button type="button" class="small-link" id="tape-draft-preview">试听原声</button>`:''}
    </div>
-   ${draft.material&&!draft.hasAudio?'<p class="sub">原音频尚未就绪，这张卡可先保存字幕和出处。</p>':''}
+   ${draft.ref.kind==='video'?(draft.videoToken&&!draft.hasAudio?'<p class="sub">在线影片可保存当前画面与出处。</p>':''):draft.material&&!draft.hasAudio?'<p class="sub">原音频尚未就绪，这张卡可先保存字幕和出处。</p>':''}
    <p class="sub" id="tape-range-status" role="status"></p>
    <p class="sub" role="status" id="tape-save-status"></p>
    <button class="btn" type="submit">收进磁带词卡</button>
@@ -225,15 +225,27 @@ async function saveTapeDraft(draft,form){
  tapeSaving=true;
  paintTapeDraft();
  const status=form.querySelector('#tape-save-status');
- let stored=false;
+ let stored=false,mediaNote='';
  try{
-  if(draft.hasAudio){
+  if(draft.ref.kind==='video'&&draft.videoToken){
+   await tapePrune;
+   status.textContent='正在保存画面与原声…';
+   const at=Math.max(0,Math.min(draft.duration-1,draft.videoFrame));
+   const result=await requestTapeMedia('captureVideoCard',draft.videoToken,range.startMs,range.endMs,at);
+   if(TapeCards.audioPattern.test(result.audio)){
+    card.audioClip=result.audio;
+    card.audioDurationMs=range.endMs-range.startMs;
+   }
+   if(TapeCards.imagePattern.test(result.image))card.imageSnap=result.image;
+   if(!card.imageSnap)mediaNote=' 画面未能保存。';
+   else if(draft.hasAudio&&!card.audioClip)mediaNote=' 原声未能保存。';
+  }else if(draft.hasAudio){
    await tapePrune;
    if(draft.previewing)pausePersonal();
    status.textContent='正在保存原声…';
    if(draft.ref.kind==='music'){
     const result=await requestTapeMedia('captureMusicCardAudio',draft.ref.mediaId,range.startMs,range.endMs);
-    if(!TapeCards.mediaPattern.test(result.name))throw Error('原声片段格式无效。');
+    if(!TapeCards.audioPattern.test(result.name))throw Error('原声片段格式无效。');
     card.audioClip=result.name;
    }else card.audioClip=await captureTapeAudio(draft.material,range);
    card.audioDurationMs=range.endMs-range.startMs;
@@ -242,11 +254,12 @@ async function saveTapeDraft(draft,form){
   stored=updateLearning({custom:[...state.custom,card],saved:{...state.saved,[card.id]:true}});
   if(!stored)return;
   closeDialog();
-  toast('已收进磁带词卡。');
+  toast('已收进磁带词卡。'+mediaNote);
  }catch(error){
   if(form.isConnected)status.textContent=error.message||'制卡失败，请重试。';
  }finally{
-  if(!stored&&card.audioClip)await releaseTapeMedia([card.audioClip]);
+  const media=TapeCards.mediaRefs({custom:[card]});
+  if(!stored&&media.length)await releaseTapeMedia(media);
   tapeSaving=false;
   if(form.isConnected)paintTapeDraft();
  }
@@ -261,12 +274,18 @@ function tapeAudioButton(card){
  return card.audioClip?`<button class="small-link" data-action="tape-audio" data-value="${esc(card.id)}">${icon('play',16)} 原声</button>`:'';
 }
 
+function tapeSnapshot(card){
+ return TapeCards.imagePattern.test(card.imageSnap)&&!tapeMissingMedia.has(card.imageSnap)?
+  `<img class="tape-snapshot" src="/card-media/${card.imageSnap}" alt="影片截图" loading="lazy">`:'';
+}
+
 function tapeCardRow(card){
  return `<article class="tape-card-row">
   <div><button class="tape-card-word" data-action="word-detail" data-value="${esc(card.id)}" lang="${card.lang}">${esc(card.word)}</button>
   ${card.reading?`<small lang="${card.lang}">${esc(card.reading)}</small>`:''}
   <p class="sub" data-user-copy>${esc(tapeSourceLabel(card))}</p><p lang="${card.lang}" class="tape-context">${esc(card.example)}</p></div>
-  ${tapeMissingMedia.has(card.audioClip)?'<p class="sub">原声文件已找不到</p>':''}
+  ${tapeSnapshot(card)}
+  ${tapeMissingMedia.has(card.audioClip)||tapeMissingMedia.has(card.imageSnap)?'<p class="sub">部分媒体文件已找不到</p>':''}
   <div class="row wrap tape-tools">${tapeAudioButton(card)}
    <button class="small-link" data-action="tape-jump" data-value="${esc(card.id)}">回到原处</button></div>
  </article>`;
@@ -296,7 +315,7 @@ async function refreshTapeMediaStatus(){
 }
 
 function tapeNeedsAttention(card){
- return (state.progress[card.id]?.lapses||0)>=4||!card.meaning||tapeMissingMedia.has(card.audioClip);
+ return (state.progress[card.id]?.lapses||0)>=4||!card.meaning||tapeMissingMedia.has(card.audioClip)||tapeMissingMedia.has(card.imageSnap);
 }
 
 function tapeLibraryResults(){
@@ -369,6 +388,7 @@ async function jumpTapeSource(card){
  if(!card?.sourceRef)return;
  const source=card.sourceRef;
  if($('#modal').open)closeDialog();
+ if(source.kind==='video')return openTheaterSource(card);
  if(source.kind==='music'){
   if(!recordsAvailable())return toast('请在 Android 唱片室打开歌曲。');
   nav('music');
@@ -416,7 +436,7 @@ function renderTapeReview(card,ratings){
    <p class="sub" data-user-copy>${esc(tapeSourceLabel(card))}</p>
    <h1 class="word" lang="${card.lang}">${esc(card.word)}</h1>
    <blockquote class="tape-context" lang="${card.lang}">${esc(card.example)}</blockquote>
-   ${review.revealed?tapeDefinition(card):''}
+   ${review.revealed?tapeSnapshot(card)+tapeDefinition(card):''}
    <div class="row wrap tape-tools">${tapeAudioButton(card)}<button class="small-link" data-action="tape-jump" data-value="${esc(card.id)}">回到原处</button></div>
   </section>
   ${review.revealed?`<div class="ratings">${ratings.map(([value,label,interval])=>`<button data-action="rate" data-value="${value}">${label}<small>${interval}</small></button>`).join('')}</div>`:
@@ -430,7 +450,7 @@ function renderTapeReview(card,ratings){
 
 function showTapeCard(card){
  dialog(`<h2 lang="${card.lang}">${esc(card.word)}</h2><p class="sub" data-user-copy>${esc(tapeSourceLabel(card))}</p>
-  <blockquote class="tape-context" lang="${card.lang}">${esc(card.example)}</blockquote>${tapeDefinition(card)}
+  <blockquote class="tape-context" lang="${card.lang}">${esc(card.example)}</blockquote>${tapeSnapshot(card)}${tapeDefinition(card)}
   <div class="row wrap tape-tools">${tapeAudioButton(card)}<button class="small-link" data-action="tape-jump" data-value="${esc(card.id)}">回到原处</button>
   <button class="btn" data-action="word-practice" data-value="${esc(card.id)}">练这张卡</button></div>
   <button class="small-link" data-action="delete-word" data-value="${esc(card.id)}">删除词卡</button>`);

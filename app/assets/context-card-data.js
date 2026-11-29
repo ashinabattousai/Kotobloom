@@ -1,6 +1,8 @@
 (function(root){
  'use strict';
- const mediaPattern=/^clip-[a-f0-9]{64}\.wav$/;
+ const audioPattern=/^clip-[a-f0-9]{64}\.(?:wav|m4a)$/;
+ const imagePattern=/^snap-[a-f0-9]{64}\.webp$/;
+ const mediaPattern=/^(?:clip-[a-f0-9]{64}\.(?:wav|m4a)|snap-[a-f0-9]{64}\.webp)$/;
  const itemPattern=/^[a-z0-9][a-z0-9-]{0,99}$/i;
  const maxClipMs=20000;
  const boundedInt=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
@@ -11,23 +13,26 @@
   if(ref.kind==='book'){
    if(!boundedInt(source.page,9999)||!boundedInt(source.paragraph,9999)||!boundedInt(source.from,1e8))return {};
    Object.assign(ref,{page:source.page,paragraph:source.paragraph,from:source.from});
-  }else if(['listening','music'].includes(ref.kind)){
+  }else if(['listening','music','video'].includes(ref.kind)){
    if(!boundedInt(source.startMs,2147483647)||!boundedInt(source.endMs,2147483647)||source.endMs<=source.startMs||
-      source.endMs-source.startMs>maxClipMs||!boundedInt(source.cue,3999))return {};
+      source.endMs-source.startMs>maxClipMs||!boundedInt(source.cue,ref.kind==='video'?7499:3999))return {};
    Object.assign(ref,{startMs:source.startMs,endMs:source.endMs,cue:source.cue});
   }else return {};
   const result={sourceRef:ref,createdAt:boundedInt(card.createdAt,8640000000000000)?card.createdAt:0};
   if(typeof card.dictTitle==='string')result.dictTitle=card.dictTitle.slice(0,160);
   if(Array.isArray(card.pitch))result.pitch=[...new Set(card.pitch.filter(n=>boundedInt(n,100)))].slice(0,6);
-  if(['listening','music'].includes(ref.kind)&&typeof card.audioClip==='string'&&mediaPattern.test(card.audioClip)){
+  if(['listening','music','video'].includes(ref.kind)&&typeof card.audioClip==='string'&&audioPattern.test(card.audioClip)){
    result.audioClip=card.audioClip;
    result.audioDurationMs=ref.endMs-ref.startMs;
   }
+  if(ref.kind==='video'&&typeof card.imageSnap==='string'&&imagePattern.test(card.imageSnap))result.imageSnap=card.imageSnap;
   return result;
  }
  function mediaRefs(...states){
-  return [...new Set(states.flatMap(s=>Array.isArray(s?.custom)?s.custom.flatMap(c=>
-   typeof c?.audioClip==='string'&&mediaPattern.test(c.audioClip)?[c.audioClip]:[]):[]))].sort();
+  return [...new Set(states.flatMap(s=>Array.isArray(s?.custom)?s.custom.flatMap(c=>[
+   typeof c?.audioClip==='string'&&audioPattern.test(c.audioClip)?c.audioClip:null,
+   typeof c?.imageSnap==='string'&&imagePattern.test(c.imageSnap)?c.imageSnap:null
+  ].filter(Boolean)):[]))].sort();
  }
  function due(card,progress,now){
   return !progress[card.id]||progress[card.id].due<=now;
@@ -50,7 +55,7 @@
   const endMs=Math.min(duration,Math.round(cues[last].end+offset+200));
   return endMs>startMs&&endMs-startMs<=maxClipMs?{startMs,endMs}:null;
  }
- const api={mediaPattern,maxClipMs,cardMetadata,mediaRefs,due,groupCards,clipRange};
+ const api={mediaPattern,audioPattern,imagePattern,maxClipMs,cardMetadata,mediaRefs,due,groupCards,clipRange};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.TapeCards=api;
 })(globalThis);
