@@ -113,8 +113,8 @@
     if(result.conflict)continue;
    }
    const latest=merge(snapshot(),pack);
-   await apply(latest);
-   if(JSON.stringify(manifest(latest))===JSON.stringify(pack))return latest;
+   const applied=(await apply(latest))||latest;
+   if(JSON.stringify(manifest(applied))===JSON.stringify(pack))return applied;
   }
   throw Error('同步期间数据多次更新。学习记录已保留，请再同步一次。');
  }

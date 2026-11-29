@@ -1,6 +1,7 @@
 'use strict';
 
 const learningRecoverySlot='previous-learning';
+const syncRecoverySlot='previous-sync';
 let backupBusy=false;
 
 function portableListening(material) {
@@ -37,22 +38,22 @@ function validateListeningBackup(records) {
  });
 }
 
-async function readLearningRecovery() {
+async function readLearningRecovery(slot=learningRecoverySlot) {
  const db=await personalDatabase();
  return new Promise((resolve,reject)=>{
-  const request=db.transaction('recovery').objectStore('recovery').get(learningRecoverySlot);
+  const request=db.transaction('recovery').objectStore('recovery').get(slot);
   request.onsuccess=()=>resolve(request.result);
   request.onerror=()=>reject(request.error);
  });
 }
 
-async function saveLearningRecovery(raw) {
+async function saveLearningRecovery(raw,slot=learningRecoverySlot) {
  const db=await personalDatabase();
  return new Promise((resolve,reject)=>{
   const transaction=db.transaction('recovery','readwrite');
   transaction.oncomplete=resolve;
   transaction.onabort=()=>reject(transaction.error);
-  transaction.objectStore('recovery').put({raw:raw??JSON.stringify(Core.emptyLearning())},learningRecoverySlot);
+  transaction.objectStore('recovery').put({raw:raw??JSON.stringify(Core.emptyLearning())},slot);
  });
 }
 
@@ -137,7 +138,7 @@ function previewLearningBackup(raw,archive=null) {
  if(archive)$('#modal').addEventListener('close',()=>{if(!confirmed)discard();},{once:true});
 }
 
-async function applyLearningBackup(imported,materials=[],archive=null) {
+async function applyLearningBackup(imported,materials=[],archive=null,slot=learningRecoverySlot) {
  if(backupBusy||busy||generating||tapeSaving){
   if(archive)Android.discardCardBackup(archive.token);
   return toast('请等待当前操作完成后再恢复备份。');
@@ -153,10 +154,10 @@ async function applyLearningBackup(imported,materials=[],archive=null) {
    mediaCommitted=true;
   }
   if(current!==next) {
-   const previousRecovery=await readLearningRecovery();
+   const previousRecovery=await readLearningRecovery(slot);
    try{if(previousRecovery)previousMedia=TapeCards.mediaRefs(JSON.parse(previousRecovery.raw));}catch{}
    if(TapeCards.mediaRefs(state).length)previousMedia.push(...TapeCards.mediaRefs(state));
-   await saveLearningRecovery(current);
+   await saveLearningRecovery(current,slot);
    if(localStorage.getItem(learningKey)!==current)
     return toast('学习记录已更新，请重新确认恢复。');
    if(!writeLearning(imported))return;
@@ -178,21 +179,25 @@ async function applyLearningBackup(imported,materials=[],archive=null) {
  }
 }
 
-async function undoLearningRestore() {
+async function undoLearningRestore(slot=learningRecoverySlot) {
  if(backupBusy)return;
  try {
-  const recovery=await readLearningRecovery();
+  const recovery=await readLearningRecovery(slot);
   if(!recovery)return toast('没有可撤回的恢复记录。');
   const previous=Core.validateImport(JSON.parse(recovery.raw));
-  confirmDialog('撤销上次导入？','恢复导入前的学习和饮食记录。听力材料会保留。',()=>applyLearningBackup(previous));
+  const sync=slot===syncRecoverySlot;
+  confirmDialog(sync?'恢复同步前的本机记录？':'撤销上次导入？',
+   sync?'这会恢复本机的学习和饮食记录，下一次同步仍会合并远端记录。':'恢复导入前的学习和饮食记录。听力材料会保留。',
+   ()=>applyLearningBackup(previous,[],null,slot));
  } catch {
   toast('无法读取上次恢复点。');
  }
 }
 
-async function showLearningRecoveryButton(button) {
+async function showLearningRecoveryButton(button,slot=learningRecoverySlot) {
+ if(!button)return;
  try {
-  const recovery=await readLearningRecovery();
+  const recovery=await readLearningRecovery(slot);
   if(recovery) {
    Core.validateImport(JSON.parse(recovery.raw));
    button.hidden=false;

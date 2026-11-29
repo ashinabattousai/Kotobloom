@@ -32,7 +32,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Word knowledge generation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Lookup order generation failed' }
 $bt = Join-Path $Sdk 'build-tools/35.0.0'
 $androidJar = Join-Path $Sdk 'platforms/android-36/android.jar'
-foreach ($required in @($androidJar,(Join-Path $bt 'aapt2.exe'),(Join-Path $Jdk 'bin/javac.exe'))) {
+$xzJar = Join-Path $PSScriptRoot 'lib/xz-1.9.jar'
+foreach ($required in @($androidJar,$xzJar,(Join-Path $bt 'aapt2.exe'),(Join-Path $Jdk 'bin/javac.exe'))) {
   if (-not (Test-Path -LiteralPath $required)) { throw "Missing build dependency: $required" }
 }
 function Run([string]$Exe,[string[]]$Arguments) {
@@ -59,10 +60,10 @@ Run (Join-Path $bt 'aapt2.exe') (@('link','-0','ogg','-I',$androidJar,'--manifes
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'),(Join-Path $Work 'gen') -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' })
 $sourceList = Join-Path $Work 'sources.txt'
 [IO.File]::WriteAllLines($sourceList,$sources,[Text.UTF8Encoding]::new($false))
-Run (Join-Path $Jdk 'bin/javac.exe') @('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-bootclasspath',((Join-Path $bt 'core-lambda-stubs.jar')+';'+$androidJar),'-d',(Join-Path $Work 'classes'),('@'+$sourceList))
+Run (Join-Path $Jdk 'bin/javac.exe') @('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-bootclasspath',((Join-Path $bt 'core-lambda-stubs.jar')+';'+$androidJar),'-classpath',$xzJar,'-d',(Join-Path $Work 'classes'),('@'+$sourceList))
 Run (Join-Path $Jdk 'bin/jar.exe') @('cf',(Join-Path $Work 'classes.jar'),'-C',(Join-Path $Work 'classes'),'.')
-Run (Join-Path $Jdk 'bin/java.exe') @('-cp',(Join-Path $bt 'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'))
-Run (Join-Path $Jdk 'bin/java.exe') @((Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
+Run (Join-Path $Jdk 'bin/java.exe') @('-cp',(Join-Path $bt 'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'),$xzJar)
+Run (Join-Path $Jdk 'bin/java.exe') @('-cp',$xzJar,(Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
 Run (Join-Path $bt 'zipalign.exe') @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
 $signing = if ($SigningDirectory) { $SigningDirectory } elseif ($NovelTest) { Join-Path $Work 'signing' } else { Join-Path $PSScriptRoot 'signing' }
 New-Item -ItemType Directory -Force -Path $signing | Out-Null

@@ -99,8 +99,8 @@ function releaseTapeMedia(candidates){
 async function pruneTapeMedia(candidates){
  if(!candidates.length)return;
  try{
-  const recovery=await readLearningRecovery();
-  const keep=TapeCards.mediaRefs(state,recovery?JSON.parse(recovery.raw):null);
+  const recoveries=await Promise.all([readLearningRecovery(),readLearningRecovery(syncRecoverySlot)]);
+  const keep=TapeCards.mediaRefs(state,...recoveries.filter(Boolean).map(recovery=>JSON.parse(recovery.raw)));
   const names=[...new Set(candidates)].filter(name=>TapeCards.mediaPattern.test(name)&&!keep.includes(name));
   if(!names.length)return;
   if(hasNativeTapeMedia())await requestTapeMedia('removeCardMedia',JSON.stringify(names),JSON.stringify(keep));

@@ -90,7 +90,10 @@ test('sync, listening room and Anki controls reach their native bridge without c
      if(domain==='cloud'){
       if(action==='profile')result={type:'webdav',url:'https://dav.example.test/library'};
       if(action==='read')result={revision:'etag',manifest:fixture.manifest};
-      if(action==='write')result={conflict:false};
+      if(action==='write'){
+       fixture.manifest=data.manifest;
+       result={conflict:false};
+      }
      }
      if(domain==='room'){
       if(action==='host')fixture.room={mode:'host',name:data.name,code:'0123456789AB-ABCDEF23'};
@@ -105,7 +108,8 @@ test('sync, listening room and Anki controls reach their native bridge without c
    };
   });
   await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
-  await page.evaluate(({rows,remote})=>{
+  await page.evaluate(async ({rows,remote})=>{
+   await saveLearningRecovery(JSON.stringify(Core.emptyLearning()));
    updateLearning({custom:rows});
    phaseFixture.manifest=remote;
    nav('settings');
@@ -114,6 +118,15 @@ test('sync, listening room and Anki controls reach their native bridge without c
   await page.locator('#cloud-run').click();
   await page.waitForFunction(()=>!cloudRunning&&state.custom.some(row=>row.id==='custom-peer'));
   assert.equal(await page.evaluate(()=>phaseFixture.log.some(call=>call.action==='media'&&call.data.names.length===2)),true);
+  await page.locator('#cloud-recovery').waitFor();
+  const recovery=()=>page.evaluate(async()=>({
+   imported:JSON.parse((await readLearningRecovery()).raw).custom,
+   synced:JSON.parse((await readLearningRecovery(syncRecoverySlot)).raw).custom.map(row=>row.id)
+  }));
+  assert.deepEqual(await recovery(),{imported:[],synced:['custom-offline']});
+  await page.locator('#cloud-run').click();
+  await page.waitForFunction(()=>!cloudRunning);
+  assert.deepEqual(await recovery(),{imported:[],synced:['custom-offline']});
   await page.locator('#modal .modal-close').click();
   await page.evaluate(()=>nav('music'));
   await page.locator('[data-phase6=room]').click();

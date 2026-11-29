@@ -187,6 +187,13 @@ public class MainActivity extends Activity {
                 String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
                 if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 try{
+                    if(path.matches("/book-tokenizer/dict/[a-z_]+\\.dat\\.gz")){
+                        String asset=path.substring(1,path.length()-3)+".xz";
+                        WebResourceResponse dictionary=new WebResourceResponse("application/octet-stream",null,
+                                PackedDictionaries.open(getAssets(),asset));
+                        dictionary.setResponseHeaders(Collections.singletonMap("X-Kotobloom-Dictionary","raw"));
+                        return dictionary;
+                    }
                     String clipPrefix="/card-media/";
                     if (path.startsWith(clipPrefix)) {
                         try {

@@ -30,6 +30,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
     private final SurfaceView surface;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService preparation=Executors.newSingleThreadExecutor();
+    private final ExecutorService remoteRelease=Executors.newSingleThreadExecutor();
     private final Runnable tick=this::tick;
     private MediaPlayer player;
     private VideoSources.Playable source;
@@ -264,8 +265,16 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
         ui.removeCallbacks(tick);
         ready=seekPending=false;queuedSeek=-1;
         if(waiting!=null){Capture request=waiting;waiting=null;request.finish(null,null);}
-        if(player!=null){player.release();player=null;}
-        if(source!=null){source.close();source=null;}
+        MediaPlayer previousPlayer=player;
+        VideoSources.Playable previousSource=source;
+        player=null;
+        source=null;
+        Runnable release=()->{
+            try{if(previousPlayer!=null)previousPlayer.release();}
+            finally{if(previousSource!=null)previousSource.close();}
+        };
+        if(previousSource!=null&&previousSource.media!=null)remoteRelease.execute(release);
+        else release.run();
     }
 
     void leave(){
@@ -278,6 +287,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
         destroyed=true;
         leave();
         preparation.shutdownNow();
+        remoteRelease.shutdown();
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder){

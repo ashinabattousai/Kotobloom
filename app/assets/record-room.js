@@ -436,22 +436,29 @@ function bindRecordLinePress(viewport){
 }
 
 let recordWordSerial=0,recordTapeDraft=null,recordTapeJump=null;
-async function showRecordWord(word,lang){
+async function showRecordWord(word,lang,context){
  const output=$('.record-word-result');
  if(!output)return;
  const serial=++recordWordSerial;
- if(!lookupResourcesReady)output.textContent='正在读取本机词库…';
+ const current=()=>output.isConnected&&serial===recordWordSerial&&$('#modal').open;
+ output.textContent='正在查词…';
  try{
-  await loadLookupResources();
+  const imported=await window.UserDictionaries?.query(context,lang,true).catch(()=>null);
+  if(!current())return;
+  const definitions=(imported?.items||[]).filter(item=>item.definition);
+  if(!definitions.length)await loadLookupResources();
+  if(!current())return;
+  const find=form=>{
+   const term=lookupNorm(form);
+   return lookupMatches(form).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
+  };
+  const entry=definitions[0]||find(word)||Deinflect.candidates(word,lang).map(([form])=>find(form)).find(Boolean);
+  const reading=entry?.reading||'',meaning=entry?.definition||entry?.meaning||entry?.englishMeaning||'';
+  if(recordTapeDraft)Object.assign(recordTapeDraft,{word:entry?.word||word,reading,meaning,definitions});
+  output.innerHTML=entry?`<strong>${esc(entry.word)}</strong> <span>${esc(reading)}</span><p>${esc(meaning)}</p>`:'<p>本地词库暂无这个词条。</p>';
  }catch{
-  if(output.isConnected&&serial===recordWordSerial)output.textContent='词库读取失败，点选词语重试。';
-  return;
+  if(current())output.textContent='词库读取失败，点选词语重试。';
  }
- if(!output.isConnected||serial!==recordWordSerial||!$('#modal').open)return;
- const term=lookupNorm(word);
- const card=lookupMatches(word).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
- if(recordTapeDraft)Object.assign(recordTapeDraft,{word,reading:card?.reading||'',meaning:card?.meaning||card?.englishMeaning||''});
- output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
 }
 
 function recordLookup(selected){
@@ -462,9 +469,9 @@ function recordLookup(selected){
  const isJapanese=/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(line.text);
  const lang=isJapanese?'ja':'en';
  const segments=typeof Intl.Segmenter==='function'
-  ?[...new Intl.Segmenter(lang,{granularity:'word'}).segment(line.text)].filter(word=>word.isWordLike).map(word=>word.segment)
-  :line.text.split(/\s+/);
- const buttons=[...new Set(segments)].slice(0,30).map(token=>`<button type="button" class="btn secondary" data-record-action="word" data-record-id="${esc(token)}" data-record-lang="${lang}">${esc(token)}</button>`).join('');
+  ?[...new Intl.Segmenter(lang,{granularity:'word'}).segment(line.text)].filter(word=>word.isWordLike)
+  :[...line.text.matchAll(/\S+/g)].map(match=>({segment:match[0],index:match.index}));
+ const buttons=segments.slice(0,30).map(({segment,index})=>`<button type="button" class="btn secondary" data-record-action="word" data-record-id="${esc(segment)}" data-record-lang="${lang}" data-record-from="${index}">${esc(segment)}</button>`).join('');
  const song=recordSong();
  const cue=Math.max(0,room.lines.indexOf(line));
  const sentences=room.lines.map((item,i)=>({start:item.at,end:item.end??room.lines[i+1]?.at??item.at+3000,
@@ -472,7 +479,7 @@ function recordLookup(selected){
  recordTapeDraft=song?{ref:{kind:'music',mediaId:song.id,itemTitle:song.title,cue},lang,
   word:line.text.slice(0,120),reading:'',meaning:'',material:{id:song.id,offset:0},
   sentences,first:cue,last:cue,duration:room.duration||song.duration||2147483647}:null;
- dialog('<h2>歌词查词</h2><p data-user-copy>'+esc(line.text)+'</p><div class="row wrap">'+buttons+'</div><div class="record-word-result" aria-live="polite"></div><button type="button" class="btn" data-record-action="mine">收进磁带词卡</button>');
+ dialog('<h2>歌词查词</h2><p class="record-lookup-context" data-user-copy>'+esc(line.text)+'</p><div class="row wrap">'+buttons+'</div><div class="record-word-result" aria-live="polite"></div><button type="button" class="btn" data-record-action="mine">收进磁带词卡</button>');
  syncRecordMini();
 }
 
@@ -542,7 +549,10 @@ document.addEventListener('click',event=>{
    const line=room.lines[Number(id)];if(line)seekRecord(line.at);break;
   }
   case 'lookup': recordLookup();break;
-  case 'word': showRecordWord(id,lang);break;
+  case 'word': {
+   const line=button.closest('#modal').querySelector('.record-lookup-context').textContent;
+   showRecordWord(id,lang,line.slice(Number(button.dataset.recordFrom)));break;
+  }
   case 'queueNext': case 'queueAdd': case 'queueRemove':
    button.closest('details')?.removeAttribute('open');
    recordCommand(action,id);break;

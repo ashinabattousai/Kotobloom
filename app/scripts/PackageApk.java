@@ -4,6 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.*;
 import java.util.*;
 import java.util.zip.*;
+import org.tukaani.xz.LZMA2Options;
+import org.tukaani.xz.XZ;
+import org.tukaani.xz.XZOutputStream;
 
 /** Normalize Windows aapt2 entry paths in both ZIP headers, then add DEX. */
 public class PackageApk {
@@ -19,7 +22,7 @@ public class PackageApk {
     private static String assetText(ZipFile apk, String normalizedPath) throws IOException {
         ZipEntry entry = apk.getEntry(normalizedPath);
         if (entry == null) entry = apk.getEntry(normalizedPath.replace('/', '\\'));
-        if (entry == null) throw new IOException("Missing stylesheet: " + normalizedPath);
+        if (entry == null) throw new IOException("Missing APK asset: " + normalizedPath);
         try (InputStream content = apk.getInputStream(entry)) {
             return new String(content.readAllBytes(), StandardCharsets.UTF_8);
         }
@@ -62,11 +65,53 @@ public class PackageApk {
     }
 
     private static void writeAsset(ZipOutputStream output, String name, byte[] contents) throws IOException {
+        writeAsset(output,name,contents,false);
+    }
+
+    private static void writeAsset(ZipOutputStream output,String name,byte[] contents,boolean stored) throws IOException {
         ZipEntry entry = new ZipEntry(name);
         entry.setTime(0);
+        if(stored){
+            CRC32 crc=new CRC32();
+            crc.update(contents);
+            entry.setMethod(ZipEntry.STORED);
+            entry.setSize(contents.length);
+            entry.setCompressedSize(contents.length);
+            entry.setCrc(crc.getValue());
+        }
         output.putNextEntry(entry);
         output.write(contents);
         output.closeEntry();
+    }
+
+    private static boolean packedDictionary(String name){
+        return name.equals("assets/online-books/definitions-v1.sqlite.gz")
+                ||name.matches("assets/book-tokenizer/dict/[a-z_]+\\.dat\\.gz");
+    }
+
+    private static void packDictionary(ZipFile input,ZipEntry original,ZipOutputStream output,String name) throws IOException{
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        try(InputStream gzip=new GZIPInputStream(input.getInputStream(original),65536);
+            XZOutputStream xz=new XZOutputStream(buffer,new LZMA2Options(4),XZ.CHECK_CRC32)){
+            gzip.transferTo(xz);
+        }
+        writeAsset(output,name.substring(0,name.length()-3)+".xz",buffer.toByteArray(),true);
+    }
+
+    private static byte[] androidTokenizer(ZipFile input,ZipEntry entry) throws IOException {
+        String source;
+        try(InputStream content=input.getInputStream(entry)){
+            source=new String(content.readAllBytes(),StandardCharsets.UTF_8);
+        }
+        String marker="var arraybuffer = this.response;";
+        if(source.indexOf(marker)<0||source.indexOf(marker)!=source.lastIndexOf(marker))
+            throw new IOException("Unexpected Kuromoji loader");
+        String adapter=marker+"\n"
+                +"        if (xhr.getResponseHeader('X-Kotobloom-Dictionary') === 'raw') {\n"
+                +"            callback(null, arraybuffer);\n"
+                +"            return;\n"
+                +"        }";
+        return source.replace(marker,adapter).getBytes(StandardCharsets.UTF_8);
     }
 
     public static void main(String[] args) throws Exception {
@@ -87,6 +132,14 @@ public class PackageApk {
                 byte[] replacement = generated.remove(name);
                 if(replacement != null){
                     writeAsset(output, name, replacement);
+                    continue;
+                }
+                if(packedDictionary(name)){
+                    packDictionary(input,original,output,name);
+                    continue;
+                }
+                if(name.equals("assets/book-tokenizer/kuromoji.js")){
+                    writeAsset(output,name,androidTokenizer(input,original));
                     continue;
                 }
                 ZipEntry entry=new ZipEntry(name);entry.setTime(0);entry.setMethod(original.getMethod());

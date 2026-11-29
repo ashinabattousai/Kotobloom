@@ -53,11 +53,14 @@ function renderCloudSync(panel,profile,type=profile.type||'webdav',editing=!prof
  panel.innerHTML=`<p class="sub">合并词卡、复习进度、书签和学习记录。随词卡同步原声与剧照。</p>
   ${place?`<p class="phase6-address" data-user-copy>${esc(place)}</p>`:''}
   <p id="cloud-status" class="sub" aria-live="polite"></p>
+  <button class="small-link" id="cloud-recovery" hidden ${cloudRunning?'disabled':''}>恢复同步前记录</button>
   ${editing?cloudProfileForm(profile,type):`<div class="row wrap">
    <button class="btn" id="cloud-run" ${cloudRunning?'disabled':''}>立即同步</button>
    <button class="btn secondary" id="cloud-edit" ${cloudRunning?'disabled':''}>换同步位置</button>
    <button class="small-link" id="cloud-forget" ${cloudRunning?'disabled':''}>移除配置</button></div>`}`;
- const status=panel.querySelector('#cloud-status');
+ const status=panel.querySelector('#cloud-status'),recovery=panel.querySelector('#cloud-recovery');
+ recovery.onclick=()=>undoLearningRestore(syncRecoverySlot);
+ showLearningRecoveryButton(recovery,syncRecoverySlot);
  if(!editing){
   panel.querySelector('#cloud-run').onclick=()=>runCloudSync(panel);
   panel.querySelector('#cloud-edit').onclick=()=>renderCloudSync(panel,profile,type,true);
@@ -92,7 +95,8 @@ async function runCloudSync(panel){
  try{
   syncStudyClock(false,true);
   await tapePrune;
-  await saveLearningRecovery(localStorage.getItem(learningKey));
+  let recoverySaved=false;
+  const previousMedia=[];
   await SyncMerge.synchronize({
    snapshot:()=>state,
    read:()=>{report('正在读取远端学习记录…');return phase6('cloud','read');},
@@ -103,8 +107,22 @@ async function runCloudSync(panel){
     }
    },
    write:(revision,manifest)=>{report('正在写入合并后的学习记录…');return phase6('cloud','write',{revision,manifest});},
-   apply:next=>{if(!save(next))throw Error('本机学习记录无法保存。');}
-  });
+   apply:async next=>{
+    const manifest=SyncMerge.manifest(next);
+    if(JSON.stringify(manifest)===JSON.stringify(SyncMerge.manifest(state)))return state;
+    if(!recoverySaved){
+     const old=await readLearningRecovery(syncRecoverySlot);
+     if(old)previousMedia.push(...TapeCards.mediaRefs(JSON.parse(old.raw)));
+     const current=state;
+     previousMedia.push(...TapeCards.mediaRefs(current));
+     await saveLearningRecovery(localStorage.getItem(learningKey),syncRecoverySlot);
+     recoverySaved=true;
+     if(state!==current)next=SyncMerge.merge(state,manifest);
+    }
+    if(!save(next))throw Error('本机学习记录无法保存。');
+    return state;
+   }
+  }).finally(()=>releaseTapeMedia(previousMedia));
   if(route==='settings')renderSettings();
   refreshTapeMediaStatus();
   report('本机和远端的学习记录已合并。');
@@ -113,6 +131,7 @@ async function runCloudSync(panel){
  finally{
   cloudRunning=backupBusy=false;
   buttons.forEach(button=>button.disabled=false);
+  showLearningRecoveryButton(panel.querySelector('#cloud-recovery'),syncRecoverySlot);
  }
 }
 
