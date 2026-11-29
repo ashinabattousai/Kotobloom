@@ -84,7 +84,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await setViewport(320,375);
     assert.equal(await playerDetails.isVisible(),false);
     assert.deepEqual(await call(),take);
-    await verifyGeometry();
+    assert.equal(await player.isVisible(),false);
     await setViewport(320,280);
     assert.equal(await player.isVisible(),false);
     await page.evaluate(()=>document.body.classList.remove('keyboard-open'));

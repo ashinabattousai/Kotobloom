@@ -128,7 +128,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'skill-rate' && skillAnswerVisible && ['again','good'].includes(value)) {
     const records = state.skillProgress[reviewSkill];
-    records[card.id] = {...records[card.id], ...Core.schedule(records[card.id], value)};
+    records[card.id] = {...records[card.id], ...Core.scheduleSkill(records[card.id], value)};
     stopAudio();
     save();
     skillCardId = '';

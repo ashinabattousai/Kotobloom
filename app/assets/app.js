@@ -217,7 +217,10 @@ function startReview(){
 function renderReview(){
  const w=(review.cards||studyCards()).find(w=>w.id===review.ids[review.index]);
  if(!w){$('#main').innerHTML=heading('这一轮，完成了。')+`<section class="card empty" style="margin-top:25px">${icon('check')}<h2>${review.ids.length?`已完成 ${review.ids.length} 个词条`:'暂时没有到期词条'}</h2><button class="btn full" data-action="end-review">${review.returnRoute==='work'?'返回工作手册':'返回词库'}</button><button class="btn secondary full" style="margin-top:10px" data-action="nav" data-value="chat">去对话里用一用</button></section>`;return;}
- const labels=[['again','再学','10 分钟'],['hard','有点难','1 天'],['good','记住了',Math.round((Core.schedule(state.progress[w.id],'good',0).due)/86400000)+' 天'],['easy','很熟悉',Math.round((Core.schedule(state.progress[w.id],'easy',0).due)/86400000)+' 天']];
+ const now=Date.now(), options=review.revealed?Core.reviewOptions(state.progress[w.id],now):null;
+ const labels=options?[
+  ['again','未记住'],['hard','有点难'],['good','记住了'],['easy','很熟练']
+ ].map(([value,label])=>[value,label,Core.reviewIntervalText(options[value].due-now)]):[];
  if(w.bookSource||w.workSource)return renderReadingContextReview(w,labels);
  if(w.lessonSource)return renderLessonSentenceReview(w,labels);
  if(w.pair)return renderPairReview(w,labels);
@@ -348,6 +351,8 @@ window.NativeEvent=(name,value)=>{
  if(name==='onlineBookCatalog')return receiveOnlineBookCatalog(value);
  if(name==='onlineBookCatalogRefresh')return refreshSyncedCatalog();
  if(name==='onlineBookWords')return receiveOnlineBookWords(value);
+ if(name==='userDictionaryList'||name==='userDictionaryLookup')return window.UserDictionaries.receive(value);
+ if(name==='userDictionaryChanged')return window.UserDictionaries.changed(value);
  if(name==='api')return aiRequests.receive(value?.id,value);
  if(name==='recognition'){if(value.target.startsWith('local-chat:'))return acceptLocalRecognition(value.target,value.text);if(value.target.startsWith('shadow:')&&(route!=='listen'||lessonMode!=='shadow'||value.target!=='shadow:'+currentLessonDraftKey()))return toast('识别已结束，当前句已切换。');const el=value.target==='reader'?$('#reader-shadow-text'):value.target==='chat'?$('#chat-input'):$('#shadow-text');if(el){if(el.closest('details'))el.closest('details').open=true;el.value=value.text;el.dispatchEvent(new Event('input',{bubbles:true}));if(value.target==='reader'&&reader)reader.drafts[state.shadowLang]=value.text;el.focus();toast('识别完成，可以编辑文字。');}else toast('识别已结束，请回到对应练习重新输入。');}
  if(name==='import')return previewLearningBackup(value);

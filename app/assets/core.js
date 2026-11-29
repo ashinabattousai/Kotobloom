@@ -1,9 +1,81 @@
 (function(root){
   'use strict';
   const foodDiary=typeof module!=='undefined'?require('./food-diary.js'):root.FoodDiary;
-  const intervals=[1,3,7,14,30,60];
+  // FSRS-6 model with the published default weights and 90% target retention.
+  // https://github.com/open-spaced-repetition/awesome-fsrs/wiki/The-Algorithm
+  const weights=[0.212,1.2931,2.3065,8.2956,6.4133,0.8334,3.0194,0.001,
+    1.8722,0.1666,0.796,1.4835,0.0614,0.2629,1.6483,0.6014,1.8729,0.5425,0.0912,0.0658,0.1542];
+  const ratingNames=['again','hard','good','easy'];
+  const dayMs=86400000;
+  const legacyStability=[0.5,1,3,7,14,30];
+  const factor=0.9**(-1/weights[20])-1;
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const initialDifficulty=grade=>weights[4]-Math.expm1((grade-1)*weights[5]);
+  function hasMemory(p){
+    return p&&Number.isFinite(p.s)&&p.s>=0.01&&p.s<=36500&&
+      Number.isFinite(p.d)&&p.d>=1&&p.d<=10&&Number.isFinite(p.lastReview)&&p.lastReview>=0&&
+      Number.isSafeInteger(p.lapses)&&p.lapses>=0&&p.lapses<=p.reviews;
+  }
+  function memoryState(previous,now){
+    if(hasMemory(previous))return previous;
+    if(!previous?.reviews)return null;
+    const step=clamp(Math.trunc(previous.step)||0,0,5);
+    // Estimate the last review from the legacy interval. Preserve its stored due date.
+    const s=legacyStability[step];
+    const lastReview=Number.isFinite(previous.due)?clamp(previous.due-s*dayMs,0,now):Math.max(0,now-s*dayMs);
+    return {s,d:5,lastReview,lapses:0};
+  }
+  function retrievability(previous,now=Date.now()){
+    const memory=memoryState(previous,now);
+    if(!memory)return null;
+    const elapsedDays=Math.max(0,now-memory.lastReview)/dayMs;
+    return (1+factor*elapsedDays/memory.s)**-weights[20];
+  }
+  function nextMemory(memory,grade,now){
+    if(!memory)return {s:weights[grade-1],d:clamp(initialDifficulty(grade),1,10)};
+    const {s,d,lastReview}=memory;
+    const r=(1+factor*Math.max(0,now-lastReview)/dayMs/s)**-weights[20];
+    let stability;
+    if(now-lastReview<dayMs){
+      const growth=Math.exp(weights[17]*(grade-3+weights[18]))*s**-weights[19];
+      stability=s*(grade>=2?Math.max(1,growth):growth);
+    }else if(grade===1){
+      const forgotten=weights[11]*d**-weights[12]*((s+1)**weights[13]-1)*Math.exp((1-r)*weights[14]);
+      stability=Math.min(s/Math.exp(weights[17]*weights[18]),forgotten);
+    }else{
+      const modifier=grade===2?weights[15]:grade===4?weights[16]:1;
+      stability=s*(1+Math.exp(weights[8])*(11-d)*s**-weights[9]*Math.expm1((1-r)*weights[10])*modifier);
+    }
+    const damped=d-weights[6]*(grade-3)*(10-d)/9;
+    return {s:clamp(stability,0.01,36500),d:clamp(weights[7]*initialDifficulty(4)+(1-weights[7])*damped,1,10)};
+  }
+  function reviewOptions(previous,now=Date.now()){
+    const memory=memoryState(previous,now);
+    const states=ratingNames.map((_,index)=>nextMemory(memory,index+1,now));
+    // At 90% retention, stability equals the interval in days. Keep rounded grades ordered.
+    const days=states.map(({s})=>clamp(Math.round(s),1,36500));
+    days[1]=Math.min(days[1],days[2]);
+    days[2]=Math.min(36500,Math.max(days[1]+1,days[2]));
+    days[3]=Math.min(36500,Math.max(days[2]+1,days[3]));
+    const reviews=Math.min(Number.MAX_SAFE_INTEGER,(previous?.reviews||0)+1);
+    return Object.fromEntries(ratingNames.map((name,index)=>{
+      const interval=index===0?600000:days[index]*dayMs;
+      const step=legacyStability.reduce((best,value,i)=>value<=interval/dayMs?i:best,0);
+      const lapses=Math.min(reviews,(memory?.lapses||0)+Number(index===0&&!!memory));
+      return [name,{...states[index],step,due:now+interval,reviews,lastReview:now,lapses}];
+    }));
+  }
   function schedule(previous,rating,now=Date.now()){
-    if(!['again','hard','good','easy'].includes(rating)) throw Error('Invalid rating');
+    if(!ratingNames.includes(rating))throw Error('Invalid rating');
+    return reviewOptions(previous,now)[rating];
+  }
+  function reviewIntervalText(ms){
+    if(ms<dayMs)return String(Math.round(ms/60000))+' 分钟';
+    return String(Math.round(ms/dayMs))+' 天';
+  }
+  const intervals=[1,3,7,14,30,60];
+  function scheduleSkill(previous,rating,now=Date.now()){
+    if(!ratingNames.includes(rating)) throw Error('Invalid rating');
     const step=Math.max(0,Math.min(5,Number(previous?.step)||0));
     if(rating==='again') return {step:0,due:now+600000,reviews:(previous?.reviews||0)+1};
     const next=rating==='hard'?Math.max(0,step-1):Math.min(5,step+(rating==='easy'?2:1));
@@ -84,7 +156,7 @@
     clean.skillProgress=validateSkillProgress(s.skillProgress);
     clean.foodDiary=foodDiary?.validate(s.foodDiary,day());
     clean.studyLog=validateStudyLog(s.studyLog);
-    for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews};}
+    for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isSafeInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');if(Object.hasOwn(Object.prototype,k))throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews,...(hasMemory(v)?{s:v.s,d:v.d,lastReview:v.lastReview,lapses:v.lapses}:{})};}
     for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
     for(const lang of ['en','ja','pair']){clean.chats[lang]=(Array.isArray(s.chats?.[lang])?s.chats[lang]:[]).filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-80).map(m=>({role:m.role,content:m.content.slice(0,12000)}));if(typeof s.levels?.[lang]==='string')clean.levels[lang]=s.levels[lang].slice(0,100);}
@@ -200,5 +272,5 @@
     clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }
-  const api={schedule,day,compare,emptyLearning,validateImport,emptySkillProgress,addStudyTime,studyStreak};root.Core=api;if(typeof module!=='undefined')module.exports=api;
+  const api={schedule,scheduleSkill,reviewOptions,reviewIntervalText,retrievability,day,compare,emptyLearning,validateImport,emptySkillProgress,addStudyTime,studyStreak};root.Core=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

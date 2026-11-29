@@ -1050,15 +1050,59 @@ body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none
  body:is([data-floating-player=record],[data-floating-player=personal]):not(.keyboard-open) #main {
   padding-bottom:calc(165px + var(--safe-bottom,0px));
  }
+ body { --media-mini-bottom:calc(30px + var(--glass-dock-height,56px) + var(--safe-bottom,0px)); }
+ #media-mini-slot {
+  position:fixed;
+  z-index:34;
+  inset-inline-start:50%;
+  bottom:var(--media-mini-bottom);
+  width:max-content;
+  max-width:calc(100% - 24px - var(--safe-left,0px) - var(--safe-right,0px));
+  transform:translateX(-50%);
+ }
+ body:is(.keyboard-open,.modal-open,.in-reader) #media-mini-slot,
+ body[data-floating-player=none] #media-mini-slot { display:none; }
+ body #media-mini-slot > :is(#record-mini,#music-mini,#lesson-player,#global-player) {
+  position:static;
+  margin:0;
+  inset:auto;
+  transform:none;
+  max-width:100%;
+ }
+ #media-mini-slot button { min-height:48px; }
+ body.reduce-transparency #media-mini-slot > aside {
+  background:var(--panel-raised);
+  color:var(--ink);
+  border:1px solid var(--line);
+  backdrop-filter:none;
+ }
  @media(min-width:960px) and (orientation:landscape) {
+  body { --media-mini-bottom:calc(22px + var(--safe-bottom,0px)); }
+  #media-mini-slot {
+   inset-inline-start:auto;
+   inset-inline-end:calc(22px + var(--safe-right,0px));
+   transform:none;
+  }
   body:is([data-floating-player=record],[data-floating-player=personal]):not(.keyboard-open) #main {
    padding-bottom:calc(98px + var(--safe-bottom,0px));
   }
-  #music-mini,#record-mini:not([hidden]) {
-   left:auto; right:calc(16px + var(--safe-right,0px)); bottom:calc(14px + var(--safe-bottom,0px)); transform:none;
-  }
  }
- @media not all and (min-width:960px) and (orientation:landscape) {
-  #record-mini:not([hidden]) { bottom:calc(86px + var(--safe-bottom,0px)); right:calc(12px + var(--safe-right,0px)); }
+
+ body[data-floating-player]:not([data-floating-player=none]) #main:has(.review) {
+  padding-bottom:calc(var(--media-mini-bottom) + var(--media-mini-height,60px) + 12px);
  }
+ body[data-floating-player]:not([data-floating-player=none]) .ratings {
+  bottom:calc(var(--media-mini-bottom) + var(--media-mini-height,60px) + 8px);
+ }
+ .dictionary-results:empty { display:none; }
+ .dictionary-results > h2 { margin-block:14px 6px; }
+ .dictionary-entry { padding:12px 0; border-bottom:1px solid var(--line); }
+ .dictionary-entry h3 { margin:0; font-size:1rem; }
+ .dictionary-entry h3 small { color:var(--muted); font-weight:normal; }
+ .dictionary-entry p { margin:4px 0; overflow-wrap:anywhere; }
+ .dictionary-definition { white-space:pre-wrap; }
+ .dictionary-list { padding:0; list-style:none; }
+ .dictionary-list li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line); }
+ .dictionary-list small { display:block; color:var(--muted); }
+ .dictionary-list button, [data-action=dictionary-manager] { min-height:48px; }
 }

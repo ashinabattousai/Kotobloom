@@ -55,6 +55,10 @@ public class MainActivity extends Activity {
     private final LocalBooks localBooks=new LocalBooks(this);
     private String relinkLocalBook;
     private final OnlineBookDictionary bookDictionary=new OnlineBookDictionary(this);
+    private static final int DICTIONARY_PICKER=41;
+    private UserDictionaryStore userDictionaries;
+    private final ExecutorService dictionaryReads=networkPool();
+    private final ExecutorService dictionaryWrites=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
     private final ExecutorService chatNetwork=networkPool();
@@ -116,6 +120,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        userDictionaries=UserDictionaryStore.get(this);
         if (b != null) relinkLocalBook=b.getString("relinkLocalBook");
         lessonRecording = new LessonRecording(this, (token, status, error) ->
             event("lessonRecording", obj("token", token, "status", status, "error", error)));
@@ -370,6 +375,36 @@ public class MainActivity extends Activity {
             });
             if (!accepted) event("onlineBookCatalog",obj("token",token,"error","书目暂时无法读取。"));
         }
+        @JavascriptInterface public void importUserDictionary() {
+            runOnUiThread(()->{
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,
+                                new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
+                try { startActivityForResult(intent,DICTIONARY_PICKER); }
+                catch (RuntimeException error) { event("userDictionaryChanged",obj("error","无法打开词典文件选择器。")); }
+            });
+        }
+        @JavascriptInterface public void listUserDictionaries(String token) {
+            if (!dictionaryToken(token) || destroyed) return;
+            if (!submitNetwork(dictionaryReads,()->{
+                try { event("userDictionaryList",new JSONObject().put("token",token).put("items",userDictionaries.list())); }
+                catch (Exception error) { event("userDictionaryList",obj("token",token,"error","暂时无法读取词典列表。")); }
+            })) event("userDictionaryList",obj("token",token,"error","词典正在处理其他请求。"));
+        }
+        @JavascriptInterface public void lookupUserDictionaries(String candidates, String token) {
+            if (!dictionaryToken(token) || destroyed || candidates==null || candidates.length()>60000) return;
+            if (!submitNetwork(dictionaryReads,()->{
+                try { event("userDictionaryLookup",new JSONObject().put("token",token).put("items",userDictionaries.lookup(candidates))); }
+                catch (Exception error) { event("userDictionaryLookup",obj("token",token,"error","暂时无法读取导入的词典。")); }
+            })) event("userDictionaryLookup",obj("token",token,"error","词典正在处理其他请求。"));
+        }
+        @JavascriptInterface public void removeUserDictionary(long id) {
+            if (destroyed || id<1) return;
+            if (!submitNetwork(dictionaryWrites,()->{
+                try { userDictionaries.remove(id); event("userDictionaryChanged",obj("message","已移除词典。")); }
+                catch (Exception error) { event("userDictionaryChanged",obj("error","词典移除失败。")); }
+            })) event("userDictionaryChanged",obj("error","暂时无法移除词典。"));
+        }
         @JavascriptInterface public void lookupOnlineBookWords(String query, String token) {
             if (destroyed || query == null || query.length()>96000 || token == null
                     || !token.matches("book-words-[0-9]{1,12}")) return;
@@ -620,8 +655,33 @@ public class MainActivity extends Activity {
         state.putString("relinkLocalBook",relinkLocalBook);
     }
 
+    private static boolean dictionaryToken(String token) {
+        return token!=null && token.matches("dictionary-[0-9]{1,12}");
+    }
+
+    private void dictionaryPicked(int result, Intent data) {
+        Uri uri=data==null?null:data.getData();
+        if (result!=RESULT_OK || uri==null) {
+            event("userDictionaryChanged",obj("cancelled", "true"));
+            return;
+        }
+        event("userDictionaryChanged",obj("importing","true"));
+        if (!submitNetwork(dictionaryWrites,()->{
+            try (InputStream input=getContentResolver().openInputStream(uri)) {
+                if (input==null) throw new IOException("无法打开词典文件。");
+                userDictionaries.importDictionary(input);
+                event("userDictionaryChanged",obj("message","词典已导入。"));
+            } catch (IOException error) {
+                event("userDictionaryChanged",obj("error","无法导入词典，请检查 ZIP 格式和设备空间。"));
+            } catch (Exception error) {
+                event("userDictionaryChanged",obj("error","词典损坏或格式不受支持。"));
+            }
+        })) event("userDictionaryChanged",obj("error","暂时无法导入词典，请重试。"));
+    }
+
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if (req==DICTIONARY_PICKER) { dictionaryPicked(result,data); return; }
         if (req==LocalBooks.REQUEST || req==LocalBooks.RELINK_REQUEST) {
             String restoreId=req==LocalBooks.RELINK_REQUEST ? relinkLocalBook : null;
             relinkLocalBook=null;
@@ -674,5 +734,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

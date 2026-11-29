@@ -325,6 +325,7 @@ function paintRecordFrame(){
 function syncRecordMini(){
  const mini=$('#record-mini'),song=recordSong();
  if(!mini)return;
+ mini.toggleAttribute('data-playing',!!recordRoom.speed);
  mini.hidden=!song||route==='music'||$('#modal').open||document.body.classList.contains('in-reader');
  if(mini.hidden)return;
  if(mini.dataset.track!==song.id){
