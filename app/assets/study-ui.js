@@ -23,7 +23,7 @@ function findReviewCard(id){
  const p=sentenceMap.get(match[2])||DAILY_PHRASES.find(p=>p.id===match[2]);return p?sentenceCard(p,match[1]):null;
 }
 function overdueCards(){return Object.entries(state.progress).filter(([,p])=>p.due<=Date.now()).sort((a,b)=>a[1].due-b[1].due).map(([id])=>findReviewCard(id)).filter(Boolean);}
-function setLibrary(tab,book){catalogOverview=false;library().tab=tab;if(book)library().book=book;catalogQuery='';catalogPage=0;review=null;save();return nav('words');}
+function setLibrary(tab,book){tapeLibraryOpen=false;catalogOverview=false;library().tab=tab;if(book)library().book=book;catalogQuery='';catalogPage=0;review=null;save();return nav('words');}
 function savedPhrase(id){return sentenceMap.get(id)||DAILY_PHRASES.find(p=>p.id===id);}
 function savedButton(id){return `<button class="icon-btn save-btn" data-action="save-item" data-value="${esc(id)}" aria-label="${state.saved[id]?'取消收藏':'收藏'}" aria-pressed="${!!state.saved[id]}">${icon('star',20)}</button>`;}
 let resumeCatalogLoading=false;
@@ -104,6 +104,7 @@ function renderStudyHome(){
 
 function renderCatalog(){
  if(review)return renderReview();const l=library();
+ if(tapeLibraryOpen)return renderTapeLibrary();
  if(catalogOverview)return renderLibraryOverview();
  const title=l.tab==='words'?catalogBookName():{sentences:'英日阅读',grammar:'日语语法',daily:'日常表达',saved:'收藏'}[l.tab];
  const searchLabel=l.tab==='words'?localeText('在 '+title+' 中查找','Search '+title,title+'を検索'):'搜索'+title;
@@ -181,8 +182,8 @@ function renderReader(){
  $('#reader-speed').onchange=e=>{stopAudio();state.playbackSpeed=Number(e.target.value);save();};if($('#reader-shadow-text'))$('#reader-shadow-text').oninput=e=>reader.drafts[state.shadowLang]=e.target.value;if($('#reader-shadow-language'))$('#reader-shadow-language').onchange=e=>{stopAudio();state.shadowLang=e.target.value;$('#reader-shadow-text').value=reader.drafts[state.shadowLang]||'';save();};
 }
 function grammarDialog(id){const g=grammarMap.get(id);if(!g)return;dialog(`<span class="pill">${g.level}</span><h2 lang="ja">${esc(g.pattern)}</h2><div data-chinese-hint><p>${esc(g.meaning)}</p><h3>接续</h3><p>${esc(g.formation)}</p></div>${g.examples.map(ex=>`<section class="grammar-example"><p lang="ja">${esc(ex.ja)}</p><p lang="en">${esc(ex.en)}</p></section>`).join('')}<p class="notice" data-chinese-hint>${esc(g.notes||'')}</p><button class="btn full" data-action="close">返回</button>`);}
-function updateAudioStatus(message){audioMessage=message;document.body.classList.toggle('playing-audio',!!activeAudioToken);document.querySelectorAll('[data-audio-status]').forEach(el=>el.textContent=message);syncLessonPlayer();}
-function stopStudyAudio(message='已停止',replacingLesson=false){if(!replacingLesson)lessonPlayerExpanded=false;setLessonPlayback(null);clearTimeout(audioTimer);audioTimer=null;audioAfter=null;activeAudioToken='';if(browserAudio){browserAudio.pause();browserAudio=null;}if(native)Android.stopSpeech();if(window.speechSynthesis)speechSynthesis.cancel();if(!replacingLesson)updateAudioStatus(message);}
+function updateAudioStatus(message){audioMessage=message;document.getElementById('global-player')?.toggleAttribute('data-playing',!!activeAudioToken&&!lessonPlayback);document.body.classList.toggle('playing-audio',!!activeAudioToken);document.querySelectorAll('[data-audio-status]').forEach(el=>el.textContent=message);syncLessonPlayer();}
+function stopStudyAudio(message='已停止',replacingLesson=false){if(typeof stopTapeAudio==='function')stopTapeAudio();if(!replacingLesson)lessonPlayerExpanded=false;setLessonPlayback(null);clearTimeout(audioTimer);audioTimer=null;audioAfter=null;activeAudioToken='';if(browserAudio){browserAudio.pause();browserAudio=null;}if(native)Android.stopSpeech();if(window.speechSynthesis)speechSynthesis.cancel();if(!replacingLesson)updateAudioStatus(message);}
 function playStudyAudio(text,lang,speed=1,onEnd=null,lessonTrack=null,systemOnly=false){
  if(personalSession?.playing)pausePersonal();
  stopStudyAudio('已停止',!!lessonTrack&&lessonPlayback?.lessonId===lessonTrack.lessonId);if(!text)return;

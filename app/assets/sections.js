@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const appSections = [['home','学习'], ['food-diary','饮食'], ['music','音乐'], ['games','游戏']];
+const appSections = [['home','学习'], ['food-diary','饮食'], ['music','影音'], ['games','游戏']];
 let audioFromMusic = false;
 function syncSections() {
   const bar = document.getElementById('app-sections');
@@ -12,9 +12,9 @@ function syncSections() {
     bar.innerHTML = appSections.map(([id,label]) =>
       `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}">${label}</label>`
     ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
-    bar.addEventListener('change', event => nav(event.target.value));
+    bar.addEventListener('change', event => nav(event.target.value==='music'?mediaStage():event.target.value));
   }
-  const section = route==='personal-listening' && audioFromMusic ? 'music'
+  const section = route==='theater'||route==='personal-listening'&&audioFromMusic ? 'music'
     : appSections.some(([id]) => id===route) ? route : 'home';
   document.getElementById('section-'+section).checked=true;
   const previous=document.body.dataset.section;

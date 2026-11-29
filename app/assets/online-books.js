@@ -114,10 +114,11 @@ function onlineShelfRow(book) {
     <button class="book-shelf-row online-shelf-open" data-action="open-online-book" data-value="${book.id}" ${openingBook===book.id?'disabled aria-busy="true"':''}>
       ${onlineCover(book)}<span><strong lang="ja">${esc(book.title)}</strong>
       <small lang="ja">${esc(book.author)}</small>
-      <small>${openingBook===book.id?'正在读取正文…':page?`已读至第 ${page}${book.pages?` / ${book.pages}`:''} 页`:esc(book.source)}</small>
+      <small>${openingBook===book.id?'正在读取正文…':page?`已读至第 ${page}${book.pages?` / ${book.pages}`:''} ${book.id.startsWith('ln-')?'章':'页'}`:esc(book.source)}</small>
       ${page&&book.pages?`<progress class="book-progress" value="${page}" max="${book.pages}" aria-label="阅读进度"></progress>`:''}</span>
     </button>
     <details class="online-shelf-menu"><summary aria-label="${esc(book.title)}的书架选项">···</summary>
+      ${book.id.startsWith('ln-')?`<button data-action="novel-shelf-detail" data-value="${book.id}">章节与缓存</button>`:''}
       <button data-action="remove-online-book" data-value="${book.id}">移出书架</button>
     </details>
   </article>`;
@@ -207,7 +208,17 @@ function refreshOnlineShelf() {
      ${live.offset+18<live.count?`<button class="small-link" data-action="book-catalog-page" data-value="${live.offset+18}">更多作品</button>`:''}` : '';
 }
 
+function bookArchiveDock(){
+ return `<nav class="archive-dock" aria-label="小说导航">
+  <button data-action="book-shelf-tab" data-value="discover" aria-pressed="${bookShelfTab==='discover'}">${icon('home',21)}<span>发现</span></button>
+  <button data-action="book-shelf-tab" data-value="shelf" aria-pressed="${bookShelfTab==='shelf'}">${icon('book',21)}<span>书架</span></button>
+  ${novelAvailable()?`<button data-action="book-shelf-tab" data-value="sources" aria-pressed="${bookShelfTab==='sources'}">${icon('settings',21)}<span>书源</span></button>`:''}
+  <button data-action="nav" data-value="words">${icon('lines',21)}<span>资料库</span></button>
+ </nav>`;
+}
+
 function renderBooks() {
+  if(bookShelfTab==='sources')return renderBookSources();
   const discovering = bookShelfTab === 'discover';
   $('#main').innerHTML = `<div class="reading-library">
     <header class="archive-header">
@@ -249,11 +260,7 @@ function renderBooks() {
       <div class="discover-book-results" id="discover-book-results"></div>
       <div class="discover-book-actions" id="discover-book-pages"></div>`:
       '<section class="bookshelf" id="book-shelf-list" aria-label="按最近阅读排序"></section>'}
-    <nav class="archive-dock" aria-label="小说导航">
-      <button data-action="book-shelf-tab" data-value="discover" aria-pressed="${discovering}">${icon('home',21)}<span>发现</span></button>
-      <button data-action="book-shelf-tab" data-value="shelf" aria-pressed="${!discovering}">${icon('book',21)}<span>书架</span></button>
-      <button data-action="nav" data-value="words">${icon('lines',21)}<span>资料库</span></button>
-    </nav>
+    ${bookArchiveDock()}
   </div>`;
   refreshOnlineShelf();
   if (discovering || onlineShelfIds().length) loadOnlineCatalog();
@@ -367,6 +374,7 @@ function receiveLocalBook(value){
 }
 
 async function openOnlineShelfBook(id,open=book=>openBook(null,book)) {
+  if(novelIdPattern.test(id))return openNovelReader(id,null,open);
   const sourceRoute=route;
   if(!onlineShelfBook(id)&&onlineShelfIds().includes(id)){
     const version=navigationVersion;
@@ -499,6 +507,7 @@ document.addEventListener('click', event => {
       });
     }else updateOnlineShelf(value,false);
   }
+  else if (action === 'novel-shelf-detail') openNovelDetail(value);
   else if (action === 'open-online-book') openOnlineShelfBook(value);
   else if (action === 'book-catalog-page') queueLiveCatalog(Number(value),true);
   else if (action === 'retry-book-catalog') {

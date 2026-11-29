@@ -38,6 +38,26 @@ public class MainActivity extends Activity {
     private LessonRecording lessonRecording;
     private CoverPicker coverPicker;
     private PersonalListening personalListening;
+    private CardMediaStore cardMedia;
+    private StudyVideoHost theater;
+    private VideoSources videoSources;
+    private final ExecutorService videoFiles=Executors.newSingleThreadExecutor();
+    private static final int THEATER_PICKER=44;
+    private static final int NOVEL_PICKER=47;
+    private static final int ANKI_PERMISSION_REQUEST=48;
+    private final ExecutorService syncNetwork=Executors.newSingleThreadExecutor();
+    private final ExecutorService ankiNetwork=Executors.newSingleThreadExecutor();
+    private CloudSync cloudSync;
+    private AnkiOptionalExport ankiExport;
+    private LanListenTogether listeningRoom;
+    private String pendingAnkiToken;
+    private JSONObject pendingAnki;
+    private final ExecutorService novelNetwork=networkPool();
+    private final LnReaderLogin novelLogin=new LnReaderLogin();
+    private LnReaderBridge novelSources;
+    private String novelPicker;
+    private String theaterPick, theaterPickToken;
+    private JSONArray pendingBackupMedia;
     private MusicLibraryBridge music;
     private volatile boolean destroyed;
     private volatile boolean studyForeground;
@@ -55,6 +75,10 @@ public class MainActivity extends Activity {
     private final LocalBooks localBooks=new LocalBooks(this);
     private String relinkLocalBook;
     private final OnlineBookDictionary bookDictionary=new OnlineBookDictionary(this);
+    private static final int DICTIONARY_PICKER=41;
+    private UserDictionaryStore userDictionaries;
+    private final ExecutorService dictionaryReads=networkPool();
+    private final ExecutorService dictionaryWrites=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
     private final ExecutorService chatNetwork=networkPool();
@@ -116,19 +140,37 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        userDictionaries=UserDictionaryStore.get(this);
         if (b != null) relinkLocalBook=b.getString("relinkLocalBook");
         lessonRecording = new LessonRecording(this, (token, status, error) ->
             event("lessonRecording", obj("token", token, "status", status, "error", error)));
         coverPicker = new CoverPicker(this, (token, image, error) ->
             event("coverPickResult", obj("token", token, "image", image, "error", error)));
         personalListening = new PersonalListening(this, this::event);
+        cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        cloudSync=new CloudSync(new CloudSync.Vault(){
+            public String read() throws Exception{return readSecret("cloud-sync","{}");}
+            public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
+        },cardMedia);
+        ankiExport=new AnkiOptionalExport(this,cardMedia);
+        listeningRoom=new LanListenTogether(this,music,this::event);
+        novelSources=new LnReaderBridge(this,new LnReaderBridge.Vault(){
+            public String read(String field) throws Exception{return readSecret(field,"");}
+            public void write(String field,String value) throws Exception{writeSecret(field,value);}
+        },localBooks);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);getWindow().setNavigationBarColor(Color.TRANSPARENT);
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
         FrameLayout root = new FrameLayout(this);
         web=new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        theater=new StudyVideoHost(this,root,this::event);
+        videoSources=new VideoSources(this,new VideoSources.Vault(){
+            public String read() throws Exception{return readSecret("theater-servers","{}");}
+            public void write(String value) throws Exception{writeSecret("theater-servers",value);}
+        });
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         viewportInsets = new WebViewInsets(root, web);
         applyWindowTheme(startupDark());
@@ -145,6 +187,24 @@ public class MainActivity extends Activity {
                 String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
                 if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 try{
+                    if(path.matches("/book-tokenizer/dict/[a-z_]+\\.dat\\.gz")){
+                        String asset=path.substring(1,path.length()-3)+".xz";
+                        WebResourceResponse dictionary=new WebResourceResponse("application/octet-stream",null,
+                                PackedDictionaries.open(getAssets(),asset));
+                        dictionary.setResponseHeaders(Collections.singletonMap("X-Kotobloom-Dictionary","raw"));
+                        return dictionary;
+                    }
+                    String clipPrefix="/card-media/";
+                    if (path.startsWith(clipPrefix)) {
+                        try {
+                            String name=path.substring(clipPrefix.length());
+                            String mime=name.endsWith(".webp")?"image/webp":name.endsWith(".m4a")?"audio/mp4":"audio/wav";
+                            return new WebResourceResponse(mime,null,cardMedia.open(name));
+                        } catch (IOException error) {
+                            return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",
+                                    Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+                        }
+                    }
                     String coverPrefix="/record-cover/";
                     if(path.startsWith(coverPrefix)&&path.endsWith(".jpg")) {
                         String id=path.substring(coverPrefix.length(),path.length()-4);
@@ -209,7 +269,75 @@ public class MainActivity extends Activity {
     private void pauseMusic(){ music.command("pause","",0); }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
-        @JavascriptInterface public int musicOnlineVersion() { return 2; }
+        @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
+            if(destroyed||domain==null||action==null||raw==null||raw.length()>4*1024*1024
+                    ||token==null||!token.matches("phase6-[0-9]{1,10}"))return;
+            try{
+                JSONObject input=new JSONObject(raw);
+                if(domain.equals("room"))runOnUiThread(()->phase6(token,()->listeningRoom.command(action,input)));
+                else if(domain.equals("anki")&&action.equals("export"))runOnUiThread(()->startAnkiExport(input,token));
+                else if(domain.equals("cloud")&&!submitNetwork(syncNetwork,()->phase6(token,()->cloudSync.execute(action,input))))
+                    replyPhase6(token,null,"同步暂不可用。");
+            }catch(Exception failure){replyPhase6(token,null,"无法读取这项请求。");}
+        }
+        @JavascriptInterface public void novelCommand(String action,String raw,String token){
+            if(destroyed||action==null||raw==null||raw.length()>20000||token==null||!token.matches("novel-[0-9]{1,10}"))return;
+            try{
+                JSONObject input=new JSONObject(raw);
+                if(action.equals("pick")){runOnUiThread(()->pickNovelSource(token));return;}
+                runNovel(token,()->novelSources.command(action,input));
+            }catch(Exception error){replyNovel(token,null,"书源请求无效。");}
+        }
+
+        @JavascriptInterface public void novelWebLogin(String id,String token){
+            if(destroyed||id==null||id.length()>64||token==null||!token.matches("novel-[0-9]{1,10}"))return;
+            if(!submitNetwork(novelNetwork,()->{
+                try{
+                    JSONObject target=novelSources.loginTarget(id);
+                    runOnUiThread(()->{
+                        if(destroyed)return;
+                        try{
+                            novelLogin.open(MainActivity.this,target,cookies->{
+                                if(destroyed)return;
+                                if(cookies==null){replyNovel(token,obj("cancelled","true"),null);return;}
+                                runNovel(token,()->{novelSources.takeBrowserCookies(id,cookies);return new JSONObject();});
+                            });
+                        }catch(Exception error){replyNovel(token,null,"无法打开书源登录页面。");}
+                    });
+                }catch(Exception error){replyNovel(token,null,"该书源未安装。");}
+            }))replyNovel(token,null,"书源正在处理其他操作。");
+        }
+        @JavascriptInterface public int musicOnlineVersion() { return 3; }
+        @JavascriptInterface public boolean theaterAvailable(){return true;}
+        @JavascriptInterface public void theaterCommand(String action,String raw,String token) {
+            if(destroyed||action==null||raw==null||raw.length()>100000||token==null||!token.matches("video-[0-9]{1,12}"))return;
+            try{MainActivity.this.theaterCommand(action,new JSONObject(raw),token);}
+            catch(Exception error){theaterReply(action,token,null,"无法处理放映室操作。");}
+        }
+        @JavascriptInterface public void captureVideoCard(String token,int start,int end,int at,String request) {
+            if(destroyed||token==null||!validTapeRequest(request)||start<0||end<=start||end-start>20000)return;
+            runOnUiThread(()->{
+                if(!theater.matches(token)){event("tapeMedia",obj("token",request,"error","视频已切换。"));return;}
+                theater.frame(at,(bitmap,uri)->{
+                    if(bitmap==null&&uri==null){event("tapeMedia",obj("token",request,"error","画面尚未准备好，请重试。"));return;}
+                    if(!submitNetwork(backupFiles,()->{
+                        JSONObject data=obj("token",request);
+                        try{
+                            if(bitmap!=null)data.put("image",MediaClipExporter.screenshot(cardMedia,bitmap));
+                        }catch(Exception ignored){}
+                        finally{if(bitmap!=null)bitmap.recycle();}
+                        try{
+                            if(uri!=null)data.put("audio",MediaClipExporter.audio(MainActivity.this,cardMedia,uri,start,end));
+                        }catch(Exception ignored){}
+                        if(!data.has("image")&&!data.has("audio"))MusicCatalog.put(data,"error","无法裁切画面或原声。");
+                        event("tapeMedia",data);
+                    })){
+                        if(bitmap!=null)bitmap.recycle();
+                        event("tapeMedia",obj("token",request,"error","词卡媒体服务暂不可用。"));
+                    }
+                });
+            });
+        }
         @JavascriptInterface public void musicCommand(String action, String value, int at) {
             runOnUiThread(() -> {
                 if(destroyed)return;
@@ -370,6 +498,36 @@ public class MainActivity extends Activity {
             });
             if (!accepted) event("onlineBookCatalog",obj("token",token,"error","书目暂时无法读取。"));
         }
+        @JavascriptInterface public void importUserDictionary() {
+            runOnUiThread(()->{
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,
+                                new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
+                try { startActivityForResult(intent,DICTIONARY_PICKER); }
+                catch (RuntimeException error) { event("userDictionaryChanged",obj("error","无法打开词典文件选择器。")); }
+            });
+        }
+        @JavascriptInterface public void listUserDictionaries(String token) {
+            if (!dictionaryToken(token) || destroyed) return;
+            if (!submitNetwork(dictionaryReads,()->{
+                try { event("userDictionaryList",new JSONObject().put("token",token).put("items",userDictionaries.list())); }
+                catch (Exception error) { event("userDictionaryList",obj("token",token,"error","暂时无法读取词典列表。")); }
+            })) event("userDictionaryList",obj("token",token,"error","词典正在处理其他请求。"));
+        }
+        @JavascriptInterface public void lookupUserDictionaries(String candidates, String token) {
+            if (!dictionaryToken(token) || destroyed || candidates==null || candidates.length()>60000) return;
+            if (!submitNetwork(dictionaryReads,()->{
+                try { event("userDictionaryLookup",new JSONObject().put("token",token).put("items",userDictionaries.lookup(candidates))); }
+                catch (Exception error) { event("userDictionaryLookup",obj("token",token,"error","暂时无法读取导入的词典。")); }
+            })) event("userDictionaryLookup",obj("token",token,"error","词典正在处理其他请求。"));
+        }
+        @JavascriptInterface public void removeUserDictionary(long id) {
+            if (destroyed || id<1) return;
+            if (!submitNetwork(dictionaryWrites,()->{
+                try { userDictionaries.remove(id); event("userDictionaryChanged",obj("message","已移除词典。")); }
+                catch (Exception error) { event("userDictionaryChanged",obj("error","词典移除失败。")); }
+            })) event("userDictionaryChanged",obj("error","暂时无法移除词典。"));
+        }
         @JavascriptInterface public void lookupOnlineBookWords(String query, String token) {
             if (destroyed || query == null || query.length()>96000 || token == null
                     || !token.matches("book-words-[0-9]{1,12}")) return;
@@ -445,13 +603,69 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();studySpeech.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
+        @JavascriptInterface public void captureCardAudio(String id, int start, int end, String token) {
+            if (!validTapeRequest(token) || id==null || !id.matches("[a-zA-Z0-9-]{1,100}")) return;
+            runCardMedia(token,()->obj("name",cardMedia.put(
+                    CardAudioClip.decode(MainActivity.this,personalListening.sourceUri(id),start,end))));
+        }
+        @JavascriptInterface public void musicCardInfo(String id,String token) {
+            if(!validTapeRequest(token)||!MusicCatalog.validId(id))return;
+            runCardMedia(token,()->{
+                MusicCatalog.Song song=cardSong(id);
+                if(song.kind.equals("local"))return new JSONObject().put("available",true);
+                try(FileInputStream ignored=new MusicMediaCache(MainActivity.this).open(id,"audio")){
+                    return new JSONObject().put("available",true);
+                }catch(IOException missing){return new JSONObject().put("available",false);}
+            });
+        }
+        @JavascriptInterface public void captureMusicCardAudio(String id,int start,int end,String token) {
+            if(!validTapeRequest(token)||!MusicCatalog.validId(id))return;
+            runCardMedia(token,()->{
+                MusicCatalog.Song song=cardSong(id);
+                byte[] clip;
+                if(song.kind.equals("local"))clip=CardAudioClip.decode(MainActivity.this,song.uri,start,end);
+                else try(FileInputStream input=new MusicMediaCache(MainActivity.this).open(id,"audio")){
+                    clip=CardAudioClip.decode(input.getFD(),start,end);
+                }
+                return obj("name",cardMedia.put(clip));
+            });
+        }
+        @JavascriptInterface public void availableCardMedia(String names, String token) {
+            if (!validTapeRequest(token) || names==null || names.length()>800000) return;
+            runCardMedia(token,()->new JSONObject().put("available",cardMedia.available(new JSONArray(names))));
+        }
+        @JavascriptInterface public void removeCardMedia(String names, String keep, String token) {
+            if (!validTapeRequest(token) || names==null || keep==null || names.length()>800000 || keep.length()>800000) return;
+            runCardMedia(token,()->{
+                cardMedia.remove(new JSONArray(names),new JSONArray(keep));
+                return new JSONObject();
+            });
+        }
+        @JavascriptInterface public void commitCardBackup(String key, String token) {
+            if (!validTapeRequest(token) || key==null || key.length()>80) return;
+            runCardMedia(token,()->{
+                cardMedia.commit(key);
+                return new JSONObject();
+            });
+        }
+        @JavascriptInterface public void discardCardBackup(String key) {
+            if (key!=null && key.length()<=80) submitNetwork(backupFiles,()->cardMedia.discard(key));
+        }
+        @JavascriptInterface public void exportCardBackup(String text, String files) {
+            try {
+                byte[] contents=text.getBytes(StandardCharsets.UTF_8);
+                if (contents.length>BACKUP_SIZE_LIMIT || files.length()>800000) throw new IOException();
+                JSONArray media=new JSONArray(files);
+                runOnUiThread(()->openBackupPicker(true,contents,media));
+            } catch (Exception error) { event("notice","备份清单无效或太大。"); }
+        }
         @JavascriptInterface public void exportBackup(String text) {
             byte[] contents=text.getBytes(StandardCharsets.UTF_8);
             if(contents.length>BACKUP_SIZE_LIMIT){event("notice","备份超过 16 MB，无法创建文件。");return;}
-            runOnUiThread(()->openBackupPicker(true,contents));
+            runOnUiThread(()->openBackupPicker(true,contents,null));
         }
         @JavascriptInterface public void importBackup() {
-            runOnUiThread(()->openBackupPicker(false,null));
+            runOnUiThread(()->openBackupPicker(false,null,null));
         }
         @JavascriptInterface public void ttsSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){event("notice","请在系统设置中搜索“文字转语音”。");}});}
         @JavascriptInterface public void japaneseVoiceData(){runOnUiThread(()->{
@@ -552,9 +766,193 @@ public class MainActivity extends Activity {
         event("audioError", obj("token", token, "error", "录音播放失败，请重新录一遍。"));
     }
 
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==ANKI_PERMISSION_REQUEST){ankiPermission(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
-    private void openBackupPicker(boolean export, byte[] contents) {
+    private interface NovelTask { JSONObject run() throws Exception; }
+
+    private void phase6(String token,NovelTask task){
+        if(destroyed)return;
+        try{replyPhase6(token,task.run(),null);}
+        catch(IOException error){replyPhase6(token,null,error.getMessage());}
+        catch(Exception error){replyPhase6(token,null,"无法完成当前操作。");}
+    }
+
+    private void replyPhase6(String token,JSONObject value,String error){
+        JSONObject result=value==null?new JSONObject():value;
+        MusicCatalog.put(result,"token",token);
+        if(error!=null)MusicCatalog.put(result,"error",error);
+        event("phase6Result",result);
+    }
+
+    private void startAnkiExport(JSONObject input,String token){
+        if(input.optString("type").equals("droid")&&checkSelfPermission(AnkiOptionalExport.PERMISSION)!=PackageManager.PERMISSION_GRANTED){
+            if(pendingAnkiToken!=null){replyPhase6(token,null,"请先完成 AnkiDroid 授权。");return;}
+            if(getPackageManager().resolveContentProvider("com.ichi2.anki.flashcards",0)==null){
+                replyPhase6(token,null,"请先安装并打开 AnkiDroid。");return;
+            }
+            pendingAnkiToken=token;pendingAnki=input;
+            requestPermissions(new String[]{AnkiOptionalExport.PERMISSION},ANKI_PERMISSION_REQUEST);
+            return;
+        }
+        if(!submitNetwork(ankiNetwork,()->phase6(token,()->ankiExport.export(input))))
+            replyPhase6(token,null,"Anki 导出暂不可用。");
+    }
+
+    private void ankiPermission(boolean granted){
+        String token=pendingAnkiToken;
+        JSONObject request=pendingAnki;
+        pendingAnkiToken=null;pendingAnki=null;
+        if(token==null)return;
+        if(granted)startAnkiExport(request,token);
+        else replyPhase6(token,null,"未授权访问 AnkiDroid，词卡已保留在本机。");
+    }
+
+    private void runNovel(String token,NovelTask task){
+        if(!submitNetwork(novelNetwork,()->{
+            try{replyNovel(token,task.run(),null);}
+            catch(IOException error){replyNovel(token,null,error.getMessage());}
+            catch(Exception error){replyNovel(token,null,"无法读取书源，请检查当前来源。");}
+        }))replyNovel(token,null,"书源正在处理其他操作。");
+    }
+
+    private void replyNovel(String token,JSONObject result,String error){
+        JSONObject data=result==null?new JSONObject():result;
+        MusicCatalog.put(data,"token",token);
+        if(error!=null)MusicCatalog.put(data,"error",error);
+        event("novelResult",data);
+    }
+
+    private void pickNovelSource(String token){
+        if(novelPicker!=null){replyNovel(token,null,"请先完成文件选择。");return;}
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{
+            startActivityForResult(intent,NOVEL_PICKER);
+            novelPicker=token;
+        }catch(RuntimeException error){replyNovel(token,null,"无法打开系统文件选择器。");}
+    }
+
+    private void novelPicked(int result,Intent data){
+        String token=novelPicker;
+        novelPicker=null;
+        if(token==null)return;
+        Uri uri=data==null?null:data.getData();
+        if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+            replyNovel(token,obj("cancelled","true"),null);
+            return;
+        }
+        runNovel(token,()->novelSources.inspect(uri));
+    }
+
+    private void theaterCommand(String action,JSONObject input,String token) {
+        switch(action){
+            case "layout":runOnUiThread(()->theater.layout(input.optInt("x"),input.optInt("y"),
+                    Math.max(0,Math.min(6000,input.optInt("width"))),Math.max(0,Math.min(6000,input.optInt("height")))));return;
+            case "leave":runOnUiThread(()->theater.leave());return;
+            case "play":runOnUiThread(()->{if(theater.matches(token)){if(input.optBoolean("value")){music.command("pause","",0);personalListening.pause();onlineSpeech.stop();stopPlayer();studySpeech.stop();}theater.play(input.optBoolean("value"));}});return;
+            case "lookup":runOnUiThread(()->{if(theater.matches(token))theater.lookup(input.optBoolean("value"));});return;
+            case "seek":runOnUiThread(()->{if(theater.matches(token))theater.seek(input.optInt("at"));});return;
+            case "rate":runOnUiThread(()->{if(theater.matches(token))theater.rate((float)input.optDouble("rate",1));});return;
+            case "loop":runOnUiThread(()->{if(theater.matches(token))theater.singleLoop(input.optInt("start"),input.optInt("end"));});return;
+            case "open":runOnUiThread(()->{
+                String id=input.optString("id");
+                listeningRoom.stopFollower();
+                music.command("pause","",0);
+                theater.open(id,token,input.optInt("at"),()->videoSources.play(id));
+            });return;
+            case "pick":runOnUiThread(()->pickTheater(input.optString("kind"),token));return;
+            default:break;
+        }
+        if(!submitNetwork(videoFiles,()->{
+            try{
+                JSONObject data;
+                switch(action){
+                    case "library":data=new JSONObject().put("items",videoSources.library());break;
+                    case "remove":
+                        videoSources.forget(input.getString("id"));
+                        data=new JSONObject().put("items",videoSources.library());break;
+                    case "catalog":data=videoSources.catalog();break;
+                    case "setup":data=videoSources.setup(input);break;
+                    case "removeServer":data=videoSources.removeServer(input.getString("id"));break;
+                    case "browseServer":data=videoSources.browseServer(input);break;
+                    case "playRemote":data=videoSources.playRemote(input);break;
+                    case "subtitles":data=new JSONObject().put("tracks",videoSources.subtitles(input.getString("id")));break;
+                    case "subtitle":data=new JSONObject().put("text",videoSources.subtitle(input.getString("id"),input.getString("key")));break;
+                    default:
+                        if(!action.startsWith("plugin"))return;
+                        data=videoSources.pluginCommand(action,input);
+                }
+                theaterReply(action,token,data,null);
+            }catch(IOException error){theaterReply(action,token,null,error.getMessage());}
+            catch(Exception error){theaterReply(action,token,null,"无法读取这个放映室来源。");}
+        }))theaterReply(action,token,null,"放映室暂不可用。");
+    }
+
+    private void theaterReply(String action,String token,JSONObject data,String error){
+        if(data==null)data=new JSONObject();
+        MusicCatalog.put(data,"action",action);
+        MusicCatalog.put(data,"token",token);
+        if(error!=null)MusicCatalog.put(data,"error",error);
+        event("theaterResult",data);
+    }
+
+    private void pickTheater(String kind,String token){
+        if(theaterPick!=null){theaterReply("pick",token,null,"请先完成上次文件选择。");return;}
+        if(!Arrays.asList("video","main","secondary","plugin").contains(kind))return;
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(kind.equals("video")?"video/*":"*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if(kind.equals("video"))intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try{
+            startActivityForResult(intent,THEATER_PICKER);
+            theaterPick=kind;theaterPickToken=token;
+        }catch(RuntimeException error){theaterReply("pick",token,null,"无法打开系统文件选择器。");}
+    }
+
+    private void theaterPicked(int result,Intent data){
+        String kind=theaterPick, token=theaterPickToken;
+        theaterPick=theaterPickToken=null;
+        Uri uri=data==null?null:data.getData();
+        if(kind==null)return;
+        if(result!=RESULT_OK||uri==null||!"content".equals(uri.getScheme())){
+            JSONObject cancelled=new JSONObject();
+            MusicCatalog.put(cancelled,"cancelled",true);
+            theaterReply("pick",token,cancelled,null);return;
+        }
+        if(!submitNetwork(videoFiles,()->{
+            try{
+                JSONObject value;
+                if(kind.equals("video")){
+                    getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    value=videoSources.addLocal(uri);
+                }else if(kind.equals("plugin"))value=videoSources.inspectPlugin(uri);
+                else value=new JSONObject().put("text",VideoSources.readSubtitle(getContentResolver().openInputStream(uri)));
+
+                theaterReply("pick",token,value,null);
+            }catch(IOException error){theaterReply("pick",token,null,error.getMessage());}
+            catch(Exception error){theaterReply("pick",token,null,"无法读取选中的文件。");}
+        }))theaterReply("pick",token,null,"放映室暂不可用。");
+    }
+
+    private MusicCatalog.Song cardSong(String id) throws IOException {
+        for(MusicCatalog.Song song:new MusicCatalog(this).list())if(song.id.equals(id))return song;
+        throw new IOException("这首歌已不在本机曲库。");
+    }
+
+    private interface CardMediaTask { JSONObject run() throws Exception; }
+
+    private boolean validTapeRequest(String token) {
+        return !destroyed && token!=null && token.matches("tape-[0-9]{1,12}");
+    }
+
+    private void runCardMedia(String token, CardMediaTask task) {
+        if (!submitNetwork(backupFiles,()->{
+            try { event("tapeMedia",task.run().put("token",token)); }
+            catch (IOException error) { event("tapeMedia",obj("token",token,"error",error.getMessage())); }
+            catch (Exception error) { event("tapeMedia",obj("token",token,"error","无法处理词卡原声。")); }
+        })) event("tapeMedia",obj("token",token,"error","词卡媒体服务暂不可用。"));
+    }
+
+    private void openBackupPicker(boolean export, byte[] contents, JSONArray media) {
         if (destroyed) return;
         if (pendingBackupPicker != 0) {
             event("notice","请先完成当前文件选择。");
@@ -563,15 +961,16 @@ public class MainActivity extends Activity {
         int request = export ? 10 : 11;
         Intent intent = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(export ? "application/json" : "*/*");
+        intent.setType(export ? (media==null?"application/json":"application/zip") : "*/*");
         if (export) {
             String date = new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date());
-            intent.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+date+".json");
+            intent.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+date+(media==null?".json":".kotobackup.zip"));
         }
         try {
             startActivityForResult(intent,request);
             pendingBackupPicker=request;
             pendingBackupContents=contents;
+            pendingBackupMedia=media;
         } catch (RuntimeException e) {
             event("notice","未找到系统文件选择器。");
         }
@@ -580,6 +979,8 @@ public class MainActivity extends Activity {
     private void backupPicked(int request, int result, Intent data) {
         if (pendingBackupPicker != request) return;
         byte[] contents=pendingBackupContents;
+        JSONArray media=pendingBackupMedia;
+        pendingBackupMedia=null;
         pendingBackupPicker=0;
         pendingBackupContents=null;
         Uri uri=data==null?null:data.getData();
@@ -589,13 +990,19 @@ public class MainActivity extends Activity {
                 if (request==10) {
                     try (OutputStream out=getContentResolver().openOutputStream(uri)) {
                         if (out==null) throw new IOException();
-                        out.write(contents);
+                        if (media==null) out.write(contents); else cardMedia.exportArchive(contents,media,out);
                     }
                     event("notice","学习备份已保存。");
                 } else {
-                    InputStream input=getContentResolver().openInputStream(uri);
-                    if (input==null) throw new IOException();
-                    event("import",readLimited(input,BACKUP_SIZE_LIMIT));
+                    try (InputStream raw=getContentResolver().openInputStream(uri)) {
+                        if (raw==null) throw new IOException("无法读取备份文件。");
+                        java.io.BufferedInputStream input=new java.io.BufferedInputStream(raw);
+                        input.mark(4);
+                        boolean zip=input.read()==0x50&&input.read()==0x4b&&input.read()==0x03&&input.read()==0x04;
+                        input.reset();
+                        if (zip) event("tapeBackup",cardMedia.prepareArchive(input,BACKUP_SIZE_LIMIT));
+                        else event("import",readLimited(input,BACKUP_SIZE_LIMIT));
+                    }
                 }
             } catch (Exception e) {
                 event("notice","文件操作失败，请检查文件大小和存储空间。");
@@ -620,8 +1027,35 @@ public class MainActivity extends Activity {
         state.putString("relinkLocalBook",relinkLocalBook);
     }
 
+    private static boolean dictionaryToken(String token) {
+        return token!=null && token.matches("dictionary-[0-9]{1,12}");
+    }
+
+    private void dictionaryPicked(int result, Intent data) {
+        Uri uri=data==null?null:data.getData();
+        if (result!=RESULT_OK || uri==null) {
+            event("userDictionaryChanged",obj("cancelled", "true"));
+            return;
+        }
+        event("userDictionaryChanged",obj("importing","true"));
+        if (!submitNetwork(dictionaryWrites,()->{
+            try (InputStream input=getContentResolver().openInputStream(uri)) {
+                if (input==null) throw new IOException("无法打开词典文件。");
+                userDictionaries.importDictionary(input);
+                event("userDictionaryChanged",obj("message","词典已导入。"));
+            } catch (IOException error) {
+                event("userDictionaryChanged",obj("error","无法导入词典，请检查 ZIP 格式和设备空间。"));
+            } catch (Exception error) {
+                event("userDictionaryChanged",obj("error","词典损坏或格式不受支持。"));
+            }
+        })) event("userDictionaryChanged",obj("error","暂时无法导入词典，请重试。"));
+    }
+
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if(req==THEATER_PICKER){theaterPicked(result,data);return;}
+        if(req==NOVEL_PICKER){novelPicked(result,data);return;}
+        if (req==DICTIONARY_PICKER) { dictionaryPicked(result,data); return; }
         if (req==LocalBooks.REQUEST || req==LocalBooks.RELINK_REQUEST) {
             String restoreId=req==LocalBooks.RELINK_REQUEST ? relinkLocalBook : null;
             relinkLocalBook=null;
@@ -671,8 +1105,8 @@ public class MainActivity extends Activity {
         finally{if(conn!=null)conn.disconnect();}
     }
     @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
-    @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
+    @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

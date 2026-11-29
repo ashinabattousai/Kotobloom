@@ -199,7 +199,10 @@ function prepareLiveBookPage(book,pageNumber) {
   const leaf=book.pages[pageNumber];
   if (leaf.preparation || leaf.tokenRows) return leaf.preparation;
   leaf.preparationError = '';
-  leaf.preparation = Promise.resolve().then(()=>workerBookRows(leaf.paragraphs.map(item=>item.text)))
+  leaf.preparation = Promise.resolve().then(async()=>{
+      if(book.online.novel)await loadNovelLeaf(book,pageNumber);
+      return workerBookRows(leaf.paragraphs.map(item=>item.text));
+    })
     .then(async rows=>{
       leaf.dictionary=await pageDictionary(rows,leaf.paragraphs);
       leaf.tokenRows=rows;
@@ -216,7 +219,7 @@ function prepareLiveBookPage(book,pageNumber) {
     }).finally(()=>{
       leaf.preparation=null;
       if (route==='book'&&currentBook===book&&bookPage===pageNumber) {
-        rememberBook();
+        if(leaf.paragraphs.length)rememberBook();
         renderBook();
       }
     });

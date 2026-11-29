@@ -1,6 +1,28 @@
 'use strict';
 
+const recordLyricFormats=typeof module!=='undefined'?require('./record-lyric-formats'):RecordLyricFormats;
+
 function parseRecordLyrics(input) {
+ const raw=String(input||'').replace(/^\uFEFF/,'').trimStart();
+ if(!raw.startsWith('{'))return parseRecordTrack(raw);
+ try {
+  const data=JSON.parse(raw),lines=parseRecordTrack(data.text);
+  for(const field of ['translation','romanization']){
+   const byTime=new Map(parseRecordTrack(data[field]).map(line=>[line.at,line.text]));
+   for(const line of lines)if(byTime.has(line.at))line[field]=byTime.get(line.at);
+  }
+  return lines;
+ }catch{return [];}
+}
+
+function parseRecordTrack(input){
+ const source=String(input||'').trimStart();
+ if(source.startsWith('<')&&/<(?:[\w-]+:)?tt[\s>]/.test(source))return recordLyricFormats.parseRecordTtml(source);
+ if(/^\[\d+,\d+\]/m.test(source))return recordLyricFormats.parseRecordWordTimed(source);
+ return parseRecordLrc(source);
+}
+
+function parseRecordLrc(input) {
  const source=String(input||'').replace(/^\uFEFF/,'');
  const lines=[];
  const offset=Number(source.match(/\[offset:\s*([+-]?\d+)\]/i)?.[1]||0);
@@ -13,7 +35,7 @@ function parseRecordLyrics(input) {
   const raw=row.slice(prefix.length);
   const marks=[...raw.matchAll(/<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g)];
   const text=raw.replace(/<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g,'').trim();
-  if(!text)continue;
+  if(!text||recordLyricFormats.lyricCredit(text))continue;
   const first=ms(...stamps[0].slice(1));
   for(const stamp of stamps){
    const start=ms(...stamp.slice(1));

@@ -104,6 +104,7 @@ function bindMusicWave(s){
 }
 function musicMini(){
  const el=document.querySelector('#music-mini'),s=personalSession;
+ el.toggleAttribute('data-playing',!!s?.playing);
  el.hidden=route==='music'||!s?.mini||(route===personalRoute&&musicView==='playing')||!!document.querySelector('#modal[open]')||document.body.classList.contains('in-reader');
  if(el.hidden)return;
  const index=findPersonalCue(s.material.cues,s.position-s.material.offset);

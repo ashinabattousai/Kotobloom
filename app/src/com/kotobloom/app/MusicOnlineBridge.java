@@ -22,7 +22,10 @@ final class MusicOnlineBridge {
     private final MusicCatalog catalog;
     private final MusicSource source;
     private final MusicMediaCache cache;
+    private final MusicSourceSnapshot snapshots;
     private final LxMusic lx;
+    private final MusicPluginActions plugins;
+    private List<MusicCatalog.Song> pluginSearch=Collections.emptyList();
     private final Map<String, MusicPlaylistImport.Result> lxChoices = new LinkedHashMap<>();
     private List<MusicCatalog.Song> lxSearch = Collections.emptyList();
     private final SharedPreferences playlists;
@@ -49,7 +52,9 @@ final class MusicOnlineBridge {
         this.refreshCatalog = refreshCatalog;
         source = new MusicSource(context);
         lx = new LxMusic(context);
+        plugins = new MusicPluginActions(context);
         cache = new MusicMediaCache(context);
+        snapshots = new MusicSourceSnapshot(context);
         playlists = context.getSharedPreferences("music-playlists", Context.MODE_PRIVATE);
     }
 
@@ -61,8 +66,7 @@ final class MusicOnlineBridge {
         switch (action) {
             case "onlineStatus":
                 run("settings", () -> {
-                    MusicSource.Profile profile = source.profile();
-                    event("settings", profile == null ? new JSONObject() : profile.publicInfo());
+                    event("settings",sourceSettings());
                 });
                 showPlaylists();
                 cacheStatus();
@@ -71,18 +75,48 @@ final class MusicOnlineBridge {
             case "onlineSetup": run("settings", () -> {
                 MusicSource.Profile next = new MusicSource.Profile(new JSONObject(input));
                 next.request("ping");
-                MusicSource.Profile previous = source.profile();
                 source.save(next);
-                if (previous != null && !previous.account.equals(next.account)) cache.clear();
-                event("configured", next.publicInfo());
+                event("configured",sourceSettings());
                 cacheStatus();
             }); return true;
             case "onlineForget": run("settings", () -> {
+                MusicSource.Profile old=source.profile();
                 source.forget();
-                cache.clear();
+                if(old!=null)snapshots.forget(old);
                 main.post(() -> { search = Collections.emptyList(); currentCover = null; });
-                event("settings", new JSONObject());
+                event("settings",sourceSettings());
                 cacheStatus();
+            }); return true;
+            case "onlineSelect":run("settings",()->{
+                source.select(input);
+                main.post(()->{search=Collections.emptyList();currentCover=null;});
+                event("settings",sourceSettings());
+            });return true;
+            case "onlineSnapshot":run("settings",()->{
+                snapshots.refresh(source.require());
+                event("snapshotReady",sourceSettings());
+            });return true;
+            case "pluginList": run("plugin",this::pluginList); return true;
+            case "pluginApprove": run("plugin",()->{plugins.approve(input);pluginList();}); return true;
+            case "pluginDiscard": run("plugin",()->plugins.discard(input)); return true;
+            case "pluginRemove": run("plugin",()->{plugins.store.remove(input);pluginList();}); return true;
+            case "pluginBrowse": run("plugin",()->{
+                List<MusicCatalog.Song> found=new ArrayList<>();
+                JSONObject browse=plugins.browse(new JSONObject(input),found);
+                main.post(()->{if(!closed)pluginSearch=found;});
+                event("pluginResults",browse);
+            }); return true;
+            case "pluginPlay":playSearch(input,pluginSearch);return true;
+            case "pluginLogin": run("plugin",()->event("pluginLogin",plugins.account(new JSONObject(input)))); return true;
+            case "pluginAccount": run("plugin",()->event("pluginAccount",plugins.account(new JSONObject(input)))); return true;
+            case "pluginAttachLyric": run("plugin",()->{
+                JSONObject request=new JSONObject(input);
+                String track=request.getString("track");
+                if(!MusicCatalog.validId(track)||catalogMap().get(track)==null)throw new IOException("没有选中可添加歌词的歌曲。");
+                String lyrics=plugins.fetchLyrics(request);
+                if(lyrics.isEmpty()||lyrics.length()>256000)throw new IOException("插件未返回可用歌词。");
+                catalog.saveLyrics(track,lyrics);
+                event("pluginLyricAttached",new JSONObject().put("id",track));
             }); return true;
             case "lxStatus": lxStatus(); return true;
             case "lxHosts": run("lx", () -> event("lxHostsSaved", lx.changeHosts(input))); return true;
@@ -122,6 +156,14 @@ final class MusicOnlineBridge {
             try { work.run(); }
             catch (Exception failure) { report(scope, failure); }
         });
+    }
+
+    void inspectPlugin(Uri uri){
+        run("plugin",()->event("pluginInspect",plugins.inspect(uri)));
+    }
+
+    private void pluginList() throws Exception{
+        event("pluginList",new JSONObject().put("items",plugins.store.list()));
     }
 
     private void lxStatus() { run("lx", () -> event("lxSettings", lx.status())); }
@@ -165,13 +207,24 @@ final class MusicOnlineBridge {
         event("lxSearch", result);
     }
 
+    private JSONObject sourceSettings() throws Exception{
+        MusicSource.Profile profile=source.profile();
+        JSONObject settings=profile==null?new JSONObject():profile.publicInfo().put("snapshot",snapshots.status(profile));
+        return settings.put("profiles",source.profiles());
+    }
+
     private void search(String query) throws Exception {
         MusicSource.Profile profile = source.require();
         String text = query.trim();
         if (text.isEmpty() || text.length() > 150) throw new IOException("请输入 1–150 个字符搜索。");
-        JSONObject results = profile.request("search3", "query", text, "artistCount", "0", "albumCount", "0",
-                "songCount", "60").optJSONObject("searchResult3");
-        List<MusicCatalog.Song> found = songs(profile, results == null ? null : results.optJSONArray("song")).list;
+        List<MusicCatalog.Song> saved=snapshots.find(profile,text);
+        final List<MusicCatalog.Song> found;
+        if(saved!=null)found=saved;
+        else {
+            JSONObject results=profile.request("search3","query",text,"artistCount","0","albumCount","0",
+                    "songCount","60").optJSONObject("searchResult3");
+            found=songs(profile,results==null?null:results.optJSONArray("song")).list;
+        }
         JSONArray rows = new JSONArray();
         for (MusicCatalog.Song song : found) rows.put(song.json());
         main.post(() -> { if (!closed) search = found; });
@@ -403,6 +456,10 @@ final class MusicOnlineBridge {
                 String attached = catalog.lyrics(id);
                 if (!attached.isEmpty()) { response.accept(attached); return; }
                 MusicCatalog.Song song = catalogMap().get(id);
+                if(song!=null&&song.kind.equals("plugin")){
+                    response.accept(plugins.lyrics(song));
+                    return;
+                }
                 if (song == null || !song.kind.equals("lx") && !song.kind.equals("navidrome")) {
                     response.accept("");
                     return;
@@ -476,7 +533,7 @@ final class MusicOnlineBridge {
         cacheStatus();
         downloads.execute(() -> {
             try {
-                if (!cache.cacheAudio(id, source.audio(song))) throw new IOException("音频未存入缓存，请检查缓存上限或重试。");
+                if (!(song.kind.equals("plugin")?cache.cachePlugin(id,MusicPluginTracks.resolve(context,song)):cache.cacheAudio(id,source.audio(song)))) throw new IOException("音频未存入缓存，请检查缓存上限或重试。");
                 event("cached", new JSONObject().put("id", id));
             } catch (Exception failure) { report("cache", failure); }
             finally { main.post(() -> { caching = false; cacheStatus(); }); }

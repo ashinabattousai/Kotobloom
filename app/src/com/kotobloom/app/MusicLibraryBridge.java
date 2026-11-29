@@ -14,7 +14,7 @@ import java.util.function.BiConsumer;
 import org.json.*;
 
 final class MusicLibraryBridge {
-    static final int PICK_AUDIO = 31, PICK_LYRICS = 32, PICK_PLAYLIST = 33, PICK_LX_SCRIPT = 34;
+    static final int PICK_AUDIO = 31, PICK_LYRICS = 32, PICK_PLAYLIST = 33, PICK_LX_SCRIPT = 34, PICK_PLUGIN = 42;
     private final Activity activity;
     private final Context context;
     private final MusicCatalog catalog;
@@ -24,6 +24,11 @@ final class MusicLibraryBridge {
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final List<Runnable> waiting = new ArrayList<>();
     private MusicPlaybackService.Connection player;
+    private MusicPlaybackService.RoomObserver roomObserver;
+    private Runnable roomPending;
+    private volatile MusicCatalog.Song roomSong;
+    private volatile byte[] roomCover;
+    private String roomLines="";
     private boolean bound, visible, closed, importing;
     private String lyricTarget, lxHosts;
 
@@ -42,6 +47,8 @@ final class MusicLibraryBridge {
             player = (MusicPlaybackService.Connection)binder;
             player.attach(value -> emit("musicPlayback", value));
             player.observe(visible);
+            player.observeRoom(roomObserver);
+            if(roomPending!=null){roomPending.run();roomPending=null;}
             for (Runnable action : waiting) action.run();
             waiting.clear();
         }
@@ -57,6 +64,7 @@ final class MusicLibraryBridge {
         if (action == null || online.command(action, value, position)) return;
         switch (action) {
             case "playlistFile": pick(PICK_PLAYLIST); return;
+            case "pluginPick": pick(PICK_PLUGIN); return;
             case "lxScriptFile":
                 if (value != null && value.length() <= 4096) { lxHosts = value; pick(PICK_LX_SCRIPT); }
                 return;
@@ -97,7 +105,53 @@ final class MusicLibraryBridge {
         else if (waiting.size() < 12) waiting.add(send);
     }
 
+    void observeRoom(MusicPlaybackService.RoomObserver next){
+        roomObserver=next;
+        if(player!=null)player.observeRoom(next);
+        else if(next!=null)command("snapshot","",0);
+    }
+
+    void roomLyrics(String id,java.util.function.Consumer<String> callback){online.lyrics(id,callback);}
+
+    void followRoom(MusicCatalog.Song song,PluginMediaSource.Opener opener,int at,boolean play,float rate){
+        boolean changed=roomSong==null||!roomSong.id.equals(song.id);
+        if(changed){
+            roomCover=null;roomLines="";roomSong=song;
+            sendCatalog();
+            try {activity.startService(service());}
+            catch(RuntimeException failure){notice("请在唱片室打开应用后加入房间。");}
+        }
+        Runnable follow=()->player.followRoom(song,opener,at,play,rate);
+        if(player!=null)follow.run();
+        else{
+            roomPending=follow;
+            command("snapshot","",0);
+        }
+    }
+
+    void clearRoomGuest(){
+        roomPending=null;
+        if(roomSong==null)return;
+        roomSong=null;roomCover=null;roomLines="";
+        if(player!=null)player.leaveRoom();
+        sendCatalog();
+    }
+
+    void roomAssets(String id,byte[] cover,String lyrics){
+        if(roomSong==null||!roomSong.id.equals(id))return;
+        if(lyrics!=null){roomLines=lyrics;emitLyrics(id,lyrics);}
+        if(cover!=null){
+            roomCover=cover;
+            JSONObject data=new JSONObject();
+            MusicCatalog.put(data,"id",id);
+            emit("lanArt",data);
+        }
+    }
+
     java.io.InputStream openCover(String id) throws IOException {
+        MusicCatalog.Song shared=roomSong;
+        byte[] bytes=roomCover;
+        if(shared!=null&&shared.id.equals(id)&&bytes!=null)return new java.io.ByteArrayInputStream(bytes);
         try { return catalog.openCover(id); }
         catch (IOException missing) { return online.openCover(id); }
     }
@@ -116,8 +170,13 @@ final class MusicLibraryBridge {
     }
 
     boolean picked(int request, int result, Intent data) {
-        if (request != PICK_AUDIO && request != PICK_LYRICS && request != PICK_PLAYLIST && request != PICK_LX_SCRIPT) return false;
+        if (request != PICK_AUDIO && request != PICK_LYRICS && request != PICK_PLAYLIST && request != PICK_LX_SCRIPT && request != PICK_PLUGIN) return false;
         if (closed || result != Activity.RESULT_OK || data == null) return true;
+        if (request == PICK_PLUGIN) {
+            Uri uri=data.getData();
+            if(uri!=null&&"content".equals(uri.getScheme()))online.inspectPlugin(uri);
+            return true;
+        }
         if (request == PICK_LX_SCRIPT) {
             LinkedHashSet<Uri> scripts = new LinkedHashSet<>();
             ClipData clip = data.getClipData();
@@ -220,9 +279,7 @@ final class MusicLibraryBridge {
     private void importLyrics(String id, Uri uri) {
         try {
             String text = MusicCatalog.readLyrics(context.getContentResolver().openInputStream(uri));
-            if (!java.util.regex.Pattern.compile("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\]").matcher(text).find()) {
-                throw new IOException("这份 LRC 没有可识别的歌词时间戳。");
-            }
+            if (!MusicSource.hasSyncedLyrics(text)) throw new IOException("没有识别到 LRC、TTML 或逐字歌词时间戳。");
             catalog.saveLyrics(id, text);
             emitLyrics(id, text);
             notice("歌词已添加。");
@@ -236,6 +293,7 @@ final class MusicLibraryBridge {
 
     private void sendLyrics(String id) {
         if (!MusicCatalog.validId(id)) return;
+        if(roomSong!=null&&id.equals(roomSong.id)){emitLyrics(id,roomLines);return;}
         online.lyrics(id, text -> emitLyrics(id, text));
     }
 
@@ -249,6 +307,7 @@ final class MusicLibraryBridge {
     private void sendCatalog() {
         JSONObject data = new JSONObject();
         JSONArray list = new JSONArray();
+        if(roomSong!=null)list.put(roomSong.json());
         for (MusicCatalog.Song song : catalog.list()) list.put(song.json());
         MusicCatalog.put(data, "songs", list);
         emit("musicCatalog", data);
@@ -270,6 +329,7 @@ final class MusicLibraryBridge {
         online.close();
         if (player != null) {
             player.observe(false);
+            player.observeRoom(null);
             player.attach(null);
         }
         if (bound) activity.unbindService(connection);

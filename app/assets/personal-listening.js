@@ -134,6 +134,7 @@ function renderPersonalListening(){
  if(audioFromMusic&&musicView==='playing'&&personalItems.length&&!personalSession&&!personalItems[0].needsAudio)return openPersonalPlayer(personalItems[0]);
  $('#main').innerHTML=`<div class="personal-listening">
    ${audioFromMusic?(recordsAvailable()?'<button class="small-link" data-action="nav" data-value="music">返回音乐</button><button class="small-link" data-online-action="import">导入歌单</button>':''):`<button class="small-link" data-action="personal-back">${icon('back',18)} 练习</button>`}
+   ${audioFromMusic&&!recordsAvailable()?renderMediaStages('music'):''}
    <h1 class="page-title">${audioFromMusic?'磁带精听室':'我的听力材料'}</h1>
    ${audioFromMusic&&musicView==='playing'&&!personalItems.length?`<section class="empty-tape">${cassetteArt()}<h2>まだテープが空っぽだよ</h2><button class="btn" data-room-view="import">导入第一份音频</button></section>`:''}
    <details class="personal-import" ${audioFromMusic&&musicView==='playing'&&!personalItems.length?'hidden':''} ${!personalItems.length||personalDraft||personalRequest||personalImporting?'open':musicView==='import'?'open':''}>
@@ -150,9 +151,9 @@ function renderPersonalListening(){
          ${pendingAudio?'<button class="btn" data-import-finish>完成导入</button>':''}
        </div>
      </div>
-     <p class="sub">${personalDraft?`${esc(personalDraft.name)} · ${personalDraft.cues.length} 句`:'字幕支持 SRT 和 VTT。'}</p>
+     <p class="sub">${personalDraft?`${esc(personalDraft.name)} · ${personalDraft.cues.length} 句`:'字幕支持 SRT、WebVTT、ASS 和 SSA。'}</p>
      <p class="sub">请保留原音频文件。</p>
-     <input id="personal-subtitle-file" type="file" accept=".srt,.vtt" hidden>
+     <input id="personal-subtitle-file" type="file" accept=".srt,.vtt,.ass,.ssa" hidden>
      <input id="personal-audio-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
    </details>
    <p id="personal-import-status" class="status" role="status">${esc(personalMessage)}</p>
@@ -185,6 +186,7 @@ function renderPersonalPlayer(){
        <div class="personal-transport">
          <button class="btn" data-action="personal-play">播放</button>
          <button class="btn secondary" data-action="personal-mark" aria-pressed="false">收藏本句</button>
+         <button class="small-link" data-action="tape-mine-listening">收进磁带词卡</button>
        </div>
        <div class="room-tabs">${[[-1,'上一句'],[0,'重播本句'],[1,'下一句']].map(([v,n])=>`<button data-jump-cue="${v}">${n}</button>`).join('')}</div>${musicWaveControls(session)}
        <p id="personal-play-status" class="status" role="status"></p>
@@ -204,7 +206,7 @@ function renderPersonalPlayer(){
          <button class="small-link" data-action="personal-marked" aria-pressed="${session.onlyMarked}">只看收藏</button>
        </div>
        ${musicLearningControls(session)}<p class="sub">点一句，播放对应片段。</p>
-       ${!material.cues.length?`<p>导入 SRT/VTT 后可逐句练习。</p><button class="small-link" data-add-subtitle="${esc(material.id)}">添加字幕</button>`:''}<div id="personal-cue-list">${personalCueList(session)}</div>
+       ${!material.cues.length?`<p>导入字幕后可逐句练习。</p><button class="small-link" data-add-subtitle="${esc(material.id)}">添加字幕</button>`:''}<div id="personal-cue-list">${personalCueList(session)}</div>
      </section>
   ${audioFromMusic?'<section class="player-shelf"><h2>テープ棚</h2>'+personalShelf((personalItems||[]).slice(0,3))+'</section>':''}
    </div>
@@ -296,6 +298,8 @@ function paintPersonalPlayer(){
  const marked=material.marked.includes(index);
  const mark=$('[data-action=personal-mark]');
  mark.disabled=index<0;
+ const mine=$('[data-action=tape-mine-listening]');
+ if(mine)mine.disabled=!cue;
  mark.textContent=marked?'已收藏':'收藏本句';
  mark.setAttribute('aria-pressed',String(marked));
  const list=$('#personal-cue-list');
@@ -342,6 +346,12 @@ function receivePersonalPlayback(result){
        if(next!=null){playPersonalCue(next);return;}
      }
      if(result.status==='ended')session.material.completed=true;
+   }
+   if(result.status==='ready'&&session.tapePosition){
+     const target=session.tapePosition;
+     delete session.tapePosition;
+     seekPersonal(target.startMs,target.endMs,false);
+     return;
    }
    if(result.status==='ready'&&session.initialCue!=null){
      const index=session.initialCue;delete session.initialCue;playPersonalCue(index);return;
@@ -489,6 +499,7 @@ async function usePersonalSubtitles(name,text,lang){
  const target=subtitleTarget;subtitleTarget=null;
  try{
    const cues=parseStudySubtitles(text);
+   if(cues.length>4000)throw Error('听力材料最多支持 4,000 句字幕。');
    if(target){
      const next={...target,cues,marked:[]};
      await writePersonal(next);
@@ -537,7 +548,7 @@ function pickPersonalFile(kind){
    const input=$('#personal-'+kind+'-file')||document.createElement('input');
    if(!input.isConnected){
      document.querySelector('[data-tape-picker]')?.remove();
-     input.type='file';input.accept=kind==='audio'?'audio/*':'.srt,.vtt';input.hidden=true;
+     input.type='file';input.accept=kind==='audio'?'audio/*':'.srt,.vtt,.ass,.ssa';input.hidden=true;
      input.dataset.tapePicker=kind;
      input.onchange=()=>{if(input.files[0])receiveBrowserPersonal(kind,input.files[0],personalRelink?.lang||subtitleTarget?.lang||state.lang);input.remove();};
      input.addEventListener('cancel',()=>{personalRelink=subtitleTarget=null;input.remove();},{once:true});

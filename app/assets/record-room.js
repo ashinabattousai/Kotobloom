@@ -10,7 +10,12 @@ const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停
  room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
   'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
  localeText('睡眠定时','Sleep timer','スリープタイマー');
-const recordCommand=(action,value='',at=0)=>Android.musicCommand(action,value,Math.round(at));
+const roomPlaybackActions=new Set(['toggle','play','playFavorite','playOrdered','select','seek','previous',
+ 'next','repeat','shuffle','rate','loopA','loopB','loopClear','sleep']);
+const recordCommand=(action,value='',at=0)=>{
+ if(lanView.mode==='guest'&&roomPlaybackActions.has(action))return toast('当前由房主控制播放。');
+ Android.musicCommand(action,value,Math.round(at));
+};
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
  (recordRoom.speed?Math.max(0,performance.now()-recordRoom.received)*recordRoom.rate:0)));
@@ -30,12 +35,14 @@ function recordArtwork(id,className=''){
 
 function renderRecordRoom(){
  const room=recordRoom;
- $('#main').innerHTML=`<section class="record-room" data-record-mode="${room.mode}">
+ $('#main').innerHTML=`<section class="record-room" data-record-mode="${room.mode}" data-room-role="${esc(lanView.mode)}">
   <header class="record-header">
+   ${renderMediaStages('music')}
    <h1 lang="ja">夕暮れレコード</h1>
    <div class="record-top-actions" role="group" aria-label="音乐导航">
     <button type="button" data-record-action="player">正在播放</button><button type="button" data-record-action="library">曲库</button>
     ${recordCanOnline()?'<button type="button" data-record-action="online">在线音源</button>':''}
+    ${phase6Available()?`<button type="button" data-phase6="room">${lanView.mode==='host'?'一起听 · 房主':lanView.mode==='guest'?'一起听 · 已加入':'一起听'}</button>`:''}
     <button type="button" data-record-action="practice">歌词练习</button><button type="button" class="record-import" data-record-action="import">导入歌曲</button>
    </div>
   </header>
@@ -81,6 +88,7 @@ function renderRecordStage(){
  view.stage.innerHTML=`<div class="record-deck">
   ${recordArtwork(song.id,'record-album')}
   <div class="record-info"><div><h2 data-user-copy>${esc(song.title)}</h2>${song.artist||song.album?`<p data-user-copy>${esc([song.artist,song.album].filter(Boolean).join(' · '))}</p>`:''}</div>
+   <p class="record-substitute" ${room.substitute?'':'hidden'}>替补音源 · ${esc(room.substitute||'')}</p>
    ${recordButton('favorite',song.favorite?'取消收藏':'收藏歌曲',icon('star',22),'record-favorite')}
   </div>
   <div class="record-progress"><input type="range" aria-label="播放进度" min="0" max="${room.duration||1}" value="${Math.round(recordTime())}"><div><time class="record-current-time">${recordClock(recordTime())}</time><time class="record-duration">${recordClock(room.duration)}</time></div></div>
@@ -146,13 +154,16 @@ function seekRecord(at){
 function renderRecordLines(){
  const room=recordRoom, view=room.view;
  if(!view?.lyrics.isConnected)return;
- const tools=room.track?`<button type="button" data-record-action="lookup" ${room.lines.length?'':'hidden'}>查词</button><button type="button" data-record-action="attach">${room.lines.length?'更换 LRC':'添加 LRC'}</button>`:'';
+ const roman=localStorage.getItem('kotobloom.record.roman')==='true';
+ const romanControl=room.lines.some(line=>line.romanization)?'<button type="button" data-record-action="roman" aria-pressed="'+roman+'">罗马音</button>':'';
+ const tools=room.track?`<button type="button" data-record-action="lookup" ${room.lines.length?'':'hidden'}>查词</button><button type="button" data-record-action="attach">${room.lines.length?'更换歌词':'添加歌词'}</button>${romanControl}`:'';
  view.lyrics.innerHTML='<div class="record-lyric-tools">'+tools+'</div>';
  const viewport=document.createElement('div');
  viewport.className='record-lyric-scroll';
  viewport.tabIndex=0;
  if(room.lines.length){
   viewport.innerHTML=room.lines.map((line,i)=>`<button type="button" class="record-line" data-record-action="line" data-record-id="${i}">
+    ${roman&&line.romanization?'<small class="record-roman" data-user-copy>'+esc(line.romanization)+'</small>':''}
     <span data-user-copy>${line.words.length?line.words.map(word=>`<b>${esc(word.text)}</b>`).join(''):esc(line.text)}</span>
     ${line.translation?`<small data-user-copy>${esc(line.translation)}</small>`:''}</button>`).join('');
  }else{
@@ -310,8 +321,7 @@ function paintRecordFrame(){
   if(view.words?.length){
    const line=room.lines[index], next=room.lines[index+1]?.at||line.at+4000;
    for(let i=0;i<line.words.length;i++){
-    const start=line.words[i].at, end=line.words[i+1]?.at||Math.max(start+60,next);
-    const progress=Math.round(100*Math.max(0,Math.min(1,(at-start)/(end-start||1))));
+    const progress=recordWordProgress(line,i,at,next);
     if(view.wordProgress[i]!==progress){
      view.wordProgress[i]=progress;
      view.words[i].style.setProperty('--record-word',progress+'%');
@@ -325,6 +335,7 @@ function paintRecordFrame(){
 function syncRecordMini(){
  const mini=$('#record-mini'),song=recordSong();
  if(!mini)return;
+ mini.toggleAttribute('data-playing',!!recordRoom.speed);
  mini.hidden=!song||route==='music'||$('#modal').open||document.body.classList.contains('in-reader');
  if(mini.hidden)return;
  if(mini.dataset.track!==song.id){
@@ -363,6 +374,13 @@ function receiveRecordEvent(name,data){
  room.duration=data.duration;
  room.speed=data.playing?1:0;
  room.loading=data.loading;
+ room.substitute=data.substitute||'';
+ const fallbackLabel=room.view?.stage.querySelector('.record-substitute');
+ if(fallbackLabel){fallbackLabel.hidden=!room.substitute;fallbackLabel.textContent=room.substitute?'替补音源 · '+room.substitute:'';}
+ if(recordTapeJump?.id===room.track&&!room.loading&&room.duration>0){
+  const jump=recordTapeJump;recordTapeJump=null;
+  recordCommand('seek','',jump.at);
+ }
  room.repeat=data.repeat;
  room.shuffle=!!data.shuffle;
  room.sleepRemaining=data.sleepRemaining||0;
@@ -417,22 +435,30 @@ function bindRecordLinePress(viewport){
  },true);
 }
 
-let recordWordSerial=0;
-async function showRecordWord(word,lang){
+let recordWordSerial=0,recordTapeDraft=null,recordTapeJump=null;
+async function showRecordWord(word,lang,context){
  const output=$('.record-word-result');
  if(!output)return;
  const serial=++recordWordSerial;
- if(!lookupResourcesReady)output.textContent='正在读取本机词库…';
+ const current=()=>output.isConnected&&serial===recordWordSerial&&$('#modal').open;
+ output.textContent='正在查词…';
  try{
-  await loadLookupResources();
+  const imported=await window.UserDictionaries?.query(context,lang,true).catch(()=>null);
+  if(!current())return;
+  const definitions=(imported?.items||[]).filter(item=>item.definition);
+  if(!definitions.length)await loadLookupResources();
+  if(!current())return;
+  const find=form=>{
+   const term=lookupNorm(form);
+   return lookupMatches(form).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
+  };
+  const entry=definitions[0]||find(word)||Deinflect.candidates(word,lang).map(([form])=>find(form)).find(Boolean);
+  const reading=entry?.reading||'',meaning=entry?.definition||entry?.meaning||entry?.englishMeaning||'';
+  if(recordTapeDraft)Object.assign(recordTapeDraft,{word:entry?.word||word,reading,meaning,definitions});
+  output.innerHTML=entry?`<strong>${esc(entry.word)}</strong> <span>${esc(reading)}</span><p>${esc(meaning)}</p>`:'<p>本地词库暂无这个词条。</p>';
  }catch{
-  if(output.isConnected&&serial===recordWordSerial)output.textContent='词库读取失败，点选词语重试。';
-  return;
+  if(current())output.textContent='词库读取失败，点选词语重试。';
  }
- if(!output.isConnected||serial!==recordWordSerial||!$('#modal').open)return;
- const term=lookupNorm(word);
- const card=lookupMatches(word).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
- output.innerHTML=card?`<strong>${esc(card.word)}</strong> <span>${esc(card.reading||'')}</span><p>${esc(card.meaning||card.englishMeaning||'')}</p>`:'<p>本地词库暂无这个词条。</p>';
 }
 
 function recordLookup(selected){
@@ -443,10 +469,17 @@ function recordLookup(selected){
  const isJapanese=/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(line.text);
  const lang=isJapanese?'ja':'en';
  const segments=typeof Intl.Segmenter==='function'
-  ?[...new Intl.Segmenter(lang,{granularity:'word'}).segment(line.text)].filter(word=>word.isWordLike).map(word=>word.segment)
-  :line.text.split(/\s+/);
- const buttons=[...new Set(segments)].slice(0,30).map(token=>`<button type="button" class="btn secondary" data-record-action="word" data-record-id="${esc(token)}" data-record-lang="${lang}">${esc(token)}</button>`).join('');
- dialog('<h2>歌词查词</h2><p data-user-copy>'+esc(line.text)+'</p><div class="row wrap">'+buttons+'</div><div class="record-word-result" aria-live="polite"></div>');
+  ?[...new Intl.Segmenter(lang,{granularity:'word'}).segment(line.text)].filter(word=>word.isWordLike)
+  :[...line.text.matchAll(/\S+/g)].map(match=>({segment:match[0],index:match.index}));
+ const buttons=segments.slice(0,30).map(({segment,index})=>`<button type="button" class="btn secondary" data-record-action="word" data-record-id="${esc(segment)}" data-record-lang="${lang}" data-record-from="${index}">${esc(segment)}</button>`).join('');
+ const song=recordSong();
+ const cue=Math.max(0,room.lines.indexOf(line));
+ const sentences=room.lines.map((item,i)=>({start:item.at,end:item.end??room.lines[i+1]?.at??item.at+3000,
+  text:item.text,translation:item.translation}));
+ recordTapeDraft=song?{ref:{kind:'music',mediaId:song.id,itemTitle:song.title,cue},lang,
+  word:line.text.slice(0,120),reading:'',meaning:'',material:{id:song.id,offset:0},
+  sentences,first:cue,last:cue,duration:room.duration||song.duration||2147483647}:null;
+ dialog('<h2>歌词查词</h2><p class="record-lookup-context" data-user-copy>'+esc(line.text)+'</p><div class="row wrap">'+buttons+'</div><div class="record-word-result" aria-live="polite"></div><button type="button" class="btn" data-record-action="mine">收进磁带词卡</button>');
  syncRecordMini();
 }
 
@@ -482,6 +515,20 @@ document.addEventListener('click',event=>{
    recordMode('play');break;
   case 'favorite': recordCommand('favorite',id||room.track);break;
   case 'attach': recordCommand('attach',room.track);break;
+  case 'mine': {
+   const draft=recordTapeDraft;
+   if(!draft)break;
+   const view=$('.record-word-result');
+   button.disabled=true;
+   requestTapeMedia('musicCardInfo',draft.ref.mediaId).then(data=>{
+    if(!view?.isConnected||!$('#modal').open||recordTapeDraft!==draft)return;
+    showTapeDraft({...draft,hasAudio:data.available===true});
+   }).catch(()=>{if(view?.isConnected&&$('#modal').open)showTapeDraft({...draft,hasAudio:false});});
+   break;
+  }
+  case 'roman':
+   localStorage.setItem('kotobloom.record.roman',String(button.getAttribute('aria-pressed')!=='true'));
+   renderRecordLines();paintRecordFrame();break;
   case 'cacheTrack': recordCommand('musicCacheTrack',room.track);break;
   case 'loopA':
   case 'loopB': recordCommand(action,'',recordTime());break;
@@ -502,7 +549,10 @@ document.addEventListener('click',event=>{
    const line=room.lines[Number(id)];if(line)seekRecord(line.at);break;
   }
   case 'lookup': recordLookup();break;
-  case 'word': showRecordWord(id,lang);break;
+  case 'word': {
+   const line=button.closest('#modal').querySelector('.record-lookup-context').textContent;
+   showRecordWord(id,lang,line.slice(Number(button.dataset.recordFrom)));break;
+  }
   case 'queueNext': case 'queueAdd': case 'queueRemove':
    button.closest('details')?.removeAttribute('open');
    recordCommand(action,id);break;

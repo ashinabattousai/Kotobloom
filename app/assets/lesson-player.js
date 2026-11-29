@@ -17,6 +17,7 @@ function setLessonPlayback(track, token) {
 
 function syncLessonPlayer() {
   const track = lessonPlayback;
+  lessonPlayerPanel.toggleAttribute('data-playing',!!track&&track.token===activeAudioToken);
   const isLookup = route==='lookup';
   const visible = !!track && (isLookup || route==='listen');
   const keyboard = document.body.classList.contains('keyboard-open');
@@ -104,6 +105,7 @@ function compareLessonLine(lesson, line) {
 document.addEventListener('click', event=>{
   const button = event.target.closest('#lesson-player [data-action]');
   const track = lessonPlayback;
+  lessonPlayerPanel.toggleAttribute('data-playing',!!track&&track.token===activeAudioToken);
   if (!button || button.disabled || !track) return;
   const lesson = LESSONS.find(item=>item.id===track.lessonId);
   if (!lesson) return;

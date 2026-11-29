@@ -1,0 +1,11 @@
+
+.phase6-form {display:grid;gap:10px;margin:12px 0}
+.phase6-form[hidden] {display:none}
+.phase6-form label {display:grid;gap:4px;min-width:0}
+.phase6-form input,.phase6-form select {width:100%;min-width:0}
+.phase6-form button {justify-self:start}
+.phase6-address {overflow-wrap:anywhere}
+.lan-code {display:block;margin:10px 0 16px;font:600 clamp(14px,4vw,20px)/1.4 ui-monospace,monospace;letter-spacing:.045em;overflow-wrap:anywhere;user-select:all}
+.tape-export-menu {margin:10px 0}
+.tape-export-menu summary {cursor:pointer;width:fit-content;padding:8px 0;color:var(--accent)}
+.tape-export-menu[open] summary {margin-bottom:4px}

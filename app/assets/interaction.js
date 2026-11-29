@@ -3,24 +3,35 @@
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const floatingPlayers=[
   ['lesson',document.querySelector('#lesson-player')],
+  ['speech',document.querySelector('#global-player')],
   ['record',document.querySelector('#record-mini')],
   ['personal',document.querySelector('#music-mini')]
  ];
+ const slot=document.querySelector('#media-mini-slot');
+ new ResizeObserver(()=>{
+  document.body.style.setProperty('--media-mini-height',slot.offsetHeight+'px');
+ }).observe(slot);
+ const lastPlayed=new Map();
+ let playbackOrder=0;
  function syncFloatingPlayers(){
   const {body}=document;
-  const reading=body.classList.contains('in-reader'), modal=body.classList.contains('modal-open');
-  let active='none';
-  if(!modal&&!reading){
-   const lesson=!floatingPlayers[0][1].hidden;
-   if(lesson)active='lesson';
-   else if(body.classList.contains('playing-audio'))active='speech';
-   else if(!floatingPlayers[2][1].hidden&&personalSession?.playing)active='personal';
-   else active=floatingPlayers.slice(1).find(([,node])=>!node.hidden)?.[0]||'none';
-  }
-  body.dataset.floatingPlayer=active;
+  const unavailable=['in-reader','modal-open','keyboard-open'].some(name=>body.classList.contains(name));
+  const ordered=floatingPlayers.filter(([name,node])=>!node.hidden&&(name!=='speech'||node.hasAttribute('data-playing')))
+   .sort((a,b)=>Number(b[1].hasAttribute('data-playing'))-Number(a[1].hasAttribute('data-playing'))
+    || (lastPlayed.get(b[1])||0)-(lastPlayed.get(a[1])||0));
+  body.dataset.floatingPlayer=unavailable?'none':ordered[0]?.[0]||'none';
  }
- const playerObserver=new MutationObserver(syncFloatingPlayers);
- for(const [,node] of floatingPlayers)playerObserver.observe(node,{attributes:true,attributeFilter:['hidden']});
+ const playerObserver=new MutationObserver(records=>{
+  for(const record of records){
+   if(record.attributeName==='data-playing'&&record.target.hasAttribute('data-playing')&&record.oldValue===null){
+    lastPlayed.set(record.target,++playbackOrder);
+   }
+  }
+  syncFloatingPlayers();
+ });
+ for(const [,node] of floatingPlayers)playerObserver.observe(node,{
+  attributes:true,attributeOldValue:true,attributeFilter:['hidden','data-playing']
+ });
  playerObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
  syncFloatingPlayers();
  const disclosureSelector='.quick-tools[open],.online-shelf-menu[open],.game-platform details[open],.personal-material > details[open],.record-queue-actions[open]';

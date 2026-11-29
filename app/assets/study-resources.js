@@ -110,6 +110,7 @@ function requiresBookData(id) {
 }
 
 function prepareStudyRoute(){
+ if(route==='words'&&typeof tapeLibraryOpen!=='undefined'&&tapeLibraryOpen)return null;
  if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookDataReady&&
     Object.keys(state.saved).some(id=>state.saved[id]&&requiresBookData(id))){
   return {load:loadBookData,message:'正在读取已收藏的小说词句…'};

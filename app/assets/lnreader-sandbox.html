@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; frame-src 'self'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>LNReader source sandbox</title>
+<script id="vendor" type="application/octet-stream">__LNREADER_VENDOR_BASE64__</script>
+<script>
+'use strict';
+function workerMain(){
+ const send=self.postMessage.bind(self);
+ const requests=new Map();
+ let serial=0,started=false;
+
+ function call(fields){
+  return new Promise((resolve,reject)=>{
+   const id=++serial;
+   requests.set(id,{resolve,reject});
+   send({...fields,id,type:'http'});
+  });
+ }
+
+ function makeStorage(saved){
+  const data=Object.assign(Object.create(null),saved?.data||{});
+  const web=Object.assign(Object.create(null),saved?.web||{});
+  const session=Object.create(null);
+  const storage={
+   get(key,raw=false){
+    const item=data[key];
+    if(item?.expires&&item.expires<Date.now()){delete data[key];return undefined;}
+    return raw?item:item?.value;
+   },
+   set(key,value,expires){data[String(key)]={value,created:Date.now(),expires:Number(expires)||undefined};},
+   delete(key){delete data[key];},
+   getAllKeys(){return Object.keys(data);},
+   clearAll(){for(const key of Object.keys(data))delete data[key];}
+  };
+  return {data,web,api:{storage,localStorage:{get:()=>web},sessionStorage:{get:()=>session}}};
+ }
+
+ function browserStorage(data){
+  return {
+   getItem:key=>Object.hasOwn(data,key)?String(data[key]):null,
+   setItem(key,value){data[String(key)]=String(value);},
+   removeItem(key){delete data[key];},
+   clear(){for(const key of Object.keys(data))delete data[key];}
+  };
+ }
+
+ function plain(value,max){
+  return typeof value==='string'?value.trim().slice(0,max):'';
+ }
+
+ function rows(input,max,key){
+  if(!Array.isArray(input))return [];
+  const values=[],seen=new Set();
+  for(const item of input){
+   const path=plain(item?.path,513),title=plain(item?.title??item?.name,160);
+   if(!path||path.length>512||!title||seen.has(path))continue;
+   seen.add(path);
+   values.push(key==='title'?{path,title}:{path,title,
+    number:typeof item.chapterNumber==='number'&&Number.isFinite(item.chapterNumber)?item.chapterNumber:null});
+   if(values.length===max)break;
+  }
+  return values;
+ }
+
+ async function run(start){
+  const store=makeStorage(start.storage);
+  let base=start.site,authRequired=false;
+  async function fetchApi(input,init={}){
+   if(!base)throw Error('permission');
+   const headers=new Headers(init.headers||{});
+   for(const name of ['host','connection','accept-encoding','content-length','cookie','cookie2','range'])headers.delete(name);
+   const method=String(init.method||'GET').toUpperCase();
+   let body=init.body;
+   if(body instanceof URLSearchParams){headers.set('content-type','application/x-www-form-urlencoded');body=body.toString();}
+   if(body instanceof FormData){
+    if([...body.values()].some(value=>typeof value!=='string'))throw Error('unsupported');
+    headers.set('content-type','application/x-www-form-urlencoded');
+    body=new URLSearchParams(body).toString();
+   }
+   if(body!=null&&typeof body!=='string')throw Error('unsupported');
+   const reply=await call({url:new URL(String(input),base).href,method,
+    headers:Object.fromEntries(headers),body,responseType:'bytes',credentials:init.credentials!=='omit'});
+   const status=Number(reply.status);
+   if(status===401||status===403)authRequired=true;
+   const content=Uint8Array.from(atob(reply.bytesBase64||''),char=>char.charCodeAt(0));
+   const outputHeaders=new Headers(reply.headers||{});
+   const charset=outputHeaders.get('content-type')?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+   const text=()=>{
+    const hint=new TextDecoder('utf-8').decode(content.subarray(0,1024)).match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+    try{return new TextDecoder(charset||hint||'utf-8').decode(content);}
+    catch{return new TextDecoder('utf-8').decode(content);}
+   };
+   const response={status,ok:status>=200&&status<300,url:reply.url,headers:outputHeaders,
+    text:async()=>text(),json:async()=>JSON.parse(text()),arrayBuffer:async()=>content.slice().buffer,
+    blob:async()=>new Blob([content],{type:outputHeaders.get('content-type')||''})};
+   response.clone=()=>({...response});
+   return response;
+  }
+  const fetchText=async(...args)=>{
+   try{const result=await fetchApi(...args);return result.ok?result.text():'';}
+   catch{return '';}
+  };
+  const NovelStatus={Ongoing:'Ongoing',Completed:'Completed',Unknown:'Unknown',Hiatus:'Hiatus'};
+  const FilterTypes={TextInput:'TextInput',Picker:'Picker',Checkbox:'Checkbox',Switch:'Switch',
+   ExcludableCheckbox:'ExcludableCheckbox',TriState:'TriState',Sort:'Sort',Group:'Group'};
+  const deps=self.LNReaderVendor;
+  const libraries={
+   'cheerio':deps.cheerio,'htmlparser2':deps.htmlparser2,
+   'dayjs':deps.dayjs,'dayjs/plugin/customParseFormat':deps.customParseFormat,
+   'dayjs/plugin/relativeTime':deps.relativeTime,'dayjs/plugin/utc':deps.utc,'dayjs/plugin/timezone':deps.timezone,
+   'urlencode':Object.assign(value=>encodeURIComponent(value),{encode:encodeURIComponent,decode:decodeURIComponent}),
+   'fetch':{fetchApi,fetchText,fetchFile:fetchApi},
+   'storage':store.api,'filterInputs':{FilterTypes},'defaultCover':{defaultCover:''},'novelStatus':{NovelStatus},
+   'isAbsoluteUrl':{isUrlAbsolute:url=>/^[a-z][a-z\d+.-]*:/i.test(url)},
+   'pluginError':{
+    PluginError:new Proxy({}, {get:(_,key)=>String(key)}),
+    checkResponse(response){if(!response.ok)throw Error(response.status===401||response.status===403?'auth':'source');return response;},
+    createPluginError:code=>Error(String(code)),httpError:status=>Error(status===401||status===403?'auth':'source'),
+    isPluginError:error=>error instanceof Error
+   }
+  };
+  const requireModule=name=>{
+   const key=String(name).replace(/^@libs?\//,'').replace(/\.js$/,'');
+   if(!Object.hasOwn(libraries,key))throw Error('unsupported');
+   return libraries[key];
+  };
+  const module={exports:{}};
+  let code=String(start.code||'').replace(/^\uFEFF/,'');
+  // Release bundles use CommonJS; support an unbundled default export with no imports.
+  if(!/\bmodule\.exports\b|\bexports\.default\b/.test(code))code=code.replace(/^(\s*)export\s+default\s+/m,'$1module.exports = ');
+  const load=new Function('module','exports','require','fetch','localStorage','sessionStorage','"use strict";\n'+code);
+  load(module,module.exports,requireModule,fetchApi,browserStorage(store.web),browserStorage({}));
+  const plugin=module.exports.default??module.exports;
+  const methods={
+   popular:plugin.popularNovels??plugin.popular,search:plugin.searchNovels??plugin.search,
+   detail:plugin.parseNovel,chapter:plugin.parseChapter
+  };
+  if(Object.values(methods).some(method=>typeof method!=='function'))throw Error('unsupported');
+  let result;
+  const {action,args={}}=start;
+  if(action==='inspect'){
+   result={id:plain(plugin.id,80),name:plain(plugin.name,120),site:plain(plugin.site,512),
+    version:plain(plugin.version,32),login:typeof plugin.login==='function'};
+  }else if(action==='popular'||action==='search'){
+   const filters=Object.create(null);
+   for(const [key,def] of Object.entries(plugin.filters||{})){
+    if(def?.value!==undefined)filters[key]=def.value;
+    else if(def?.defaultValue!==undefined)filters[key]=def.defaultValue;
+   }
+   result=action==='search'?await methods.search.call(plugin,args.query,args.page):
+    await methods.popular.call(plugin,args.page,{showLatestNovels:false,filters});
+   result=rows(Array.isArray(result)?result:result?.items,100,'title');
+   if(!result.length&&authRequired)throw Error('auth');
+  }else if(action==='detail'){
+   const raw=await methods.detail.call(plugin,args.path);
+   if(!raw||!plain(raw.name??raw.title,160))throw Error(authRequired?'auth':'source');
+   let chapters=Array.isArray(raw.chapters)?raw.chapters:[];
+   const pages=Math.max(1,Number(raw.totalPages)||1),limit=Math.min(30,pages);
+   if(pages>1&&typeof plugin.parsePage!=='function')throw Error('unsupported');
+   for(let page=2;page<=limit&&chapters.length<5000;page++){
+    const part=await plugin.parsePage(args.path,String(page));
+    if(!Array.isArray(part?.chapters??part))throw Error('source');
+    chapters=chapters.concat(part.chapters??part);
+   }
+   result={title:plain(raw.name??raw.title,160),author:plain(raw.author,120),
+    summary:plain(raw.summary,600),chapters:rows(chapters,5000,'chapter'),partial:pages>limit||chapters.length>5000};
+   if(!result.chapters.length&&authRequired)throw Error('auth');
+  }else if(action==='chapter'){
+   const raw=await methods.chapter.call(plugin,args.path);
+   const html=typeof raw==='string'?raw:raw?.html??raw?.text;
+   if(typeof html!=='string'||!html.trim()||html.length>300000)throw Error(authRequired?'auth':'source');
+   const $=deps.cheerio.load(html,{xml:{xmlMode:false,encodeEntities:'utf8'}},false);
+   $('script, style, iframe, frame, template, img, video, audio, svg, math, form, object, embed, link, source, base, meta, noscript').remove();
+   $('*').each((_,el)=>{for(const name of Object.keys(el.attribs||{}))$(el).removeAttr(name);});
+   const clean=$.root().html()||'';
+   if(!$.root().text().trim()||clean.length>320000)throw Error('source');
+   result={html:clean};
+  }else if(action==='login'&&typeof plugin.login==='function'){
+   result=await plugin.login(args);
+  }else throw Error('unsupported');
+  return {result,storage:{data:store.data,web:store.web}};
+ }
+
+ self.onmessage=({data})=>{
+  if(data.type==='response'){
+   const pending=requests.get(data.id);
+   if(!pending)return;
+   requests.delete(data.id);
+   if(data.error)pending.reject(Error('source'));else pending.resolve(data);
+   return;
+  }
+  if(started)return;
+  started=true;
+  run(data).then(value=>send({type:'result',value}),error=>{
+   const message=error?.message;
+   send({type:'result',error:['auth','unsupported'].includes(message)?message:'script'});
+  });
+ };
+}
+
+function frameMain(){
+ let worker;
+ self.addEventListener('message',({source,data})=>{
+  if(source!==parent||!data)return;
+  if(!worker){
+   const blob=new Blob([vendor,';\n('+workerMain.toString()+')()'],{type:'text/javascript'});
+   const url=URL.createObjectURL(blob);
+   worker=new Worker(url);URL.revokeObjectURL(url);
+   worker.onmessage=event=>parent.postMessage(event.data,'*');
+   worker.onerror=()=>parent.postMessage({type:'result',error:'script'},'*');
+  }
+  worker.postMessage(data);
+ });
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+ const frame=document.createElement('iframe');
+ frame.title='Isolated LNReader source';
+ frame.setAttribute('sandbox','allow-scripts');
+ const csp="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
+ const encoded=document.getElementById('vendor').textContent.trim();
+ frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="'+csp+'"><script>const vendor=new TextDecoder().decode(Uint8Array.from(atob('+JSON.stringify(encoded)+'),c=>c.charCodeAt(0))); const workerMain='+workerMain.toString()+';('+frameMain.toString()+')();<'+'/script>';
+ let port,ready=false;
+ const queued=[];
+ frame.onload=()=>{
+  ready=true;
+  while(queued.length)frame.contentWindow.postMessage(queued.shift(),'*');
+ };
+ window.addEventListener('message',event=>{
+  if(event.source===frame.contentWindow){port?.postMessage(JSON.stringify(event.data));return;}
+  if(port||event.source!==window&&event.source!==null||event.data!=='lx-connect'||event.ports.length!==1)return;
+  port=event.ports[0];
+  port.onmessage=message=>{
+   let data;
+   try{data=JSON.parse(message.data);}catch{return;}
+   if(ready)frame.contentWindow.postMessage(data,'*');else queued.push(data);
+  };
+ });
+ document.body.append(frame);
+});
+</script><body></body></html>

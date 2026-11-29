@@ -55,8 +55,23 @@ final class LocalBooks {
         if (restoreId != null && destination.getBaseFile().exists())
             throw new IOException("本机已有这本书的正文。");
         OnlineBooks.writeCache(destination, pack.toString().getBytes(StandardCharsets.UTF_8));
-        return new JSONObject().put("id", id).put("title", limit(pack.getString("title"), 160))
-                .put("author", limit(pack.optString("author"), 120)).put("kind", epub ? "EPUB" : "TXT");
+        return metadata(id,pack,epub?"EPUB":"TXT");
+    }
+
+    synchronized JSONObject importEpub(InputStream input,String title,String id) throws Exception {
+        AtomicFile destination=book(id);
+        if(destination.getBaseFile().isFile()){
+            byte[] saved=MusicSource.bytes(destination.openRead(),12*1024*1024);
+            return metadata(id,new JSONObject(new String(saved,StandardCharsets.UTF_8)),"EPUB");
+        }
+        JSONObject pack=readEpub(input,title);
+        OnlineBooks.writeCache(destination,pack.toString().getBytes(StandardCharsets.UTF_8));
+        return metadata(id,pack,"EPUB");
+    }
+
+    private static JSONObject metadata(String id,JSONObject pack,String kind) throws Exception {
+        return new JSONObject().put("id",id).put("title",limit(pack.getString("title"),160))
+                .put("author",limit(pack.optString("author"),120)).put("kind",kind);
     }
 
     InputStream read(String id) throws IOException { return book(id).openRead(); }

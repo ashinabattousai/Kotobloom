@@ -40,12 +40,13 @@ final class MusicCatalog {
                         row.optInt("duration"), row.optBoolean("favorite"));
                 String kind = row.optString("kind", "local");
                 song.kind = kind;
+                song.requiresFallback=row.optBoolean("requiresFallback");
                 song.account = row.optString("account");
                 song.remote = row.optString("remote");
                 song.art = row.optString("art");
                 song.fileName = row.optString("fileName");
                 if (validId(song.id) && ("content".equals(song.uri.getScheme()) && kind.equals("local")
-                        || !song.remote.isEmpty() && (kind.equals("navidrome") || kind.equals("https") || kind.equals("lx")))) songs.add(song);
+                        || !song.remote.isEmpty() && (kind.equals("navidrome") || kind.equals("https") || kind.equals("lx") || kind.equals("plugin")))) songs.add(song);
             }
         } catch (JSONException ignored) { }
         return songs;
@@ -207,7 +208,7 @@ final class MusicCatalog {
         final String id, title, artist, album;
         final Uri uri;
         final int duration;
-        boolean favorite;
+        boolean favorite, requiresFallback;
         String kind = "local", account = "", remote = "", art = "", fileName = "";
 
         Song(String id, Uri uri, String title, String artist, String album, int duration, boolean favorite) {
@@ -239,6 +240,7 @@ final class MusicCatalog {
             put(row, "duration", duration);
             put(row, "favorite", favorite);
             put(row, "kind", kind);
+            if(requiresFallback)put(row,"requiresFallback",true);
             return row;
         }
     }

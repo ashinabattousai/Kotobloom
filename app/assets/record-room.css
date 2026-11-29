@@ -210,3 +210,17 @@ body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bott
 .record-playlist-picker { max-height:260px; overflow:auto; margin:12px 0; border:1px solid var(--line); border-radius:12px; }
 .record-playlist-picker label { display:flex; align-items:center; gap:8px; padding:8px 4px; margin:0; }
 .record-playlist-picker input { flex:none; }
+
+.record-plugin-list { display:grid; gap:8px; margin-block:12px; }
+.record-plugin-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid #ffffff25; }
+.record-plugin-row strong { overflow-wrap:anywhere; }
+.record-plugin-row small { display:block; color:var(--record-muted); }
+.record-plugin-row button,.record-server-tools button,#record-plugin-search button { min-height:48px; }
+.record-server-tools { padding-block:10px; }
+#record-plugin-search select,.record-server-tools select { max-width:100%; }
+.record-line .record-roman { font-size:.72em; opacity:.86; }
+.record-info .record-substitute { color:var(--record-muted); font-size:.78rem; }
+.plugin-permissions { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:12px; row-gap:6px; }
+.plugin-permissions dd { margin:0; overflow-wrap:anywhere; }
+#plugin-qr:not([hidden]) { display:grid; place-items:center; margin:12px auto; width:min(200px,100%); aspect-ratio:1; background:white; border-radius:12px; overflow:hidden; }
+#plugin-qr :is(canvas,img) { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }

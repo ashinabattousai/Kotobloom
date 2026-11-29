@@ -46,6 +46,7 @@ function openCatalogBook(id){
 }
 
 function showLibraryOverview(){
+ tapeLibraryOpen=false;
  catalogOverview=true;
  catalogQuery='';
  catalogPage=0;
@@ -114,6 +115,7 @@ function renderLibraryOverview(){
    {title:'书架',meta:`${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物`,iconName:'book',action:'nav',value:'books'},
    {title:'听说资料包',iconName:'headphones',action:'practice-materials'},
    {title:'私人培训资料',meta:`${TRAINING.courses.length} 项`,iconName:'graduation',action:'training-library'},
+   {title:'磁带词卡',meta:'原句与原声',iconName:'headphones',action:'tape-library',value:''},
    {title:'收藏',meta:`${Object.values(state.saved).filter(Boolean).length} 项`,iconName:'star',action:'library-tab',value:'saved'}
  ];
  $('#main').innerHTML=`<div class="library-heading">${titleWithCaption("资料库","ライブラリー")}<button class="btn secondary" data-action="catalog-add">${icon('plus',18)} 添加</button></div>

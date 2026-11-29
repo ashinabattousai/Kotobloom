@@ -37,9 +37,19 @@ function renderRecordOnline(){
    <p class="record-source-status" role="status">${esc(online.message)}</p>${content}`;
   return;
  }
+ if(online.source==='plugins'&&recordCanPlugins()){renderMusicPlugins(target);return;}
  if(online.source==='lx'&&recordCanLx()){renderLxSource(target);return;}
  const live=!!online.settings.server;
- target.innerHTML=`<div class="record-source-title"><h2>在线音源</h2><div>${recordCanLx()?recordSourceButton('showLx','洛雪音源'):''}${recordSourceButton('setup',live?'音源设置':'连接 Navidrome')}${recordSourceButton('cache','缓存设置')}</div></div>
+ const profiles=online.settings.profiles||[];
+ const snapshot=online.settings.snapshot;
+ const serverTools=live&&recordCanPlugins()?`<div class="row wrap record-server-tools">
+  ${profiles.length>1?`<label>服务器 <select data-navidrome-select aria-label="选择服务器">${profiles.map(profile=>
+   `<option value="${esc(profile.id)}" ${profile.id===online.settings.id?'selected':''}>${esc(profile.server)}</option>`).join('')}</select></label>`:''}
+  ${recordSourceButton('addServer','添加服务器')}${recordSourceButton('refreshSnapshot','刷新曲库快照')}
+  ${snapshot?.count?`<small data-user-copy>${snapshot.count} 首 · ${esc(new Date(snapshot.time).toLocaleString())}</small>`:''}
+ </div>`:'';
+ target.innerHTML=`<div class="record-source-title"><h2>在线音源</h2><div>${recordCanPlugins()?recordSourceButton('showPlugins','自定义音源'):''}${recordCanLx()?recordSourceButton('showLx','洛雪音源'):''}${recordSourceButton('setup',live?'音源设置':'连接 Navidrome')}${recordSourceButton('cache','缓存设置')}</div></div>
+  ${serverTools}
   ${live?`<form class="record-source-search" data-online-form="search"><input name="query" type="search" maxlength="150" value="${esc(online.query)}" placeholder="搜索在线歌曲" aria-label="搜索在线歌曲"><button type="submit">搜索</button><button type="button" data-online-action="lists">服务器歌单</button></form>`:
   '<div class="record-source-placeholder"><p>连接 Navidrome 后，可搜索歌曲、流式播放并导入服务器歌单。</p><button type="button" data-online-action="setup">添加音源</button></div>'}
   <p class="record-source-status" role="status">${esc(online.message)}</p>
@@ -54,7 +64,7 @@ function renderLxSource(target){
  const platformNames={kw:'酷我',kg:'酷狗',tx:'QQ 音乐',wy:'网易云',mg:'咪咕'};
  const platforms=Object.keys(source.platforms||{}).map(key=>platformNames[key]||key).join(' · ');
  target.innerHTML=`<div class="record-source-title"><h2>洛雪音源</h2><div>
-  ${recordSourceButton('showNavidrome','Navidrome')}${source.name?recordSourceButton('lxSetup','音源设置'):''}${recordSourceButton('lxAdd','导入音源')}${recordSourceButton('cache','缓存设置')}
+  ${recordSourceButton('showNavidrome','Navidrome')}${recordCanPlugins()?recordSourceButton('showPlugins','自定义音源'):''}${source.name?recordSourceButton('lxSetup','音源设置'):''}${recordSourceButton('lxAdd','导入音源')}${recordSourceButton('cache','缓存设置')}
  </div></div>
  ${source.sources?.length>1?`<label class="record-lx-switch">当前音源<select data-lx-select>${source.sources.map(item=>
   `<option value="${esc(item.id)}" ${item.id===source.active?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>`:''}
@@ -77,8 +87,8 @@ function lxSourceDialog(add=false){
  </form>`);
 }
 
-function sourceDialog(){
- const {server='',user=''}=recordOnline.settings;
+function sourceDialog(add=false){
+ const {server='',user=''}=add?{}:recordOnline.settings;
  dialog(`<h2>Navidrome 音源</h2><form class="record-dialog-form" data-online-form="setup">
   <label>服务器 HTTPS 地址<input name="server" type="url" value="${esc(server)}" placeholder="https://music.example.com" maxlength="2048" required></label>
   <label>用户名<input name="user" maxlength="160" value="${esc(user)}" autocomplete="username" required></label>
@@ -116,6 +126,7 @@ function cacheDialog(){
 }
 
 function recordOnlineEvent(data){
+ if(receiveRecordPluginEvent(data))return;
  const state=recordOnline;
  switch(data.type){
   case 'lxSettings':
@@ -136,7 +147,10 @@ function recordOnlineEvent(data){
    dialog(`<h2>选择洛雪歌单</h2><div class="record-dialog-form">${data.items.map(item=>
     `<button class="btn secondary" type="button" data-online-action="pickLxList" data-online-id="${esc(item.id)}"><span data-user-copy>${esc(item.name)} · ${item.count}</span></button>`).join('')}</div>`);
    break;
+  case 'snapshotReady':
+   state.settings=data;state.message='曲库快照已更新。';renderRecordOnline();break;
   case 'settings':
+   if(state.settings.id!==data.id){state.search=[];state.lists=[];state.query='';state.message='';}
    state.settings=data;
    renderRecordOnline();
    break;
@@ -242,6 +256,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-online-action]');
  if(!button||!recordCanOnline())return;
  const {onlineAction:action,onlineId:id}=button.dataset;
+ if(recordCanPlugins()&&pluginControl(action,id))return;
  switch(action){
   case 'showLx':
    recordOnline.source='lx';recordOnline.message='';renderRecordOnline();
@@ -257,6 +272,8 @@ document.addEventListener('click',event=>{
    if(!recordOnline.lx.name){lxSourceDialog();break;}
    recordMode('play');recordCommand('lxPlay',id);break;
   case 'setup':sourceDialog();break;
+  case 'addServer':sourceDialog(true);break;
+  case 'refreshSnapshot':recordStatus('正在刷新曲库快照…');recordCommand('onlineSnapshot');break;
   case 'forget':
    closeDialog();recordOnline.lists=[];recordOnline.search=[];recordOnline.query='';recordOnline.art.clear();
    recordCommand('pause');recordCommand('onlineForget');break;
@@ -287,4 +304,9 @@ document.addEventListener('click',event=>{
 
 document.addEventListener('change',event=>{
  if(event.target.matches('[data-lx-select]'))recordCommand('lxSelect',event.target.value);
+});
+
+document.addEventListener('change',event=>{
+ const select=event.target.closest('[data-navidrome-select]');
+ if(select&&recordCanPlugins())recordCommand('onlineSelect',select.value);
 });

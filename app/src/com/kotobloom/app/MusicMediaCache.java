@@ -70,6 +70,20 @@ final class MusicMediaCache {
     }
 
     boolean cacheAudio(String id, URL url) throws IOException {
+        return cacheAudio(id,()->MusicSource.connect(url));
+    }
+
+    boolean cachePlugin(String id,MusicPluginTracks.Stream stream) throws IOException {
+        return cacheAudio(id,()->{
+            try{return stream.connect(null);}
+            catch(IOException error){throw error;}
+            catch(Exception error){throw new IOException("插件音频下载失败。",error);}
+        });
+    }
+
+    private interface Connection { HttpsURLConnection open() throws IOException; }
+
+    private boolean cacheAudio(String id, Connection source) throws IOException {
         File target = item(id, "audio");
         File stage = item(id, "audio." + UUID.randomUUID() + ".part");
         final int revision;
@@ -78,7 +92,7 @@ final class MusicMediaCache {
             if (limit() == 0 || (!directory.isDirectory() && !directory.mkdirs())) return false;
             revision = generation;
         }
-        HttpsURLConnection connection = MusicSource.connect(url);
+        HttpsURLConnection connection = source.open();
         try {
             if (connection.getResponseCode() != 200) throw new IOException("在线音频下载失败。");
             String type = connection.getContentType();
@@ -113,6 +127,66 @@ final class MusicMediaCache {
         } finally {
             connection.disconnect();
             synchronized (LOCK) { stage.delete(); }
+        }
+    }
+
+    Capture capture(String id,long length) {
+        synchronized(LOCK){
+            if(length<=0||length>limit()*MIB)return null;
+            File target=item(id,"audio");
+            if(target.isFile()||!directory.isDirectory()&&!directory.mkdirs())return null;
+            trim(length);
+            if(size()+length>limit()*MIB)return null;
+            File stage=item(id,"audio."+UUID.randomUUID()+".part");
+            try{return new Capture(stage,target,length,generation);}
+            catch(IOException failure){stage.delete();return null;}
+        }
+    }
+
+    static final class Capture implements Closeable {
+        private final File stage,target;
+        private final long length;
+        private final int revision;
+        private final TreeMap<Long,Long> spans=new TreeMap<>();
+        private RandomAccessFile output;
+
+        Capture(File stage,File target,long length,int revision) throws IOException{
+            this.stage=stage;this.target=target;this.length=length;this.revision=revision;
+            RandomAccessFile file=new RandomAccessFile(stage,"rw");
+            try{file.setLength(length);output=file;}
+            catch(IOException e){file.close();throw e;}
+        }
+
+        void write(long first,byte[] bytes){
+            synchronized(LOCK){
+                if(output==null)return;
+                if(revision!=generation||target.isFile()){close();return;}
+                try{
+                    output.seek(first);output.write(bytes);
+                    long last=first+bytes.length;
+                    Map.Entry<Long,Long> before=spans.floorEntry(first);
+                    if(before!=null&&before.getValue()>=first){
+                        first=before.getKey();last=Math.max(last,before.getValue());spans.remove(first);
+                    }
+                    Map.Entry<Long,Long> after=spans.ceilingEntry(first);
+                    while(after!=null&&after.getKey()<=last){
+                        last=Math.max(last,after.getValue());spans.remove(after.getKey());after=spans.ceilingEntry(first);
+                    }
+                    spans.put(first,last);
+                    if(first==0&&last==length){
+                        output.close();output=null;
+                        if(!stage.renameTo(target))stage.delete();
+                    }
+                }catch(IOException failure){close();}
+            }
+        }
+
+        @Override public void close(){
+            synchronized(LOCK){
+                if(output==null)return;
+                try{output.close();}catch(IOException ignored){}
+                output=null;stage.delete();
+            }
         }
     }
 
