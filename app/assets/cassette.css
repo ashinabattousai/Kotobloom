@@ -31,6 +31,7 @@
 @import url("context-card.css") layer(components);
 @import url("theater.css") layer(components);
 @import url("book-sources.css") layer(components);
+@import url("sync-ui.css") layer(components);
 /* Shared light and dark palette for the original look and all three covers. */
 @layer tokens {
 body {

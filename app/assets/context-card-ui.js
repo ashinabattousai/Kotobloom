@@ -342,6 +342,7 @@ function renderTapeLibrary(){
  $('#main').innerHTML=`<div class="library-detail tape-library">
   <button class="small-link library-back" data-action="nav" data-value="words">${icon('back',18)} 资料库</button>
   <h1 class="page-title">磁带词卡 <small class="kana" lang="ja">単語帳</small></h1>
+  ${phase6Available()?'<details class="tape-export-menu"><summary>更多</summary><button class="small-link" data-phase6="anki-library">导出到 Anki</button></details>':''}
   <div class="row wrap tape-tools" id="tape-library-tabs" role="group" aria-label="词卡视图"></div>
   <input type="search" id="tape-library-search" aria-label="搜索磁带词卡" placeholder="搜索词语、原句或作品名">
   <div id="tape-library-list"></div></div>`;
@@ -453,6 +454,7 @@ function showTapeCard(card){
   <blockquote class="tape-context" lang="${card.lang}">${esc(card.example)}</blockquote>${tapeSnapshot(card)}${tapeDefinition(card)}
   <div class="row wrap tape-tools">${tapeAudioButton(card)}<button class="small-link" data-action="tape-jump" data-value="${esc(card.id)}">回到原处</button>
   <button class="btn" data-action="word-practice" data-value="${esc(card.id)}">练这张卡</button></div>
+  ${phase6Available()?`<button class="small-link" data-phase6="anki-card" data-value="${esc(card.id)}">导出到 Anki</button>`:''}
   <button class="small-link" data-action="delete-word" data-value="${esc(card.id)}">删除词卡</button>`);
  hydrateWordAccent($('#modal'),card);
 }

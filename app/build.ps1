@@ -48,6 +48,7 @@ if ($NovelTest) {
   $testPackage = Join-Path $Work 'AndroidManifest.noveltest.xml'
   $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"','package="com.kotobloom.app.noveltest"')
   $xml = $xml.Replace('android:name=".MainActivity"','android:name="com.kotobloom.app.MainActivity"')
+  $xml = $xml.Replace('android:authorities="com.kotobloom.app.anki-media"','android:authorities="com.kotobloom.app.noveltest.anki-media"')
   $xml = $xml.Replace('android:label="@string/app_name"','android:label="放課後テープ · 洛雪音源测试"')
   $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
   [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))

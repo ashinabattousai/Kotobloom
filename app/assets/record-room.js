@@ -10,7 +10,12 @@ const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停
  room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
   'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
  localeText('睡眠定时','Sleep timer','スリープタイマー');
-const recordCommand=(action,value='',at=0)=>Android.musicCommand(action,value,Math.round(at));
+const roomPlaybackActions=new Set(['toggle','play','playFavorite','playOrdered','select','seek','previous',
+ 'next','repeat','shuffle','rate','loopA','loopB','loopClear','sleep']);
+const recordCommand=(action,value='',at=0)=>{
+ if(lanView.mode==='guest'&&roomPlaybackActions.has(action))return toast('当前由房主控制播放。');
+ Android.musicCommand(action,value,Math.round(at));
+};
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
  (recordRoom.speed?Math.max(0,performance.now()-recordRoom.received)*recordRoom.rate:0)));
@@ -30,13 +35,14 @@ function recordArtwork(id,className=''){
 
 function renderRecordRoom(){
  const room=recordRoom;
- $('#main').innerHTML=`<section class="record-room" data-record-mode="${room.mode}">
+ $('#main').innerHTML=`<section class="record-room" data-record-mode="${room.mode}" data-room-role="${esc(lanView.mode)}">
   <header class="record-header">
    ${renderMediaStages('music')}
    <h1 lang="ja">夕暮れレコード</h1>
    <div class="record-top-actions" role="group" aria-label="音乐导航">
     <button type="button" data-record-action="player">正在播放</button><button type="button" data-record-action="library">曲库</button>
     ${recordCanOnline()?'<button type="button" data-record-action="online">在线音源</button>':''}
+    ${phase6Available()?`<button type="button" data-phase6="room">${lanView.mode==='host'?'一起听 · 房主':lanView.mode==='guest'?'一起听 · 已加入':'一起听'}</button>`:''}
     <button type="button" data-record-action="practice">歌词练习</button><button type="button" class="record-import" data-record-action="import">导入歌曲</button>
    </div>
   </header>

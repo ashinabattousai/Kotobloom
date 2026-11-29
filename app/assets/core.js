@@ -159,6 +159,9 @@
     clean.studyLog=validateStudyLog(s.studyLog);
     for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isSafeInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');if(Object.hasOwn(Object.prototype,k))throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews,...(hasMemory(v)?{s:v.s,d:v.d,lastReview:v.lastReview,lapses:v.lapses}:{})};}
     for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200),...tapeCards?.cardMetadata(w)});}
+    clean.syncDeleted={};
+    for(const [id,at] of Object.entries(s.syncDeleted||{}).slice(0,10000))
+      if(id.startsWith('custom-')&&id.length<=2000&&Number.isSafeInteger(at)&&at>0)clean.syncDeleted[id]=at;
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
     for(const lang of ['en','ja','pair']){clean.chats[lang]=(Array.isArray(s.chats?.[lang])?s.chats[lang]:[]).filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-80).map(m=>({role:m.role,content:m.content.slice(0,12000)}));if(typeof s.levels?.[lang]==='string')clean.levels[lang]=s.levels[lang].slice(0,100);}
     for(const lang of ['en','ja','pair'])if(['cafe','work','travel','opinion','daily'].includes(s.scenarios?.[lang]))clean.scenarios[lang]=s.scenarios[lang];

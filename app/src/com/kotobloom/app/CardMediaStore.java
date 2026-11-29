@@ -63,6 +63,14 @@ final class CardMediaStore {
         } finally { Files.deleteIfExists(temp.toPath()); }
     }
 
+    synchronized void putVerified(String name,byte[] bytes) throws Exception{
+        if(!valid(name)||bytes.length>CLIP_LIMIT)throw new IOException("同步词卡媒体格式不受支持。");
+        String format=name.substring(name.lastIndexOf('.')+1);
+        byte[] hash=MessageDigest.getInstance("SHA-256").digest(bytes);
+        if(!mediaName(hash,format).equals(name))throw new IOException("同步词卡媒体未通过哈希校验。");
+        put(bytes,format);
+    }
+
     synchronized JSONArray available(JSONArray references) throws Exception {
         JSONArray available = new JSONArray();
         for (String name : names(references)) {

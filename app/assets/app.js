@@ -278,7 +278,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   delete progress[v];
   delete saved[v];
   delete typingStats['type-'+v];
-  if(!updateLearning({custom,progress,saved,typingStats}))return;
+  if(!updateLearning({custom,progress,saved,typingStats,syncDeleted:{...state.syncDeleted,[v]:Date.now()}}))return;
   if(media.length)releaseTapeMedia(media);
   review=null;
   render();
@@ -341,6 +341,9 @@ function useRestoredLearning(imported) {
 window.NativeEvent=(name,value)=>{
  if(['audioStarted','audioEnded','audioError'].includes(name)){handleAudioEvent(name,value);syncStudyClock();}
  if(name==='musicOnline')return recordOnlineEvent(value);
+ if(name==='phase6Result')return receivePhase6(value);
+ if(name==='lanRoom')return receiveLanRoom(value);
+ if(name==='lanArt'){recordOnline.art.add(value.id);if(route==='music'&&recordRoom.track===value.id)renderRecordStage();return;}
  if(['musicPlayback','musicCatalog','musicLyrics','musicNotice'].includes(name))return receiveRecordEvent(name,value);
  if(name==='notice')toast(value);
  if(name==='studyForeground')setStudyForeground(value==='true');

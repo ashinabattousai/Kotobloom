@@ -32,7 +32,14 @@ public final class MusicPlaybackService extends Service {
     private AudioManager audio;
     private AudioFocusRequest focus;
     private MediaPlayer player;
+    interface RoomObserver {
+        void frame(MusicCatalog.Song song,int position,int duration,boolean playing,float rate,long time);
+    }
     private Consumer<JSONObject> listener;
+    private RoomObserver roomObserver;
+    private PluginMediaSource.Opener roomSource;
+    private boolean followingRoom,roomWantsPlay;
+    private float beforeRoomRate=1f;
     private Bitmap cover;
     private int index = -1, duration, position, repeat, loopA = -1, loopB = -1;
     private float rate = 1f;
@@ -66,6 +73,11 @@ public final class MusicPlaybackService extends Service {
 
         void observe(boolean active) { worker.post(() -> { observe = active; publish(false); schedule(); }); }
         void command(String action, String value, int at) { worker.post(() -> execute(action, value, at)); }
+        void observeRoom(RoomObserver next){worker.post(()->{roomObserver=next;publish(false);schedule();});}
+        void followRoom(MusicCatalog.Song song,PluginMediaSource.Opener opener,int at,boolean play,float speed){
+            worker.post(()->applyRoomFrame(song,opener,at,play,speed));
+        }
+        void leaveRoom(){worker.post(MusicPlaybackService.this::leaveRoom);}
     }
 
     @Override public void onCreate() {
@@ -109,6 +121,7 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void execute(String action, String value, int time) {
+        if(followingRoom&&!action.equals("snapshot")&&!action.equals("pause"))return;
         switch (action) {
             case "play": select(value, false); break;
             case "playFavorite": select(value, true); break;
@@ -274,6 +287,39 @@ public final class MusicPlaybackService extends Service {
         }
     }
 
+    private void applyRoomFrame(MusicCatalog.Song song,PluginMediaSource.Opener opener,int at,boolean play,float speed){
+        boolean changed=!followingRoom||current()==null||!current().id.equals(song.id);
+        if(!followingRoom){save();beforeRoomRate=rate;}
+        followingRoom=true;
+        roomWantsPlay=play;
+        boolean speedChanged=rate!=speed;
+        rate=speed;
+        if(changed){
+            roomSource=opener;
+            queue.clear();orderedQueue.clear();queue.add(song);
+            sleepUntil=0;sleepAfterTrack=false;worker.removeCallbacks(sleep);shuffled=false;repeat=0;
+            queueChanged=true;
+            load(0,at,true);
+            return;
+        }
+        if(speedChanged&&playing)applyRate();
+        if(!play&&(playing||wantPlay))pause();
+        if(!ready){position=bounded(at);if(player==null&&play)resume();else wantPlay=play;return;}
+        if(Math.abs(currentPosition()-at)>(play?260:80))seek(at);
+        if(play&&!wantPlay)resume();
+    }
+
+    private void leaveRoom(){
+        if(!followingRoom)return;
+        followingRoom=false;roomSource=null;roomWantsPlay=false;wantPlay=false;
+        releasePlayer();abandonFocus();
+        queue.clear();orderedQueue.clear();recentlyPlayed.clear();index=-1;
+        position=duration=0;error="";cover=null;rate=beforeRoomRate;
+        queueChanged=true;
+        restore();
+        publish(true);expireNotification.run();
+    }
+
     private int bounded(int position) { return Math.max(0, duration > 0 ? Math.min(duration, position) : position); }
 
     private void setRate(int value) {
@@ -297,7 +343,7 @@ public final class MusicPlaybackService extends Service {
         duration = song.duration;
         position = Math.max(0, at);
         error = "";
-        wantPlay = autoplay;
+        wantPlay = autoplay&&(!followingRoom||roomWantsPlay);
         cover = null;
         if (wantPlay && !promote()) return;
         try (InputStream in = catalog.openCover(song.id)) { cover = BitmapFactory.decodeStream(in); }
@@ -321,6 +367,21 @@ public final class MusicPlaybackService extends Service {
     private void openPlayer(MusicCatalog.Song song) {
         MediaPlayer next = new MediaPlayer();
         player = next;
+        if(song.kind.equals("lan")&&roomSource!=null){
+            PluginMediaSource data=new PluginMediaSource(roomSource,false);
+            pendingResolution=sourceResolver.submit(()->{
+                boolean available;
+                try{available=data.getSize()>0;}catch(Exception error){available=false;}
+                boolean ready=available;
+                worker.post(()->{
+                    if(next!=player){data.close();return;}
+                    pendingResolution=null;
+                    if(ready)preparePlayer(next,song,null,data);
+                    else{data.close();fail("房间的音频暂时无法读取。");}
+                });
+            });
+            return;
+        }
         if(song.kind.equals("plugin")){
             pendingResolution=sourceResolver.submit(()->{
                 PluginMediaSource data=null;
@@ -420,7 +481,11 @@ public final class MusicPlaybackService extends Service {
                 if (wantPlay && !playing) begin();
                 else { save(); publish(true); }
             });
-            next.setOnCompletionListener(p -> { if (p == player) move(1, true); });
+            next.setOnCompletionListener(p -> {
+                if(p!=player)return;
+                if(followingRoom){playing=false;wantPlay=false;position=duration;publish(true);}
+                else move(1,true);
+            });
             next.setOnErrorListener((p, what, extra) -> {
                 if(p==player){
                     if(song.kind.equals("plugin")&&substitute.isEmpty())retryPluginFallback(song);
@@ -488,6 +553,7 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void rememberPlayed() {
+        if(followingRoom)return;
         String id = current().id;
         if (id.equals(recentlyPlayed.peekFirst())) return;
         recentlyPlayed.remove(id);
@@ -646,6 +712,10 @@ public final class MusicPlaybackService extends Service {
                     .setState(mediaState, at, playing ? rate : 0f, SystemClock.elapsedRealtime()).build());
             if (foreground) getSystemService(NotificationManager.class).notify(NOTIFICATION, notification());
         }
+        if(roomObserver!=null&&!followingRoom){
+            roomObserver.frame(song,at,duration,playing,rate,SystemClock.elapsedRealtime());
+            lastPublished=SystemClock.elapsedRealtime();
+        }
         if (listener == null || !observe) return;
         JSONObject data = new JSONObject();
         MusicCatalog.put(data, "id", song == null ? "" : song.id);
@@ -686,13 +756,13 @@ public final class MusicPlaybackService extends Service {
 
     private void schedule() {
         worker.removeCallbacks(clock);
-        if (playing) worker.postDelayed(clock, loopB >= 0 ? 65 : observe ? 650 : 5000);
+        if (playing) worker.postDelayed(clock, loopB >= 0 ? 65 : observe||roomObserver!=null ? 650 : 5000);
     }
 
     private SharedPreferences playback() { return getSharedPreferences("music-playback", MODE_PRIVATE); }
 
     private void save() {
-        if (current() == null) return;
+        if (current() == null||followingRoom) return;
         JSONArray ids = new JSONArray();
         for (MusicCatalog.Song song : queue) ids.put(song.id);
         JSONArray ordered = new JSONArray();

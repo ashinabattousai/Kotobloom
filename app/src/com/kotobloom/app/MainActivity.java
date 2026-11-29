@@ -44,6 +44,14 @@ public class MainActivity extends Activity {
     private final ExecutorService videoFiles=Executors.newSingleThreadExecutor();
     private static final int THEATER_PICKER=44;
     private static final int NOVEL_PICKER=47;
+    private static final int ANKI_PERMISSION_REQUEST=48;
+    private final ExecutorService syncNetwork=Executors.newSingleThreadExecutor();
+    private final ExecutorService ankiNetwork=Executors.newSingleThreadExecutor();
+    private CloudSync cloudSync;
+    private AnkiOptionalExport ankiExport;
+    private LanListenTogether listeningRoom;
+    private String pendingAnkiToken;
+    private JSONObject pendingAnki;
     private final ExecutorService novelNetwork=networkPool();
     private final LnReaderLogin novelLogin=new LnReaderLogin();
     private LnReaderBridge novelSources;
@@ -142,6 +150,12 @@ public class MainActivity extends Activity {
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        cloudSync=new CloudSync(new CloudSync.Vault(){
+            public String read() throws Exception{return readSecret("cloud-sync","{}");}
+            public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
+        },cardMedia);
+        ankiExport=new AnkiOptionalExport(this,cardMedia);
+        listeningRoom=new LanListenTogether(this,music,this::event);
         novelSources=new LnReaderBridge(this,new LnReaderBridge.Vault(){
             public String read(String field) throws Exception{return readSecret(field,"");}
             public void write(String field,String value) throws Exception{writeSecret(field,value);}
@@ -248,6 +262,17 @@ public class MainActivity extends Activity {
     private void pauseMusic(){ music.command("pause","",0); }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
+            if(destroyed||domain==null||action==null||raw==null||raw.length()>4*1024*1024
+                    ||token==null||!token.matches("phase6-[0-9]{1,10}"))return;
+            try{
+                JSONObject input=new JSONObject(raw);
+                if(domain.equals("room"))runOnUiThread(()->phase6(token,()->listeningRoom.command(action,input)));
+                else if(domain.equals("anki")&&action.equals("export"))runOnUiThread(()->startAnkiExport(input,token));
+                else if(domain.equals("cloud")&&!submitNetwork(syncNetwork,()->phase6(token,()->cloudSync.execute(action,input))))
+                    replyPhase6(token,null,"同步暂不可用。");
+            }catch(Exception failure){replyPhase6(token,null,"无法读取这项请求。");}
+        }
         @JavascriptInterface public void novelCommand(String action,String raw,String token){
             if(destroyed||action==null||raw==null||raw.length()>20000||token==null||!token.matches("novel-[0-9]{1,10}"))return;
             try{
@@ -734,9 +759,46 @@ public class MainActivity extends Activity {
         event("audioError", obj("token", token, "error", "录音播放失败，请重新录一遍。"));
     }
 
-    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
+    @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==ANKI_PERMISSION_REQUEST){ankiPermission(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
     private interface NovelTask { JSONObject run() throws Exception; }
+
+    private void phase6(String token,NovelTask task){
+        if(destroyed)return;
+        try{replyPhase6(token,task.run(),null);}
+        catch(IOException error){replyPhase6(token,null,error.getMessage());}
+        catch(Exception error){replyPhase6(token,null,"无法完成当前操作。");}
+    }
+
+    private void replyPhase6(String token,JSONObject value,String error){
+        JSONObject result=value==null?new JSONObject():value;
+        MusicCatalog.put(result,"token",token);
+        if(error!=null)MusicCatalog.put(result,"error",error);
+        event("phase6Result",result);
+    }
+
+    private void startAnkiExport(JSONObject input,String token){
+        if(input.optString("type").equals("droid")&&checkSelfPermission(AnkiOptionalExport.PERMISSION)!=PackageManager.PERMISSION_GRANTED){
+            if(pendingAnkiToken!=null){replyPhase6(token,null,"请先完成 AnkiDroid 授权。");return;}
+            if(getPackageManager().resolveContentProvider("com.ichi2.anki.flashcards",0)==null){
+                replyPhase6(token,null,"请先安装并打开 AnkiDroid。");return;
+            }
+            pendingAnkiToken=token;pendingAnki=input;
+            requestPermissions(new String[]{AnkiOptionalExport.PERMISSION},ANKI_PERMISSION_REQUEST);
+            return;
+        }
+        if(!submitNetwork(ankiNetwork,()->phase6(token,()->ankiExport.export(input))))
+            replyPhase6(token,null,"Anki 导出暂不可用。");
+    }
+
+    private void ankiPermission(boolean granted){
+        String token=pendingAnkiToken;
+        JSONObject request=pendingAnki;
+        pendingAnkiToken=null;pendingAnki=null;
+        if(token==null)return;
+        if(granted)startAnkiExport(request,token);
+        else replyPhase6(token,null,"未授权访问 AnkiDroid，词卡已保留在本机。");
+    }
 
     private void runNovel(String token,NovelTask task){
         if(!submitNetwork(novelNetwork,()->{
@@ -787,6 +849,7 @@ public class MainActivity extends Activity {
             case "loop":runOnUiThread(()->{if(theater.matches(token))theater.singleLoop(input.optInt("start"),input.optInt("end"));});return;
             case "open":runOnUiThread(()->{
                 String id=input.optString("id");
+                listeningRoom.stopFollower();
                 music.command("pause","",0);
                 theater.open(id,token,input.optInt("at"),()->videoSources.play(id));
             });return;
@@ -1038,5 +1101,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }
