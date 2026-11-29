@@ -1,0 +1,16 @@
+.tape-context,.tape-definition p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.tape-review { max-width:680px; margin-inline:auto; }
+.tape-review blockquote,#tape-card-form blockquote { border-inline-start:2px solid var(--accent); margin:14px 0; padding-inline-start:14px; }
+.tape-library input { margin-block:10px; }
+.tape-tools button,.tape-card-word { min-height:48px; }
+.tape-tools [aria-pressed=true] { background:var(--accent-soft); color:var(--accent); }
+.tape-card-row,.tape-work { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius-md); padding:12px 16px; margin-block:10px; }
+.tape-card-word { color:var(--ink); font-size:1.1rem; font-weight:600; text-align:start; overflow-wrap:anywhere; }
+.tape-card-row small { color:var(--muted); margin-inline-start:8px; }
+.tape-card-row p { margin-block:4px; }
+.tape-work h2 { margin:0; }
+.tape-autoplay { min-height:48px; margin-bottom:8px; cursor:pointer; }
+.tape-autoplay input { width:18px; min-height:18px; margin:0 4px 0 0; accent-color:var(--accent); }
+#tape-card-form textarea { min-height:76px; }
+#tape-card-form label { display:block; margin-top:10px; }
+#tape-card-form [role=status]:empty { display:none; }

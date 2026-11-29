@@ -79,9 +79,9 @@ async function mergeListeningBackup(records) {
  return added;
 }
 
-async function exportLearningBackup() {
+async function exportLearningBackup(lightweight=false) {
  if(!native)return toast('APK 中可将学习备份保存到系统文件夹。');
- if(backupBusy)return;
+ if(backupBusy||tapeSaving)return;
  if(learningReadFailed) {
   if(unreadableLearning!==null)Android.exportBackup(unreadableLearning);
   else toast(damagedLearningMessage);
@@ -92,7 +92,14 @@ async function exportLearningBackup() {
   rememberPersonal();
   const materials=await personalRecords();
   syncStudyClock(false,true);
-  Android.exportBackup(JSON.stringify({...state,exportedAt:Date.now(),personalListening:materials.map(portableListening)}));
+  const data={...state,exportedAt:Date.now(),personalListening:materials.map(portableListening)};
+  const media=TapeCards.mediaRefs(data);
+  if(media.length&&!lightweight&&hasNativeTapeMedia()){
+   Android.exportCardBackup(JSON.stringify(data),JSON.stringify(media));
+  }else{
+   if(media.length)data.custom=data.custom.map(({audioClip,audioDurationMs,...card})=>card);
+   Android.exportBackup(JSON.stringify(data));
+  }
  } catch {
   toast('无法读取听力资料，未导出备份。');
  } finally {
@@ -100,14 +107,21 @@ async function exportLearningBackup() {
  }
 }
 
-function previewLearningBackup(raw) {
- if(backupBusy||busy||generating)return toast('请等待当前操作完成后再导入备份。');
+function previewLearningBackup(raw,archive=null) {
+ const discard=()=>{if(archive)Android.discardCardBackup(archive.token);};
+ if(backupBusy||busy||generating||tapeSaving){
+  discard();
+  return toast('请等待当前操作完成后再导入备份。');
+ }
  let imported,materials,data;
  try {
   data=JSON.parse(raw);
   imported=Core.validateImport(data);
   materials=data.personalListening===undefined?[]:validateListeningBackup(data.personalListening);
+  if(archive&&JSON.stringify(TapeCards.mediaRefs(imported))!==JSON.stringify([...archive.media].sort()))
+   throw Error('词卡原声与备份清单不一致。');
  } catch(error) {
+  discard();
   return toast('导入失败：'+error.message);
  }
  const timestamp=Number.isFinite(data.exportedAt)?new Date(data.exportedAt):null;
@@ -115,16 +129,33 @@ function previewLearningBackup(raw) {
  const summary=date+'。学习记录 '+Object.keys(imported.studyLog).length+' 天，自建词卡 '+imported.custom.length+
   ' 张，饮食 '+imported.foodDiary.entries.length+' 项，听力 '+materials.length+' 份。学习和饮食将被替换，原数据可撤回。已有听力材料会保留。'+
   (imported.localBooks.length?'换设备时，打开本地读物可重新关联原 TXT 或 EPUB 文件。':'');
- return confirmDialog('恢复这份备份？',summary,()=>applyLearningBackup(imported,materials));
+ let confirmed=false;
+ confirmDialog('恢复这份备份？',summary+(archive?' 原声 '+archive.media.length+' 段。':''),()=>{
+  confirmed=true;
+  applyLearningBackup(imported,materials,archive);
+ });
+ if(archive)$('#modal').addEventListener('close',()=>{if(!confirmed)discard();},{once:true});
 }
 
-async function applyLearningBackup(imported,materials=[]) {
- if(backupBusy||busy||generating)return toast('请等待当前操作完成后再恢复备份。');
+async function applyLearningBackup(imported,materials=[],archive=null) {
+ if(backupBusy||busy||generating||tapeSaving){
+  if(archive)Android.discardCardBackup(archive.token);
+  return toast('请等待当前操作完成后再恢复备份。');
+ }
  backupBusy=true;
- let learningSaved=false;
+ let learningSaved=false,mediaCommitted=false,previousMedia=[];
  try {
   const current=localStorage.getItem(learningKey);
-  if(current!==JSON.stringify(imported)) {
+  const next=JSON.stringify(imported);
+  await tapePrune;
+  if(archive){
+   await requestTapeMedia('commitCardBackup',archive.token);
+   mediaCommitted=true;
+  }
+  if(current!==next) {
+   const previousRecovery=await readLearningRecovery();
+   try{if(previousRecovery)previousMedia=TapeCards.mediaRefs(JSON.parse(previousRecovery.raw));}catch{}
+   if(TapeCards.mediaRefs(state).length)previousMedia.push(...TapeCards.mediaRefs(state));
    await saveLearningRecovery(current);
    if(localStorage.getItem(learningKey)!==current)
     return toast('学习记录已更新，请重新确认恢复。');
@@ -137,8 +168,12 @@ async function applyLearningBackup(imported,materials=[]) {
   if(route===personalRoute&&!personalSession)renderPersonalListening();
   toast(added?'备份已恢复。'+added+' 份听力材料待关联音频。':'学习记录已恢复。');
  } catch {
-  toast(learningSaved?'学习记录已恢复，听力资料导入失败。可重新导入同一份备份。':'无法保存恢复点，当前记录未被替换。');
+  toast(learningSaved?'学习记录已恢复，听力资料导入失败。可重新导入同一份备份。':
+   archive?'无法恢复词卡备份，当前记录未被替换。':'无法保存恢复点，当前记录未被替换。');
  } finally {
+  if(archive&&!mediaCommitted)Android.discardCardBackup(archive.token);
+  if(mediaCommitted&&!learningSaved)previousMedia.push(...archive.media);
+  await releaseTapeMedia(previousMedia);
   backupBusy=false;
  }
 }

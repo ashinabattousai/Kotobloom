@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
     private LessonRecording lessonRecording;
     private CoverPicker coverPicker;
     private PersonalListening personalListening;
+    private CardMediaStore cardMedia;
+    private JSONArray pendingBackupMedia;
     private MusicLibraryBridge music;
     private volatile boolean destroyed;
     private volatile boolean studyForeground;
@@ -127,6 +129,7 @@ public class MainActivity extends Activity {
         coverPicker = new CoverPicker(this, (token, image, error) ->
             event("coverPickResult", obj("token", token, "image", image, "error", error)));
         personalListening = new PersonalListening(this, this::event);
+        cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
@@ -150,6 +153,15 @@ public class MainActivity extends Activity {
                 String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
                 if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 try{
+                    String clipPrefix="/card-media/";
+                    if (path.startsWith(clipPrefix)) {
+                        try {
+                            return new WebResourceResponse("audio/wav",null,cardMedia.open(path.substring(clipPrefix.length())));
+                        } catch (IOException error) {
+                            return new WebResourceResponse("text/plain","UTF-8",404,"Not Found",
+                                    Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+                        }
+                    }
                     String coverPrefix="/record-cover/";
                     if(path.startsWith(coverPrefix)&&path.endsWith(".jpg")) {
                         String id=path.substring(coverPrefix.length(),path.length()-4);
@@ -480,13 +492,47 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void stopSpeech(){runOnUiThread(()->{onlineSpeech.stop();stopPlayer();studySpeech.stop();});}
         @JavascriptInterface public void listen(String lang,String target){runOnUiThread(()->{pendingSpeechLang=lang;pendingSpeechTarget=target;if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},7);else startListening();});}
+        @JavascriptInterface public void captureCardAudio(String id, int start, int end, String token) {
+            if (!validTapeRequest(token) || id==null || !id.matches("[a-zA-Z0-9-]{1,100}")) return;
+            runCardMedia(token,()->obj("name",cardMedia.put(
+                    CardAudioClip.decode(MainActivity.this,personalListening.sourceUri(id),start,end))));
+        }
+        @JavascriptInterface public void availableCardMedia(String names, String token) {
+            if (!validTapeRequest(token) || names==null || names.length()>800000) return;
+            runCardMedia(token,()->new JSONObject().put("available",cardMedia.available(new JSONArray(names))));
+        }
+        @JavascriptInterface public void removeCardMedia(String names, String keep, String token) {
+            if (!validTapeRequest(token) || names==null || keep==null || names.length()>800000 || keep.length()>800000) return;
+            runCardMedia(token,()->{
+                cardMedia.remove(new JSONArray(names),new JSONArray(keep));
+                return new JSONObject();
+            });
+        }
+        @JavascriptInterface public void commitCardBackup(String key, String token) {
+            if (!validTapeRequest(token) || key==null || key.length()>80) return;
+            runCardMedia(token,()->{
+                cardMedia.commit(key);
+                return new JSONObject();
+            });
+        }
+        @JavascriptInterface public void discardCardBackup(String key) {
+            if (key!=null && key.length()<=80) submitNetwork(backupFiles,()->cardMedia.discard(key));
+        }
+        @JavascriptInterface public void exportCardBackup(String text, String files) {
+            try {
+                byte[] contents=text.getBytes(StandardCharsets.UTF_8);
+                if (contents.length>BACKUP_SIZE_LIMIT || files.length()>800000) throw new IOException();
+                JSONArray media=new JSONArray(files);
+                runOnUiThread(()->openBackupPicker(true,contents,media));
+            } catch (Exception error) { event("notice","备份清单无效或太大。"); }
+        }
         @JavascriptInterface public void exportBackup(String text) {
             byte[] contents=text.getBytes(StandardCharsets.UTF_8);
             if(contents.length>BACKUP_SIZE_LIMIT){event("notice","备份超过 16 MB，无法创建文件。");return;}
-            runOnUiThread(()->openBackupPicker(true,contents));
+            runOnUiThread(()->openBackupPicker(true,contents,null));
         }
         @JavascriptInterface public void importBackup() {
-            runOnUiThread(()->openBackupPicker(false,null));
+            runOnUiThread(()->openBackupPicker(false,null,null));
         }
         @JavascriptInterface public void ttsSettings(){runOnUiThread(()->{try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(Exception e){event("notice","请在系统设置中搜索“文字转语音”。");}});}
         @JavascriptInterface public void japaneseVoiceData(){runOnUiThread(()->{
@@ -589,7 +635,21 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int req,String[] permissions,int[] result){super.onRequestPermissionsResult(req,permissions,result);if(req==LessonRecording.PERMISSION_REQUEST){lessonRecording.permissionResult(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED);return;}if(req==7){if(result.length>0&&result[0]==PackageManager.PERMISSION_GRANTED)startListening();else event("notice","未获得麦克风权限，仍可使用文字练习。");}}
     private static String readLimited(InputStream in,int max)throws IOException{try(InputStream source=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n,total=0;while((n=source.read(buf))!=-1){total+=n;if(total>max)throw new IOException("内容过大");out.write(buf,0,n);}return out.toString("UTF-8");}}
-    private void openBackupPicker(boolean export, byte[] contents) {
+    private interface CardMediaTask { JSONObject run() throws Exception; }
+
+    private boolean validTapeRequest(String token) {
+        return !destroyed && token!=null && token.matches("tape-[0-9]{1,12}");
+    }
+
+    private void runCardMedia(String token, CardMediaTask task) {
+        if (!submitNetwork(backupFiles,()->{
+            try { event("tapeMedia",task.run().put("token",token)); }
+            catch (IOException error) { event("tapeMedia",obj("token",token,"error",error.getMessage())); }
+            catch (Exception error) { event("tapeMedia",obj("token",token,"error","无法处理词卡原声。")); }
+        })) event("tapeMedia",obj("token",token,"error","词卡媒体服务暂不可用。"));
+    }
+
+    private void openBackupPicker(boolean export, byte[] contents, JSONArray media) {
         if (destroyed) return;
         if (pendingBackupPicker != 0) {
             event("notice","请先完成当前文件选择。");
@@ -598,15 +658,16 @@ public class MainActivity extends Activity {
         int request = export ? 10 : 11;
         Intent intent = new Intent(export ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType(export ? "application/json" : "*/*");
+        intent.setType(export ? (media==null?"application/json":"application/zip") : "*/*");
         if (export) {
             String date = new java.text.SimpleDateFormat("yyyyMMdd",Locale.ROOT).format(new Date());
-            intent.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+date+".json");
+            intent.putExtra(Intent.EXTRA_TITLE,"放課後テープ-学习备份-"+date+(media==null?".json":".kotobackup.zip"));
         }
         try {
             startActivityForResult(intent,request);
             pendingBackupPicker=request;
             pendingBackupContents=contents;
+            pendingBackupMedia=media;
         } catch (RuntimeException e) {
             event("notice","未找到系统文件选择器。");
         }
@@ -615,6 +676,8 @@ public class MainActivity extends Activity {
     private void backupPicked(int request, int result, Intent data) {
         if (pendingBackupPicker != request) return;
         byte[] contents=pendingBackupContents;
+        JSONArray media=pendingBackupMedia;
+        pendingBackupMedia=null;
         pendingBackupPicker=0;
         pendingBackupContents=null;
         Uri uri=data==null?null:data.getData();
@@ -624,13 +687,19 @@ public class MainActivity extends Activity {
                 if (request==10) {
                     try (OutputStream out=getContentResolver().openOutputStream(uri)) {
                         if (out==null) throw new IOException();
-                        out.write(contents);
+                        if (media==null) out.write(contents); else cardMedia.exportArchive(contents,media,out);
                     }
                     event("notice","学习备份已保存。");
                 } else {
-                    InputStream input=getContentResolver().openInputStream(uri);
-                    if (input==null) throw new IOException();
-                    event("import",readLimited(input,BACKUP_SIZE_LIMIT));
+                    try (InputStream raw=getContentResolver().openInputStream(uri)) {
+                        if (raw==null) throw new IOException("无法读取备份文件。");
+                        java.io.BufferedInputStream input=new java.io.BufferedInputStream(raw);
+                        input.mark(4);
+                        boolean zip=input.read()==0x50&&input.read()==0x4b&&input.read()==0x03&&input.read()==0x04;
+                        input.reset();
+                        if (zip) event("tapeBackup",cardMedia.prepareArchive(input,BACKUP_SIZE_LIMIT));
+                        else event("import",readLimited(input,BACKUP_SIZE_LIMIT));
+                    }
                 }
             } catch (Exception e) {
                 event("notice","文件操作失败，请检查文件大小和存储空间。");
@@ -734,5 +803,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.shutdownNow();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

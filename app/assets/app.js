@@ -221,6 +221,7 @@ function renderReview(){
  const labels=options?[
   ['again','未记住'],['hard','有点难'],['good','记住了'],['easy','很熟练']
  ].map(([value,label])=>[value,label,Core.reviewIntervalText(options[value].due-now)]):[];
+ if(w.sourceRef)return renderTapeReview(w,labels);
  if(w.bookSource||w.workSource)return renderReadingContextReview(w,labels);
  if(w.lessonSource)return renderLessonSentenceReview(w,labels);
  if(w.pair)return renderPairReview(w,labels);
@@ -229,7 +230,7 @@ function renderReview(){
 }
 function dialog(html){$('#modal').innerHTML=`<div class="dialog-audio"><span data-audio-status></span><button class="small-link" data-action="stop">停止</button></div><button class="modal-close" data-action="close" aria-label="关闭弹窗">${icon('close',20)}</button>`+html;const title=$('#modal').querySelector('h2,h1');if(title){title.id='modal-title';$('#modal').setAttribute('aria-labelledby',title.id);}else $('#modal').removeAttribute('aria-labelledby');$('#modal').showModal();document.body.classList.add('modal-open');}
 function closeDialog(){if(!lessonPlayback)stopAudio();$('#modal').close();document.body.classList.remove('modal-open');syncRecordMini();}
-function wordDialog(id){const w=findReviewCard(id);if(!w)return;dialog(`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span><h2 lang="${w.lang}" style="font-size:30px;margin-top:10px">${esc(w.word)}</h2><p class="sub" lang="${w.lang}">${esc(w.reading)}</p>${wordAccent(w)}${wordKnowledgeHTML(w)}<div class="actions"><button class="btn secondary" data-action="speak-word" data-value="${esc(w.id)}">${icon('sound',18)} 听表达</button>${w.example?`<button class="btn ghost" data-action="speak-example" data-value="${esc(w.id)}">听例句</button>`:''}${savedButton(w.id)}<button class="btn" data-action="word-practice" data-value="${esc(w.id)}">练这个词</button><button class="btn ghost" data-action="close">关闭</button></div>${id.startsWith('custom-')?`<button class="small-link" data-action="delete-word" data-value="${esc(id)}" style="margin-top:16px;color:var(--red)">删除自建词条</button>`:''}`);hydrateWordKnowledge($('#modal'),w);hydrateWordAccent($('#modal'),w);}
+function wordDialog(id){const w=findReviewCard(id);if(!w)return;if(w.sourceRef)return showTapeCard(w);dialog(`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span><h2 lang="${w.lang}" style="font-size:30px;margin-top:10px">${esc(w.word)}</h2><p class="sub" lang="${w.lang}">${esc(w.reading)}</p>${wordAccent(w)}${wordKnowledgeHTML(w)}<div class="actions"><button class="btn secondary" data-action="speak-word" data-value="${esc(w.id)}">${icon('sound',18)} 听表达</button>${w.example?`<button class="btn ghost" data-action="speak-example" data-value="${esc(w.id)}">听例句</button>`:''}${savedButton(w.id)}<button class="btn" data-action="word-practice" data-value="${esc(w.id)}">练这个词</button><button class="btn ghost" data-action="close">关闭</button></div>${id.startsWith('custom-')?`<button class="small-link" data-action="delete-word" data-value="${esc(id)}" style="margin-top:16px;color:var(--red)">删除自建词条</button>`:''}`);hydrateWordKnowledge($('#modal'),w);hydrateWordAccent($('#modal'),w);}
 function addWordDialog(){dialog(`<h2>添加词卡</h2><p class="sub">${localeText('添加到'+langName()+'词库，并加入待学队列。','Add to your '+(state.lang==='ja'?'Japanese':'English')+' word list and study queue.','単語帳と学習待ちリストに追加します。')}</p><form id="word-form"><label for="new-word">单词 / 表达 *</label><input id="new-word" required maxlength="120"><label for="new-reading">读音 / 假名</label><input id="new-reading" maxlength="200"><label for="new-meaning">中文释义 *</label><input id="new-meaning" required maxlength="500"><label for="new-example">例句 *</label><textarea id="new-example" required maxlength="2000"></textarea><label for="new-translation">例句翻译 *</label><textarea id="new-translation" required maxlength="2000"></textarea><div class="actions"><button type="button" class="btn ghost" data-action="close">取消</button><button type="submit" class="btn">保存词条</button></div></form>`);$('#word-form').onsubmit=e=>{e.preventDefault();const get=id=>$(id).value.trim();if(!['#new-word','#new-meaning','#new-example','#new-translation'].every(id=>get(id)))return toast('请填写必填内容。');const card={id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),lang:state.lang,word:get('#new-word'),reading:get('#new-reading'),meaning:get('#new-meaning'),example:get('#new-example'),translation:get('#new-translation')};if(!updateLearning({library:{...state.library,tab:'words',book:'custom'},custom:[...state.custom,card]}))return;closeDialog();if(route==='words')openCatalogBook('custom');else render();toast('新表达已加入词库。');};}
 function api(messages,onResult,service=provider()){
  if(!service){toast('请先在设置中添加并选择 API 服务。');return false;}
@@ -268,12 +269,15 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
  if(a==='speak-word'||a==='speak-example'){const w=findReviewCard(v);if(w){const ex=a==='speak-example';playStudyAudio(ex?w.example:w.word,ex&&w.pair?w.to:w.lang);}return;}
  if(a==='word-detail')return wordDialog(v);if(a==='add-word')return addWordDialog();if(a==='close')return closeDialog();
  if(a==='delete-word')return confirmDialog('删除这个词条？','对应的复习进度也将删除。',()=>{
+  if(tapeSaving||backupBusy)return toast('请等词卡或备份操作完成。');
+  const clip=state.custom.find(w=>w.id===v)?.audioClip;
   const custom=state.custom.filter(w=>w.id!==v);
   const progress={...state.progress},saved={...state.saved},typingStats={...state.typingStats};
   delete progress[v];
   delete saved[v];
   delete typingStats['type-'+v];
   if(!updateLearning({custom,progress,saved,typingStats}))return;
+  if(clip)releaseTapeMedia([clip]);
   review=null;
   render();
  });
@@ -301,7 +305,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   return;
  }
  if(a==='tts-settings'){if(native)Android.ttsSettings();else toast('请在安卓设备上配置语音。');return;}
- if(a==='export')return exportLearningBackup();
+ if(a==='export'||a==='export-json')return exportLearningBackup(a==='export-json');
  if(a==='import'){
   if(backupBusy||busy||generating)return toast('请等待当前操作完成后再导入备份。');
   if(native)Android.importBackup();else toast('请在 APK 中使用文件导入。');
@@ -355,6 +359,8 @@ window.NativeEvent=(name,value)=>{
  if(name==='userDictionaryChanged')return window.UserDictionaries.changed(value);
  if(name==='api')return aiRequests.receive(value?.id,value);
  if(name==='recognition'){if(value.target.startsWith('local-chat:'))return acceptLocalRecognition(value.target,value.text);if(value.target.startsWith('shadow:')&&(route!=='listen'||lessonMode!=='shadow'||value.target!=='shadow:'+currentLessonDraftKey()))return toast('识别已结束，当前句已切换。');const el=value.target==='reader'?$('#reader-shadow-text'):value.target==='chat'?$('#chat-input'):$('#shadow-text');if(el){if(el.closest('details'))el.closest('details').open=true;el.value=value.text;el.dispatchEvent(new Event('input',{bubbles:true}));if(value.target==='reader'&&reader)reader.drafts[state.shadowLang]=value.text;el.focus();toast('识别完成，可以编辑文字。');}else toast('识别已结束，请回到对应练习重新输入。');}
+ if(name==='tapeMedia')return tapeMediaEvent(value);
+ if(name==='tapeBackup')return previewLearningBackup(value.raw,value);
  if(name==='import')return previewLearningBackup(value);
 };
 window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='play')return recordMode('play');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};

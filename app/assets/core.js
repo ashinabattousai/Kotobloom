@@ -73,6 +73,7 @@
     if(ms<dayMs)return String(Math.round(ms/60000))+' 分钟';
     return String(Math.round(ms/dayMs))+' 天';
   }
+  const tapeCards=typeof module!=='undefined'?require('./context-card-data.js'):root.TapeCards;
   const intervals=[1,3,7,14,30,60];
   function scheduleSkill(previous,rating,now=Date.now()){
     if(!ratingNames.includes(rating)) throw Error('Invalid rating');
@@ -157,12 +158,13 @@
     clean.foodDiary=foodDiary?.validate(s.foodDiary,day());
     clean.studyLog=validateStudyLog(s.studyLog);
     for(const [k,v] of Object.entries(s.progress)){if(k.length>100||!v||!Number.isFinite(v.due)||!Number.isInteger(v.step)||v.step<0||v.step>5||!Number.isSafeInteger(v.reviews)||v.reviews<0)throw Error('复习记录无效');if(Object.hasOwn(Object.prototype,k))throw Error('复习记录无效');clean.progress[k]={due:v.due,step:v.step,reviews:v.reviews,...(hasMemory(v)?{s:v.s,d:v.d,lastReview:v.lastReview,lapses:v.lapses}:{})};}
-    for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200)});}
+    for(const w of s.custom){if(!w||!['en','ja'].includes(w.lang)||!['id','word','meaning','example','translation'].every(k=>typeof w[k]==='string'&&w[k].length<=2000)||!/^custom-/.test(w.id))throw Error('词条无效');clean.custom.push({id:w.id,lang:w.lang,word:w.word,meaning:w.meaning,example:w.example,translation:w.translation,reading:String(w.reading||'').slice(0,200),source:String(w.source||'').slice(0,200),...tapeCards?.cardMetadata(w)});}
     for(const [k,v] of Object.entries(s.daily||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(v)&&v>=0)clean.daily[k]=v;
     for(const lang of ['en','ja','pair']){clean.chats[lang]=(Array.isArray(s.chats?.[lang])?s.chats[lang]:[]).filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.content==='string').slice(-80).map(m=>({role:m.role,content:m.content.slice(0,12000)}));if(typeof s.levels?.[lang]==='string')clean.levels[lang]=s.levels[lang].slice(0,100);}
     for(const lang of ['en','ja','pair'])if(['cafe','work','travel','opinion','daily'].includes(s.scenarios?.[lang]))clean.scenarios[lang]=s.scenarios[lang];
     for(const [k,v] of Object.entries(s.completed||{}))if(k.length<100&&v===true)clean.completed[k]=true;
     clean.showChinese=s.showChinese!==false;
+    clean.tapeAutoplay=s.tapeAutoplay!==false;
     clean.studyMode=s.studyMode==='single'?'single':'pair';clean.pairDirection=s.pairDirection==='ja-en'?'ja-en':'en-ja';clean.shadowLang=s.shadowLang==='ja'?'ja':'en';
     clean.studyDeck=['daily','exam','core','custom'].includes(s.studyDeck)?s.studyDeck:'daily';clean.nickname=typeof s.nickname==='string'?s.nickname.slice(0,16):'';
     clean.library={tab:['words','sentences','grammar','daily','saved'].includes(s.library?.tab)?s.library.tab:'words',book:typeof s.library?.book==='string'?s.library.book.slice(0,40):'cet4',sentenceSet:['all','long','annotated'].includes(s.library?.sentenceSet)?s.library.sentenceSet:'annotated',level:['all','N5','N4','N3','N2','N1'].includes(s.library?.level)?s.library.level:'all',grammarLevel:['all','N5','N4','N3','N2','N1'].includes(s.library?.grammarLevel)?s.library.grammarLevel:'all'};

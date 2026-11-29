@@ -185,6 +185,7 @@ function renderPersonalPlayer(){
        <div class="personal-transport">
          <button class="btn" data-action="personal-play">播放</button>
          <button class="btn secondary" data-action="personal-mark" aria-pressed="false">收藏本句</button>
+         <button class="small-link" data-action="tape-mine-listening">收进磁带词卡</button>
        </div>
        <div class="room-tabs">${[[-1,'上一句'],[0,'重播本句'],[1,'下一句']].map(([v,n])=>`<button data-jump-cue="${v}">${n}</button>`).join('')}</div>${musicWaveControls(session)}
        <p id="personal-play-status" class="status" role="status"></p>
@@ -296,6 +297,8 @@ function paintPersonalPlayer(){
  const marked=material.marked.includes(index);
  const mark=$('[data-action=personal-mark]');
  mark.disabled=index<0;
+ const mine=$('[data-action=tape-mine-listening]');
+ if(mine)mine.disabled=!cue;
  mark.textContent=marked?'已收藏':'收藏本句';
  mark.setAttribute('aria-pressed',String(marked));
  const list=$('#personal-cue-list');
@@ -342,6 +345,12 @@ function receivePersonalPlayback(result){
        if(next!=null){playPersonalCue(next);return;}
      }
      if(result.status==='ended')session.material.completed=true;
+   }
+   if(result.status==='ready'&&session.tapePosition){
+     const target=session.tapePosition;
+     delete session.tapePosition;
+     seekPersonal(target.startMs,target.endMs,false);
+     return;
    }
    if(result.status==='ready'&&session.initialCue!=null){
      const index=session.initialCue;delete session.initialCue;playPersonalCue(index);return;

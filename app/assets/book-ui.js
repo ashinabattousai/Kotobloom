@@ -142,6 +142,8 @@ function openBook(page = null, book = currentBook, position = null) {
 }
 function openBookSource(card,loadedBook=null) {
   const {book,page,paragraph,from} = card.bookSource;
+  if(book==='pancreas'&&!bookDataReady)return withBookData(()=>openBookSource(card));
+  if(!grammarReady)return afterResources(loadGrammarResources,()=>openBookSource(card,loadedBook),'语法资料读取失败，请重试。');
   const visited = loadedBook||findReadingBook(book);
   if(!visited)return openOnlineShelfBook(book,opened=>openBookSource(card,opened));
   const record = state.books?.[book];
@@ -370,7 +372,7 @@ function bookWordPane(s){
   </div>`;
 }
 function bookGrammarPane(s,rules){const basic=bookBasic(s);return `${rules.map(r=>`<section class="book-peek-grammar"><h3 lang="ja">${esc(r.label)}</h3><p>${esc(r.meaning)}</p>${r.formation?`<p class="book-peek-base">${esc(r.formation)}</p>`:''}${r.examples?.[0]?`<p lang="ja">${esc(r.examples[0].ja||'')}</p><p class="sub">${esc(r.examples[0].en||'')}</p>`:''}</section>`).join('')}${!rules.length&&basic?`<p>${esc(basic)}</p>`:''}`;}
-function bookPeekHTML(){const p=bookPeek,s=p.segment;return `<div class="book-peek-heading"><h2 id="book-peek-title" lang="ja">${esc(s.text)}</h2><button class="icon-btn" data-action="book-peek-close" aria-label="关闭解释">${icon('close',19)}</button></div>${p.rules.length?`<div class="book-peek-tabs"><button data-action="book-peek-pane" data-value="word" aria-pressed="${p.pane==='word'}">词语</button><button data-action="book-peek-pane" data-value="grammar" aria-pressed="${p.pane==='grammar'}">语法 · ${p.rules.length}</button></div>`:''}<div class="book-peek-content">${p.pane==='grammar'?bookGrammarPane(s,p.rules):bookWordPane(s)+'<div class="dictionary-results" id="book-user-dictionaries"></div>'}</div><div class="book-peek-context">${renderBookContextAction(s)}</div><div class="book-peek-footer"><button class="small-link" data-action="book-lookup">查词</button><button class="small-link" data-action="book-online" ${p.busy?'disabled':''}>${p.busy?'查询中…':'在线解释'}</button></div>${p.answer?`<div class="book-peek-answer">${esc(p.answer)}</div>`:''}${p.error?`<p class="error">${esc(p.error)}</p>`:''}`;}
+function bookPeekHTML(){const p=bookPeek,s=p.segment;return `<div class="book-peek-heading"><h2 id="book-peek-title" lang="ja">${esc(s.text)}</h2><button class="icon-btn" data-action="book-peek-close" aria-label="关闭解释">${icon('close',19)}</button></div>${p.rules.length?`<div class="book-peek-tabs"><button data-action="book-peek-pane" data-value="word" aria-pressed="${p.pane==='word'}">词语</button><button data-action="book-peek-pane" data-value="grammar" aria-pressed="${p.pane==='grammar'}">语法 · ${p.rules.length}</button></div>`:''}<div class="book-peek-content">${p.pane==='grammar'?bookGrammarPane(s,p.rules):bookWordPane(s)+'<div class="dictionary-results" id="book-user-dictionaries"></div>'}</div><div class="book-peek-context">${renderBookContextAction(s)}<button class="small-link" data-action="tape-mine-book">收进磁带词卡</button></div><div class="book-peek-footer"><button class="small-link" data-action="book-lookup">查词</button><button class="small-link" data-action="book-online" ${p.busy?'disabled':''}>${p.busy?'查询中…':'在线解释'}</button></div>${p.answer?`<div class="book-peek-answer">${esc(p.answer)}</div>`:''}${p.error?`<p class="error">${esc(p.error)}</p>`:''}`;}
 function positionBookPeek(){
   if(!bookPeek)return;
   const el=$('#book-peek'), vp=visualViewport;

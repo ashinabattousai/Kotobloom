@@ -149,6 +149,12 @@ final class PersonalListening {
         } catch (RuntimeException ignored) {}
     }
 
+    Uri sourceUri(String id) throws IOException {
+        String path = audioFiles.getString(id,"");
+        if (path.isEmpty()) throw new IOException("请先重新关联原音频。");
+        return Uri.parse(path);
+    }
+
     void open(String id, String token) {
         release();
         playerToken = token;
