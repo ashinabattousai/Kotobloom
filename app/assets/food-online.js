@@ -4,7 +4,8 @@
   const links = {
     off:'https://world.openfoodfacts.org/',
     usda:'https://fdc.nal.usda.gov/food-search/',
-    mext:'https://fooddb.mext.go.jp/'
+    mext:'https://fooddb.mext.go.jp/',
+    tfda:'https://data.gov.tw/dataset/8543'
   };
   const barcode = /^\d{4,24}$/;
   const fdcId = /^\d{1,12}$/;
@@ -20,10 +21,10 @@
     if (kind === 'off-detail' && barcode.test(query))
       return links.off+'api/v2/product/'+query+'.json?'+new URLSearchParams({fields:[...offFields,...offNutrition].join(',')});
     if (kind === 'off')
-      return 'https://search.openfoodfacts.org/search?'+new URLSearchParams({q:query, page, page_size:12, fields:offFields.join(',')});
+      return 'https://search.openfoodfacts.org/search?'+new URLSearchParams({q:query, page, page_size:12, fields:[...offFields,...offNutrition].join(',')});
     if (kind === 'usda')
       return 'https://api.nal.usda.gov/fdc/v1/foods/search?'+new URLSearchParams({
-        query,pageNumber:page,pageSize:8,dataType:'SR Legacy',api_key:'DEMO_KEY'
+        query,pageNumber:page,pageSize:8,api_key:'DEMO_KEY'
       });
     throw new Error('Unknown food source.');
   }
@@ -31,11 +32,19 @@
   function sourceUrl(id) {
     if (/^off-\d{4,24}$/.test(id)) return links.off+'product/'+id.slice(4);
     if (/^usda-\d{1,12}$/.test(id)) return 'https://fdc.nal.usda.gov/food-details/'+id.slice(5)+'/nutrients';
+    if (/^tfda-[a-z0-9]{1,20}$/.test(id)) return links.tfda;
     return '';
   }
 
   function value(input, max) {
     return typeof input === 'number' && Number.isFinite(input) && input>=0 && input<=max ? input : null;
+  }
+
+  function offEnergy(nutrients, suffix) {
+    const kcal = value(nutrients['energy-kcal'+suffix],9000);
+    if (kcal != null) return kcal;
+    const kj = value(nutrients['energy-kj'+suffix],37656) ?? value(nutrients['energy'+suffix],37656);
+    return kj == null ? null : kj / 4.184;
   }
 
   function safeText(input) {
@@ -66,12 +75,12 @@
     const names = offNames(product), id = 'off-'+code;
     const serving = safeText(product.serving_size);
     const nutrients = product.nutriments || {};
-    const byServing = product.nutrition_data_per === 'serving' && serving && value(nutrients['energy-kcal_serving'],9000) != null;
+    const byServing = product.nutrition_data_per === 'serving' && serving && offEnergy(nutrients,'_serving') != null;
     const packageBasis = unitType(product.product_quantity_unit) || unitType(product.quantity);
     const servingBasis = unitType(product.serving_quantity_unit) || unitType(serving);
     const basis = byServing ? 'serving' : packageBasis && servingBasis && packageBasis !== servingBasis ? '' : packageBasis || servingBasis;
     const suffix = byServing ? '_serving' : '_100g';
-    const kcal = value(nutrients['energy-kcal'+suffix],9000);
+    const kcal = offEnergy(nutrients,suffix);
     const food = {id,...names,source:'off',basis,unit:byServing?'份':basis==='100ml'?'mL':'g',kcal,
       protein:value(nutrients['proteins'+suffix],1000),
       fat:value(nutrients['fat'+suffix],1000),carbs:value(nutrients['carbohydrates'+suffix],1000)};
@@ -80,13 +89,14 @@
   }
 
   function usdaFood(item) {
-    if (!fdcId.test(String(item?.fdcId)) || item.dataType !== 'SR Legacy') return null;
+    if (!fdcId.test(String(item?.fdcId))) return null;
     const en = safeText(item.description);
     if (!en) return null;
     const id = 'usda-'+item.fdcId;
     const nutrients = Array.isArray(item.foodNutrients) ? item.foodNutrients : [];
     const lookup = (number,unit,max) => value(nutrients.find(n=>n?.nutrientId===number && n.unitName===unit)?.value,max);
-    const kcal = lookup(1008,'KCAL',9000);
+    const kcal = lookup(1008,'KCAL',9000) ?? lookup(2047,'KCAL',9000) ?? lookup(2048,'KCAL',9000)
+      ?? (lookup(1062,'KJ',37656) == null ? null : lookup(1062,'KJ',37656)/4.184);
     return {id,en,food:kcal!=null?{id,en,basis:'100g',unit:'g',source:'usda',kcal,
       protein:lookup(1003,'G',1000),fat:lookup(1004,'G',1000),carbs:lookup(1005,'G',1000)}:null};
   }
@@ -103,10 +113,14 @@
       const code = String(item?.code??'');
       if (!barcode.test(code)) return [];
       const names = offNames(item);
-      return [{id:'off-'+code,...names,brand:safeText(Array.isArray(item.brands)?item.brands.join(' / '):item.brands)}];
+      const detail = offProduct(item,code);
+      return [{id:'off-'+code,...names,food:detail?.food||null,
+        brand:safeText(Array.isArray(item.brands)?item.brands.join(' / '):item.brands)}];
     });
     const pages = Number(kind==='off'?payload.page_count:payload.totalPages);
-    return {matches:[...new Map(matches.map(item=>[item.id,item])).values()],
+    const unique = [...new Map(matches.map(item=>[item.id,item])).values()];
+    if (kind==='off') unique.sort((a,b)=>Number(!!b.food)-Number(!!a.food));
+    return {matches:unique,
       pageCount:Number.isSafeInteger(pages)&&pages>0 ? pages : 1};
   }
 

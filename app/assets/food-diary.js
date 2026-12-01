@@ -8,6 +8,7 @@
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
   const optionalNumber = value => value === '' || value == null ? null : Number(value);
+  const energyKcal = (value, unit='kcal') => unit === 'kJ' ? value / 4.184 : value;
   const empty = () => ({entries:[], foods:[], templates:[], goals:{}, macroGoals:{}, profiles:{}, workouts:[]});
 
   function validDate(value) {
@@ -42,7 +43,7 @@
       if (value[key] != null && !validNumber(value[key],0,1000)) return null;
       macros[key] = value[key] ?? null;
     }
-    const sourceIds = {mext:/^mext-\d{5}$/, off:/^off-\d{4,24}$/, usda:/^usda-\d{1,12}$/};
+    const sourceIds = {mext:/^mext-\d{5}$/, off:/^off-\d{4,24}$/, usda:/^usda-\d{1,12}$/, tfda:/^tfda-[a-z0-9]{1,20}$/};
     const source = Object.hasOwn(sourceIds,value.source) && sourceIds[value.source].test(value.id)
       ? value.source : value.source === 'label' ? 'label' : 'manual';
     const aliases = Array.isArray(value.aliases) ? value.aliases.slice(0,30).map(alias=>textField(alias)).filter(Boolean) : [];
@@ -142,7 +143,7 @@
     return {values,missing};
   }
 
-  const api = {meals,nutrients,optionalNumber,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
+  const api = {meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

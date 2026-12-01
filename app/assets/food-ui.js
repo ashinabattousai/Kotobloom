@@ -31,8 +31,9 @@ function foodNames(food) {
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
+    : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
     : food.source === 'off' ? 'Open Food Facts · 包装资料'
-    : food.source === 'usda' ? 'USDA FoodData Central · SR Legacy'
+    : food.source === 'usda' ? 'USDA FoodData Central'
     : food.source === 'label' ? '包装营养标签（手填）' : '个人录入';
 }
 
@@ -103,7 +104,7 @@ function showFoodPortion(food, entry=null) {
   if ($('#modal').open) closeDialog();
   const previous = [...state.foodDiary.entries].reverse().find(item=>item.food.id === food.id && item.food.basis === food.basis);
   const amount = entry?.amount ?? previous?.amount ?? (food.basis === 'serving' ? 1 : 100);
-  const sourceUrl = ['off','usda'].includes(food.source) ? FoodOnline.sourceUrl(food.id) : '';
+  const sourceUrl = ['off','usda','tfda'].includes(food.source) ? FoodOnline.sourceUrl(food.id) : '';
   const nutritionAtBase = [['protein','蛋白质'],['fat','脂肪'],['carbs','碳水']].map(([key,label])=>
     label+' '+(food[key]==null?'—':formatFood(food[key])+' g')).join(' · ');
   dialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
@@ -149,7 +150,9 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
     '<div class="food-form-pair"><div><label for="food-manual-basis">营养表基准</label><select id="food-manual-basis"><option value="serving">每份</option><option value="100g">每 100 g</option><option value="100ml">每 100 mL</option></select></div>'+
     '<div id="food-unit-group"><label for="food-manual-unit">每份怎么计</label><input id="food-manual-unit" value="份" maxlength="16" placeholder="例如 个、瓶"></div></div>'+
     '<p class="sub">按上面选择的基准填写。包装上没有的营养项可以留空。</p>'+
-    '<div class="food-form-pair"><div>'+numberField('kcal','热量 kcal',true)+'</div><div>'+numberField('protein','蛋白质 g')+'</div>'+
+    '<div class="food-form-pair"><div><label for="food-manual-energy-unit">热量单位</label><select id="food-manual-energy-unit"><option value="kcal">千卡 kcal</option><option value="kJ">千焦 kJ</option></select></div>'+
+    '<div>'+numberField('kcal','热量 kcal',true)+'</div></div>'+
+    '<div class="food-form-pair"><div>'+numberField('protein','蛋白质 g')+'</div>'+
     '<div>'+numberField('fat','脂肪 g')+'</div><div>'+numberField('carbs','碳水 g')+'</div></div>'+
     '<label for="food-manual-source">数据来源</label><select id="food-manual-source"><option value="label">包装营养标签</option><option value="manual">个人录入</option></select>'+
     '<div class="food-form-pair"><div><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(selectedMeal)+'</select></div>'+
@@ -159,15 +162,27 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
   const get = name => $('#food-manual-'+name).value.trim();
   const basis = $('#food-manual-basis');
   const amount = $('#food-amount');
+  const energyUnit = $('#food-manual-energy-unit');
+  const energyInput = $('#food-manual-kcal');
   function update() {
     const perHundred = basis.value !== 'serving';
     $('#food-unit-group').hidden = perHundred;
     $('#food-unit').textContent = '（'+(basis.value==='100g'?'g':basis.value==='100ml'?'mL':get('unit')||'份')+'）';
-    const energy = $('#food-manual-kcal').valueAsNumber;
+    const energy = energyInput.valueAsNumber;
+    const servingEnergy = energy*amount.valueAsNumber/(perHundred?100:1);
     $('#food-estimate').textContent = '本次热量 '+(Number.isFinite(energy) && amount.valueAsNumber>0
-      ? formatFood(energy*amount.valueAsNumber/(perHundred?100:1))+' kcal' : '—');
+      ? formatFood(servingEnergy)+' '+energyUnit.value+(energyUnit.value==='kJ'?'（'+formatFood(FoodDiary.energyKcal(servingEnergy,'kJ'))+' kcal）':'') : '—');
   }
   $('#food-manual-form').addEventListener('input',update);
+  energyUnit.addEventListener('change',()=>{
+    if (energyInput.value !== '' && Number.isFinite(energyInput.valueAsNumber)) {
+      const next = energyUnit.value==='kJ' ? energyInput.valueAsNumber*4.184 : energyInput.valueAsNumber/4.184;
+      energyInput.value = String(Number(next.toFixed(4)));
+    }
+    energyInput.max = energyUnit.value==='kJ'?'37656':'9000';
+    $('label[for="food-manual-kcal"]').textContent = '热量 '+energyUnit.value;
+    update();
+  });
   basis.addEventListener('change',()=>{amount.value=basis.value === 'serving' ? 1 : 100; update();});
   update();
   $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,origin?.query,origin);
@@ -175,7 +190,9 @@ function showManualFood(item=null, origin=currentFoodPickerState()) {
     event.preventDefault();
     const food = FoodDiary.cleanFood({id:newFoodId('custom-food'),zh:get('zh'),ja:get('ja'),en:get('en'),
       source:get('source'),basis:basis.value,unit:get('unit'),
-      ...Object.fromEntries(FoodDiary.nutrients.map(key=>[key,FoodDiary.optionalNumber(get(key))]))});
+      ...Object.fromEntries(FoodDiary.nutrients.map(key=>[key,key==='kcal'
+        ? FoodDiary.energyKcal(FoodDiary.optionalNumber(get(key)),energyUnit.value)
+        : FoodDiary.optionalNumber(get(key))]))});
     const portion = food && FoodDiary.cleanPortion({food,amount:amount.valueAsNumber});
     if (!portion || !food.zh) return toast('请填写有效的名称、份量和热量。');
     const meal = $('#food-meal-select').value;

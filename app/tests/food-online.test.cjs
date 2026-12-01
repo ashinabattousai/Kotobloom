@@ -15,6 +15,7 @@ const off = Online.offProduct(product,product.code);
 assert.equal(off.food.basis,'100ml');
 assert.equal(Diary.nutrition({food:Diary.cleanFood(off.food),amount:250}).kcal,20);
 assert.equal(off.food.fat,null);
+assert.ok(Math.abs(Online.offProduct({...product,nutriments:{'energy-kj_100g':418.4}},product.code).food.kcal-100)<1e-8);
 assert.equal(Online.offProduct({...product,product_quantity_unit:'',quantity:''},product.code).food,null);
 assert.equal(Online.offProduct({...product,nutrition_data_per:'serving',serving_size:'250 mL',
   nutriments:{'energy-kcal_serving':20}},product.code).food.basis,'serving');
@@ -28,10 +29,15 @@ assert.equal(Online.usdaQuery('鸡蛋',[egg]),'Boiled egg');
 assert.equal(Online.usdaQuery('たまご',[egg]),'Boiled egg');
 assert.equal(Online.usdaQuery('矿泉水',[egg]),'');
 assert.equal(Online.usdaQuery('ice cream',[egg]),'ice cream');
+assert.equal(new URL(Online.requestUrl('usda','bread')).searchParams.has('dataType'),false);
 assert.equal(Online.results('off',{hits:[{code:'2004113544183',lang:'en',product_name:'塩豚焼肉おにぎり'}]}).matches[0].ja,'塩豚焼肉おにぎり');
 assert.equal(Online.results('off',{hits:[{code:'89000000',lang:'en',product_name:'海苔'}]}).matches[0].zh,'海苔');
+assert.equal(Online.results('off',{hits:[{code:'9876543210',product_name:'无数据'},product]}).matches[0].food.kcal,8);
+assert.match(new URL(Online.requestUrl('off','饼干')).searchParams.get('fields'),/nutriments/);
 const usda = {fdcId:173424,description:'Egg, whole, cooked, hard-boiled',dataType:'SR Legacy',
   foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:155},{nutrientId:1004,unitName:'G',value:10.6}]};
+assert.equal(Online.results('usda',{foods:[{...usda,fdcId:123456,dataType:'Foundation',foodNutrients:[
+  {nutrientId:2047,unitName:'KCAL',value:240}]}],totalPages:1}).matches[0].food.kcal,240);
 
 (async()=>{
   const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
@@ -60,13 +66,23 @@ const usda = {fdcId:173424,description:'Egg, whole, cooked, hard-boiled',dataTyp
 
     await click('nav','food-diary');
     await click('food-add','lunch');
+    await fill('馒头');
+    await page.locator('[data-action=food-select][data-value=tfda-r2400201]').waitFor();
+    assert.equal(await page.locator('[data-action=food-select][data-value=tfda-r2400201]').count(),1);
+    await click('food-select','tfda-r2400201');
+    assert.match(await page.locator('#modal').innerText(),/248 kcal/);
+    await page.locator('#food-back-to-search').click();
+    await fill('奶香馒头');
+    await page.locator('#food-more-off').click();
+    assert.equal(new URL((await latest()).url).searchParams.get('q'),'奶香馒头');
+    await scope('local');
     await fill('鸡蛋');
-    assert.equal((await requestList()).length,0);
+    assert.equal((await requestList()).length,1);
     assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),'mext-12005');
 
     await scope('off');
     await fill('おにぎり');
-    assert.equal((await requestList()).length,0);
+    assert.equal((await requestList()).length,1);
     await search();
     const stale = await latest();
     assert.equal(new URL(stale.url).searchParams.get('q'),'おにぎり');
@@ -75,7 +91,8 @@ const usda = {fdcId:173424,description:'Egg, whole, cooked, hard-boiled',dataTyp
     const active = await latest();
     await respond(stale.token,{data:{hits:[{code:'90000000',product_name_ja:'过期结果'}],page_count:1}});
     assert.equal(await page.locator('[data-action=food-online-item]').count(),0);
-    await respond(active.token,{data:{hits:[product,{code:'9876543210',product_name:'Unknown food'}],page_count:2}});
+    await respond(active.token,{data:{hits:[{code:product.code,product_name_zh:'无糖茶'},
+      {code:'9876543210',product_name:'Unknown food'}],page_count:2}});
     assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
     assert.equal((await snapshot()).entries.length,0);
     assert.equal((await snapshot()).foods.length,0);

@@ -3,6 +3,19 @@
 const foodOnlineRequests=requestQueue(22000);
 const foodScopes = {local:'本机',off:'包装食品',usda:'基础食材'};
 let foodPicker = null;
+let taiwanFoodsPromise = null;
+
+function loadTaiwanFoods() {
+  if (Array.isArray(window.TW_FDA_FOODS)) return Promise.resolve(window.TW_FDA_FOODS);
+  if (!taiwanFoodsPromise) taiwanFoodsPromise = new Promise((resolve,reject)=>{
+    const script = document.createElement('script');
+    script.src = 'food-tw-fda-data.js';
+    script.onload = ()=>Array.isArray(window.TW_FDA_FOODS) ? resolve(window.TW_FDA_FOODS) : reject(new Error('Food catalog unavailable'));
+    script.onerror = ()=>reject(new Error('Food catalog unavailable'));
+    document.head.append(script);
+  }).catch(error=>{taiwanFoodsPromise=null;throw error;});
+  return taiwanFoodsPromise;
+}
 
 function openFoodDatabase(url) {
   if (native && typeof Android.openExternal === 'function') Android.openExternal(url);
@@ -51,7 +64,7 @@ function mountFoodPicker(query='', initial=null) {
     if (!recentById.has(entry.food.id)) recentById.set(entry.food.id,entry.food);
   }
   const recent = [...recentById.values()];
-  const available = [...new Map([...recent,...FOOD_CATALOG,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
+  let available = [...new Map([...recent,...FOOD_CATALOG,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
   const local = new Map(available.map(food=>[food.id,food]));
   const picker = {scope:'local',resultsByScope:new Map(),...initial,local,
     request:0,loading:false,error:'',query};
@@ -65,6 +78,7 @@ function mountFoodPicker(query='', initial=null) {
     '<div id="food-results" class="food-search-results"></div><div id="food-page-controls" class="food-search-page"></div>'+
     '<div class="food-find-actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button>'+
     '<div class="food-source-links"><button class="small-link" id="food-open-database" hidden>打开数据源</button>'+
+    '<button class="small-link" id="food-open-tfda">台湾食品营养资料</button>'+
     '<button class="small-link" id="food-open-japan">日本食品成分库</button></div></div>');
   const input = $('#food-find'), box = $('#food-results'), status = $('#food-result-count'), submit = $('#food-query-submit');
   const source = $('#food-query-source'), controls = $('#food-page-controls'), official = $('#food-open-database');
@@ -85,7 +99,7 @@ function mountFoodPicker(query='', initial=null) {
     submit.disabled = !picker.query.trim() || picker.loading || (scope==='off'&&!offAvailable);
     official.hidden = isLocal;
     controls.innerHTML = '';
-    source.textContent = isLocal?'':scope==='off'?'Open Food Facts · 支持粘贴包装上的数字条码'
+    source.textContent = isLocal?'常见食物与台湾食品营养资料 · 可离线查询':scope==='off'?'Open Food Facts · 支持粘贴包装上的数字条码'
       :'USDA FoodData Central · 支持英文与已收录的中日文别名';
     if (isLocal) {
       const q = picker.query.trim();
@@ -93,8 +107,14 @@ function mountFoodPicker(query='', initial=null) {
       const shown = matches.slice(0,20);
       status.textContent = q ? (shown.length===matches.length?matches.length+' 条匹配':'显示前 '+shown.length+' 条，共 '+matches.length+' 条')
         : (recent.length?'最近吃过与常见食物':'常见食物');
-      box.innerHTML = shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),formatFood(food.kcal)+' kcal')).join('')
-        : '<p class="sub">本机没有搜到。可以切换在线库，或手填包装营养表。</p>';
+      box.innerHTML = (shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),formatFood(food.kcal)+' kcal')).join('')
+        : '<p class="sub">本机没有搜到。可以在线查找，或手填包装营养表。</p>')+
+        (q?'<div class="food-find-actions"><button type="button" class="btn secondary" id="food-more-off">在线查更多包装食品</button>'+
+          '<button type="button" class="btn secondary" id="food-more-usda">在线查更多基础食材</button></div>':'');
+      if (q) {
+        $('#food-more-off').onclick = ()=>{picker.scope='off';resetRequest();draw();searchPage(1);};
+        $('#food-more-usda').onclick = ()=>{picker.scope='usda';resetRequest();draw();searchPage(1);};
+      }
       return;
     }
 
@@ -127,7 +147,7 @@ function mountFoodPicker(query='', initial=null) {
     if (scope==='local' || (scope==='off' && !offAvailable)) return;
     const code = scope==='off'?FoodOnline.barcodeQuery(original):'';
     if (code) return lookupOffProduct(code);
-    const query = scope==='usda'?FoodOnline.usdaQuery(original,FOOD_CATALOG):original;
+    const query = scope==='usda'?FoodOnline.usdaQuery(original,available):original;
     if (!query) {
       picker.error = '这项食物没有内置英文别名。请试试英文，或打开日本食品成分库。';
       draw();
@@ -219,7 +239,16 @@ function mountFoodPicker(query='', initial=null) {
     }
   };
   $('#food-open-japan').onclick = ()=>openFoodDatabase(FoodOnline.links.mext);
+  $('#food-open-tfda').onclick = ()=>openFoodDatabase(FoodOnline.links.tfda);
   draw();
+  loadTaiwanFoods().then(foods=>{
+    if (foodPicker!==picker) return;
+    available = [...new Map([...recent,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
+    picker.local = new Map(available.map(food=>[food.id,food]));
+    draw();
+  }).catch(()=>{
+    if (foodPicker===picker) {picker.error='扩展食物库暂不可用';draw();}
+  });
   if (query && !initial) input.focus();
 }
 

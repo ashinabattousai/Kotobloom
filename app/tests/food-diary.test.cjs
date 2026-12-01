@@ -34,6 +34,7 @@ const label = Diary.cleanFood({id:'custom-food-1',zh:'鲑鱼饭团',ja:'鮭お�
 assert.equal(Diary.nutrition({food:label,amount:1.5}).kcal,270);
 assert.equal(Diary.nutrition({food:label,amount:1.5}).fat,0);
 assert.equal(Diary.nutrition({food:label,amount:1.5}).protein,null);
+assert.ok(Math.abs(Diary.energyKcal(1046,'kJ')-250)<1e-8);
 assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken',day:'2026-11-21',meal:'snack',amount:Infinity,food:label}],goal:'1800'}}).foodDiary,Diary.empty());
 
 (async()=>{
@@ -158,6 +159,19 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
         await page.evaluate(()=>window.appBack());
       }
     }
+    await click('food-add','snack');
+    await click('food-manual');
+    await fill('food-manual-zh','包装米饼');
+    await fill('food-manual-kcal','100');
+    await page.locator('#food-manual-energy-unit').selectOption('kJ');
+    assert.equal(await page.locator('#food-manual-kcal').inputValue(),'418.4');
+    await fill('food-manual-kcal','1046');
+    assert.match(await page.locator('#food-estimate').innerText(),/1,046 kJ（250 kcal）/);
+    await submit('保存食物并记餐');
+    const kjSaved = (await backup()).foodDiary.entries.at(-1);
+    assert.equal(kjSaved.food.kcal,250);
+    assert.equal(kjSaved.food.source,'label');
+    assert.equal(kjSaved.food.zh,'包装米饼');
     assert.deepEqual(errors,[]);
     console.log('PASS food diary: 46 verified-source rows, trilingual aliases, offline diary, exact scaling, templates across days, editing, deletion, backup and responsive forms.');
   } finally {
