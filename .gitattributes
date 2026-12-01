@@ -3,3 +3,7 @@
 *.jpg binary
 *.pdf binary
 *.gz binary
+app/assets/lookup-order.js text eol=lf
+app/assets/study-resources-preview.js text eol=lf
+app/assets/word-card-defaults.js text eol=lf
+app/assets/word-knowledge-parts/*.js text eol=lf
