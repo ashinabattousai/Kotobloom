@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "com.incompetech.kotobloom.music",
+  "kind": "music",
+  "name": "Kevin MacLeod · 完整曲目",
+  "version": "1.0.1",
+  "capabilities": ["home", "search", "stream"],
+  "permissions": ["network"],
+  "network": {"domains": ["incompetech.com"], "methods": ["GET"]}
+}

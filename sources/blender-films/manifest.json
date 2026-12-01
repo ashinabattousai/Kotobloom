@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "org.blender.kotobloom.films",
+  "kind": "video",
+  "name": "Blender 开放电影 · 完整影片",
+  "version": "1.0.1",
+  "capabilities": ["home", "search", "detail", "streams"],
+  "permissions": ["network"],
+  "network": {"domains": ["media.w3.org"], "methods": ["GET"]}
+}

@@ -18,7 +18,7 @@ final class PluginSandboxRuntime {
 
     static Object invoke(Context context,MusicPluginStore store,MusicPluginPackage pack,String action,JSONObject args) throws Exception{
         if(!pack.capabilities.contains(action)||!store.active(pack))throw new IOException("插件未声明该能力或授权已撤销。");
-        JSONObject call=new JSONObject().put("mode","koto").put("scripts",pack.scripts).put("action",action).put("args",args);
+        JSONObject call=new JSONObject().put("type","start").put("mode","koto").put("scripts",pack.scripts).put("action",action).put("args",args);
         return LxScriptRuntime.execute(context,call,pack.domains,message->{
             if(!store.active(pack))throw new IOException("插件授权已撤销。");
             switch(message.getString("type")){

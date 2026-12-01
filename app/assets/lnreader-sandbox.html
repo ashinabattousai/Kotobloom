@@ -98,8 +98,9 @@ function workerMain(){
    return response;
   }
   const fetchText=async(...args)=>{
-   try{const result=await fetchApi(...args);return result.ok?result.text():'';}
-   catch{return '';}
+   const result=await fetchApi(...args);
+   if(!result.ok)throw Error(authRequired?'auth':'source');
+   return result.text();
   };
   const NovelStatus={Ongoing:'Ongoing',Completed:'Completed',Unknown:'Unknown',Hiatus:'Hiatus'};
   const FilterTypes={TextInput:'TextInput',Picker:'Picker',Checkbox:'Checkbox',Switch:'Switch',
@@ -145,8 +146,8 @@ function workerMain(){
   }else if(action==='popular'||action==='search'){
    const filters=Object.create(null);
    for(const [key,def] of Object.entries(plugin.filters||{})){
-    if(def?.value!==undefined)filters[key]=def.value;
-    else if(def?.defaultValue!==undefined)filters[key]=def.defaultValue;
+    if(def?.value!==undefined)filters[key]={...def,value:def.value};
+    else if(def?.defaultValue!==undefined)filters[key]={...def,value:def.defaultValue};
    }
    result=action==='search'?await methods.search.call(plugin,args.query,args.page):
     await methods.popular.call(plugin,args.page,{showLatestNovels:false,filters});

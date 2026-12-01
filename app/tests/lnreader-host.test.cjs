@@ -26,7 +26,8 @@ test('LNReader worker adapts compiled plugins, combines paginated chapters and r
    'const {fetchApi}=require("@libs/fetch"), {storage}=require("@libs/storage");',
    'module.exports.default=new class {',
    ' id="sample";name="Fixture";site="https://novels.example.test";version="1.0.0";',
-   ' async popularNovels(){return [{name:"Fixture",path:"/book"}];}',
+   ' filters={genre:{value:"all"},period:{defaultValue:"entire"}};',
+   ' async popularNovels(page,options){if(options&&(options.filters.genre.value!=="all"||options.filters.period.value!=="entire"))throw Error("LNReader filter shape");return [{name:"Fixture",path:"/book"}];}',
    ' async searchNovels(query,page){return this.popularNovels();}',
    ' async parseNovel(path){',
    '  if(typeof Android!=="undefined"||typeof document!=="undefined")throw Error("bridge leak");',
@@ -62,6 +63,9 @@ test('LNReader worker adapts compiled plugins, combines paginated chapters and r
   const checked=await call('inspect');
   assert.equal(checked.message.value.result.id,'sample');
   assert.equal(checked.calls.length,0);
+  const popular=await call('popular',{page:1});
+  assert.equal(popular.message.error,undefined);
+  assert.equal(popular.message.value.result[0].title,'Fixture');
   const detail=await call('detail',{path:'/book'});
   assert.equal(detail.message.value.result.title,'Novel title');
   assert.deepEqual(detail.message.value.result.chapters.map(row=>row.path),['/chapter/1','/chapter/2']);

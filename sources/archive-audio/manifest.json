@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "org.archive.kotobloom.audio",
+  "kind": "music",
+  "name": "Internet Archive · 完整音乐与有声书",
+  "version": "1.0.0",
+  "capabilities": ["home", "search", "album", "stream"],
+  "permissions": ["network"],
+  "network": {"domains": ["archive.org", "*.archive.org"], "methods": ["GET"]}
+}

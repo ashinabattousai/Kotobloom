@@ -2,6 +2,8 @@
 
 import argparse
 import hashlib
+import gzip
+import lzma
 import json
 from pathlib import Path
 import re
@@ -38,11 +40,24 @@ def expected_assets(assets):
         runtime.extend((b"\n// " + name + b"\n", expected.pop(source), b"\n;\n"))
     expected[index] = region.sub(b'<script src="app-runtime.js"></script>', expected[index], count=1)
     expected["assets/app-runtime.js"] = b"".join(runtime)
+    tokenizer = "assets/book-tokenizer/kuromoji.js"
+    marker = b"var arraybuffer = this.response;"
+    if expected[tokenizer].count(marker) != 1:
+        raise ValueError("Unexpected Kuromoji loader")
+    expected[tokenizer] = expected[tokenizer].replace(marker, marker + b"\n"
+        b"        if (xhr.getResponseHeader('X-Kotobloom-Dictionary') === 'raw') {\n"
+        b"            callback(null, arraybuffer);\n"
+        b"            return;\n"
+        b"        }")
     return expected
 
 
 def verify(apk, assets):
     expected = expected_assets(assets)
+    dictionaries = {}
+    for name in list(expected):
+        if name == "assets/online-books/definitions-v1.sqlite.gz" or re.fullmatch(r"assets/book-tokenizer/dict/[a-z_]+\.dat\.gz", name):
+            dictionaries[name[:-3] + ".xz"] = gzip.decompress(expected.pop(name))
     with zipfile.ZipFile(apk) as archive, apk.open("rb") as raw:
         damaged = archive.testzip()
         if damaged:
@@ -59,15 +74,19 @@ def verify(apk, assets):
             if header[0] != b"PK\x03\x04" or raw.read(header[-2]).decode(encoding) != entry.filename:
                 raise ValueError(f"Mismatched ZIP header: {entry.filename}")
         packaged = {name for name in names if name.startswith("assets/") and not name.endswith("/")}
-        if packaged != expected.keys():
-            raise ValueError(f"Missing assets: {sorted(expected.keys() - packaged)}. "
-                             f"Unexpected assets: {sorted(packaged - expected.keys())}.")
+        expected_names = expected.keys() | dictionaries.keys()
+        if packaged != expected_names:
+            raise ValueError(f"Missing assets: {sorted(expected_names - packaged)}. "
+                             f"Unexpected assets: {sorted(packaged - expected_names)}.")
         for name, content in expected.items():
             if archive.read(name) != content:
                 raise ValueError(f"APK asset differs from source: {name}")
+        for name, content in dictionaries.items():
+            if lzma.decompress(archive.read(name)) != content:
+                raise ValueError(f"APK dictionary differs from source: {name}")
     with apk.open("rb") as content:
         digest = hashlib.file_digest(content, "sha256").hexdigest()
-    return {"apk": str(apk), "bytes": apk.stat().st_size, "sha256": digest, "verifiedAssets": len(expected)}
+    return {"apk": str(apk), "bytes": apk.stat().st_size, "sha256": digest, "verifiedAssets": len(expected) + len(dictionaries)}
 
 
 if __name__ == "__main__":

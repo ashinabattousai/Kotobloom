@@ -8,7 +8,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** MediaPlayer reads through this local data source; only the broker communicates with the remote host. */
 final class PluginMediaSource extends MediaDataSource {
-    private static final int BLOCK=256*1024, SMALL_FILE=8*1024*1024;
+    private static final int BLOCK=64*1024, INITIAL_BLOCK=8*1024, SMALL_FILE=8*1024*1024;
     private static final Pattern CONTENT_RANGE=Pattern.compile("bytes (\\d+)-(\\d+)/(\\d+)");
     interface Opener { HttpsURLConnection open(String range) throws Exception; }
     private final Opener stream;
@@ -33,7 +33,7 @@ final class PluginMediaSource extends MediaDataSource {
         if(closed||position<0)throw new IOException("Audio source closed");
         if(size==0)return 0;
         if(length>=0&&position>=length)return -1;
-        if(position<first||position-first>=buffer.length)fill(position);
+        if(position<first||position-first>=buffer.length)fill(position,BLOCK);
         int index=(int)(position-first);
         int count=Math.min(size,buffer.length-index);
         if(count<=0)return -1;
@@ -43,14 +43,14 @@ final class PluginMediaSource extends MediaDataSource {
 
     @Override public synchronized long getSize() throws IOException{
         if(closed)throw new IOException("Audio source closed");
-        if(length<0)fill(0);
+        if(length<0)fill(0,INITIAL_BLOCK);
         return length;
     }
 
-    private void fill(long position) throws IOException {
+    private void fill(long position,int block) throws IOException {
         HttpsURLConnection link=null;
         try{
-            long end=position>Long.MAX_VALUE-BLOCK?Long.MAX_VALUE:position+BLOCK-1;
+            long end=position>Long.MAX_VALUE-block?Long.MAX_VALUE:position+block-1;
             if(length>0)end=Math.min(end,length-1);
             link=stream.open("bytes="+position+"-"+end);
             int status=link.getResponseCode();
@@ -75,7 +75,7 @@ final class PluginMediaSource extends MediaDataSource {
             long begin=Long.parseLong(range.group(1)),last=Long.parseLong(range.group(2)),total=Long.parseLong(range.group(3));
             if(begin!=position||last<begin||last>end||total<=last||length>=0&&total!=length)
                 throw new IOException("音源返回了无效的字节范围。");
-            byte[] part=MusicSource.bytes(link.getInputStream(),BLOCK);
+            byte[] part=MusicSource.bytes(link.getInputStream(),block);
             if(part.length!=last-begin+1)throw new IOException("音频范围响应不完整。");
             if(length<0&&cache!=null)capture=cache.capture(trackId,total);
             first=begin;length=total;buffer=part;
