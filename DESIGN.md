@@ -121,9 +121,9 @@ components:
     rounded: "{rounded.surface}"
     padding: "12px 16px"
 ---
-## 当前基准 · 0.8.8
+## 历史视觉参考 · 0.8.8
 
-以用户提供的 Apple 截图为准：底部玻璃胶囊配独立搜索圆钮、蓝紫透色背景、细边缘高光与轻按钮。首页直接预览并进入真实逐词练习；练习页去掉包围输入区的大面板。保留资料、学习数据和手绘伙伴；以下旧版参考不再约束新外观。实际规则以 app/assets/mineradio.css 为准。
+以用户提供的 Apple 截图为准：底部玻璃胶囊配独立搜索圆钮、蓝紫透色背景、细边缘高光与轻按钮。首页直接预览并进入真实逐词练习；练习页去掉包围输入区的大面板。保留资料、学习数据和手绘伙伴；以下旧版参考不再约束新外观。当前应用从 `app/assets/cassette.css` 进入样式层，包含 `mineradio.css`、`prism-redesign.css` 和应用令牌。
 
 
 # Design System: 言芽 Kotobloom

@@ -2,7 +2,7 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-当前源码版本为 **v0.14.7**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [多端同步、一起听和 Anki](docs/sync-and-listening.md) · [轻小说与 OPDS 书源](docs/novel-sources.md) · [放映室使用与视频插件](docs/theater.md) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
+当前开发基线为 **v0.14.9**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [多端同步、一起听和 Anki](docs/sync-and-listening.md) · [轻小说与 OPDS 书源](docs/novel-sources.md) · [放映室使用与视频插件](docs/theater.md) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
@@ -39,7 +39,7 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 
 ## 饮食记录
 
-- **本机**支持中文、日文和英文检索，含 46 条常用离线食物以及已记录过的食物。
+- **本机**支持中文、日文和英文检索，含日本文部科学省 46 条常用食物、台湾食药署 2,213 条食物以及已记录过的食物。
 - **包装食品**使用 Open Food Facts。可输入商品名、品牌或粘贴包装上的条码。营养数据按标签的每份、每 100 g 或每 100 mL 换算。[Open Food Facts](https://world.openfoodfacts.org/)
 - **基础食材**使用 USDA FoodData Central。支持英文和本机食物已有的中日文别名。日本食品成分数据库可从搜索窗口打开。[FoodData Central](https://fdc.nal.usda.gov/) · [日本食品標準成分表](https://fooddb.mext.go.jp/)
 
@@ -48,7 +48,7 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 ## 运动记录与训练计划
 
 - **饮食 → 能量与训练**显示当日摄入目标、预计消耗和运动记录。填写身体档案后可选择能量目标。已设置的手动摄入目标优先。
-- **记运动**支持按分类选择 29 个运动项目、复用最近记录和使用设备热量读数。
+- **记运动**支持按分类选择 42 个运动项目、复用最近记录和使用设备热量读数。
 - **训练计划**可选择 8 个训练部位、推／拉组合、器械和时长。每完成一组可打卡并启动休息计时，结算时计入已完成部分。
 - **近 7 日**以选定日期为终点汇总摄入、预计消耗和训练部位。热量为估算值。
 
@@ -66,18 +66,22 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 
 ## 从源码构建
 
-环境需要 Windows、PowerShell 7、Node.js 20、JDK 21、Android SDK Platform 36 与 Build Tools 35.0.0。先把下面两个示例路径换成本机实际安装目录。
+构建需要 PowerShell 7、Node.js 20 或更新版、JDK 21、Android SDK Platform 36 与 Build Tools 35.0.0。设置 `ANDROID_HOME` 和 `JAVA_HOME` 后可直接运行构建脚本，也可用 `-Sdk` 和 `-Jdk` 指定目录。Windows 已实测。
 
 ```powershell
-pwsh -File app/build.ps1 -Sdk 'C:/Android/sdk' -Jdk 'C:/Java/jdk-21'
+pwsh -File app/build.ps1
 ```
 
 默认 APK 写入 `outputs/`，文件名包含 `AndroidManifest.xml` 中的版本号。构建脚本会生成运行时词库索引、编译应用并校验签名。首次构建时，如果 `app/signing/` 中没有签名文件，脚本会生成一套本地签名。要覆盖升级现有个人版，使用 `-SigningDirectory` 指向原签名目录，或将原签名文件放入默认签名目录。
 
-在 Chromium 中打开 [app/assets/index.html](app/assets/index.html) 可预览页面。系统选档、原生录音和设备语音等路径在 Android 中运行。核心数据与复习逻辑可用下面的命令自检。
+在 Chromium 中打开 [app/assets/index.html](app/assets/index.html) 可预览页面。系统选档、原生录音和设备语音等路径在 Android 中运行。以下命令运行浏览器、数据和 Python 服务测试。已有可用 Chromium 时可设置 `CHROME_PATH`，使用该浏览器执行测试。
 
 ```powershell
-node --test app/tests/core.test.cjs
+npm ci
+npx playwright install chromium
+npm test
+python -m pip install -r requirements-dev.txt
+npm run test:py
 ```
 
 ## 源码与资料
@@ -86,7 +90,7 @@ node --test app/tests/core.test.cjs
 | --- | --- |
 | [`app/assets/`](app/assets/) | WebView 界面、学习资料、内置字体与听力音频。 |
 | [`app/src/`](app/src/) | Android 界面宿主、系统选档、音频与语音桥接、本地配置。 |
-| [`app/resources/`](app/resources/) | 资料整理所用的源数据、书籍与培训目录。部分课件通过外部链接访问，需要相应平台的权限。 |
+| [`app/resources/`](app/resources/) | 资料整理所用的源数据与培训目录。部分课件通过外部链接访问，需要相应平台的权限。 |
 | [`app/scripts/`](app/scripts/) · [`app/tests/`](app/tests/) | 构建与数据生成脚本、核心逻辑和界面回归用例。 |
 
 词库、声调、例句、字体与主题素材的来源及许可见[素材声明](app/assets/licenses/NOTICE.md)。签名文件、设备学习数据和本地恢复备份随设备及开发环境保存。

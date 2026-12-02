@@ -1,4 +1,4 @@
-# 言芽 0.4.0 素材声明
+# Kotobloom 素材与数据来源
 
 ## 0.4.0 扩展资料与轻量语音
 英语：WordTyper / ECDICT 的 CET-4、CET-6、考研、IELTS、TOEFL、GRE 六个集合，按大小写无关的词形合并为 14,079 个不同词条；同词可归属多本词库，保留原有 CET-4 ID。MIT 许可及原作者署名见下文与随附许可文件。
@@ -86,13 +86,16 @@ https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html
 
 本项目选取 46 个食物编号，摘录可食部每 100 g 的热量、蛋白质、脂肪和总碳水化合物。中文名、英文名和检索别名由项目整理。原表中的痕量和缺测项留空。食品编号可在应用的份量页面查到。生成脚本和输入文件校验值见 app/scripts/build_food_catalog.py。
 
+离线补充数据来自台湾卫生福利部食品药物管理署「食品营养成分资料集」，按政府资料开放授权条款第 1 版提供。项目保留繁体原名作别名，并使用 OpenCC 转换简体显示名。来源、下载和校验值见 sources/food/README.md。
+https://data.gov.tw/dataset/8543
+
 ## 饮食记录的在线数据源
 
 包装食品查询使用 Open Food Facts 的公开检索和商品详情接口。包装资料来自 Open Food Facts，数据库采用 Open Database License（ODbL）。商品页提供原始资料链接。
 https://world.openfoodfacts.org/terms-of-use
 https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/
 
-基础食材查询使用 USDA FoodData Central 的 SR Legacy 数据。在线条目保留 FDC 编号并链接到原始营养页。DEMO_KEY 有公共试用限额。
+基础食材查询使用 USDA FoodData Central 的搜索接口，结果可来自多个数据集。在线条目保留 FDC 编号并链接到原始营养页。DEMO_KEY 为公开试用值，有公共请求限额。
 https://fdc.nal.usda.gov/api-guide/
 
 在线结果按请求读取。饮食日记保存用户选定条目的份量和数值，食物库中显示的其余条目不写入本机。
