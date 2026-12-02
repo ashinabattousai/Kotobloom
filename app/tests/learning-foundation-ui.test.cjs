@@ -2,10 +2,10 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 
 (async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try {
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];
@@ -23,7 +23,7 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
     lookupUserDictionaries(raw,token){
      const forms=JSON.parse(raw);
      dictionaryRequests.push(forms);
-     const word=forms.some(([term])=>term==='食べる')?'食べる':'クラスメイト';
+     const word=forms.some(([term])=>term==='食べる')?'食べる':'最新版';
      respond('userDictionaryLookup',token,[{word,reading:'',title:'测试词典',definition:'<b>离线释义</b>',pitch:[]}]);
     }
    };
@@ -40,10 +40,10 @@ const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-pr
   await result.getByRole('heading',{name:'食べる'}).waitFor();
   assert.equal(await result.locator('.dictionary-definition').innerText(),'<b>离线释义</b>');
   assert.equal(await result.locator('b').count(),0);
-  await page.evaluate(()=>openBook(3));
-  await page.getByRole('button',{name:'クラスメイト',exact:true}).first().click({position:{x:2,y:12}});
+  await page.evaluate(()=>openBook(0));
+  await page.getByRole('button',{name:'最新版',exact:true}).first().click({position:{x:2,y:12}});
   await page.locator('#book-user-dictionaries .dictionary-entry').waitFor();
-  assert.ok(await page.evaluate(()=>dictionaryRequests.at(-1).some(([word])=>word==='くらすめいと')));
+  assert.ok(await page.evaluate(()=>dictionaryRequests.at(-1).some(([word])=>word==='最新版')));
   await page.keyboard.press('Escape');
 
   await page.evaluate(()=>{

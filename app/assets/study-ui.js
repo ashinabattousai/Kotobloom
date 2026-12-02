@@ -49,7 +49,7 @@ function personalStudyLinks(locationClass){
   const action=findReadingBook(novel.id)?'book-open':'open-online-book';
   return `<section class="personal-study-links ${locationClass}" aria-label="我的阅读与培训">
     <button type="button" class="personal-study-link" data-action="${action}" data-value="${esc(novel.id)}">
-      ${icon('book',20)}<span><strong>${reading?'继续阅读':'日语小说'}</strong><span lang="ja">${esc(novel.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
+      ${icon('book',20)}<span><strong>${reading?'继续阅读':'日语读物'}</strong><span lang="ja">${esc(novel.title)}</span><small>${readingLabel}</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="nav" data-value="books">
       ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物</small></span>${icon('arrow',16)}
@@ -62,8 +62,8 @@ function personalStudyLinks(locationClass){
 function renderStudyHome(){
  if(dailyScene)return renderDailyScene();
  const hasDue=Object.values(state.progress).some(progress=>progress.due<=Date.now());
- const pendingBookReview=!bookDataReady&&Object.entries(state.progress)
-   .some(([id,p])=>p.due<=Date.now()&&requiresBookData(id));
+ const pendingBookReview=!bookWordsReady&&Object.entries(state.progress)
+   .some(([id,p])=>p.due<=Date.now()&&requiresBookWords(id));
  const due=studyResourcesReady&&!pendingBookReview?overdueCards().length:hasDue?null:0;
  const last=state.lastStudy;
  const books=STUDY_RESOURCES_PREVIEW.books;
@@ -234,10 +234,10 @@ document.addEventListener('click',e=>{
  if(a==='grammar-detail')return grammarDialog(v);
  if(a==='today-words'){library().tab='words';save();startReview();}
  if(a==='due-review'){
-  const dueBook=Object.entries(state.progress).some(([id,p])=>p.due<=Date.now()&&requiresBookData(id));
+  const dueBook=Object.entries(state.progress).some(([id,p])=>p.due<=Date.now()&&requiresBookWords(id));
   const begin=()=>{const cards=overdueCards().slice(0,state.goal);if(!cards.length)return toast('暂时没有到期内容，可以先学习新词或长句。');review={ids:cards.map(w=>w.id),cards,index:0,revealed:false};nav('words');};
-  if(dueBook&&!bookDataReady)return afterResources(
-   ()=>Promise.all([loadBookData(),loadStudyResources()]),begin,'复习资料读取失败，请重试。');
+  if(dueBook&&!bookWordsReady)return afterResources(
+   ()=>Promise.all([loadBookWords(),loadStudyResources()]),begin,'复习资料读取失败，请重试。');
   return withStudyResources(begin);
  }
  if(a==='today-reading')return withStudyResources(()=>{const list=SENTENCES.filter(s=>s.annotated),p=list.find(s=>!state.completed['read-'+s.id])||list[0];openReader('sentence',p.id,list.map(s=>s.id));});

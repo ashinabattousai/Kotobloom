@@ -201,7 +201,7 @@
       ? [...new Set(s.onlineBooks.slice(0,100).filter(id=>typeof id==='string'&&/^(?:aozora-\d{1,8}|ln-[a-f0-9-]{36})$/.test(id)))] : [];
     clean.bookContextCards={};
     for(const [id,item] of Object.entries(s.bookContextCards||{}).slice(0,1500)){
-      if(!/^bookctx-(aozora-[0-9]{1,8}|(?:local|ln)-[a-f0-9-]{36})-\d{1,4}-\d{1,4}-\d{1,8}$/.test(id)||!item||typeof item.word!=='string')continue;
+      if(!/^bookctx-(pancreas|aozora-[0-9]{1,8}|(?:local|ln)-[a-f0-9-]{36})-\d{1,4}-\d{1,4}-\d{1,8}$/.test(id)||!item||typeof item.word!=='string')continue;
       clean.bookContextCards[id]=Object.fromEntries(Object.entries({word:160,lemma:160,reading:160,meaning:600,sentence:300,title:160})
         .map(([field,limit])=>[field,String(item[field]||'').slice(0,limit)]));
     }

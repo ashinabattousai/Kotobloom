@@ -3,10 +3,10 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 (async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
    const page=await browser.newPage({viewport:{width:1280,height:880}});
    const errors=[];
@@ -15,8 +15,8 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
      if(!localStorage.getItem('kotobloom.learning')){
        localStorage.setItem('kotobloom.learning',JSON.stringify({
          version:1,lang:'en',custom:[],progress:{'cet4-1':{step:2,due:1950000000000,reviews:3}},
-         saved:{'cet4-1':true},books:{pancreas:{page:7,paragraph:0,offset:-100,fontSize:24,
-           bookmark:{page:4,paragraph:0,offset:-100}}},theme:'light'
+         saved:{'cet4-1':true},books:{'work-handoff':{page:1,paragraph:0,offset:-100,fontSize:24,
+           bookmark:{page:2,paragraph:0,offset:-100}}},theme:'light'
        }));
      }
    });
@@ -37,10 +37,10 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
    await library();
    assert.equal(await page.locator('h1').innerText(),'资料库');
    assert.equal(await page.locator('#catalog-search').count(),0);
-   await page.locator('#library-recent-heading + .library-rows [data-value=pancreas]').click();
-   assert.match(await page.locator('.book-page-count').innerText(),/8\s*\/\s*277/);
+   await page.locator('#library-recent-heading + .library-rows [data-value=work-handoff]').click();
+   assert.match(await page.locator('.book-page-count').innerText(),/2\s*\/\s*3/);
    await click('book-contents');
-   assert.match(await button('book-goto-mark').innerText(),/第 5 页/);
+   assert.match(await button('book-goto-mark').innerText(),/第 3 页/);
    await page.keyboard.press('Escape');
    await page.evaluate(()=>appBack());
    assert.equal(await page.locator('h1').innerText(),'资料库');
@@ -48,7 +48,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
    await page.locator('#library-book-picker + .choice-trigger').click();
    assert.equal(await page.locator('.choice-group').count(),2);
    await page.locator('#choice-sheet').getByRole('button',{name:/^JLPT N2/}).click();
-   assert.match(await page.locator('h1').innerText(),/N2/);
+   await page.getByRole('heading',{name:/N2/,level:1}).waitFor();
    assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('h1')),true);
    assert.match(await page.locator('#catalog-search').getAttribute('placeholder'),/^在 .*N2.* 中查找$/);
    const word=await page.evaluate(()=>studyWordMap.get(BOOKS.find(book=>book.id==='n2').ids[0]).word);

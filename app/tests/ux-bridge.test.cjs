@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const {readFile}=require('node:fs/promises');
 const {createServer}=require('node:http');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 
 const assets=path.resolve(__dirname,'../assets');
 const mime={'.js':'application/javascript','.css':'text/css','.json':'application/json','.gz':'application/octet-stream'};
@@ -19,7 +19,7 @@ const server=createServer(async(request,response)=>{
 
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];
@@ -96,8 +96,7 @@ const server=createServer(async(request,response)=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(()=>nav('books'));
   await page.locator('.archive-stage').waitFor();
-  const [arrows,dock]=await Promise.all([page.locator('.archive-flip').boundingBox(),page.locator('.archive-dock').boundingBox()]);
-  assert.ok(arrows.y+arrows.height<dock.y,'Initial shelf controls stay above the dock');
+  assert.equal(await page.locator('.archive-flip').isVisible(),false,'A single book needs no page controls');
   await page.locator('[data-action=import-local-book]').click();
   await page.locator('#book-shelf-search').fill('Fixture EPUB');
   await page.locator('.bookshelf [data-action=open-online-book]').click();

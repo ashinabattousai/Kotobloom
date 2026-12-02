@@ -24,7 +24,6 @@ function archivePosition(view,position) {
 
 function archiveBinding(book) {
   if (book.cover) return book.cover;
-  if (book.id==='pancreas') return 'sakura';
   if (book.id==='work-handoff') return 'teal';
   const hash=[...book.id].reduce((sum,letter)=>(sum*31+letter.codePointAt(0))>>>0,0);
   return ['plum','indigo','moss','amber'][hash%4];

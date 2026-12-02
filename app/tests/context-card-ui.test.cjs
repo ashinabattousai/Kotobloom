@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const file=pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href;
 
 function wave(seconds){
@@ -17,22 +17,22 @@ function wave(seconds){
 }
 
 (async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try {
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const click=(action,value)=>page.locator(`[data-action="${action}"]${value?`[data-value="${value}"]`:''}`).first().click();
   await page.goto(file);
-  await page.evaluate(()=>openBook(3));
-  await page.getByRole('button',{name:'クラスメイト',exact:true}).first().click();
+  await page.evaluate(()=>openBook(0));
+  await page.getByRole('button',{name:'共有フォルダー',exact:true}).first().click();
   await click('tape-mine-book');
   const draft=page.locator('#tape-draft-context');
   const base=await draft.innerText();
   await page.locator('[data-tape-expand=after]').click();
   assert.notEqual(await draft.innerText(),base);
   await page.locator('#tape-card-form [type=submit]').click();
-  assert.equal(await page.evaluate(()=>state.custom.at(-1).sourceRef.page),3);
+  assert.equal(await page.evaluate(()=>state.custom.at(-1).sourceRef.page),0);
   assert.equal(await page.evaluate(()=>route),'book');
   await page.reload();
   await page.evaluate(()=>showLibraryOverview());
@@ -43,8 +43,8 @@ function wave(seconds){
   assert.equal(await page.locator('.ratings button').count(),4);
   await click('tape-jump');
   await page.locator('#book-peek-title').waitFor();
-  assert.equal(await page.locator('#book-peek-title').textContent(),'クラスメイト');
-  assert.equal(await page.evaluate(()=>bookPage),3);
+  assert.equal(await page.locator('#book-peek-title').textContent(),'共有フォルダー');
+  assert.equal(await page.evaluate(()=>bookPage),0);
 
   await page.evaluate(async raw=>{
    const material={id:'test-listening',title:'听力样片',name:'test.wav',lang:'ja',created:Date.now(),

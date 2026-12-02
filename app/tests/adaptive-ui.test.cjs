@@ -3,10 +3,10 @@ async function openTypingSetup(page) {
   if(await summary.count()) await summary.click();
 }
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const{chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(process.env.TEMP,'kotobloom-v0813/qa');fs.mkdirSync(out,{recursive:true});
+const{chromium}=require('playwright');
+const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(require('node:os').tmpdir(),'kotobloom-v0813/qa');fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]),(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',q.url.endsWith('.js')?'application/javascript':q.url.endsWith('.css')?'text/css':'text/html');r.end(d)}));
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});try{
  const p=await b.newPage(),errors=[],failures=[];let states=0;p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);
  // Simulate text enlargement independently of window size. Native uses WebSettings textZoom.
  async function scaleText(scale,selector='#main *,#header *,#nav button,#nav button span'){
@@ -29,12 +29,12 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
  // A short window must keep expanded sheets, provider forms and word details reachable.
  await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');await p.keyboard.press('Escape');
  await p.evaluate(()=>{typingKind='word';nav('typing')});await openTypingSetup(p);await p.locator('#typing-book + .choice-trigger').click();await scaleText(1.3,'#choice-sheet *');await inspect('large text choice sheet');await p.keyboard.press('Escape');
- await p.evaluate(()=>wordDialog([...studyWordMap.values()].find(w=>w.word==='abandon').id));await p.locator('#modal .word-senses summary').click();await scaleText(1.3,'#modal *');await inspect('expanded vocabulary detail');await p.keyboard.press('Escape');
+ await p.evaluate(async()=>{await loadStudyVocabulary();wordDialog([...studyWordMap.values()].find(w=>w.word==='abandon').id);});await p.locator('#modal .word-senses summary').click();await scaleText(1.3,'#modal *');await inspect('expanded vocabulary detail');await p.keyboard.press('Escape');
  // With the software keyboard taking space, the app chrome yields to the input.
  for(const r of ['lookup','chat','typing']){await p.evaluate(r=>{document.body.classList.add('keyboard-open');nav(r)},r);await p.waitForTimeout(50);assert.equal(await p.locator('#header').isVisible(),false);assert.equal(await p.locator('.glass-dock').isVisible(),false);await inspect('keyboard/'+r);}
  await p.evaluate(()=>document.body.classList.remove('keyboard-open'));
- await p.setViewportSize({width:800,height:450});await p.evaluate(()=>{for(const[side,value]of Object.entries({left:44,right:28,top:24,bottom:20}))document.documentElement.style.setProperty('--safe-'+side,value+'px');openBook(3)});await p.waitForTimeout(80);
- const word=p.getByRole('button',{name:'クラスメイト',exact:true}).first();await word.scrollIntoViewIfNeeded();await p.waitForTimeout(100);await word.click();const peek=await p.locator('#book-peek').boundingBox();assert.ok(peek.x>=56&&peek.x+peek.width<=760&&peek.y>=36&&peek.y+peek.height<=418,'Popup clears asymmetric cutouts and system bars');await inspect('asymmetric insets reading');await p.keyboard.press('Escape');
+ await p.setViewportSize({width:800,height:450});await p.evaluate(()=>{for(const[side,value]of Object.entries({left:44,right:28,top:24,bottom:20}))document.documentElement.style.setProperty('--safe-'+side,value+'px');openBook(0)});await p.waitForTimeout(80);
+ const word=p.getByRole('button',{name:'最新版',exact:true}).first();await word.scrollIntoViewIfNeeded();await p.waitForTimeout(100);await word.click();const peek=await p.locator('#book-peek').boundingBox();assert.ok(peek.x>=56&&peek.x+peek.width<=760&&peek.y>=36&&peek.y+peek.height<=418,'Popup clears asymmetric cutouts and system bars');await inspect('asymmetric insets reading');await p.keyboard.press('Escape');
  await p.evaluate(()=>providerDialog());await inspect('asymmetric insets dialog');await p.keyboard.press('Escape');await p.evaluate(()=>{for(const side of ['left','right','top','bottom'])document.documentElement.style.removeProperty('--safe-'+side)});
  // The new static order and query cache must preserve exact ranking and live personal edits.
  await p.evaluate(()=>loadLookupResources());

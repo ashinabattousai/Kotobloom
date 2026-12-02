@@ -44,7 +44,7 @@ const bookGrammarRules=[
  ['ほど','ほど','表示程度、数量的范围或比较标准。可用于「AほどBはない」等比较结构。']
 ].map((r,i)=>({id:'book-grammar-'+i,label:r[0],pattern:new RegExp(r[1],'g'),meaning:r[2]}));
 const bookParticles={は:'提示话题，也可表示对比。读作「わ」。',が:'标记主语，也可用于突出新信息；作为接续助词时可表示转折。',を:'标记动作对象；也用于经过的地点或离开的场所。读作「お」。',に:'标记时间、到达点、存在地点、对象或目的等。具体含义需结合谓语。',で:'表示动作发生的地点、手段、材料或原因。',と:'可表示并列、共同参与者、引用，或条件。',へ:'表示移动方向，读作「え」。',も:'表示「也」，有时用于强调数量或程度。',や:'列举具有代表性的项目，暗示还有其他项目。',の:'连接名词，表示所属、性质等；也可把前面的内容名词化。',か:'表示疑问、选择或不确定。',から:'表示起点，或表示原因、理由。',まで:'表示时间、地点或范围的终点，也可用于强调「甚至」。',ね:'用于确认或寻求共鸣的句末语气。',よ:'用于提醒、告知或强调的句末语气。',て:'连接动作、状态或后续表达；前接部分会根据动词发生音便。',ば:'表示条件「如果……」。',た:'表示过去或动作完成；接在名词前也可描述已形成的状态。',ない:'表示否定。动词ない形与形容词「ない」的接续不同。',だ:'表示判断，相当于「是」。可活用为だった、で、な等形式。',です:'礼貌的判断表达，相当于「是」。过去形式为でした。',ます:'接动词连用形，构成礼貌表达；否定为ません，过去为ました。'};
-function bookRecord(book = currentBook || STUDY_RESOURCES_PREVIEW.novel) {
+function bookRecord(book = currentBook || readingBooks[0]) {
   const saved = book===currentBook && bookSourceVisit ? bookSourceVisit.record : state.books?.[book.id];
   return saved || {page:book.startPage,paragraph:0,offset:-100,fontSize:22};
 }
@@ -70,40 +70,37 @@ function bookShelfRow(book = readingBooks[0]) {
     <span><strong lang="ja">${esc(book.title)}</strong><small>${esc(book.author)} · ${meta}${(book.hasNotes||Array.isArray(book.pages)&&book.pages.some(page=>page.note))?' · 有中文注释':''}</small>${currentPage?`<progress class="book-progress" value="${currentPage}" max="${count}" aria-label="阅读进度"></progress>`:''}</span>${icon('arrow',19)}</button>`;
 }
 function bookHira(s){return String(s||'').normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));}
-function bookWord(ids,reading,strict=false){const list=(ids||[]).map(id=>studyWordMap.get(id)).filter(Boolean);return list.find(w=>String(w.reading).split(/\s*\/\s*/).some(r=>bookHira(r)===bookHira(reading)))||(!strict?list[0]:undefined);}
 function bookPageSegments(page,book=currentBook){
  const key=book.id+':'+(book.online?.dynamic?'live:':'')+page;
  if(bookSegmentCache.has(key)){const cached=bookSegmentCache.get(key);bookSegmentCache.delete(key);bookSegmentCache.set(key,cached);return cached;}
  const result=[];const leaf=book.pages[page], dynamic=book.online?.dynamic;
- const forms=book.id==='pancreas'?window.BOOK_FORM_INDEX:{};
  const dictionary=dynamic?leaf.dictionary:book.online?.dictionary;
  for(const [paragraph,ids] of leaf.paragraphs.entries()){
   const {tokens,ruby,notes}=dynamic?liveBookParagraph(leaf,paragraph):
     book.online?onlineBookParagraph(book,ids):{tokens:ids.map(id=>book.tokens[id]),ruby:leaf.ruby};
   const segments=[];let offset=0;
   const annotation=text=>notes?notes.find(([from,to])=>from===offset&&to===offset+text.length)?.[2]:ruby[text];
-  for(let i=0;i<tokens.length;){const t=tokens[i];let end=i+1,text=t[0],ids=forms[text]||forms[t[1]],reading=t[2],w=bookWord(ids,t[3],!!book.online);
-   if((book.id==='pancreas'||book.online)&&!['标点','符号','空白'].includes(t[4])){
+  for(let i=0;i<tokens.length;){const t=tokens[i];let end=i+1,text=t[0],reading=t[2];
+   if(book.online&&!['标点','符号','空白'].includes(t[4])){
     let joined='',joinedReading='';
     for(let j=i;j<Math.min(tokens.length,i+6);j++){
      if(['标点','符号','空白'].includes(tokens[j][4]))break;
      joined+=tokens[j][0];joinedReading+=tokens[j][2];
      if(joined.length>16)break;
-     const annotated=annotation(joined), headReading=annotated||joinedReading, candidate=forms[joined];
-     const matched=bookWord(candidate,headReading,!!book.online);
-     if((book.online?matched||onlineBookDefinition(book,joined,headReading,dictionary):candidate)||(annotated&&(book.online||t[4]==='专有名词'))){
-      text=joined;end=j+1;reading=headReading;w=matched;
+     const annotated=annotation(joined), headReading=annotated||joinedReading;
+     if(annotated||onlineBookDefinition(book,joined,headReading,dictionary)){
+      text=joined;end=j+1;reading=headReading;
      }
     }
     if(end===i+1&&['动词','形容词','形容动词'].includes(t[4]))for(let j=end;j<Math.min(tokens.length,i+6);j++){const n=tokens[j];if(n[4]==='助动词'||n[4]==='助词'&&['て','で'].includes(n[0])||n[4]==='动词'&&['居る','いる','仕舞う','しまう','置く','おく','貰う','もらう','呉れる','くれる'].includes(n[1])){text+=n[0];reading+=n[2];end=j+1;}else break;}
    }
-   const lemma=w?.word||(end>i+1&&t[4]==='专有名词'?text:t[1])||text;
+   const lemma=(end>i+1&&t[4]==='专有名词'?text:t[1])||text;
    const annotated=annotation(text);
    const definition=book.online ? onlineBookDefinition(book,text,annotated||reading,dictionary)||
      onlineBookDefinition(book,lemma,t[3],dictionary) : null;
    const rubyParts=notes?.filter(([from,to])=>from>=offset&&to<=offset+text.length)
      .map(([from,to,note])=>[from-offset,to-offset,note]);
-   const segment={text,lemma,reading:annotated||reading,base:t[3],pos:t[4],conjugation:t[5],wordId:w?.id,definition,
+   const segment={text,lemma,reading:annotated||reading,base:t[3],pos:t[4],conjugation:t[5],definition,
      ruby:book.online?annotated:null,rubyParts,from:offset,to:offset+text.length,paragraph};
    offset+=text.length;segments.push(segment);i=end;
   }result.push(segments);
@@ -122,7 +119,6 @@ function rememberBook() {
 }
 function openBook(page = null, book = currentBook, position = null) {
   book ??= readingBooks[0];
-  if(book.id==='pancreas'&&!bookDataReady)return withBookData(()=>openBook(page,readingBooks[0],position));
   if(!grammarReady)return afterResources(loadGrammarResources,()=>openBook(page,book,position),'语法资料读取失败，请重试。');
   if(route==='books')archiveSelection.shelf=book.id;
   closeBookPeek(false);
@@ -142,7 +138,7 @@ function openBook(page = null, book = currentBook, position = null) {
 }
 function openBookSource(card,loadedBook=null) {
   const {book,page,paragraph,from} = card.bookSource;
-  if(book==='pancreas'&&!bookDataReady)return withBookData(()=>openBookSource(card));
+  if(book==='pancreas')return toast('此旧版内置读物已下架。仍可复习备份中保存的原句。');
   if(!grammarReady)return afterResources(loadGrammarResources,()=>openBookSource(card,loadedBook),'语法资料读取失败，请重试。');
   const visited = loadedBook||findReadingBook(book);
   if(!visited)return openOnlineShelfBook(book,opened=>openBookSource(card,opened));

@@ -4,10 +4,10 @@ const {clickAction}=require('./disclosures.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 (async ()=>{
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page = await browser.newPage({viewport:{width:1280,height:800}});
     const errors = [];
@@ -29,23 +29,12 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await click('nav','books');
     await page.locator('.bookshelf').waitFor();
     const originalStage=await page.locator('.archive-stage').elementHandle();
-    assert.equal(await page.locator('.archive-volume:visible').count(),2,'Small shelves render one spine per book');
+    assert.equal(await page.locator('.archive-volume:visible').count(),1,'Small shelves render one spine per book');
     assert.equal(await page.evaluate(()=>!!window.BOOK_DATA),false,'Shelf metadata does not parse the novel');
-    await page.locator('.archive-stage').press('ArrowRight');
-    await page.waitForFunction(()=>document.querySelector('.archive-caption')?.innerText.includes('引き継ぎの午後'));
     assert.match(await page.locator('.archive-caption').innerText(),/引き継ぎの午後/);
     assert.ok(await originalStage.evaluate(node=>node===document.querySelector('.archive-stage')));
-    await page.waitForFunction(()=>!activeArchive?.motion);
-    const bank=await page.locator('.archive-stage').boundingBox();
-    const x=bank.x+bank.width/2, y=bank.y+bank.height/2;
-    await page.mouse.move(x,y);
-    await page.mouse.down();
-    await page.mouse.move(x+40,y,{steps:8});
-    await page.waitForFunction(()=>document.querySelector('.archive-caption')?.innerText.includes('君の膵臓をたべたい'));
-    await page.mouse.up();
-    assert.ok(await originalStage.evaluate(node=>node===document.querySelector('.archive-stage')));
     await click('book-view','list');
-    assert.equal(await page.locator('.bookshelf .book-shelf-row').count(),2);
+    assert.equal(await page.locator('.bookshelf .book-shelf-row').count(),1);
     await click('book-open','work-handoff');
     assert.match(await page.locator('.book-chapter-title').innerText(),/最新版を確認する/);
     await page.locator('.book-translation summary').click();
@@ -82,7 +71,8 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await page.reload();
     await click('nav','books');
     await click('book-view','list');
-    assert.match(await page.locator('[data-action=book-open][data-value=pancreas]').first().innerText(),/第 8 \/ 277 页/);
+    assert.equal(await page.locator('[data-action=book-open][data-value=pancreas]').count(),0);
+    assert.equal(await page.evaluate(()=>state.books.pancreas.page),7,'Legacy reading progress remains in the backup data');
     await click('book-open','work-handoff');
     assert.match(await page.locator('.book-chapter-title').innerText(),/確認する人を決める/);
     await click('book-contents');
@@ -119,7 +109,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     await click('book-open','work-handoff');
     assert.match(await page.locator('.book-chapter-title').innerText(),/認識を合わせる/);
     assert.deepEqual(errors,[]);
-    console.log('PASS: two books, old save preservation, per-book bookmark after reload, distinct contextual saves, review round trip and wide/narrow reading layout');
+    console.log('PASS: original reader, old save preservation, per-book bookmark after reload, distinct contextual saves, review round trip and wide/narrow reading layout');
   } finally {
     await browser.close();
   }

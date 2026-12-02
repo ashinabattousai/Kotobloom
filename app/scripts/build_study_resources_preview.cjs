@@ -8,11 +8,11 @@ const assets = path.resolve(__dirname,'../assets');
 const context = {};
 context.window=context;
 vm.createContext(context);
-for (const name of ['data','daily','lexicon','library-data','sentence-data','book-data','typewords-data','work-data']) {
+for (const name of ['data','daily','lexicon','library-data','sentence-data','typewords-data','work-data']) {
   vm.runInContext(fs.readFileSync(path.join(assets,name+'.js'),'utf8'),context);
 }
 vm.runInContext('appendWorkDecks(BOOKS,LIBRARY_META);appendWorkSentences(SENTENCES,LIBRARY_META)',context);
-const {BOOKS,BOOK_DATA,LIBRARY_META}=context.window;
+const {BOOKS,LIBRARY_META}=context.window;
 const dailyEnglishReadings=vm.runInContext(`(()=>{
   const normalize=word=>word.normalize('NFKC').trim().replace(/[‘’]/g,"'").toLowerCase();
   const required=new Set(DAILY_PHRASES.flatMap(item=>(item.en.match(/[a-z]+(?:[’'][a-z]+)*/gi)||[]).map(normalize)));
@@ -27,7 +27,6 @@ const dailyEnglishReadings=vm.runInContext(`(()=>{
 const preview={
   books:BOOKS.map(({id,name,lang,ids})=>({id,name,lang,count:ids.length})),
   workModules:vm.runInContext('WORK_MODULES.map(({id,name,task,checklist})=>({id,name,task,checklist}))',context),
-  novel:{id:BOOK_DATA.id,title:BOOK_DATA.title,author:BOOK_DATA.author,hasNotes:BOOK_DATA.pages.some(page=>page.note),startPage:BOOK_DATA.startPage,pages:BOOK_DATA.pages.length},
   library:LIBRARY_META,
   dailyEnglishReadings
 };

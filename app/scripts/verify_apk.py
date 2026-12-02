@@ -16,6 +16,8 @@ def expected_assets(assets):
         "assets/" + path.relative_to(assets).as_posix(): path.read_bytes()
         for path in assets.rglob("*") if path.is_file()
     }
+    if "assets/book-data.js" in expected or any(name.lower().endswith(".pdf") for name in expected):
+        raise ValueError("Unexpected bundled book asset")
     expected.pop("assets/word-knowledge-data.js", None)
     expected = {name: content for name, content in expected.items() if not name.startswith("assets/audio/")}
 

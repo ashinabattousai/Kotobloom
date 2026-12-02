@@ -5,7 +5,6 @@ const assetScriptLoads = new Map();
 let studyResourcesReady=false,studyResourceLoad=null;
 let vocabularyReady=false,vocabularyLoad=null;
 let workResourcesReady=false,workResourceLoad=null;
-let bookDataReady=false,bookDataLoad=null;
 let bookWordsReady=false,bookWordsLoad=null;
 let lookupResourcesReady=false,lookupResourcesLoad=null;
 let grammarReady=false,grammarLoad=null;
@@ -95,25 +94,15 @@ function loadLookupResources(){
  return lookupResourcesLoad;
 }
 
-function loadBookData() {
- if(bookDataReady)return Promise.resolve();
- if(bookDataLoad)return bookDataLoad;
- bookDataLoad=Promise.all([loadBookWords(),loadAssetScript('book-data')]).then(()=>{
-  readingBooks[0]=BOOK_DATA;
-  bookDataReady=true;
- }).finally(()=>{bookDataLoad=null;});
- return bookDataLoad;
-}
-
-function requiresBookData(id) {
- return /^(bookctx-pancreas-|book-ja-)/.test(id);
+function requiresBookWords(id) {
+ return id.startsWith('book-ja-');
 }
 
 function prepareStudyRoute(){
  if(route==='words'&&typeof tapeLibraryOpen!=='undefined'&&tapeLibraryOpen)return null;
- if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookDataReady&&
-    Object.keys(state.saved).some(id=>state.saved[id]&&requiresBookData(id))){
-  return {load:loadBookData,message:'正在读取已收藏的小说词句…'};
+ if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookWordsReady&&
+    Object.keys(state.saved).some(id=>state.saved[id]&&requiresBookWords(id))){
+  return {load:loadBookWords,message:'正在读取已收藏的阅读词汇…'};
  }
  if(route==='work'&&!workResourcesReady)return {load:loadWorkResources,message:'正在读取本机资料…'};
  const catalogDetail=route==='words'&&!catalogOverview&&!review?.cards;
@@ -130,9 +119,6 @@ function afterResources(load,action,error){
  return load().then(()=>{
   if(version===navigationVersion)return action();
  },()=>{if(version===navigationVersion)toast(error);});
-}
-function withBookData(action) {
- return afterResources(loadBookData,action,'小说资料读取失败，请重试。');
 }
 function withStudyResources(action) {
  if(studyResourcesReady)return action();
