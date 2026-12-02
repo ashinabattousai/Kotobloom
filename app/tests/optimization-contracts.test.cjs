@@ -30,6 +30,10 @@ test('official food catalogs are complete, individually attributable and searcha
   assert.equal(Diary.search(catalog,'mantou')[0].source,'tfda');
   assert.ok(Diary.search(catalog,'avocado').some(food=>food.source==='usda'));
   assert.ok(Diary.search(catalog,'アマランサス').some(food=>food.id==='mext-01001'));
+  const queries=require('./fixtures/food-search-gold.json');
+  const misses=queries.filter(([query,id])=>!Diary.search(catalog,query).slice(0,5).some(food=>food.id===id));
+  console.log('Food Top 5:',queries.length-misses.length,'/',queries.length);
+  assert.ok(queries.length>=200 && misses.length<=queries.length*.05,JSON.stringify(misses));
   const rich=catalog.find(food=>food.traceNutrients?.length);
   assert.ok(Diary.cleanFood(rich).traceNutrients.every(key=>rich[key]===0));
   const clean=Diary.cleanFood({...curated[0],kcal:null});

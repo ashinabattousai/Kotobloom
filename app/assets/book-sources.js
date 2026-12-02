@@ -208,7 +208,7 @@ async function checkNovelSource(source){
   for(const [action,input] of [['popular',args],['search',{...args,query:'a'}]]){
    try{
     const data=await novelRequest(action,input,8000);
-    results.push(Array.isArray(data.items)?null:'未返回作品列表');
+    results.push(!Array.isArray(data.items)?'未返回作品列表':action==='popular'&&!data.items.length?'热门列表为空':null);
    }catch(error){results.push(error.message);}
   }
   if(results.every(error=>!error))return '已验证 · 热门与搜索';

@@ -133,7 +133,7 @@ function pluginLoginFailed(message){
  $('#plugin-qr').hidden=true;
 }
 
-function receivePluginLogin(data){
+async function receivePluginLogin(data){
  const active=pluginLogin,status=$('#plugin-qr-status');
  if(!active||!status||!$('#modal').open||data.id!==active.id||data.epoch!==active.epoch)return;
  if(data.state==='done'){
@@ -142,7 +142,11 @@ function receivePluginLogin(data){
   active.done(data.account||{loggedIn:true});return;
  }
  if(data.state==='failed'||!data.session)return pluginLoginFailed(data.message||'二维码已失效，请刷新。');
- if(data.qr)try{renderPluginQr(data.qr,$('#plugin-qr'));}catch{return pluginLoginFailed('二维码无法显示，请刷新。');}
+ if(data.qr)try{
+  if(data.qr.content&&!data.qr.imageBase64&&typeof qrcode!=='function')await loadAssetScript('qrcode-generator');
+  if(pluginLogin!==active||!status.isConnected||!$('#modal').open)return;
+  renderPluginQr(data.qr,$('#plugin-qr'));
+ }catch{if(pluginLogin===active)return pluginLoginFailed('二维码无法显示，请刷新。');return;}
  status.textContent=data.message||(data.qr?.scanned?'已扫码，请在手机上确认。':'请使用对应客户端扫码。');
  clearTimeout(pluginLoginTimer);
  pluginLoginTimer=setTimeout(()=>{

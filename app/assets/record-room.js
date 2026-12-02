@@ -448,16 +448,10 @@ async function showRecordWord(word,lang,context){
  const current=()=>output.isConnected&&serial===recordWordSerial&&$('#modal').open;
  output.textContent='正在查词…';
  try{
-  const imported=await window.UserDictionaries?.query(context,lang,true).catch(()=>null);
+  const items=await lookupAtPoint(context,lang,{token:word});
   if(!current())return;
-  const definitions=(imported?.items||[]).filter(item=>item.definition);
-  if(!definitions.length)await loadLookupResources();
-  if(!current())return;
-  const find=form=>{
-   const term=lookupNorm(form);
-   return lookupMatches(form).find(item=>item.lang===lang&&(lookupNorm(item.word)===term||lookupNorm(item.reading)===term));
-  };
-  const entry=definitions[0]||find(word)||Deinflect.candidates(word,lang).map(([form])=>find(form)).find(Boolean);
+  const definitions=items.filter(item=>item.definition);
+  const entry=definitions[0];
   const reading=entry?.reading||'',meaning=entry?.definition||entry?.meaning||entry?.englishMeaning||'';
   if(recordTapeDraft)Object.assign(recordTapeDraft,{word:entry?.word||word,reading,meaning,definitions});
   output.innerHTML=entry?`<strong>${esc(entry.word)}</strong> <span>${esc(reading)}</span><p>${esc(meaning)}</p>`:'<p>本地词库暂无这个词条。</p>';

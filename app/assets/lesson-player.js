@@ -138,7 +138,6 @@ document.addEventListener('click', event=>{
   }
 });
 
-window.addEventListener('resize',syncLessonPlayer);
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && !document.querySelector('dialog[open]') && collapseLessonPlayer()) {
     event.preventDefault();

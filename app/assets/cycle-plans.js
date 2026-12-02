@@ -62,7 +62,7 @@
       if(deferred){rows.push({day,target,deferred:true});continue;}
       const entries=dailyMeals.get(day)||[], workouts=dailyWorkouts.get(day)||[];
       const {values,missing}=totals(entries);
-      const complete=(captured.has(day)||new Set(entries.map(entry=>entry.meal)).size>=2)&&!missing.has('kcal');
+      const complete=entries.length>0&&(captured.has(day)||new Set(entries.map(entry=>entry.meal)).size>=2)&&!missing.has('kcal');
       const profile=fitness.effective(diary.profiles,day);
       const energy=fitness.summary(profile?{...profile,energyMode:plan.energyMode}:null,workouts);
       const burn=energy.mode==='tdee'||!energy.sessionBurns.some(value=>value==null)?energy.total:null;

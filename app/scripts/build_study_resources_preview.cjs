@@ -8,7 +8,7 @@ const assets = path.resolve(__dirname,'../assets');
 const context = {};
 context.window=context;
 vm.createContext(context);
-for (const name of ['data','daily','lexicon','library-data','sentence-data','typewords-data','work-data']) {
+for (const name of ['data','daily','lexicon','library-data','sentence-data','typewords-data','work-data','training-data']) {
   vm.runInContext(fs.readFileSync(path.join(assets,name+'.js'),'utf8'),context);
 }
 vm.runInContext('appendWorkDecks(BOOKS,LIBRARY_META);appendWorkSentences(SENTENCES,LIBRARY_META)',context);
@@ -25,6 +25,7 @@ const dailyEnglishReadings=vm.runInContext(`(()=>{
   return readings;
 })()`,context);
 const preview={
+  trainingCount:vm.runInContext('TRAINING.courses.length',context),
   books:BOOKS.map(({id,name,lang,ids})=>({id,name,lang,count:ids.length})),
   workModules:vm.runInContext('WORK_MODULES.map(({id,name,task,checklist})=>({id,name,task,checklist}))',context),
   library:LIBRARY_META,

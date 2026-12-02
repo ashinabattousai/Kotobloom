@@ -5,7 +5,10 @@ const interfaceLang=()=>state.showChinese?'zh-CN':state.lang==='ja'?'ja':'en';
 function localeText(zh,en,ja){return state.showChinese?zh:state.lang==='ja'?ja:en;}
 
 const interfaceCopy=new Map(), unparsedInterfaceCopy=[];
-let interfacePattern;
+let interfacePattern, interfaceCopyReady=false;
+function loadInterfaceCopy(){
+ return Promise.all(['locale-copy','locale-rooms-copy'].map(loadAssetScript)).then(()=>{interfaceCopyReady=true;});
+}
 function addInterfaceCopy(lines){
   unparsedInterfaceCopy.push(lines);
   interfacePattern=null;
@@ -25,6 +28,7 @@ function prepareInterfaceCopy(){
 function localizedCopy(value,language){
   if(language==='zh-CN'||!/[\p{Script=Han}]/u.test(value))return value;
   prepareInterfaceCopy();
+  if(!interfaceCopy.size)return value;
   const i=language==='ja'?1:0;
   const exact=interfaceCopy.get(value.trim());
   if(exact)return value.replace(value.trim(),()=>exact[i]);
@@ -99,7 +103,7 @@ const localeObserver=new MutationObserver(changes=>{
 
 function syncInterfaceLocale(){
   const language=interfaceLang();
-  if(activeInterfaceLang===language)return;
+  if(activeInterfaceLang===language||language!=='zh-CN'&&!interfaceCopyReady)return;
   const previous=activeInterfaceLang;
   activeInterfaceLang=language;
   localeObserver.disconnect();

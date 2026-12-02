@@ -114,7 +114,7 @@ function renderLibraryOverview(){
    {title:'日常表达',meta:`${DAILY_PHRASES.length} 组`,iconName:'chat',action:'library-tab',value:'daily'},
    {title:'书架',meta:`${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物`,iconName:'book',action:'nav',value:'books'},
    {title:'听说资料包',iconName:'headphones',action:'practice-materials'},
-   {title:'私人培训资料',meta:`${TRAINING.courses.length} 项`,iconName:'graduation',action:'training-library'},
+   {title:'私人培训资料',meta:`${STUDY_RESOURCES_PREVIEW.trainingCount} 项`,iconName:'graduation',action:'training-library'},
    {title:'磁带词卡',meta:'原句与原声',iconName:'headphones',action:'tape-library',value:''},
    {title:'收藏',meta:`${Object.values(state.saved).filter(Boolean).length} 项`,iconName:'star',action:'library-tab',value:'saved'}
  ];

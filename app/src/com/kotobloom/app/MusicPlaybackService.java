@@ -49,6 +49,7 @@ public final class MusicPlaybackService extends Service {
     private String publishedQueue="";
 
     private Integer pendingSeek;
+    private boolean retriedStream;
     private boolean ready, seeking, wantPlay, playing, foreground, observe, focused;
     private boolean shuffled, focusInterrupted;
     private long sleepUntil;
@@ -340,6 +341,7 @@ public final class MusicPlaybackService extends Service {
 
     private void load(int target, int at, boolean autoplay) {
         playbackRequest++;
+        retriedStream=false;
         substitute="";
         releasePlayer();
         index = target;
@@ -494,7 +496,15 @@ public final class MusicPlaybackService extends Service {
             });
             next.setOnErrorListener((p, what, extra) -> {
                 if(p==player){
-                    if(song.kind.equals("plugin")&&substitute.isEmpty())retryPluginFallback(song);
+                    if((pluginSource!=null && song.kind.equals("plugin") || resolved!=null && song.kind.equals("lx"))
+                            && substitute.isEmpty() && !retriedStream && wantPlay
+                            && (extra==MediaPlayer.MEDIA_ERROR_IO || extra==MediaPlayer.MEDIA_ERROR_TIMED_OUT)) {
+                        retriedStream=true;
+                        position=currentPosition();
+                        releasePlayer();
+                        openPlayer(song);
+                        publish(true);
+                    } else if(song.kind.equals("plugin")&&substitute.isEmpty())retryPluginFallback(song);
                     else fail("这首歌无法播放。请检查文件权限或音频格式。");
                 }
                 return true;

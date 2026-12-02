@@ -47,7 +47,7 @@ window.WORDS=[
 ['ja','わけではない','','并非；并不是','日本語が話せても、漢字が全部読めるわけではありません。','即使会说日语，也并非所有汉字都会读。'],
 ['ja','に違いない','にちがいない','一定；肯定','あの店の前に行列ができているので、おいしいに違いありません。','那家店门前排起了队，味道一定很好。'],
 ['ja','をきっかけに','','以……为契机','旅行をきっかけに、日本語の勉強を始めました。','我以一次旅行为契机，开始了日语学习。']
-].map((a,i)=>({id:'seed-'+i,lang:a[0],word:a[1],reading:a[2],meaning:a[3],example:a[4],translation:a[5]}));
+].map((a,i)=>({id:'seed-'+i,lang:a[0],word:a[1],reading:a[2],meaning:a[3],meaningLang:'zh',example:a[4],translation:a[5],translationLang:'zh'}));
 window.LESSONS=[
 {id:'en-coffee',lang:'en',title:'一杯咖啡，一段交流',tag:'日常 · 咖啡店',text:'Could I have a medium latte with oat milk, please? I would also like to know if you have any seats near a power outlet. I need to work on my laptop for about an hour.',translation:'请给我一杯中杯燕麦奶拿铁。也想问一下，你们有没有靠近电源插座的座位？我需要用笔记本电脑工作大约一小时。',question:'说话者为什么想坐在插座附近？',options:['需要用电脑工作','想给咖啡加热','要等朋友一小时'],answer:0,note:'Could I have …? 是礼貌的点餐表达。power outlet 指电源插座。'},
 {id:'en-meeting',lang:'en',title:'把会议调整到明天',tag:'工作 · 日程',text:'I am sorry, but something urgent has come up. Would it be possible to move our meeting to tomorrow afternoon? I am available any time after two. Please let me know what works best for you.',translation:'不好意思，突然有件急事。我们能把会议改到明天下午吗？两点之后我都有空。请告诉我你最方便的时间。',question:'说话者明天什么时候有空？',options:['下午两点之前','下午两点之后','只有晚上'],answer:1,note:'Something has come up 表示临时发生了事情。what works best for you 指对你最合适的安排。'},
@@ -63,3 +63,46 @@ window.LESSONS=[
 {id:'ja-boundary',lang:'ja',title:'礼貌地拒绝请求',tag:'交流 · 人际',text:'お手伝いしたい気持ちはあるのですが、今週は締め切りが重なっていて、引き受ける余裕がありません。来週以降であれば対応できるかもしれないので、日程を相談させてください。',translation:'虽然我想帮忙，但这周几个截止日期赶在一起，没有余力接下来。如果是下周之后也许可以处理，请允许我和你商量一下日程。',question:'说话者为何这周无法帮忙？',options:['不感兴趣','下周要出差','多个截止日期重叠'],answer:2,note:'引き受ける 表示接受委托或承担任务；余裕がない 表示没有余力或时间。'}
 ];
 window.SCENARIOS=[{id:'cafe',name:'咖啡店',hint:'点单、询问口味、提出偏好',en:'You are a friendly barista. Help me order a drink. Ask about size and preferences.',ja:'あなたはカフェの店員です。注文を取り、好みやサイズを確認してください。'},{id:'work',name:'工作协商',hint:'说明问题、提出建议、调整日程',en:'You are my colleague. We need to reschedule a project meeting and agree on next steps.',ja:'あなたは同僚です。会議の日程変更と仕事の進め方について相談してください。'},{id:'travel',name:'旅行问路',hint:'确认路线、换乘与时间',en:'You work at a train station information desk. Help me plan a trip to the airport.',ja:'あなたは駅の案内係です。空港への行き方や乗り換えについて案内してください。'},{id:'opinion',name:'观点交流',hint:'表达立场、解释原因、温和反驳',en:'You are a friend discussing whether working from home is better than working in an office. Explore both sides.',ja:'あなたは友人です。在宅勤務と出社の利点について、意見や理由を交換してください。'},{id:'daily',name:'自由聊天',hint:'聊聊今天，练习真实表达',en:'You are a supportive language partner. Ask about my day and follow my interests.',ja:'あなたは親しみやすい会話相手です。今日の出来事を聞き、話題を広げてください。'}];
+// Everyday headwords complement the examination decks. IDs stay stable across edits.
+for (const [word,meaning,example,translation] of [
+  ["write","写；撰写","Write your name here.","请在这里写下你的名字。"],
+  ["read","读；阅读","I read on the bus.","我在公交车上看书。"],
+  ["speak","说话；讲某种语言","May I speak to Mei?","我可以和小梅通话吗？"],
+  ["eat","吃","Did you eat breakfast?","你吃早餐了吗？"],
+  ["drink","喝；饮料","Would you like a drink?","你想喝点什么吗？"],
+  ["buy","买；购买","Where can I buy a ticket?","我在哪里可以买票？"],
+  ["teach","教；教授","She teaches us English.","她教我们英语。"],
+  ["think","想；思考；认为","What do you think of the book?","你觉得这本书怎么样？"],
+  ["run","跑；经营；运行","They run a small café.","他们经营着一家小咖啡馆。"],
+  ["drive","开车；驱动","Can you drive me home?","你能开车送我回家吗？"],
+  ["see","看见；明白","I see what you mean.","我明白你的意思了。"],
+  ["know","知道；认识","Do you know the way?","你认识路吗？"],
+  ["grow","生长；种植；逐渐变得","We grow tomatoes here.","我们在这里种番茄。"],
+  ["begin","开始","When does the class begin?","什么时候开始上课？"],
+  ["build","建造；建立","We built a shelf together.","我们一起做了个架子。"],
+  ["find","找到；发现","Did you find your keys?","你找到钥匙了吗？"],
+  ["forget","忘记","Don't forget your umbrella.","别忘了带伞。"],
+  ["hear","听见；听说","Can you hear the bell?","你能听见铃声吗？"],
+  ["lend","借出","Could you lend me a pen?","你能借我一支笔吗？"],
+  ["ride","骑；乘坐","I ride my bike to work.","我骑车去上班。"],
+  ["sell","卖；出售","Do you sell stamps?","你们卖邮票吗？"],
+  ["send","发送；寄送","Please send me the address.","请把地址发给我。"],
+  ["sing","唱歌","We sing together on Fridays.","我们每周五一起唱歌。"],
+  ["sit","坐","You can sit by the window.","你可以坐在窗边。"],
+  ["swim","游泳","Can you swim across the pool?","你能游到泳池对面吗？"],
+  ["tell","告诉；讲述；辨别","Tell me what happened.","告诉我发生了什么事。"],
+  ["tooth","牙齿","This tooth hurts.","这颗牙疼。"],
+  ["woman","成年女性","The woman at the desk can help.","服务台的那位女士可以帮忙。"],
+  ["man","成年男性","The man next door is a teacher.","隔壁那位先生是老师。"],
+  ["try","尝试；试用","Can I try it on?","我可以试穿吗？"],
+  ["move","移动；搬家；使感动","We move next month.","我们下个月搬家。"],
+  ["stop","停下；车站","Is this our stop?","这是我们要下车的站吗？"],
+  ["use","使用；用途","Can I use your phone?","我可以用你的手机吗？"],
+  ["walk","步行；散步","Let's walk home.","我们走路回家吧。"],
+  ["look","看；看起来；外表","Look at the last line.","看一下最后一行。"],
+  ["work","工作；运转；作品","Does the printer work?","打印机能用吗？"],
+  ["play","玩；演奏；戏剧","Can you play the piano?","你会弹钢琴吗？"],
+  ["help","帮助","Could you help me carry this?","你能帮我搬一下这个吗？"],
+  ["stay","停留；保持","How long will you stay?","你会待多久？"],
+  ["right","右边；正确的；权利","Turn right at the bank.","到银行后右转。"]
+]) window.WORDS.push({id:'basic-en-'+word,lang:'en',word,meaning,example,translation,meaningLang:'zh',translationLang:'zh',reading:'',source:'言芽基础英语'});

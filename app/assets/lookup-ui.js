@@ -3,12 +3,22 @@ let lookupQuery='',lookupPage=0,lookupAnswer='',lookupError='',lookupBusy=false,
 const lookupNorm = value => Deinflect.normalize(value);
 // Normalize the immutable bundled corpus once; personal cards stay live across edits and backup imports.
 let lookupIndex=null;
+const lookupHeadwords=new Map();
+function indexHeadword(key,word){
+ if(!key)return;
+ if(!lookupHeadwords.has(key))lookupHeadwords.set(key,[]);
+ lookupHeadwords.get(key).push(word);
+}
 const lookupCache=new Map(),lookupOrder=new Intl.Collator('zh-CN').compare;
 function lookupRecord(w){return {w,word:lookupNorm(w.word),reading:lookupNorm(w.reading),meaning:lookupNorm([w.meaning,w.englishMeaning].join(' '))};}
 function bundledLookupIndex(){
  if(!lookupIndex){
   const words=Array.from(studyWordMap.values());
   lookupIndex=LOOKUP_ORDER.map(i=>lookupRecord(words[i]));
+  for(const {word,reading,w} of lookupIndex){
+   indexHeadword(word,w);
+   if(reading!==word)indexHeadword(reading,w);
+  }
  }
  return lookupIndex;
 }
@@ -38,26 +48,46 @@ function lookupMatches(q){
  const personal=[];
  for(const w of state.custom){
   const rank=lookupRank(lookupRecord(w),term);
-  if(rank>=0)personal.push({w,rank});
+  if(rank>=0)personal.push({w,rank,personal:true});
  }
  const matches=personal.length
-  ? bundled.concat(personal).sort((a,b)=>a.rank-b.rank||lookupOrder(a.w.word,b.w.word))
+  ? personal.concat(bundled).sort((a,b)=>a.rank-b.rank||Number(!!b.personal)-Number(!!a.personal)||lookupOrder(a.w.word,b.w.word))
   : bundled;
  const found=matches.map(entry=>entry.w);
- if(matches.some(entry=>entry.rank<2))return found;
+ const exact=matches.filter(entry=>entry.rank<2).map(entry=>entry.w);
  const forms=new Map(Deinflect.candidates(term,'all').map(([form])=>[form,[]]));
  forms.delete(term);
  if(!forms.size)return found;
- for(const {word,reading,w} of bundledLookupIndex()){
+ for(const w of state.custom){
+  const {word,reading}=lookupRecord(w);
   forms.get(word)?.push(w);
   if(reading!==word)forms.get(reading)?.push(w);
  }
- const restored=new Map();
+ for(const [form,words] of forms)words.push(...(lookupHeadwords.get(form)||[]));
+ const restored=new Map(exact.map(w=>[w.id,w]));
  for(const words of forms.values()){
   for(const w of words)restored.set(w.id,w);
   if(restored.size>=12)break;
  }
  return [...restored.values(),...found.filter(w=>!restored.has(w.id))];
+}
+// Point lookup resolves complete headwords and readings before considering shorter source spans.
+async function lookupAtPoint(text,lang,{token='',includeBuiltin=true}={}){
+ const nativeResult=await window.UserDictionaries?.query(text,lang,true);
+ const items=nativeResult?.items||[];
+ if(items.some(item=>item.definition)||!includeBuiltin)return items;
+ await loadLookupResources();
+ bundledLookupIndex();
+ const personal=state.custom.filter(w=>w.lang===lang).map(w=>lookupRecord(w));
+ const candidates=Deinflect.candidates(text,lang,true);
+ if(token)candidates.push(...Deinflect.candidates(token,lang));
+ for(const [form] of candidates){
+  const words=[...personal.filter(row=>row.word===form||row.reading===form).map(row=>row.w),
+   ...(lookupHeadwords.get(form)||[]).filter(w=>w.lang===lang)];
+  if(words.length)return items.concat(words.map(w=>({word:w.word,reading:w.reading||'',
+   definition:w.meaning||w.englishMeaning||'',pitch:[],title:w.source||'本机词库'})));
+ }
+ return items;
 }
 function rememberLookup(){if(!lookupQuery)return;state.lookupHistory=[lookupQuery,...(state.lookupHistory||[]).filter(q=>lookupNorm(q)!==lookupNorm(lookupQuery))].slice(0,12);save();}
 function setLookupQuery(q,remember=false){clearTimeout(lookupTimer);const next=q.trim().slice(0,160);if(next!==lookupQuery){lookupSerial++;lookupBusy=false;lookupAnswer='';lookupError='';}lookupQuery=next;lookupPage=0;if(remember)rememberLookup();updateLookup();}

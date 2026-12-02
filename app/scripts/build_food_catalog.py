@@ -19,7 +19,7 @@ FOODS = """
 11288|去皮烤鸡胸肉|鶏むね肉・皮なし・焼き|Grilled skinless chicken breast|鸡胸,雞胸,鸡胸肉,雞胸肉,熟鸡胸,とりむね,鶏胸肉,チキン,chicken breast,chicken
 01111|原味饭团（成分表参考）|おにぎり|Plain rice ball|饭团,飯糰,飯團,御飯糰,おむすび,onigiri,rice ball
 07107|香蕉|バナナ|Raw banana|香蕉肉,ばなな,banana
-13003|全脂牛奶|普通牛乳|Whole milk|牛奶,鲜奶,鮮奶,全脂乳,ぎゅうにゅう,ミルク,milk
+13003|全脂牛奶|普通牛乳|Whole milk|牛奶,鲜奶,鮮奶,全脂乳,ぎゅうにゅう,ミルク,milk,牛乳
 12004|全鸡蛋（生）|鶏卵・全卵・生|Raw whole chicken egg|生鸡蛋,生雞蛋,蛋液,生卵,なまたまご,raw egg
 12021|煎鸡蛋|目玉焼き|Fried egg|煎蛋,荷包蛋,目玉焼,めだまやき,fried eggs,sunny side up
 01083|白米（生）|精白米・生|Uncooked white rice|生米,生大米,大米,はくまい,白米,uncooked rice,raw rice
@@ -27,7 +27,7 @@ FOODS = """
 01004|燕麦片（干）|オートミール|Dry rolled oats|燕麦,燕麥片,おーとみーる,oatmeal,oats
 01026|方形白吐司|角形食パン|White sandwich bread|吐司,白面包,白麵包,白土司,食パン,しょくぱん,toast,bread
 01039|乌冬面（煮熟）|うどん・ゆで|Boiled udon noodles|乌冬,烏冬麵,烏龍麵,うどん,ウドン,udon
-01048|中式面条（煮熟）|中華めん・ゆで|Boiled Chinese-style noodles|中式麵條,拉面面条,中華麺,ちゅうかめん,ramen noodles
+01048|中式面条（煮熟）|中華めん・ゆで|Boiled Chinese-style noodles|中式麵條,拉面面条,中華麺,ちゅうかめん,ramen noodles,中華麵
 01128|荞麦面（煮熟）|そば・ゆで|Boiled soba noodles|蕎麥麵,荞麦,蕎麦,ソバ,soba,buckwheat noodles
 02007|去皮蒸红薯|さつまいも・皮なし・蒸し|Steamed peeled sweet potato|红薯,紅薯,地瓜,番薯,サツマイモ,sweet potato,yam
 11220|去皮鸡胸肉（生）|鶏むね肉・皮なし・生|Raw skinless chicken breast|生鸡胸,生雞胸,鸡胸肉,雞胸肉,とりむね,鶏胸肉,chicken breast
@@ -37,26 +37,26 @@ FOODS = """
 11077|进口瘦牛后腿肉（生）|輸入牛もも赤肉・生|Raw lean imported beef round|瘦牛肉,牛後腿,牛もも,ぎゅうもも,lean beef
 10136|烤白鲑|シロサケ・焼き|Grilled chum salmon|烤鲑鱼,烤鮭魚,烤三文鱼,焼き鮭,さけ,シャケ,salmon,grilled salmon
 10156|烤日本鲭鱼|マサバ・焼き|Grilled chub mackerel|烤鲭鱼,烤鯖魚,青花鱼,焼きさば,さば,mackerel
-10260|水浸淡色金枪鱼罐头|まぐろ缶・水煮・ライト|Canned light tuna in water|水浸金枪鱼,水煮鮪魚,金枪鱼罐头,ツナ缶,つなかん,tuna,canned tuna
+10260|水浸淡色金枪鱼罐头|まぐろ缶・水煮・ライト|Canned light tuna in water|水浸金枪鱼,水煮鮪魚,金枪鱼罐头,ツナ缶,つなかん,tuna,canned tuna,鮪魚罐頭
 04032|北豆腐（木棉豆腐）|木綿豆腐|Firm cotton tofu|老豆腐,硬豆腐,北豆腐,木棉豆腐,もめんどうふ,tofu
 04033|绢豆腐|絹ごし豆腐|Silken tofu|嫩豆腐,絹豆腐,絹ごし,きぬごしどうふ,tofu
 04046|纳豆|糸引き納豆|Natto (fermented soybeans)|納豆,なっとう,ナットウ,natto
 04052|无调整豆乳|無調整豆乳|Plain soy milk|豆浆,豆漿,无糖豆浆,とうにゅう,豆乳,soymilk,soy milk
-13025|全脂无糖酸奶|ヨーグルト・全脂無糖|Plain whole-milk yogurt|酸奶,优格,優格,無糖酸奶,よーぐると,yogurt,yoghurt
+13025|全脂无糖酸奶|ヨーグルト・全脂無糖|Plain whole-milk yogurt|酸奶,优格,優格,無糖酸奶,よーぐると,yogurt,yoghurt,無糖優格,原味酸奶
 13054|脱脂无糖酸奶|ヨーグルト・無脂肪無糖|Plain fat-free yogurt|脱脂酸奶,脱脂優格,無脂肪ヨーグルト,nonfat yogurt
 05040|无盐烤扁桃仁|煎りアーモンド・無塩|Unsalted roasted almonds|杏仁,巴旦木,あーもんど,almond,almonds
 06016|煮毛豆（去荚）|枝豆・ゆで|Boiled shelled edamame|毛豆,えだまめ,エダマメ,edamame
-06061|卷心菜（生）|キャベツ・生|Raw green cabbage|圆白菜,包菜,高麗菜,甘蓝,きゃべつ,cabbage
-06065|黄瓜（生）|きゅうり・生|Raw cucumber|青瓜,黃瓜,胡瓜,キュウリ,cucumber
+06061|卷心菜（生）|キャベツ・生|Raw green cabbage|圆白菜,包菜,高麗菜,甘蓝,きゃべつ,cabbage,卷心菜
+06065|黄瓜（生）|きゅうり・生|Raw cucumber|青瓜,黃瓜,胡瓜,キュウリ,cucumber,小黃瓜
 06153|洋葱（生）|玉ねぎ・生|Raw onion|洋蔥,圆葱,玉葱,たまねぎ,タマネギ,onion
 06182|番茄（生）|赤色トマト・生|Raw red tomato|西红柿,西紅柿,番茄,とまと,tomato
-06212|胡萝卜（生，带皮）|にんじん・皮つき・生|Raw unpeeled carrot|胡蘿蔔,红萝卜,ニンジン,carrot
+06212|胡萝卜（生，带皮）|にんじん・皮つき・生|Raw unpeeled carrot|胡蘿蔔,红萝卜,ニンジン,carrot,紅蘿蔔
 06264|西兰花（煮熟）|ブロッコリー・ゆで|Boiled broccoli|西蘭花,青花菜,绿花椰菜,ぶろっこりー,broccoli
 06268|菠菜（煮熟）|ほうれん草・ゆで|Boiled spinach|菠菜,ほうれんそう,ホウレンソウ,spinach
 07006|牛油果（生）|アボカド・生|Raw avocado|鳄梨,酪梨,鱷梨,あぼかど,avocado
 07176|苹果（生，带皮）|りんご・皮つき・生|Raw apple with skin|蘋果,苹果,リンゴ,林檎,apple
 14001|橄榄油|オリーブ油|Olive oil|橄欖油,オリーブオイル,olive oil
-16037|煎茶（茶汤）|煎茶・浸出液|Brewed Japanese sencha|绿茶,綠茶,日式绿茶,せんちゃ,green tea,sencha
+16037|煎茶（茶汤）|煎茶・浸出液|Brewed Japanese sencha|绿茶,綠茶,日式绿茶,せんちゃ,green tea,sencha,せん茶
 16045|黑咖啡（冲泡）|コーヒー・浸出液|Brewed black coffee|咖啡,ブラックコーヒー,こーひー,coffee
 18002|饺子（成分表参考）|ぎょうざ|Gyoza dumplings|水饺,餃子,ぎょーざ,gyoza,dumpling
 18018|炸土豆饼（成分表参考）|ポテトコロッケ|Potato croquette|可乐饼,可樂餅,ころっけ,croquette

@@ -80,6 +80,14 @@
   gave:'give',given:'give',wrote:'write',written:'write',ran:'run',ate:'eat',
   eaten:'eat',drank:'drink',drunk:'drink',bought:'buy',thought:'think',taught:'teach',
   mice:'mouse',children:'child',men:'man',women:'woman',feet:'foot',teeth:'tooth',
+  chose:'choose',chosen:'choose',drove:'drive',driven:'drive',knew:'know',known:'know',
+  threw:'throw',thrown:'throw',grew:'grow',grown:'grow',began:'begin',begun:'begin',
+  broke:'break',broken:'break',brought:'bring',built:'build',caught:'catch',drew:'draw',drawn:'draw',
+  fell:'fall',fallen:'fall',felt:'feel',found:'find',flew:'fly',flown:'fly',forgot:'forget',forgotten:'forget',
+  heard:'hear',hid:'hide',hidden:'hide',held:'hold',kept:'keep',left:'leave',lent:'lend',lost:'lose',
+  met:'meet',paid:'pay',rode:'ride',ridden:'ride',rang:'ring',rung:'ring',rose:'rise',risen:'rise',
+  sold:'sell',sent:'send',shook:'shake',shaken:'shake',sang:'sing',sung:'sing',sat:'sit',slept:'sleep',
+  spoke:'speak',spoken:'speak',stood:'stand',swam:'swim',swum:'swim',told:'tell',wore:'wear',worn:'wear',won:'win',
   better:'good',best:'good',worse:'bad',worst:'bad'
  }));
  function englishForms(text){
@@ -115,7 +123,8 @@
     const letters=Array.from(window.split(/[\p{P}\p{Z}\s]/u)[0]);
     prefixes=letters.map((_,i)=>letters.slice(0,i+1).join('')).reverse();
    }else{
-    const words=window.split(/[^\p{L}'-]+/u).filter(Boolean);
+    const phrase=text.match(/^[\p{L}]+(?:['-][\p{L}]+)*(?:[ \t]+[\p{L}]+(?:['-][\p{L}]+)*){0,3}/u)?.[0]||'';
+    const words=phrase.split(/\s+/).filter(Boolean);
     prefixes=words.map((_,i)=>words.slice(0,i+1).join(' ')).reverse();
    }
   }

@@ -55,7 +55,7 @@ function personalStudyLinks(locationClass){
       ${icon('book',20)}<span><strong>书架</strong><small>${readingBooks.length+state.localBooks.length+onlineShelfIds().length} 本读物</small></span>${icon('arrow',16)}
     </button>
     <button type="button" class="personal-study-link" data-action="training-library">
-      ${icon('leaf',20)}<span><strong>私人培训资料</strong><small>${TRAINING.courses.length} 项</small></span>${icon('arrow',16)}
+      ${icon('leaf',20)}<span><strong>私人培训资料</strong><small>${STUDY_RESOURCES_PREVIEW.trainingCount} 项</small></span>${icon('arrow',16)}
     </button>
   </section>`;
 }

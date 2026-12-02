@@ -146,6 +146,7 @@ function recordOnlineEvent(data){
    state.message=data.failed?.length?`已导入 ${data.imported} 个音源，${data.failed.join('、')} 未能加载。`:'';
    renderRecordOnline();if(!state.message)toast('洛雪音源已导入。');break;
   case 'lxSearch':
+   if(state.pendingLxQuery!=null && state.pendingLxQuery!==data.query)break;
    state.lxRows=data.items;state.lxQuery=data.query;state.message=data.items.length?'':'没有匹配的洛雪歌曲。';
    renderRecordOnline();break;
   case 'lxListChoices':
@@ -156,7 +157,7 @@ function recordOnlineEvent(data){
   case 'snapshotReady':
    state.settings=data;state.message='曲库快照已更新。';renderRecordOnline();break;
   case 'settings':
-   if(state.settings.id!==data.id){state.search=[];state.lists=[];state.query='';state.message='';}
+   if(state.settings.id!==data.id){state.pendingQuery='';state.search=[];state.lists=[];state.query='';state.message='';}
    state.settings=data;
    renderRecordOnline();
    break;
@@ -166,6 +167,7 @@ function recordOnlineEvent(data){
    if($('.record-dialog-form[data-online-form=setup]'))closeDialog();
    renderRecordOnline();toast('音源已连接。');break;
   case 'search':
+   if(state.pendingQuery!=null && state.pendingQuery!==data.query)break;
    state.search=data.items;state.lists=[];state.query=data.query;state.message=data.items.length?'':'没有找到在线歌曲。';
    renderRecordOnline();break;
   case 'lists':
@@ -231,10 +233,11 @@ document.addEventListener('submit',event=>{
   if(event.submitter?.hasAttribute('data-save-lx-hosts'))recordCommand('lxHosts',hosts);
   else {closeDialog();recordCommand('lxScriptFile',hosts);}
  }else if(kind==='lxSearch'){
-  recordCommand('lxSearch',String(input.get('query')||'').trim());
+  recordOnline.pendingLxQuery=String(input.get('query')||'').trim();
+  recordCommand('lxSearch',recordOnline.pendingLxQuery);
  }else if(kind==='search'){
   const query=String(input.get('query')).trim();
-  if(query){recordOnline.query=query;recordStatus('正在搜索…');recordCommand('onlineSearch',query);}
+  if(query){recordOnline.pendingQuery=query;recordOnline.query=query;recordStatus('正在搜索…');recordCommand('onlineSearch',query);}
  }else if(kind==='localPlaylist'){
   const name=String(input.get('name')).trim(),checked=new Set(input.getAll('track'));
   if(!name||!checked.size)return toast('请填写歌单名并选择曲目。');
@@ -266,6 +269,7 @@ document.addEventListener('click',event=>{
  switch(action){
   case 'showLx':
    recordOnline.source='lx';recordOnline.message='';renderRecordOnline();
+   recordOnline.pendingLxQuery=recordOnline.lxQuery;
    recordCommand('lxStatus');recordCommand('lxSearch',recordOnline.lxQuery);break;
   case 'showNavidrome':
    recordOnline.source='navidrome';recordOnline.message='';renderRecordOnline();break;

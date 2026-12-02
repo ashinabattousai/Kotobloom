@@ -41,7 +41,8 @@ const gameAchievementSummaries=new Map();
 const gameAchievementRequests=new Map();
 let trophyGameId=null,trophyGameQuery='';
 let achievementScan=null;
-const achievementScanFailed=new Set();
+const achievementScanFailed=new Map();
+const achievementFailures=new Map([['private','游戏资料设为私密'],['denied','Steam 拒绝读取'],['timeout','成就读取超时']]);
 let achievementScanMessage='';
 const gameStatuses={backlog:'想玩',playing:'在玩',completed:'已完成',paused:'暂停游玩',dropped:'已放弃'};
 const localGamePlatforms=['PC','Switch','PlayStation','Xbox','Mobile','Other'];
@@ -210,11 +211,11 @@ function visibleSteamGames(games){
 function gameScanMarkup(data){
  if(!data?.visible||!data.games?.length)return '';
  const checked=data.games.filter(game=>gameAchievementProgress(game)).length;
- const failed=data.games.filter(game=>achievementScanFailed.has(game.id)&&!gameAchievementProgress(game)).length;
- return `<span role="status">${achievementScan?'正在检查成就 · ':''}已检查 ${checked} / ${data.games.length}${failed?' · 暂未读取 '+failed+' 款':''}</span>
+ const failed=data.games.filter(game=>achievementScanFailed.has(game.id)).length;
+ return `<span role="status">${achievementScan?`本次同步 ${achievementScan.processed} / ${achievementScan.total} · `:''}已检查 ${checked} / ${data.games.length}${failed?' · 暂未读取 '+failed+' 款':''}</span>
  ${achievementScanMessage?`<span>${esc(achievementScanMessage)}</span>`:''}
  ${achievementScan?'<button class="small-link" data-stop-achievements>停止</button>':
- checked<data.games.length?'<button class="small-link" data-sync-visible-achievements>同步当前屏成就</button> <button class="small-link" data-sync-achievements>同步全部成就</button>':'' }`;
+ '<button class="small-link" data-sync-visible-achievements>同步当前屏成就</button> <button class="small-link" data-sync-achievements>同步全部成就</button>' }`;
 }
 function updateGameScan(){
  const panel=$('[data-achievement-scan]');
@@ -224,10 +225,10 @@ async function scanGameAchievements(visibleOnly=false){
  if(route!=='games'||gameView!=='library'||achievementScan||achievementScanMessage)return;
  const games=steamGame.snapshot?.games||[];
  const selected=visibleOnly?visibleSteamGames(games):games;
- const queue=selected.filter(game=>!gameAchievementProgress(game)&&!achievementScanFailed.has(game.id))
+ const queue=selected.slice()
   .sort((a,b)=>(b.recent||0)-(a.recent||0)||(b.minutes||0)-(a.minutes||0));
  if(!queue.length){if(visibleOnly)toast('当前屏没有待查的 Steam 游戏。');return;}
- const scan={epoch:steamDataGeneration};
+ const scan={epoch:steamDataGeneration,processed:0,total:queue.length};
  achievementScan=scan;
  updateGameScan();
  try{
@@ -240,8 +241,9 @@ async function scanGameAchievements(visibleOnly=false){
    for(const id of appids){
     const summary=result.games.find(game=>game.id===id);
     if(Number.isInteger(summary?.total)&&Number.isInteger(summary.done))gameAchievementSummaries.set(id,summary);
-    else achievementScanFailed.add(id);
+    else achievementScanFailed.set(id,achievementFailures.get(summary?.reason)||'成就暂未读取');
    }
+   scan.processed+=appids.length;
    saveGameCache();
    if(route==='games'&&gameView==='library')syncGameShelf();
   }
@@ -277,7 +279,7 @@ function gameShelfResults(data){
   ${g.platform?`<small>${gameStatuses[gameDetails(g).status]}</small>`:
    `<button class="game-tile-achievements" data-game-detail="${gameKey(g)}" aria-label="${esc(g.name)}的成就">
     ${progress?.total?`<progress value="${progress.done}" max="${progress.total}"></progress><span>${progress.done} / ${progress.total}</span>`:
-    `<span>${progress?'无 Steam 成就':'查看成就'}</span>`}</button>`}</div>
+    `<span>${progress?'无 Steam 成就':achievementScanFailed.has(g.id)?'':'查看成就'}</span>`}${achievementScanFailed.has(g.id)?`<small>${esc(achievementScanFailed.get(g.id))}</small>`:''}</button>`}</div>
  </li>`;}).join('')}</ul>${list.length>gameLimit?'<button data-more-games>更多游戏</button>':''}`};
 }
 function syncGameShelf(){

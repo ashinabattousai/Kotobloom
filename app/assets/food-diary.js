@@ -25,12 +25,26 @@
       .replace(/[^\p{L}\p{N}]/gu,'');
   }
 
+  const stateWords = {
+    raw:['raw','生鮮','生鲜','生食','なま'], cooked:['cooked','熟食','熟制','熟製','調理済み'],
+    boiled:['boiled','水煮','ゆで','茹で'], fried:['fried','油炸','揚げ'],
+    dried:['dried','干燥','乾燥','晒干','曬乾','干し'], processed:['processed','加工']
+  };
+  const stateSignals = {
+    raw:/\b(?:raw|uncooked)\b|(?:^|[\s、（(])生(?:$|[\s、）)])/i, cooked:/\bcooked\b|熟製|熟制|調理済/i,
+    boiled:/\bboiled\b|ゆで|茹で|水煮/i, fried:/\bfried\b|油炸|揚げ/i,
+    dried:/\bdried\b|乾燥|干燥|干し/i, processed:/\bprocessed\b|加工/i
+  };
   const searchIndex = new WeakMap();
   function foodTerms(food) {
     if (!searchIndex.has(food)) {
       const names = [food.zh,food.zhHant,food.ja,food.en].filter(Boolean).map(normalize);
       const aliases = (food.aliases||[]).filter(Boolean).map(normalize);
-      searchIndex.set(food,{names,aliases,terms:[...names,...aliases]});
+      const description=[food.zh,food.zhHant,food.ja,food.en].filter(Boolean).join(' ');
+      const states=food.state&&Object.hasOwn(stateWords,food.state)?[food.state]
+        :Object.keys(stateSignals).filter(key=>stateSignals[key].test(description));
+      const modifiers=states.flatMap(key=>stateWords[key]).map(normalize);
+      searchIndex.set(food,{names,aliases,terms:[...names,...aliases,...modifiers]});
     }
     return searchIndex.get(food);
   }
@@ -39,7 +53,9 @@
     const full = normalize(query);
     if (!full) return foods;
     const barcode=query.normalize('NFKC').replace(/[\s-]/g,'');
-    const words = query.normalize('NFKC').split(/\s+/).map(normalize).filter(Boolean);
+    const segmented = query.normalize('NFKC').replace(/水煮|生鮮|生鲜|生食|熟食|油炸|干燥|乾燥|加工/g,' $& ');
+    const separated = segmented.replace(/^生(?=白米|大米|雞|鸡|牛肉|豬肉|猪肉|魚|鱼)/,'raw ');
+    const words = separated.split(/\s+/).map(normalize).filter(Boolean);
     return foods.flatMap(food=>{
       const {names,aliases,terms} = foodTerms(food);
       const exactCode = /^\d{8}(?:\d{4,6})?$/.test(barcode) &&

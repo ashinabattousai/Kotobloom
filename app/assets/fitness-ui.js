@@ -233,7 +233,10 @@ function showFitnessWorkout(seed,editing=false){
         </div>
       </details>
       <p class="sub workout-method"></p>
-      <div class="fitness-form-footer"><output class="fitness-validation fitness-estimate" role="status"></output>
+      <div class="fitness-form-footer">
+      ${editing&&e.snapshot?`<label><input type="checkbox" id="fitness-recalculate"> ${localeText('按当前模型重新估算','Recalculate with the current model','現在のモデルで再計算')}</label>
+      <small>${localeText('原记录净消耗','Previously recorded net burn','記録時の追加消費量')} ${cal(e.snapshot.net)}</small>`:''}
+      <output class="fitness-validation fitness-estimate" role="status"></output>
       <div class="fitness-actions">
         <button class="btn" type="submit">${localeText('保存运动','Save workout','運動を保存')}</button>
         ${editing?fbutton('fitness-remove',localeText('删除运动','Delete workout','運動を削除'),e.id):''}
@@ -283,7 +286,7 @@ function showFitnessWorkout(seed,editing=false){
   }
   function currentRecord(){
     const data=Fitness.exercise(workoutValues());
-    if(!editing||!data)return data;
+    if(!editing||!data||form.querySelector('#fitness-recalculate')?.checked)return data;
     // Preserve the historical calculation and frozen estimate on a no-op save.
     const comparable=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['id','day','version','snapshot'].includes(k)));
     const before=comparable(e),after=comparable(data);

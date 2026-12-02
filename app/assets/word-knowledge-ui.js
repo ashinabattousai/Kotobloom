@@ -85,7 +85,14 @@ function wordDefinition(w) {
 function knowledgeExample(e,w,index,bilingual=false){
  const lang=knowledgeLanguage(e.lang||e.textLang,w.lang);
  const translationLang=knowledgeLanguage(e.translationLang);
- return `<article class="word-example"><div class="word-example-line"><p lang="${esc(lang)}">${esc(e.text)}</p><button class="icon-btn" data-action="knowledge-audio" data-word="${esc(w.id)}" data-example="${index}" ${bilingual?'data-bilingual="true"':''} aria-label="朗读例句 ${index+1}">${icon('sound',18)}</button></div>${e.translation?`<p class="word-example-translation" lang="${esc(translationLang)}" ${translationLang.toLowerCase().startsWith('zh')?'data-chinese-hint':''}>${esc(e.translation)}</p>`:''}</article>`;
+ const parts=(e.translation||'').split('\n');
+ // The authored work course stores Chinese, followed by the parallel EN/JA sentence.
+ const translations=w.id?.startsWith('work-')&&parts.length===2
+  ? [[parts[0],'zh'],[parts[1],w.lang==='en'?'ja':'en']]
+  : [[e.translation,translationLang]];
+ const translationHTML=translations.filter(([text])=>text).map(([text,language])=>
+  `<p class="word-example-translation" lang="${esc(language)}" ${language.toLowerCase().startsWith('zh')?'data-chinese-hint':''}>${esc(text)}</p>`).join('');
+ return `<article class="word-example"><div class="word-example-line"><p lang="${esc(lang)}">${esc(e.text)}</p><button class="icon-btn" data-action="knowledge-audio" data-word="${esc(w.id)}" data-example="${index}" ${bilingual?'data-bilingual="true"':''} aria-label="朗读例句 ${index+1}">${icon('sound',18)}</button></div>${translationHTML}</article>`;
 }
 function wordKnowledgeHTML(w){
  const k=wordKnowledge(w),examples=wordExamples(w),pos=Array.isArray(k.pos)?k.pos.join(' · '):k.pos;

@@ -158,6 +158,15 @@
   const estimateStates=['ok','out-of-model','implausible','incomplete'];
   const exerciseModel='fitness-2026.12';
   const cyclingModel='bike-interp-2024.1';
+  const snapshotFields = ['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes',
+    'planMet','manual','avgHr','steps','floors','jumpCount','swimMetres','sets','reps','rest','level'];
+  function snapshotInputs(data) {
+    const inputs = Object.fromEntries(snapshotFields.filter(key=>Number.isFinite(data[key])).map(key=>[key,data[key]]));
+    if(Object.hasOwn(kinds,data.kind))inputs.kind=data.kind;
+    if(['light','moderate','vigorous'].includes(data.effort))inputs.effort=data.effort;
+    if(['active','total'].includes(data.manualType))inputs.manualType=data.manualType;
+    return inputs;
+  }
   function cleanSnapshot(snapshot){
     if(!snapshot||![2,3].includes(snapshot.version)||!number(snapshot.intensity,0,100)||
        !Object.hasOwn(methods,snapshot.method))return null;
@@ -169,8 +178,7 @@
        !['profile-mifflin','profile-katch','standard-1met',null].includes(restingBasis))return null;
     const compendiumCodes=Array.isArray(snapshot.compendiumCodes)
       ?snapshot.compendiumCodes.filter(code=>typeof code==='string'&&/^\d{5}$/.test(code)).slice(0,6):[];
-    const inputs=Object.fromEntries(Object.entries(snapshot.inputs||{}).filter(([key,value])=>
-      ['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes','planMet','manual'].includes(key)&&Number.isFinite(value)));
+    const inputs=snapshotInputs(snapshot.inputs||{});
     return {version,net,gross,resting,intensity,method,status,modelVersion,restingBasis,compendiumCodes,inputs};
   }
 
@@ -408,8 +416,7 @@
 
   function snapshot(e,profile){
     if(e.snapshot)return e.snapshot;
-    const inputs=Object.fromEntries(['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes','planMet','manual']
-      .filter(k=>Number.isFinite(e[k])).map(k=>[k,e[k]]));
+    const inputs=snapshotInputs(e);
     return {version:3,...estimate(e,profile),inputs};
   }
 

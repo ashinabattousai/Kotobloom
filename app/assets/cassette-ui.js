@@ -32,7 +32,7 @@ function syncRoomNavigation(){
 document.addEventListener('click',event=>{
  const choice=event.target.closest('[data-room-view]');
  if(choice){
-  if(route==='games'){gameView=choice.dataset.roomView;drawGames();}
+  if(route==='games'){gameView=choice.dataset.roomView;window.drawGames?.();}
   else if(route===personalRoute){
    musicView=choice.dataset.roomView;
    if(personalSession?.playing)personalSession.mini=true;

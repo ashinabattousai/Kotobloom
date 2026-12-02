@@ -31,6 +31,13 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
         return await self.client.post("/game/"+path, json=payload,
                                       headers={"Authorization":"Bearer "+self.token})
 
+    async def test_achievement_denial_does_not_count_as_zero(self):
+        for payload, reason in [({"error": "Profile is not public"}, "private"), ({}, "denied")]:
+            transport = httpx.MockTransport(lambda request: httpx.Response(403, json={"playerstats": payload}))
+            async with httpx.AsyncClient(transport=transport) as client:
+                result = await server.steam_achievement_summary("fixture", 42, client)
+                self.assertEqual(result, {"id": 42, "unavailable": True, "reason": reason})
+
     async def test_achievement_summary_keeps_partial_results(self):
         self.vault["steam"] = "76561198000000000"
 
@@ -46,7 +53,7 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result.json(), {"games": [
                 {"id": 42, "total": 2, "done": 1},
                 {"id": 8, "total": 0, "done": 0},
-                {"id": 7, "unavailable": True},
+                {"id": 7, "unavailable": True, "reason": "timeout"},
             ]})
             self.assertEqual((await self.call("steam/achievement-summary", appids=[True])).status_code,400)
 

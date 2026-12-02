@@ -118,10 +118,13 @@ window.UserDictionaries = (() => {
  }
 
  async function book(point, peek) {
-  if (!bridge?.lookupUserDictionaries) return;
-  const result = await lookup(point,'ja',true);
-  if (bookPeek!==peek) return;
-  peek.dictionaries=result.items||[];
+  try {
+   const items=await lookupAtPoint(point,'ja',{token:peek.segment.lemma||peek.segment.text,
+    includeBuiltin:!bookMeaning(peek.segment)});
+   if(bookPeek!==peek)return;
+   peek.dictionaries=items;
+  } catch {return;}
+
   paintBook();
   refreshBookPeekPosition();
  }

@@ -737,3 +737,13 @@ body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none
  .dictionary-list small { display:block; color:var(--muted); }
  .dictionary-list button, [data-action=dictionary-manager] { min-height:48px; }
 }
+
+/* Optical layers occupy the rail beneath the independent, accessible controls. */
+.navigation-optics { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; pointer-events:none; visibility:hidden; z-index:0; }
+[data-optics=webgl2] > .navigation-optics { visibility:visible; }
+#app-sections[data-optics] .section-glider, #nav[data-optics] .liquid-thumb { opacity:0; }
+#nav[data-optics] button, :is(#record-mini,#music-mini)[data-optics] > button { position:relative; z-index:1; }
+@media (prefers-reduced-transparency:reduce) {
+  body[data-theme] :is(#app-sections,#nav,.quick-panel,.room-nav,.dock-search) { background:var(--panel); backdrop-filter:none!important; }
+  .navigation-optics { visibility:hidden!important; }
+}

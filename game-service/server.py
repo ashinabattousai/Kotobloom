@@ -85,13 +85,15 @@ async def steam_api(method, client=None, **params):
             return await steam_api(method, connection, **params)
     result = await client.get("https://api.steampowered.com/" + method,
                               params={"key": steam_key(), **params})
-    if result.status_code == 400 and method.startswith("ISteamUserStats/GetPlayerAchievements/"):
+    if result.status_code in (400, 403) and method.startswith("ISteamUserStats/GetPlayerAchievements/"):
         try:
             stats = result.json().get("playerstats", {})
         except (ValueError, AttributeError):
             pass
         else:
-            if stats.get("error") in ("Requested app has no stats", "Requested app has no achievements"):
+            if isinstance(stats, dict) and str(stats.get("error", "")).casefold() == "profile is not public":
+                raise HTTPException(403, "Steam 游戏资料设为私密。")
+            if result.status_code == 400 and isinstance(stats, dict) and stats.get("error") in ("Requested app has no stats", "Requested app has no achievements"):
                 return {"playerstats": {"success": True}}
     if result.status_code in (401, 403):
         raise HTTPException(403, "Steam 拒绝读取，请检查 API 密钥与游戏隐私设置。")
@@ -120,8 +122,13 @@ async def steam_achievement_summary(account, appid, client):
         async with steam_summary_slots:
             items = await asyncio.wait_for(steam_achievement_items(account, appid, client=client), 8)
         return {"id": appid, **achievement_counts(items)}
-    except (HTTPException, httpx.HTTPError, TimeoutError):
-        return {"id": appid, "unavailable": True}
+    except HTTPException as error:
+        reason = "private" if error.detail == "Steam 游戏资料设为私密。" else "denied" if error.status_code == 403 else "unavailable"
+    except (httpx.TimeoutException, TimeoutError):
+        reason = "timeout"
+    except httpx.HTTPError:
+        reason = "unavailable"
+    return {"id": appid, "unavailable": True, "reason": reason}
 
 
 async def steam_catalog_assets(client, appid):

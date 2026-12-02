@@ -404,14 +404,10 @@ async function theaterLookup(index,from=0){
   <div id="theater-definitions" role="status">正在查询本机词典…</div>
   <button class="btn" data-theater-action="mine">收进磁带词卡</button>`);
  try{
-  const imported=await window.UserDictionaries?.query(line,lang,true);
+  const items=await lookupAtPoint(line,lang,{token:word});
   if(theater.pendingLookup!==request||!$('#theater-definitions'))return;
-  if(!imported?.items?.length)await loadLookupResources();
-  if(theater.pendingLookup!==request||!$('#theater-definitions'))return;
-  const candidates=Deinflect.candidates(line,lang,true);
-  const fallback=candidates.map(([form])=>lookupMatches(form).find(w=>lookupNorm(w.word)===lookupNorm(form)&&w.lang===lang)).find(Boolean);
-  request.definitions=(imported?.items||[]).filter(item=>item.definition);
-  const entry=request.definitions[0]||fallback;
+  request.definitions=items.filter(item=>item.definition);
+  const entry=request.definitions[0];
   if(entry){
    request.word=entry.word;request.reading=entry.reading||'';request.meaning=entry.definition||entry.meaning||'';
    $('#modal-title').textContent=request.word;
@@ -592,7 +588,6 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&route==='theater')saveTheaterPosition();
  syncTheaterPlayback();
 });
-window.addEventListener('resize',layoutTheater);
 window.addEventListener('scroll',layoutTheater,{passive:true});
 
 async function openTheaterSource(card){
