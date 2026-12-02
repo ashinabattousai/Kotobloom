@@ -2,7 +2,7 @@
 
 const theater={tab:'screen',library:[],active:null,position:0,duration:0,playing:false,wantsPlay:false,foreground:!document.hidden,
  ready:false,error:'',width:0,height:0,main:[],secondary:[],offset:0,secondaryOffset:0,translation:'show',
- panel:true,fullscreen:false,marked:[],onlyMarked:false,query:'',page:0,loop:null,selected:-1,
+ panel:true,fullscreen:false,windowedScroll:0,marked:[],onlyMarked:false,query:'',page:0,loop:null,selected:-1,
  token:'',layout:'',pendingLookup:null,video:null,artifacts:[],tracks:[],savedAt:0,sourceCatalog:null};
 let theaterSerial=0,theaterDb,theaterResize=null,theaterLibraryRequested=false;
 const theaterCallbacks=new Map();
@@ -172,16 +172,18 @@ function receiveTheaterState(value){
 }
 
 function theaterControls(){
- return `<div class="theater-transport">
-  <div class="row wrap"><button class="small-link" data-theater-action="previous">上一句</button>
-   <button class="btn" data-theater-action="toggle">播放</button>
-   <button class="small-link" data-theater-action="next">下一句</button>
-   <button class="small-link" data-theater-action="loop">单句循环</button>
+ const tools=`<button class="small-link" data-theater-action="loop">单句循环</button>
    <button class="small-link" data-theater-action="ab">设 A 点</button>
    <button class="small-link" data-theater-action="capture">截本句卡</button>
    <label class="theater-rate">倍速 <select id="theater-rate" aria-label="播放倍速">
     ${[.5,.75,1,1.25,1.5,2].map(rate=>`<option value="${rate}" ${rate===(theater.rate||1)?'selected':''}>${rate}×</option>`).join('')}
-   </select></label></div>
+   </select></label>`;
+ return `<div class="theater-transport">
+  <div class="row wrap"><button class="small-link" data-theater-action="previous">上一句</button>
+   <button class="btn" data-theater-action="toggle">播放</button>
+   <button class="small-link" data-theater-action="next">下一句</button>
+   ${theater.fullscreen?`<details class="theater-playback-tools"><summary>播放选项</summary>
+    <div class="row wrap">${tools}</div></details>`:tools}</div>
   <div class="theater-position"><input type="range" min="0" max="${theater.duration||1}" value="${theater.position}" id="theater-seek" aria-label="播放进度">
     <time id="theater-position">${personalClock(theater.position)} / ${personalClock(theater.duration)}</time></div>
  </div>`;
@@ -201,6 +203,14 @@ function theaterTrackButtons(){
   <label>主字幕偏移 · 秒 <input id="theater-offset" type="number" step=".1" min="-300" max="300" value="${state.offset/1000}"></label>
   <label>副字幕偏移 · 秒 <input id="theater-secondary-offset" type="number" step=".1" min="-300" max="300" value="${state.secondaryOffset/1000}"></label>
  </div></details>`;
+}
+
+function toggleTheaterFullscreen(){
+ if(!theater.fullscreen)theater.windowedScroll=window.scrollY;
+ theater.fullscreen=!theater.fullscreen;
+ renderTheater();
+ window.scrollTo({top:theater.fullscreen?0:theater.windowedScroll,behavior:'instant'});
+ layoutTheater();
 }
 
 function renderTheater(){
@@ -484,7 +494,7 @@ async function pickTheaterFile(kind){
 }
 
 function backTheater(){
- if(theater.fullscreen){theater.fullscreen=false;renderTheater();return true;}
+ if(theater.fullscreen){toggleTheaterFullscreen();return true;}
  if(theater.tab!=='library'){showTheaterTab('library');return true;}
  return false;
 }
@@ -522,7 +532,7 @@ document.addEventListener('click',event=>{
   }
   case 'toggle':return toggleTheater();
   case 'panel':state.panel=!state.panel;return renderTheater();
-  case 'fullscreen':state.fullscreen=!state.fullscreen;return renderTheater();
+  case 'fullscreen':return toggleTheaterFullscreen();
   case 'previous':return launchTheaterCue(Math.max(0,(currentTheaterCue()===-1?state.selected:currentTheaterCue())-1),true);
   case 'next':return launchTheaterCue(Math.min(state.main.length-1,(currentTheaterCue()===-1?state.selected:currentTheaterCue())+1),true);
   case 'cue':return launchTheaterCue(index,true);

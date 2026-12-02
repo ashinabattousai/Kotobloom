@@ -34,7 +34,7 @@
  });
  playerObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
  syncFloatingPlayers();
- const disclosureSelector='.quick-tools[open],.online-shelf-menu[open],.game-platform details[open],.personal-material > details[open],.record-queue-actions[open]';
+ const disclosureSelector='.quick-tools[open],.online-shelf-menu[open],.game-platform details[open],.personal-material > details[open],.record-queue-actions[open],.theater-playback-tools[open]';
  function closeFloatingDisclosures(target=null,restoreFocus=false){
   if(document.querySelector('#modal[open]'))return false;
   let closed=false;

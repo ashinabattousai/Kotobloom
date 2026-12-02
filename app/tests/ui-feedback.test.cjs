@@ -68,16 +68,38 @@ const {chromium}=require('playwright');
     await select('food-calendar').click();
     await page.getByRole('button',{name:'回到今天'}).click();
     assert.equal(await page.locator('#food-date').getAttribute('value'),'2026-11-23');
-    for(const [width,height] of [[320,568],[390,820],[430,932],[740,390],[1120,800]]) {
+    await page.evaluate(()=>{
+      state.foodDiary.entries.push({day:'2026-11-23',meal:'breakfast',id:'calendar-food',
+        food:{id:'calendar-example',zh:'鸡蛋',unit:'g',basis:'100g',kcal:134,source:'manual'},amount:100});
+      state.foodDiary.workouts.push({day:'2026-11-23',id:'calendar-run',kind:'run',effort:'moderate',minutes:20,distance:3,weight:70});
+    });
+    const today=page.locator('.food-calendar-day[aria-current=date]');
+    for(const [width,height] of [[320,568],[390,380],[390,820],[430,932],[740,390],[1120,800]]) {
       await page.setViewportSize({width,height});
       await page.evaluate(()=>nav('home'));
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,width);
       await openSheet();assert.ok(await chinese.isVisible());
       await page.evaluate(()=>nav('food-diary'));
       await select('food-calendar').click();
-      assert.equal(await page.locator('.food-calendar-day').count(),42);
+      assert.equal(await page.locator('.food-calendar-day').count(),42,'November uses six rows');
+      assert.match(await today.getAttribute('aria-label'),/有饮食记录.*有运动记录/);
+      assert.equal(await today.locator('.food-calendar-marks i').count(),2);
+      if(height>=390){
+        const fit=await page.locator('#modal').evaluate(el=>el.scrollHeight<=el.clientHeight+1);
+        assert.ok(fit,'Entire month visible at '+width+' × '+height);
+      }
       assert.equal(await page.locator('#modal').evaluate(modal=>modal.scrollWidth<=modal.clientWidth+1),true,width);
-      await page.keyboard.press('Escape');
+      if(width===740){
+        await page.keyboard.press('PageDown');
+        assert.equal(await page.locator('.food-calendar-day').count(),35,'December uses five rows');
+        assert.equal(await page.locator(':focus').getAttribute('data-calendar-day'),'2026-12-23');
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('#food-date').getAttribute('value'),'2026-12-24');
+        assert.equal(await page.locator(':focus').getAttribute('id'),'food-date');
+        await select('food-calendar').click();
+        await page.getByRole('button',{name:'回到今天'}).click();
+      }else await page.keyboard.press('Escape');
     }
     await page.setViewportSize({width:390,height:820});
     await page.emulateMedia({reducedMotion:'reduce'});

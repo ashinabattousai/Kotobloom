@@ -21,13 +21,19 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
    return failures;
   });states++;if(bad.length)failures.push({label,bad});
  }
- for(const[width,height]of[[320,568],[390,380],[600,700],[800,450],[1280,800]]){await p.setViewportSize({width,height});for(const theme of ['light','dark'])for(const scale of [1,1.3])for(const r of ['home','words','work','training','typing','lookup','chat','listen','settings','books','book']){
+ for(const[width,height]of[[320,568],[390,380],[600,700],[800,450],[840,1180],[1280,800]]){await p.setViewportSize({width,height});for(const theme of ['light','dark'])for(const scale of [1,1.3])for(const r of ['home','words','work','training','typing','lookup','chat','listen','settings','books','book','cover','music','theater','personal-listening','skill-review','accent','food-diary','games']){
   await p.evaluate(({theme,r})=>{state.theme=theme;review=null;typingSession=null;return nav(r);},{theme,r});await p.waitForTimeout(30);await scaleText(scale);await p.waitForTimeout(45);await inspect(`${width}x${height}/${theme}/${scale}/${r}`);
   if(scale===1&&theme==='light'&&width===800&&['home','settings','typing'].includes(r))await p.screenshot({path:path.join(out,`adaptive-${r}-landscape.png`),animations:'disabled'});
  }}
  if(failures.length)console.log(JSON.stringify(failures.slice(0,8)));
  // A short window must keep expanded sheets, provider forms and word details reachable.
- await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');await p.keyboard.press('Escape');
+ await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');
+ const dialog=p.locator('#modal'),close=dialog.locator('.modal-close');
+ await dialog.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ const dialogBox=await dialog.boundingBox(),closeBox=await close.boundingBox();
+ assert.ok(closeBox.y>=dialogBox.y && closeBox.y+closeBox.height<=dialogBox.y+dialogBox.height,'Keep dismissal in view after scrolling a long form');
+ await close.click();
+ await dialog.waitFor({state:'hidden'});
  await p.evaluate(()=>{typingKind='word';nav('typing')});await openTypingSetup(p);await p.locator('#typing-book + .choice-trigger').click();await scaleText(1.3,'#choice-sheet *');await inspect('large text choice sheet');await p.keyboard.press('Escape');
  await p.evaluate(async()=>{await loadStudyVocabulary();wordDialog([...studyWordMap.values()].find(w=>w.word==='abandon').id);});await p.locator('#modal .word-senses summary').click();await scaleText(1.3,'#modal *');await inspect('expanded vocabulary detail');await p.keyboard.press('Escape');
  // With the software keyboard taking space, the app chrome yields to the input.

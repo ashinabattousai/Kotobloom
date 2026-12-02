@@ -69,6 +69,32 @@ test('theater bridges source browsing, responsive captions and video card creati
   const compact=await layout();
   assert.ok(compact.top>=compact.bottom);
   assert.ok(compact.width<390);
+  for(const [width,height] of [[390,380],[800,390],[1280,800]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>{
+    for(const [side,size] of Object.entries({left:24,right:12,top:18,bottom:14})){
+     document.documentElement.style.setProperty('--safe-'+side,size+'px');
+    }
+   });
+   await theater('fullscreen').click();
+   const frame=await page.locator('#theater-stage').boundingBox();
+   const transport=await page.locator('.theater-transport').boundingBox();
+   assert.ok(frame.x>=24 && frame.x+frame.width<=width-12,'Video frame clears side cutouts');
+   assert.ok(frame.y>=18 && frame.height>=94,'Video stays visible under the title '+JSON.stringify({width,height,frame}));
+   assert.ok(transport.y>=frame.y+frame.height-1 && transport.y+transport.height<=height-13,'Playback controls remain on screen '+JSON.stringify({width,height,frame,transport}));
+   const tools=page.locator('.theater-playback-tools summary');
+   await tools.click();
+   assert.ok(await page.locator('#theater-rate').isVisible());
+   await page.evaluate(()=>window.appBack());
+   assert.ok(await tools.isVisible());
+   assert.equal(await page.locator('.theater-playback-tools').getAttribute('open'),null);
+   assert.ok(await tools.evaluate(el=>el===document.activeElement));
+   await theater('fullscreen').click();
+  }
+  await page.evaluate(()=>{
+   for(const side of ['left','right','top','bottom'])document.documentElement.style.removeProperty('--safe-'+side);
+  });
+  await page.setViewportSize({width:390,height:844});
   await page.locator('.theater-track-controls summary').click();
   await theater('translation').click();
   assert.equal(await page.locator('#theater-overlay .theater-secondary').evaluate(node=>getComputedStyle(node).filter),'blur(5.5px)');

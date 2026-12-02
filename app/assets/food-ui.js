@@ -44,7 +44,7 @@ function renderFoodDiary() {
   const targets=FoodDiary.macroGoalOn(state.foodDiary,day)??(profile&&goal!=null?Fitness.macros(goal,profile.split):null);
   $('#main').innerHTML = '<div class="food-page">'+
     '<div class="food-heading"><div class="title-with-caption"><h1 class="page-title">'+icon("utensils",22)+'饮食记录</h1><span class="kana" lang="ja" aria-hidden="true">食事記録</span></div>'+
-    '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="记录日期 '+day+'">'+
+    '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="'+esc(localeText('记录日期','Diary date','記録日')+' '+day)+'">'+
     icon('calendar',18)+'<span>'+foodDateFormatter().format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
     fitnessMarkup(day,energy,missing.has('kcal')?null:values.kcal,goal,workouts)+'<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
     (['kcal','protein','fat','carbs'].some(key=>missing.has(key))?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
