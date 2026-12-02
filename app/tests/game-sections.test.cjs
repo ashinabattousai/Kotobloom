@@ -2,9 +2,9 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 (async()=>{
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:320,height:700}});
     const errors=[];
@@ -24,7 +24,7 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
           if(action==='poll'){window.steamBound=true;data={linked:true};}
           if(action==='sync'&&window.steamBound)data={linked:true,updated:Date.now(),visible:true,account:'fixture',games:[
             {id:42,name:'語彙の旅',minutes:90,recent:30},{id:84,name:'Word Town',minutes:30,recent:0}]};
-          if(action==='achievement-summary')data={games:[{id:42,total:12,done:3},{id:84,total:1,done:1}]};
+          if(action==='achievement-summary'){window.summaryCalls=(window.summaryCalls||0)+1;data={games:[{id:42,total:12,done:3},{id:84,total:1,done:1}]};}
           if(action==='achievements')data={total:12,done:3,allBadges:[{name:'Fixture Locked',achieved:false,description:'Read 10 words'}]};
           if(action==='achievements'&&JSON.parse(payload).appid===84)data={total:1,done:1,allBadges:[{name:'Town Complete',achieved:true}]};
           if(action==='unlink')window.steamBound=false;
@@ -105,6 +105,8 @@ const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-
     const caption=await page.locator('.game-tile-copy').first().boundingBox();
     assert.ok(poster.width>=tile.width-4&&caption.y>=poster.y+poster.height-1,'artwork spans the tile above the caption');
     await page.locator('[data-sort-games=unfinished]').click();
+    assert.equal(await page.evaluate(()=>window.summaryCalls||0),0);
+    await page.locator('[data-sync-achievements]').click();
     await page.locator('.game-library-title[data-game-detail="steam-42"]').waitFor({timeout:2000});
     await page.locator('[data-sort-games=recent]').click();
     await page.locator('.game-library-title[data-game-detail="steam-42"]').click();

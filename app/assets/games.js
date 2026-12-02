@@ -195,21 +195,21 @@ function gameAchievementProgress(game){
  return gameAchievementSummaries.get(game.id)||achievementsByGame.get(game.id);
 }
 
-const scansAchievements=()=>gameSort==='unfinished'||gameSort==='rate';
 function gameScanMarkup(data){
- if(!scansAchievements()||!data?.visible||!data.games?.length)return '';
+ if(!data?.visible||!data.games?.length)return '';
  const checked=data.games.filter(game=>gameAchievementProgress(game)).length;
  const failed=data.games.filter(game=>achievementScanFailed.has(game.id)&&!gameAchievementProgress(game)).length;
  return `<span role="status">${achievementScan?'正在检查成就 · ':''}已检查 ${checked} / ${data.games.length}${failed?' · 暂未读取 '+failed+' 款':''}</span>
  ${achievementScanMessage?`<span>${esc(achievementScanMessage)}</span>`:''}
- ${!achievementScan&&(failed||achievementScanMessage)?'<button class="small-link" data-retry-achievements>重试读取</button>':''}`;
+ ${achievementScan?'<button class="small-link" data-stop-achievements>停止</button>':
+ checked<data.games.length?'<button class="small-link" data-sync-achievements>同步全部成就</button>':''}`;
 }
 function updateGameScan(){
  const panel=$('[data-achievement-scan]');
  if(panel)panel.innerHTML=gameScanMarkup(steamGame.snapshot);
 }
 async function scanGameAchievements(){
- if(route!=='games'||gameView!=='library'||!scansAchievements()||achievementScan||achievementScanMessage)return;
+ if(route!=='games'||gameView!=='library'||achievementScan||achievementScanMessage)return;
  const games=steamGame.snapshot?.games||[];
  const queue=games.filter(game=>!gameAchievementProgress(game)&&!achievementScanFailed.has(game.id))
   .sort((a,b)=>(b.recent||0)-(a.recent||0)||(b.minutes||0)-(a.minutes||0));
@@ -219,7 +219,7 @@ async function scanGameAchievements(){
  updateGameScan();
  try{
   for(let start=0;start<queue.length;start+=6){
-   if(scan!==achievementScan||route!=='games'||gameView!=='library'||!scansAchievements())break;
+   if(scan!==achievementScan||route!=='games'||gameView!=='library')break;
    const appids=queue.slice(start,start+6).map(game=>game.id);
    const result=await gameCall('achievement-summary',{appids});
    if(scan!==achievementScan||scan.epoch!==steamDataGeneration)return;
@@ -230,7 +230,7 @@ async function scanGameAchievements(){
     else achievementScanFailed.add(id);
    }
    saveGameCache();
-   if(route==='games'&&gameView==='library'&&scansAchievements())syncGameShelf();
+   if(route==='games'&&gameView==='library')syncGameShelf();
   }
  }catch(error){
   if(scan===achievementScan)achievementScanMessage=error.message;
@@ -279,7 +279,6 @@ function syncGameShelf(){
   observeGameLibraryPage();
  }
  updateGameScan();
- void scanGameAchievements();
 }
 
 function findGame(key){
@@ -510,7 +509,6 @@ function drawGames(){
  $('#main').innerHTML=`<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
  if(gameView==='trophies')bindTrophyRoom();
  observeGameCovers();observeGameLibraryPage();
- void scanGameAchievements();
 }
 function observeGameLibraryPage(){
  libraryObserver?.disconnect();
@@ -534,7 +532,12 @@ document.addEventListener('change',event=>{
  gameStatus=event.target.value;gameLimit=24;syncGameShelf();
 });
 document.addEventListener('click',e=>{
- if(e.target.closest('[data-retry-achievements]')){
+ if(e.target.closest('[data-stop-achievements]')){
+  achievementScan=null;
+  updateGameScan();
+  return;
+ }
+ if(e.target.closest('[data-sync-achievements]')){
   achievementScanFailed.clear();achievementScanMessage='';void scanGameAchievements();return;
  }
  const game=e.target.closest('[data-game-detail],[data-local-game-add],[data-game-grid]');
