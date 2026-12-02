@@ -1,10 +1,10 @@
 const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const {chromium}=require(process.env.PLAYWRIGHT_PATH||'H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const assets=path.resolve(__dirname,'../assets');
 const server=http.createServer((req,res)=>{const p=path.join(assets,req.url==='/'?'index.html':req.url.split('?')[0]);if(!p.startsWith(assets)){res.writeHead(403).end();return;}fs.readFile(p,(e,data)=>{if(e){res.writeHead(404).end();return;}res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':p.endsWith('.ogg')?'audio/ogg':'text/html');res.end(data);});});
 const passed=[];const check=(name)=>passed.push(name);
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});try{
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
   window.__requests=[];window.__fail=false;window.__export='';let config={providers:[{id:'p1',name:'测试主服务',url:'https://primary.example/v1',model:'text-model',key:'TEST_SECRET_NOT_REAL'},{id:'p2',name:'测试备用服务',url:'https://secondary.example/v1',model:'backup-model',key:'TEST_BACKUP_SECRET'}],active:'p1'};

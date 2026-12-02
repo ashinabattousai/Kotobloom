@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 function luminance(color){
   if(/^#[\da-f]{3}$/i.test(color))color=color.replace(/[\da-f]/gi,value=>value.repeat(2));
@@ -31,7 +31,7 @@ function contrast(a,b){
   assert.match(manifest,/android:icon="@mipmap\/ic_launcher"/);
   assert.match(fs.readFileSync(path.join(app,'res/values/brand.xml'),'utf8'),/放課後テープ/);
   assert.match(fs.readFileSync(path.join(app,'res/mipmap-anydpi-v33/ic_launcher.xml'),'utf8'),/<monochrome\b/);
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:850},colorScheme:'light'});
     const errors=[];

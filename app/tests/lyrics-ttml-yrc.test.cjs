@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const {parseRecordLyrics}=require('../assets/record-lyrics');
 const {recordWordProgress}=require('../assets/record-lyric-formats');
 
@@ -17,7 +17,7 @@ assert.equal(parseRecordLyrics('[1000,500]月(1000,200)夜(1200,300)')[0].words[
 assert.equal(parseRecordLyrics(JSON.stringify({text:'[00:01]風',romanization:'[00:01]kaze'}))[0].romanization,'kaze');
 
 (async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
   const page=await browser.newPage();
   await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);

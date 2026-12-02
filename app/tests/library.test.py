@@ -31,5 +31,4 @@ assert all(w.get('sourceUrl','').startswith('https://') for w in words)
 browser=json.loads(subprocess.check_output(['node','-e',"const fs=require('fs'),vm=require('vm'),s={window:{}};for(const file of process.argv.slice(1))vm.runInNewContext(fs.readFileSync(file,'utf8'),s);console.log(JSON.stringify(s.window))",str(root/'assets/library-data.js'),str(root/'assets/grammar-data.js'),str(root/'assets/sentence-data.js')],encoding='utf-8'))
 assert browser==data
 report={'status':'PASS','version':'0.4.0',**data['LIBRARY_META'],'checks':['unique IDs and English headwords','all deck references and languages','parallel-sentence deduplication and attribution','annotated chunks reconstruct full text','grammar references','browser data equals delivered derived dataset']}
-(root/'resources/library-verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
 print(json.dumps(report,ensure_ascii=False,indent=2))

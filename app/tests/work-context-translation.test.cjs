@@ -4,10 +4,10 @@ const {clickAction}=require('./disclosures.cjs');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 (async ()=>{
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page = await browser.newPage({viewport:{width:390,height:840}});
     const errors = [];

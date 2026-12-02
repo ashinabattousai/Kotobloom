@@ -1,0 +1,10 @@
+{
+  "name": "kotobloom",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test --test-concurrency=2 app/tests",
+    "test:py": "python app/tests/library.test.py && python app/tests/resources.test.py && python -m unittest discover -s game-service"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}

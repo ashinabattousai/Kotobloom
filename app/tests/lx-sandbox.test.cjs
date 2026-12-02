@@ -5,7 +5,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 const assets = path.resolve(__dirname, '../assets');
 const fixture = [
@@ -131,7 +131,7 @@ async function testMusicRoom(browser) {
 }
 
 (async()=>{
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     await testSandbox(browser);
     await testMusicRoom(browser);

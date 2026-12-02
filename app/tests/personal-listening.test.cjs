@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const {parseStudySubtitles}=require('../assets/subtitles.js');
 
 const entry=pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href;
@@ -58,7 +58,7 @@ async function shot(page,name){
  assert.throws(()=>parseStudySubtitles('00:03.000 --> 00:01.000\nInvalid'),/时间/);
  assert.throws(()=>parseStudySubtitles('plain text'),/时间戳/);
 
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
    const errors=[];
    const page=await browser.newPage({viewport:{width:1280,height:880}});

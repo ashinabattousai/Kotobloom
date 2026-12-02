@@ -1,8 +1,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const{chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=path.resolve(__dirname,'../assets'),out=path.join(process.env.TEMP,'kotobloom-v082');fs.mkdirSync(out,{recursive:true});
+const{chromium}=require('playwright');
+const root=path.resolve(__dirname,'../assets'),out=path.join(require('node:os').tmpdir(),'kotobloom-v082');fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((req,res)=>{const file=path.join(root,req.url==='/'?'index.html':req.url.split('?')[0]);fs.readFile(file,(e,d)=>{if(e)return res.writeHead(404).end();res.setHeader('Content-Type',file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.svg')?'image/svg+xml':file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':'text/html');res.end(d);});});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});try{
  const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>window.LiquidGlass&&document.querySelector('.liquid-thumb'));await p.emulateMedia({reducedMotion:'no-preference'});
  await p.evaluate(async()=>{const image=new Image();image.src='media/sakura-sky.jpg';await image.decode();});
  assert.equal(await p.locator('.room-light').evaluate(e=>e.getAnimations().length),0,'Background stays still at rest');

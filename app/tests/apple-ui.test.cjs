@@ -1,9 +1,9 @@
 // Apple-reference shell, real home-to-typing flow and unchanged learning storage.
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(process.env.TEMP,'kotobloom-v089/qa');fs.mkdirSync(out,{recursive:true});
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../assets'),out=process.env.KOTOBLOOM_QA_OUT||path.join(require('node:os').tmpdir(),'kotobloom-v089/qa');fs.mkdirSync(out,{recursive:true});
 const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]),(e,d)=>{if(e)return r.writeHead(404).end();r.setHeader('Content-Type',q.url.endsWith('.js')?'application/javascript':q.url.endsWith('.css')?'text/css':'text/html');r.end(d)}));
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});try{
  const p=await b.newPage({viewport:{width:1200,height:900}}),errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>localStorage.getItem('kotobloom.learning')||localStorage.setItem('kotobloom.learning',JSON.stringify({version:1,lang:'en',studyMode:'single',custom:[],visualStyle:'mineradio',theme:'light',nickname:'',saved:{'reading-1':true},progress:{'cet4-1':{due:123,step:1,reviews:1}},typingStats:{}})));
  await p.goto('http://127.0.0.1:'+server.address().port);assert.equal(await p.evaluate(()=>state.theme),'light');assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning')).visualStyle),'mineradio');assert.equal(await p.evaluate(()=>state.saved['reading-1']),true);assert.ok(await p.evaluate(()=>state.progress['cet4-1']));

@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 const Core = require('../assets/core.js');
 
 (async () => {
@@ -11,7 +11,7 @@ const Core = require('../assets/core.js');
   old.skillProgress = JSON.parse('{"listen":{"__proto__":{"due":0,"step":0,"attempts":1,"reviews":0},"bad":{"due":-1,"step":0,"attempts":1,"reviews":0}},"read":{}}');
   assert.deepEqual(Core.validateImport(old).skillProgress, Core.emptySkillProgress());
 
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page = await browser.newPage({viewport:{width:1280,height:880}});
     const errors = [];

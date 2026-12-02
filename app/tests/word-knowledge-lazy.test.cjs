@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const vm = require('node:vm');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 
 const assets=path.resolve(__dirname,'../assets');
 const read=name=>fs.readFileSync(path.join(assets,name),'utf8');
@@ -61,7 +61,7 @@ const server=http.createServer((request,response)=>{
 });
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try{
     const page=await browser.newPage({viewport:{width:390,height:850}});
     const scripts=[],errors=[];

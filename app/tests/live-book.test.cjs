@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {readFile}=require('node:fs/promises');
 const {createServer}=require('node:http');
 const path=require('node:path');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const {clickAction}=require('./disclosures.cjs');
 
 const id='aozora-999991';
@@ -28,7 +28,7 @@ const server=createServer(async(request,response)=>{
 
 (async()=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try{
     const page=await browser.newPage({viewport:{width:1120,height:800}});
     const errors=[];

@@ -6,7 +6,7 @@ const Core=require('../assets/core.js');
 const sync=require('../assets/sync-merge.js');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 
 const shot='snap-'+'a'.repeat(64)+'.webp';
 const audio='clip-'+'b'.repeat(64)+'.m4a';
@@ -75,7 +75,7 @@ test('local edits arriving during a successful upload join the next revision, an
 });
 
 test('sync, listening room and Anki controls reach their native bridge without changing local cards',async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
   const errors=[];

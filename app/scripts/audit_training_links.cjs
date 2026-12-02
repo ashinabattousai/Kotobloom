@@ -1,12 +1,12 @@
 // Read public, user-supplied Baidu shares using their supplied access codes.
 // No videos are downloaded, no share is saved to an account, no forms are submitted.
 const fs=require('fs'),path=require('path');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 (async()=>{const source=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../resources/training-catalog.json'),'utf8'));
 const output=path.resolve(__dirname,'../../inputs/training/baidu-course-audit.json');
 const previous=process.argv.includes('--retry')&&fs.existsSync(output)?JSON.parse(fs.readFileSync(output,'utf8')).filter(a=>a.status==='file-list-visible'):[];
 const courses=source.courses.filter(c=>c.url.includes('pan.baidu.com')&&!previous.some(a=>a.id===c.id));
-const b=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});
 const results=[...previous];let index=0;
 const persist=()=>fs.writeFileSync(output,JSON.stringify(results,null,2));
 async function worker(){while(index<courses.length){const c=courses[index++],p=await b.newPage();const result={id:c.id,url:c.url,title:c.title,videoBodyRead:false};try{

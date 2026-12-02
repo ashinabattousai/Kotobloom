@@ -1,9 +1,9 @@
 const {clickAction}=require('./disclosures.cjs');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../assets');
 const server=http.createServer((req,res)=>{const p=path.join(root,req.url==='/'?'index.html':req.url.split('?')[0]);fs.readFile(p,(e,data)=>{if(e)return res.writeHead(404).end();res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.css')?'text/css':p.endsWith('.webp')?'image/webp':p.endsWith('.ogg')?'audio/ogg':'text/html');res.end(data);});});
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});try{
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});try{
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{window.calls=[];window.Android={loadSettings:()=>JSON.stringify({active:'test',providers:[{id:'test',name:'Test',model:'test'}]}),stopSpeech:()=>{},speakTracked:(...v)=>calls.push(['speak',...v]),listen:(...v)=>calls.push(['listen',...v]),chat:s=>{const r=JSON.parse(s);calls.push(['chat',r]);setTimeout(()=>NativeEvent('api',{id:r.id,text:'EN: Good morning!\nJA: おはようございます。\n提示: 早上问候。'}),20);}};});
  const base='http://127.0.0.1:'+server.address().port;await page.goto(base);

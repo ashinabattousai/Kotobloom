@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 
 const entry=pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href;
 const ready=page=>page.waitForFunction(()=>document.querySelector('#nav').dataset.fluidState==='idle');
@@ -15,7 +15,7 @@ async function shot(page,name,locator){
 }
 
 (async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
    const errors=[];
    const page=await browser.newPage({viewport:{width:430,height:850},hasTouch:true,isMobile:true});

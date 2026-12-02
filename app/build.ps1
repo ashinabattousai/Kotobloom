@@ -1,6 +1,6 @@
 param(
-  [string]$Sdk = 'E:/android-sdk-ascii',
-  [string]$Jdk = 'C:/Program Files/Microsoft/jdk-21.0.12.101-hotspot',
+  [string]$Sdk,
+  [string]$Jdk = $env:JAVA_HOME,
   [string]$Node = 'node',
   [string]$Work,
   [string]$Output,
@@ -8,10 +8,32 @@ param(
   [switch]$NovelTest
 )
 $ErrorActionPreference = 'Stop'
+if (!$Sdk) { $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT } }
+if (!$Sdk) { throw 'Set ANDROID_HOME or pass -Sdk with the Android SDK path.' }
+if (!$Jdk) { throw 'Set JAVA_HOME or pass -Jdk with the JDK path.' }
+$Sdk = (Resolve-Path -LiteralPath $Sdk).Path
+$Jdk = (Resolve-Path -LiteralPath $Jdk).Path
+$exeSuffix = if ($env:OS -eq 'Windows_NT') { '.exe' } else { '' }
+$pathSeparator = [IO.Path]::PathSeparator
+$bt = Join-Path $Sdk 'build-tools/35.0.0'
+$androidJar = Join-Path $Sdk 'platforms/android-36/android.jar'
+$xzJar = Join-Path $PSScriptRoot 'lib/xz-1.9.jar'
+$aapt2 = Join-Path $bt "aapt2$exeSuffix"
+$zipalign = Join-Path $bt "zipalign$exeSuffix"
+$java = Join-Path $Jdk "bin/java$exeSuffix"
+$javac = Join-Path $Jdk "bin/javac$exeSuffix"
+$jar = Join-Path $Jdk "bin/jar$exeSuffix"
+$keytool = Join-Path $Jdk "bin/keytool$exeSuffix"
+$lambdaJar = Join-Path $bt 'core-lambda-stubs.jar'
+$d8Jar = Join-Path $bt 'lib/d8.jar'
+$signerJar = Join-Path $bt 'lib/apksigner.jar'
+foreach ($required in @($androidJar,$xzJar,$aapt2,$zipalign,$java,$javac,$jar,$keytool,$lambdaJar,$d8Jar,$signerJar)) {
+  if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing build dependency: $required" }
+}
 [xml]$manifestInfo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AndroidManifest.xml') -Raw
 $version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
 $buildName = if ($NovelTest) { "kotobloom-$version-noveltest" } else { "kotobloom-$version" }
-if (!$Work) { $Work = Join-Path $env:TEMP ($buildName + '/build') }
+if (!$Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ($buildName + '/build') }
 if (!$Output) {
   $apkName = if ($NovelTest) { "Kotobloom-$version-洛雪音源测试.apk" } else { "放課後テープ-$version.apk" }
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
@@ -30,19 +52,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Study resource preview generation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Word knowledge generation failed' }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_lookup_order.cjs')
 if ($LASTEXITCODE -ne 0) { throw 'Lookup order generation failed' }
-$bt = Join-Path $Sdk 'build-tools/35.0.0'
-$androidJar = Join-Path $Sdk 'platforms/android-36/android.jar'
-$xzJar = Join-Path $PSScriptRoot 'lib/xz-1.9.jar'
-foreach ($required in @($androidJar,$xzJar,(Join-Path $bt 'aapt2.exe'),(Join-Path $Jdk 'bin/javac.exe'))) {
-  if (-not (Test-Path -LiteralPath $required)) { throw "Missing build dependency: $required" }
-}
 function Run([string]$Exe,[string[]]$Arguments) {
   & $Exe @Arguments
   if ($LASTEXITCODE -ne 0) { throw "Command failed ($LASTEXITCODE): $Exe" }
 }
-$Work = [IO.Path]::GetFullPath($Work)
+$Work = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Work)
+$Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 New-Item -ItemType Directory -Force -Path $Work,(Join-Path $Work 'gen'),(Join-Path $Work 'classes'),(Join-Path $Work 'dex'),(Split-Path $Output) | Out-Null
-Run (Join-Path $bt 'aapt2.exe') @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',(Join-Path $Work 'resources.zip'))
+Run $aapt2 @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',(Join-Path $Work 'resources.zip'))
 $manifest = Join-Path $PSScriptRoot 'AndroidManifest.xml'
 $resourcePackage = @()
 if ($NovelTest) {
@@ -56,23 +73,23 @@ if ($NovelTest) {
   $manifest = $testPackage
   $resourcePackage = @('--custom-package','com.kotobloom.app')
 }
-Run (Join-Path $bt 'aapt2.exe') (@('link','-0','ogg','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
+Run $aapt2 (@('link','-0','ogg','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'),(Join-Path $Work 'gen') -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' })
 $sourceList = Join-Path $Work 'sources.txt'
 [IO.File]::WriteAllLines($sourceList,$sources,[Text.UTF8Encoding]::new($false))
-Run (Join-Path $Jdk 'bin/javac.exe') @('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-bootclasspath',((Join-Path $bt 'core-lambda-stubs.jar')+';'+$androidJar),'-classpath',$xzJar,'-d',(Join-Path $Work 'classes'),('@'+$sourceList))
-Run (Join-Path $Jdk 'bin/jar.exe') @('cf',(Join-Path $Work 'classes.jar'),'-C',(Join-Path $Work 'classes'),'.')
-Run (Join-Path $Jdk 'bin/java.exe') @('-cp',(Join-Path $bt 'lib/d8.jar'),'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'),$xzJar)
-Run (Join-Path $Jdk 'bin/java.exe') @('-cp',$xzJar,(Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
-Run (Join-Path $bt 'zipalign.exe') @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
+Run $javac @('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-bootclasspath',($lambdaJar+$pathSeparator+$androidJar),'-classpath',$xzJar,'-d',(Join-Path $Work 'classes'),('@'+$sourceList))
+Run $jar @('cf',(Join-Path $Work 'classes.jar'),'-C',(Join-Path $Work 'classes'),'.')
+Run $java @('-cp',$d8Jar,'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'),$xzJar)
+Run $java @('-cp',$xzJar,(Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
+Run $zipalign @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
 $signing = if ($SigningDirectory) { $SigningDirectory } elseif ($NovelTest) { Join-Path $Work 'signing' } else { Join-Path $PSScriptRoot 'signing' }
 New-Item -ItemType Directory -Force -Path $signing | Out-Null
 $keyFile=Join-Path $signing 'kotobloom.p12'
 $passFile=Join-Path $signing 'keystore-password.txt'
 if(-not (Test-Path -LiteralPath $keyFile)) {
   if(-not (Test-Path -LiteralPath $passFile)) { [IO.File]::WriteAllText($passFile,[Guid]::NewGuid().ToString('N')) }
-  Run (Join-Path $Jdk 'bin/keytool.exe') @('-genkeypair','-keystore',$keyFile,'-storetype','PKCS12','-storepass:file',$passFile,'-alias','kotobloom','-keyalg','RSA','-keysize','2048','-validity','10000','-dname','CN=Kotobloom Personal, O=Personal Learning, C=JP')
+  Run $keytool @('-genkeypair','-keystore',$keyFile,'-storetype','PKCS12','-storepass:file',$passFile,'-alias','kotobloom','-keyalg','RSA','-keysize','2048','-validity','10000','-dname','CN=Kotobloom Personal, O=Personal Learning, C=JP')
 }
-Run (Join-Path $Jdk 'bin/java.exe') @('-jar',(Join-Path $bt 'lib/apksigner.jar'),'sign','--ks',$keyFile,'--ks-pass',('file:'+$passFile),'--ks-key-alias','kotobloom','--v4-signing-enabled','false','--out',$Output,(Join-Path $Work 'aligned.apk'))
-Run (Join-Path $Jdk 'bin/java.exe') @('-jar',(Join-Path $bt 'lib/apksigner.jar'),'verify','--verbose',$Output)
+Run $java @('-jar',$signerJar,'sign','--ks',$keyFile,'--ks-pass',('file:'+$passFile),'--ks-key-alias','kotobloom','--v4-signing-enabled','false','--out',$Output,(Join-Path $Work 'aligned.apk'))
+Run $java @('-jar',$signerJar,'verify','--verbose',$Output)
 Write-Output "APK: $([IO.Path]::GetFullPath($Output))"
