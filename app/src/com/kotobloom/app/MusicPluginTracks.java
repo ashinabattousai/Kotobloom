@@ -45,17 +45,26 @@ final class MusicPluginTracks {
     }
 
     static URL fallback(Context context,MusicCatalog.Song song) throws Exception {
-        if(song.artist.isEmpty())return null;
+        if(!fallbackEnabled(context)||song.artist.isEmpty())return null;
         LxMusic lx=new LxMusic(context);
         if(!lx.installed())return null;
         for(MusicCatalog.Song candidate:new MusicCatalog(context).list()){
             if(candidate.kind.equals("lx")&&normalized(candidate.title).equals(normalized(song.title))
                     &&normalized(candidate.artist).equals(normalized(song.artist))
-                    &&candidate.duration>0&&song.duration>0&&Math.abs(candidate.duration-song.duration)<=6000){
+                    &&candidate.duration>0&&song.duration>0&&Math.abs(candidate.duration-song.duration)<=5000){
                 try{return lx.audio(candidate);}catch(Exception ignored){}
             }
         }
         return null;
+    }
+
+    static boolean fallbackEnabled(Context context) {
+        return context.getSharedPreferences("music-playback",Context.MODE_PRIVATE).getBoolean("allow-lx-fallback",false);
+    }
+
+    static boolean setFallbackEnabled(Context context,boolean enabled) {
+        return context.getSharedPreferences("music-playback",Context.MODE_PRIVATE).edit()
+                .putBoolean("allow-lx-fallback",enabled).commit();
     }
 
     private static String normalized(String value){

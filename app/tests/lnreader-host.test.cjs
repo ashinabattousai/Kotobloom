@@ -125,7 +125,8 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
      let result;
      if(action==='sources')result={plugins:[plugin],opds:[profile],indexUrl:''};
      if(action==='index')result={url:data.url,items:[{name:'社区目录样本',lang:'ja',url:'https://example.test/plugin.js'}]};
-     if(action==='pick')result={...plugin,name:'新书源',ticket:'check-1',fingerprint:'abcdef',version:'1'};
+     if(action==='pick')result={...plugin,name:'新书源',ticket:'check-1',fingerprint:'abcdef',version:'1',
+      suggestedHosts:['cdn.example.test','static.example.test']};
      if(action==='approve')result={plugins:[plugin],opds:[profile],indexUrl:''};
      if(action==='popular'||action==='search')result={items:[{title:'雨の日',path:'/novel'}]};
      if(action==='detail'||action==='book')result=description();
@@ -153,7 +154,17 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   await page.locator('[data-novel=pick]').click();
   await page.locator('#novel-trust').waitFor();
   assert.equal(await page.evaluate(()=>novelFixture.calls.some(call=>call.action==='approve')),false);
+  await page.getByLabel('cdn.example.test',{exact:true}).check();
   await page.locator('#novel-trust button').click();
+  await page.waitForFunction(()=>novelFixture.calls.some(call=>call.action==='approve'));
+  assert.equal(await page.evaluate(()=>novelFixture.calls.find(call=>call.action==='approve').data.hosts),'cdn.example.test');
+  await page.locator('[data-novel=check]').click();
+  await page.getByText('已验证 · 热门与搜索',{exact:true}).waitFor();
+  await page.locator('[data-novel=aggregate]').click();
+  await page.locator('#novel-aggregate-form input').fill('雨');
+  await page.locator('#novel-aggregate-form button').click();
+  await page.locator('#novel-aggregate-results').getByRole('button',{name:'雨の日'}).waitFor();
+  await page.locator('[data-novel=back]').click();
   await page.locator('[data-novel=plugin]').click();
   await page.locator('#novel-search-form input').fill('雨');
   await page.locator('#novel-search-form button').click();

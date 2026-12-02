@@ -11,3 +11,7 @@
 ## 维护插件依赖
 
 `app/assets/lnreader-libs.js` 已随项目提供，常规 APK 构建无需下载 Node 依赖。更新依赖时将 `app/scripts/lnreader-vendor-package.json` 和对应锁文件复制到当前会话临时目录，分别命名为 `package.json` 和 `package-lock.json`。复制 `lnreader-vendor-entry.mjs` 并使用锁定依赖安装后，以 esbuild 的 browser 平台、ES2020 目标执行 bundle 和 minify，输出至 `app/assets/lnreader-libs.js`，并随依赖更新许可证清单。
+
+## 书源检测与本地导入
+
+插件预览列出从脚本字面量识别的 HTTPS 主机，需要手动勾选授权。可对已启用源运行热门与搜索检测，也可同时搜索已启用的小说源。每个源独立报告结果或失败原因。书架可导入 TXT、EPUB，以及 Android 15 及以上系统的本地文字 PDF。PDF 在设备上提取正文，扫描图像需先做文字识别。

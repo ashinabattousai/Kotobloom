@@ -44,6 +44,15 @@ test('create, pause and resume a plan from the diary and restore after reload',a
     await page.getByRole('textbox',{name:'名称'}).fill('日常周期');
     await page.locator('#cycle-plan-form [type=submit]').click();
     await page.getByRole('heading',{name:'日常周期'}).waitFor();
+    await page.locator('details').filter({hasText:'每日实际与目标'}).locator('summary').click();
+    await page.locator('[data-cycle-override]').click();
+    await page.locator('#cycle-override [name=kcal]').fill('1800');
+    await page.locator('#cycle-override [name=protein]').fill('95');
+    await page.locator('#cycle-override [name=training]').selectOption('yes');
+    await page.locator('#cycle-override .btn').first().click();
+    assert.deepEqual(await page.evaluate(()=>Object.values(state.foodDiary.cyclePlans[0].overrides)[0]),
+      {kcal:1800,protein:95,training:true});
+    await page.locator('.cycle-chart svg').waitFor();
     assert.equal(await page.evaluate(()=>state.foodDiary.cyclePlans.length),1);
     await page.locator('#cycle-pause').click();
     assert.equal(await page.evaluate(()=>state.foodDiary.cyclePlans[0].status),'paused');

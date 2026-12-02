@@ -1,0 +1,16 @@
+{
+  "context-card-data.js": {"provider": "Kotobloom", "license": "Project-authored", "url": "https://github.com/ashinabattousai/Kotobloom"},
+  "training-data.js": {"provider": "Kotobloom training catalog", "license": "See training source metadata and NOTICE.md", "url": "https://github.com/ashinabattousai/Kotobloom"},
+  "work-data.js": {"provider": "Kotobloom work exercises", "license": "Project-authored", "url": "https://github.com/ashinabattousai/Kotobloom"},
+  "lexicon.js": {"provider": "OpenJLPT, Tatoeba", "license": "CC BY-SA 4.0 and CC BY 2.0 FR", "url": "https://github.com/evanclan/OpenJLPT"},
+  "library-data.js": {"provider": "OpenJLPT, WordTyper and ECDICT", "license": "CC BY-SA 4.0 and MIT", "url": "https://github.com/evanclan/OpenJLPT"},
+  "grammar-data.js": {"provider": "OpenJLPT and Kotobloom", "license": "CC BY-SA 4.0 and project-authored annotations", "url": "https://github.com/evanclan/OpenJLPT"},
+  "sentence-data.js": {"provider": "OpenJLPT, JMdict, Tatoeba and Kotobloom", "license": "CC BY-SA 4.0, CC BY 2.0 FR and project-authored annotations", "url": "https://tatoeba.org/"},
+  "pitch-accent-data.js": {"provider": "UniDic 2.1.2", "license": "BSD-3-Clause", "url": "https://clrd.ninjal.ac.jp/unidic/"},
+  "typewords-data.js": {"provider": "TypeWords headword selection and project mappings", "license": "GPL-3.0-only selection and separately licensed definitions", "url": "https://github.com/zyronon/TypeWords"},
+  "word-knowledge-data.js": {"provider": "Wordset, OpenJLPT, Tatoeba and Kotobloom", "license": "See per-source attribution in NOTICE.md", "url": "https://github.com/wordset/wordset-dictionary"},
+  "food-catalog.js": {"provider": "MEXT", "license": "MEXT attribution terms", "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html", "version": "2026-03-27"},
+  "food-catalog-extra.js": {"provider": "MEXT", "license": "MEXT attribution terms", "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html", "version": "2026-03-27"},
+  "food-tw-fda-data.js": {"provider": "Taiwan FDA", "license": "Taiwan Open Government Data License 1.0", "url": "https://data.gov.tw/dataset/8543"},
+  "food-usda-data.js": {"provider": "USDA FoodData Central", "license": "CC0-1.0", "url": "https://fdc.nal.usda.gov/download-datasets/", "version": "SR Legacy 2018-04 and Foundation 2026-10-29"}
+}

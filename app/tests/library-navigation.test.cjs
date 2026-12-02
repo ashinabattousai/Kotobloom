@@ -87,7 +87,7 @@ const {chromium} = require('playwright');
    await page.locator('#new-translation').fill('记了一条测试词汇。');
    await page.locator('#word-form button[type=submit]').click();
    assert.equal(await page.locator('h1').innerText(),'我的自建词卡');
-   assert.match(await page.locator('.compact-word').innerText(),/仮の語彙/);
+   assert.match(await page.locator('.compact-word').textContent(),/仮の語彙/);
    await library();
    await click('practice-materials');
    await page.locator('#lesson-results [data-action=lesson]').first().click();

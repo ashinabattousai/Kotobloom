@@ -85,7 +85,10 @@
        Math.abs(split.reduce((a,b)=>a+b,0)-100)>0.001)return null;
     const result={age:p.age,cm:p.cm,kg:p.kg,sex:p.sex,activity:p.activity,split:[...split]};
     if(p.energyMode==='tdee'||p.energyMode==='routine-plus-training')result.energyMode=p.energyMode;
-    if(number(p.bodyFat,4,60))result.bodyFat=p.bodyFat;
+    if(number(p.bodyFat,4,60)){
+      result.bodyFat=p.bodyFat;
+      if(typeof p.bodyFatMethod==='string'&&p.bodyFatMethod.trim())result.bodyFatMethod=p.bodyFatMethod.trim().slice(0,60);
+    }
     if(number(p.restHr,35,120))result.restHr=p.restHr;
     if(Object.hasOwn(goals,p.goalMode))result.goalMode=p.goalMode;
     return result;
@@ -152,6 +155,25 @@
     return check.status==='implausible'?check.field:'';
   }
 
+  const estimateStates=['ok','out-of-model','implausible','incomplete'];
+  const exerciseModel='fitness-2026.12';
+  const cyclingModel='bike-interp-2024.1';
+  function cleanSnapshot(snapshot){
+    if(!snapshot||![2,3].includes(snapshot.version)||!number(snapshot.intensity,0,100)||
+       !Object.hasOwn(methods,snapshot.method))return null;
+    const {version,net,gross,intensity,method}=snapshot;
+    if(version===2)return [net,gross].every(v=>number(v,0,100000))?{version,net,gross,intensity,method}:null;
+    const {resting,status,modelVersion,restingBasis}=snapshot;
+    if(![net,gross,resting].every(v=>v===null||number(v,0,100000))||!estimateStates.includes(status)||
+       typeof modelVersion!=='string'||!/^[-a-z0-9.]{1,40}$/i.test(modelVersion)||
+       !['profile-mifflin','profile-katch','standard-1met',null].includes(restingBasis))return null;
+    const compendiumCodes=Array.isArray(snapshot.compendiumCodes)
+      ?snapshot.compendiumCodes.filter(code=>typeof code==='string'&&/^\d{5}$/.test(code)).slice(0,6):[];
+    const inputs=Object.fromEntries(Object.entries(snapshot.inputs||{}).filter(([key,value])=>
+      ['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes','planMet','manual'].includes(key)&&Number.isFinite(value)));
+    return {version,net,gross,resting,intensity,method,status,modelVersion,restingBasis,compendiumCodes,inputs};
+  }
+
   function exercise(e,{historical=false}={}){
     if(!e||!Object.hasOwn(kinds,e.kind)||!number(e.minutes,0.1,720)||
        !['moderate','vigorous','light'].includes(e.effort)||(e.weight==null?e.version!==2:!number(e.weight,30,400)))return null;
@@ -169,11 +191,8 @@
         result.phases=Object.fromEntries(['warm','cool','finish'].filter(k=>number(e.phases[k],0,60)).map(k=>[k,e.phases[k]]));
       }
       if(number(e.workSeconds,0,e.minutes*60+0.01))result.workSeconds=e.workSeconds;
-      if(e.snapshot?.version===2&&[e.snapshot.net,e.snapshot.gross].every(v=>number(v,0,100000))&&
-         number(e.snapshot.intensity,0,100)&&Object.hasOwn(methods,e.snapshot.method)){
-        const {net,gross,intensity,method}=e.snapshot;
-        result.snapshot={version:2,net,gross,intensity,method};
-      }
+      const snapshot=cleanSnapshot(e.snapshot);
+      if(snapshot)result.snapshot=snapshot;
     }
     if(e.kind==='swim'&&e.swimMetres==null&&number(e.distance,0.001,30))e={...e,swimMetres:e.distance*1000};
     if(e.kind==='jump_rope'&&e.jumpCount==null&&e.reps!=null)e={...e,jumpCount:e.reps};
@@ -364,19 +383,34 @@
     if(!strengthLevels[e.kind]&&!kinds[e.kind].levels&&['trail','commute','dance','skate','volleyball','climb','kayak','baseball','ski','tai_chi','band','circuit','mobility'].includes(e.kind))return 'missing';
     return 'effort';
   }
+  const cyclingCodes=['01010','01020','01030','01040','01050','01060'];
   function estimate(e,p,restingRate=p?base(p).resting/1440:null){
     if(e.snapshot)return e.snapshot;
     const adultReference=referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
     const check=validity(e);
     const method=check.status!=='ok'||(adultReference&&p?.age>=60&&e.manual==null)?'missing':estimateMethod(e);
-    if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total'))return {method:'missing',net:null,gross:null,intensity:0,status:check.status};
-    const standardRate=0.0175*e.weight;
-    const resting=(restingRate??standardRate)*e.minutes;
+    if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total')){
+      return {method:'missing',net:null,gross:null,resting:null,intensity:0,
+        status:check.status==='ok'?'incomplete':check.status,modelVersion:exerciseModel,restingBasis:null,compendiumCodes:[]};
+    }
+    const standardRate=e.weight==null?null:0.0175*e.weight;
+    const rate=restingRate??standardRate;
+    const resting=rate==null?null:rate*e.minutes;
     const intensity=met(e,p);
     const gross=e.manual==null?intensity*standardRate*e.minutes
-      :e.manualType==='active'?e.manual+resting:e.manual;
+      :e.manualType==='active'?resting==null?null:e.manual+resting:e.manual;
     const net=e.manual!=null&&e.manualType==='active'?e.manual:Math.max(0,gross-resting);
-    return {intensity,gross:e.weight==null&&restingRate==null&&method==='device'?null:gross,net,method};
+    return {intensity,gross,net,resting,method,status:'ok',
+      modelVersion:method==='speed-interp'?cyclingModel:exerciseModel,
+      restingBasis:restingRate!=null?(p?.bodyFat!=null?'profile-katch':'profile-mifflin'):rate==null?null:'standard-1met',
+      compendiumCodes:method==='speed-interp'?[...cyclingCodes]:referenceActivities[e.kind]?[referenceActivities[e.kind][0]]:[]};
+  }
+
+  function snapshot(e,profile){
+    if(e.snapshot)return e.snapshot;
+    const inputs=Object.fromEntries(['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes','planMet','manual']
+      .filter(k=>Number.isFinite(e[k])).map(k=>[k,e[k]]));
+    return {version:3,...estimate(e,profile),inputs};
   }
 
   function burn(e,p){return estimate(e,p).net;}
@@ -398,7 +432,7 @@
     return Object.fromEntries(['protein','fat','carbs'].map((key,i)=>[key,kcal*split[i]/100/(i===1?9:4)]));
   }
 
-  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,summary,macros,parsePace,paceOf,distanceOf};
+  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,snapshot,summary,macros,parsePace,paceOf,distanceOf};
   root.Fitness=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

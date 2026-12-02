@@ -292,7 +292,8 @@ function showFitnessRecord(record){
   const label=record.setLog.every(r=>r.moveId===record.setLog[0].moveId)?moveName({id:record.setLog[0].moveId,name:record.setLog[0].name}):workoutLabel(record),profile=Fitness.effective(state.foodDiary.profiles,record.day);
   dialog(`<h2>${esc(label)}</h2><p class="sub">${esc(record.day)}</p><form class="fitness-form" id="fitness-history">
     <div class="fitness-fields">${fnumber('minutes',tFit('实际分钟','Session minutes','運動時間（分）'),record.minutes,0.1,720,0.1,true)}
-    ${fnumber('weight',tFit('运动时体重 kg','Body weight (kg)','運動時体重 kg'),record.weight,30,400,0.1)}</div>
+    ${fnumber('weight',tFit('运动时体重 kg','Body weight (kg)','運動時体重 kg'),record.weight,30,400,0.1)}
+    ${fselect('effort',tFit('记录强度','Logged effort','記録強度'),byLabel(fitnessEffort),record.effort)}</div>
     <p class="sub">${tFit('估算活动','Estimated work','推定運動')} ${minutesLabel((record.workSeconds||0)/60)} · ${tFit('恢复','Recovery','回復')} ${minutesLabel(Math.max(0,record.minutes-(record.workSeconds||0)/60))} · ${tFit('暂停','Paused','一時停止')} ${minutesLabel((record.pausedSeconds||0)/60)} ${Object.entries(record.phases||{}).map(([k,v])=>' · '+fl(phaseLabels[k])+' '+minutesLabel(v)).join('')}</p><div data-history-rows></div><output class="fitness-estimate" role="status"></output>
     <label><input type="checkbox" name="includeWarm"> ${tFit('训练量含热身组','Include warm-ups in volume','ウォームアップを総負荷に含む')}</label>
     <label class="fitness-field"><span>${tFit('模板名称','Template name','テンプレート名')}</span><input name="templateName" maxlength="60" value="${esc(label)}"></label><button class="fitness-chip" type="button" data-template-save>${tFit('存为我的模板','Save as my template','マイテンプレートに保存')}</button>
@@ -305,18 +306,22 @@ function showFitnessRecord(record){
   }
   function values(){
     const minutes=form.elements.minutes.valueAsNumber,weight=form.elements.weight.value===''?null:form.elements.weight.valueAsNumber;
+    const effort=form.elements.effort.value;
     const {snapshot,...source}=record;
     const setLog=Fitness.cleanSets(rows);
     if(!setLog||recordedWork(setLog,record.phases||{})>minutes*60+0.01)return null;
-    if(minutes===record.minutes&&weight===record.weight&&setLog.every((row,i)=>setSeconds(row)===setSeconds(record.setLog[i]))){
+    if(effort===record.effort&&minutes===record.minutes&&weight===record.weight&&setLog.every((row,i)=>setSeconds(row)===setSeconds(record.setLog[i]))){
       return Fitness.exercise({...record,setLog});
     }
     const workTime=items=>items.reduce((sum,r)=>sum+setSeconds(r),0);
     const oldWork=record.workSeconds??Math.min(record.minutes*60,workTime(record.setLog));
     const workSeconds=Math.min(minutes*60,Math.max(0,oldWork+workTime(rows)-workTime(record.setLog)));
-    const activeMet=oldWork>0?(record.planMet*record.minutes*60-(record.minutes*60-oldWork)*2.2)/oldWork:3.5;
-    const planMet=Math.max(1.2,Math.min(15,(workSeconds*activeMet+(minutes*60-workSeconds)*2.2)/(minutes*60)));
-    return Fitness.exercise({...source,minutes,weight,workSeconds,planMet,setLog:rows});
+    const activeMet=oldWork>0&&Number.isFinite(record.planMet)
+      ?(record.planMet*record.minutes*60-(record.minutes*60-oldWork)*2.2)/oldWork:3.5;
+    const effortMet={light:2.8,moderate:3.5,vigorous:6};
+    const adjusted=activeMet*effortMet[effort]/effortMet[record.effort];
+    const planMet=Math.max(1.2,Math.min(15,(workSeconds*adjusted+(minutes*60-workSeconds)*2.2)/(minutes*60)));
+    return Fitness.exercise({...source,minutes,weight,effort,workSeconds,planMet,setLog:rows});
   }
   function preview(){
     const data=values(),energy=data&&Fitness.estimate(data,profile);

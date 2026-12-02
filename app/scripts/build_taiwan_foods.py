@@ -10,11 +10,13 @@ import zipfile
 from pathlib import Path
 
 from opencc import OpenCC
+from pypinyin import Style, lazy_pinyin
 
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "app/assets/food-tw-fda-data.js"
-NUTRIENTS = {"熱量": "kcal", "粗蛋白": "protein", "粗脂肪": "fat", "總碳水化合物": "carbs"}
+NUTRIENTS = {"熱量": "kcal", "粗蛋白": "protein", "粗脂肪": "fat", "總碳水化合物": "carbs",
+    "膳食纖維": "fiber", "糖質總量": "sugars", "鈉": "sodiumMg"}
 converter = OpenCC("t2s")
 
 
@@ -41,8 +43,9 @@ def main(source):
         group = groups.setdefault(identifier, {"name": (row.get("樣品名稱") or "").strip(),
             "english": (row.get("樣品英文名稱") or "").strip(), "aliases": row.get("俗名") or "", "values": {}})
         key = NUTRIENTS.get(row.get("分析項"))
-        if key and row.get("含量單位", "").strip().lower() == ("kcal" if key == "kcal" else "g"):
-            group["values"][key] = number(row.get("每100克含量"), 9000 if key == "kcal" else 1000)
+        units = {"kcal":"kcal","sodiumMg":"mg"}
+        if key and row.get("含量單位", "").strip().lower() == units.get(key,"g"):
+            group["values"][key] = number(row.get("每100克含量"), {"kcal":9000,"sodiumMg":1000000}.get(key,1000))
     result = []
     for identifier, group in groups.items():
         values = group["values"]
@@ -53,11 +56,14 @@ def main(source):
         aliases = []
         for term in [original, *group["aliases"].split(",")]:
             term = term.strip()
-            for candidate in (term, converter.convert(term)):
+            converted=converter.convert(term)
+            pinyin="".join(lazy_pinyin(converted))
+            initials="".join(lazy_pinyin(converted,style=Style.FIRST_LETTER))
+            for candidate in (term, converted, pinyin, initials):
                 if candidate and candidate != simplified and candidate not in aliases:
                     aliases.append(candidate[:100])
         result.append({"id": "tfda-" + identifier, "zh": simplified[:100], "en": group["english"][:100],
-            "aliases": aliases[:30], "basis": "100g", "unit": "g", "source": "tfda",
+            "zhHant":original[:100], "aliases": aliases[:30], "basis": "100g", "unit": "g", "source": "tfda",
             **{key: values.get(key) for key in NUTRIENTS.values()}})
     result.sort(key=lambda food: food["id"])
     OUT.write_text("// Generated from Taiwan FDA open data; see sources/food/README.md.\n" +

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kotobloom 玻璃实验页</title>
+<link rel="stylesheet" href="glass-lab.css">
+</head>
+<body>
+<h1>玻璃折射实验</h1>
+<p>比较同一网格在三种模式下的边缘变形。移动网格偏移，观察透镜与文字。</p>
+<svg width="0" height="0" aria-hidden="true">
+  <filter id="warp"><feTurbulence baseFrequency=".025" numOctaves="1" seed="5" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="11" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div class="stage" data-mode="solid">
+  <canvas aria-hidden="true"></canvas><div class="lens">放課後テープ</div>
+</div>
+<p><label>网格偏移 <input id="position" type="range" min="0" max="21" value="0"></label></p>
+<output aria-live="polite"></output>
+<nav aria-label="渲染模式">
+  <button data-variant="webgl">WebGL2 折射</button>
+  <button data-variant="balanced">SVG 位移</button>
+  <button data-variant="solid">实色</button>
+</nav>
+<script src="glass-lab.js"></script>
+</body>
+</html>

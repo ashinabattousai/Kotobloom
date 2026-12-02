@@ -347,6 +347,12 @@ public class MainActivity extends Activity {
                 });
             });
         }
+        @JavascriptInterface public boolean musicLxFallbackEnabled() {
+            return !destroyed && MusicPluginTracks.fallbackEnabled(MainActivity.this);
+        }
+        @JavascriptInterface public boolean setMusicLxFallback(boolean enabled) {
+            return !destroyed && MusicPluginTracks.setFallbackEnabled(MainActivity.this,enabled);
+        }
         @JavascriptInterface public void musicCommand(String action, String value, int at) {
             runOnUiThread(() -> {
                 if(destroyed)return;
@@ -458,6 +464,7 @@ public class MainActivity extends Activity {
         });}
         @JavascriptInterface public String loadSettings(){try{return readSettings();}catch(Exception e){return "{\"providers\":[],\"active\":\"\",\"error\":\"API 配置无法解密，请重新填写。\"}";}}
         @JavascriptInterface public String saveSettings(String s){try{writeSettings(s);return "";}catch(Exception e){return "保存失败：请检查 HTTPS 地址和配置格式。";}}
+        @JavascriptInterface public boolean supportsLocalPdf() { return LocalBooks.supportsPdf(); }
         @JavascriptInterface public void pickLocalBook() { runOnUiThread(()->openLocalBookPicker(null)); }
         @JavascriptInterface public void relinkLocalBook(String id) {
             if (LocalBooks.validId(id)) runOnUiThread(()->openLocalBookPicker(id));
@@ -546,13 +553,28 @@ public class MainActivity extends Activity {
             });
             if (!accepted) event("onlineBookWords",obj("token",token,"error","离线词典正在处理另一页。"));
         }
+        @JavascriptInterface public String saveFoodKey(String value) {
+            if (destroyed || value == null || !value.matches("[A-Za-z0-9_-]{0,128}"))
+                return "请检查 USDA API 密钥格式。";
+            try { writeSecret("food-usda-key",value); return ""; }
+            catch (Exception error) { return "密钥保存失败，请检查设备存储。"; }
+        }
+        @JavascriptInterface public boolean hasFoodKey() {
+            try { return !destroyed && !readSecret("food-usda-key","").isEmpty(); }
+            catch (Exception error) { return false; }
+        }
         @JavascriptInterface public void searchFood(String token, String address) {
             if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
             boolean accepted=submitNetwork(foodNetwork,()->{
                 String version;
                 try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
                 catch (android.content.pm.PackageManager.NameNotFoundException error) { version="unknown"; }
-                event("foodOnline",OnlineFood.request(token,address,version));
+                String key="";
+                try {
+                    if (OnlineFood.isUsda(java.net.URI.create(address))) key=readSecret("food-usda-key","");
+                } catch (Exception ignored) { }
+                if (!key.matches("[A-Za-z0-9_-]{0,128}")) key="";
+                event("foodOnline",OnlineFood.request(token,address,version,key));
             });
             if(!accepted)event("foodOnline",obj("token",token,"kind","busy"));
         }
@@ -1016,7 +1038,9 @@ public class MainActivity extends Activity {
 
     private void openLocalBookPicker(String restoreId) {
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"text/plain","application/epub+zip","application/octet-stream"});
+                .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,LocalBooks.supportsPdf()
+                        ? new String[]{"text/plain","application/epub+zip","application/pdf","application/octet-stream"}
+                        : new String[]{"text/plain","application/epub+zip","application/octet-stream"});
         relinkLocalBook=restoreId;
         try { startActivityForResult(intent,restoreId == null ? LocalBooks.REQUEST : LocalBooks.RELINK_REQUEST); }
         catch (android.content.ActivityNotFoundException error) {
@@ -1075,7 +1099,7 @@ public class MainActivity extends Activity {
                         event("localBookImported",imported);
                     }
                     catch (IOException error) { event("localBookImported",obj("error",error.getMessage())); }
-                    catch (Exception error) { event("localBookImported",obj("error","无法读取该 TXT 或 EPUB 文件。")); }
+                    catch (Exception error) { event("localBookImported",obj("error","无法读取所选本地读物。")); }
                 })) event("localBookImported",obj("error","正在读取其他书籍，请稍后重试。"));
             }
             return;

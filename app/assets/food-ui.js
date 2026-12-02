@@ -41,6 +41,7 @@ function foodSourceLabel(food) {
     : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
     : food.source === 'off' ? 'Open Food Facts · 包装资料'
     : food.source === 'usda' ? 'USDA FoodData Central'
+    : food.source === 'recipe' ? '配方估算 · 按原料和成品重量'
     : food.source === 'label' ? '包装营养标签（手填）' : '个人录入';
 }
 
@@ -106,17 +107,17 @@ function finishFoodSave(next, message) {
   toast(message);
 }
 
-function showFoodPortion(food, entry=null) {
-  const origin = currentFoodPickerState();
+function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   if ($('#modal').open) closeDialog();
   const previous = [...state.foodDiary.entries].reverse().find(item=>item.food.id === food.id && item.food.basis === food.basis);
   const amount = entry?.amount ?? previous?.amount ?? (food.basis === 'serving' ? 1 : 100);
-  const sourceUrl = ['off','usda','tfda'].includes(food.source) ? FoodOnline.sourceUrl(food.id) : '';
-  const nutritionAtBase = [['protein','蛋白质'],['fat','脂肪'],['carbs','碳水']].map(([key,label])=>
-    label+' '+(food[key]==null?'—':formatFood(food[key])+' g')).join(' · ');
+  const sourceUrl = food.source==='mext'?foodSourcePage:FoodOnline.sourceUrl(food.id);
+  const nutritionAtBase = [['protein','蛋白质','g'],['fat','脂肪','g'],['carbs','碳水','g'],['fiber','膳食纤维','g'],
+    ['sugars','糖','g'],['sodiumMg','钠','mg'],['saltG','盐','g']].filter(([key])=>food[key]!=null).map(([key,label,unit])=>
+    label+' '+(food.traceNutrients?.includes(key)?'微量':(food.estimatedNutrients?.includes(key)?'约 ':'')+formatFood(food[key])+' '+unit)).join(' · ');
   dialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
     '<p class="sub">'+esc(foodSourceLabel(food))+' · '+foodReference(food)+' · '+foodEnergyLabel(food.kcal)+'</p>'+
-    (sourceUrl?'<p class="sub">'+nutritionAtBase+'</p><button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
+    (nutritionAtBase?'<p class="sub">'+nutritionAtBase+'</p>':'')+(sourceUrl?'<button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
     '<form id="food-portion-form"><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(entry?.meal||selectedMeal)+'</select>'+
     foodAmountInput(amount)+'<p class="food-form-estimate" id="food-estimate" aria-live="polite"></p>'+
     '<div class="actions"><button type="submit" class="btn">保存记录</button>'+
@@ -140,8 +141,64 @@ function showFoodPortion(food, entry=null) {
     const record = { id:entry?.id ?? newFoodId('food-entry'),day:entry?.day ?? foodDate(),meal,...portion };
     const entries = entry ? state.foodDiary.entries.map(item=>item.id === entry.id ? record : item)
       : [...state.foodDiary.entries,record];
-    finishFoodSave({...state.foodDiary,entries},entry?'记录已更新。':'已加入'+FoodDiary.meals[meal]+'。');
+    const foods=food.source==='recipe'&&!state.foodDiary.foods.some(item=>item.id===food.id)
+      ? [...state.foodDiary.foods,portion.food] : state.foodDiary.foods;
+    finishFoodSave({...state.foodDiary,entries,foods},entry?'记录已更新。':'已加入'+FoodDiary.meals[meal]+'。');
   };
+}
+
+function showRecipeBuilder(catalog,origin) {
+  const ingredients=[];
+  dialog(`<h2>按配方估算</h2><form id="food-recipe-form">
+    <label for="recipe-name">食物名称</label><input id="recipe-name" maxlength="100" required value="${esc(origin.query)}">
+    <label for="recipe-search">查找原料（每 100 g）</label><input id="recipe-search" type="search" maxlength="100">
+    <div class="food-form-pair"><div><label for="recipe-ingredient">原料</label><select id="recipe-ingredient"></select></div>
+    <div><label for="recipe-grams">原料克数</label><input id="recipe-grams" type="number" min="0.001" max="10000" step="any"></div></div>
+    <button type="button" class="btn secondary" id="recipe-add">加入原料</button>
+    <ul id="recipe-items" class="food-meal-entries"></ul>
+    <label for="recipe-yield">成品总重量（g）</label><input id="recipe-yield" type="number" min=".1" max="10000" step="any" required>
+    <p class="sub">按原料营养和成品重量折算。缺失项显示为未知，烹调损失未纳入。</p>
+    <output id="recipe-preview" role="status"></output>
+    <div class="actions"><button type="submit" class="btn">确认配方与份量</button>
+    <button type="button" class="btn secondary" id="recipe-back">返回搜索</button></div></form>`);
+  const masses=catalog.filter(food=>food.basis==='100g');
+  const byId=new Map(masses.map(food=>[food.id,food]));
+  const name=$('#recipe-name'),search=$('#recipe-search'),selector=$('#recipe-ingredient'),grams=$('#recipe-grams'),weight=$('#recipe-yield');
+  const id=newFoodId('custom-food');
+  const estimate=()=>FoodDiary.estimateRecipe({id,name:name.value,ingredients,weight:weight.valueAsNumber});
+  function preview() {
+    const food=estimate();
+    $('#recipe-preview').textContent=food?'每 100 g · '+foodEnergyLabel(food.kcal):'填写原料和成品重量后可查看估算。';
+  }
+  function drawOptions(){
+    selector.replaceChildren(...FoodDiary.search(masses,search.value).slice(0,20).map(food=>new Option(food.zh||food.ja||food.en,food.id)));
+  }
+  function drawIngredients(){
+    $('#recipe-items').innerHTML=ingredients.map(({food,amount},i)=>
+      `<li class="row between"><span>${esc(food.zh||food.ja||food.en)} · ${formatFood(amount)} g</span><button class="small-link" type="button" data-remove-ingredient="${i}">移除</button></li>`).join('');
+    preview();
+  }
+  search.oninput=drawOptions;
+  name.oninput=weight.oninput=preview;
+  $('#recipe-add').onclick=()=>{
+    const portion=FoodDiary.cleanPortion({food:byId.get(selector.value),amount:grams.valueAsNumber});
+    if(!portion||ingredients.length>=30)return toast('请选择原料并填写有效克数，最多 30 项。');
+    ingredients.push(portion);
+    grams.value='';
+    drawIngredients();
+  };
+  $('#recipe-items').onclick=event=>{
+    const button=event.target.closest('[data-remove-ingredient]');
+    if(button){ingredients.splice(Number(button.dataset.removeIngredient),1);drawIngredients();}
+  };
+  $('#recipe-back').onclick=()=>drawFoodPicker(selectedMeal,origin.query,origin);
+  $('#food-recipe-form').onsubmit=event=>{
+    event.preventDefault();
+    const food=estimate();
+    if(!food)return toast('请检查原料与成品重量。');
+    showFoodPortion(food,null,origin);
+  };
+  drawOptions();
 }
 
 function showManualFood(item=null, origin=currentFoodPickerState()) {
@@ -270,6 +327,7 @@ document.addEventListener('click',event=>{
     case 'food-goal': return showFoodGoal();
     case 'food-calendar': return openFoodCalendar();
     case 'food-flip': return flipIntakeCard(button);
+    case 'food-cycle': return afterResources(()=>loadAssetScript('food-cycle-ui'),()=>showCyclePlans(),'周期计划读取失败，请重试。');
     case 'food-manual': return showManualFood();
     case 'food-select': {
       const food = foodPicker?.local.get(value);

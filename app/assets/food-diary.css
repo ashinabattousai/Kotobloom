@@ -72,3 +72,11 @@ body[data-theme] #modal .food-scopes .btn { font-size:.84rem; padding-inline:4px
 .food-meal:not(:has(.food-row)) { padding-block:14px; }
 .food-meal .food-row { border-radius:var(--radius-sm); }
 .food-meal .food-row:active { background:var(--accent-soft); }
+
+.cycle-chart { margin: 16px 0; }
+.cycle-chart svg { display: block; width: 100%; height: auto; max-height: 180px; }
+.cycle-chart path { stroke-width: 1.6; fill: none; }
+.cycle-axis { stroke: currentColor; opacity: .25; }
+.cycle-target { stroke: currentColor; opacity: .65; }
+.cycle-actual { stroke: var(--accent, #287a62); }
+.cycle-dots { fill: var(--accent, #287a62); }

@@ -208,7 +208,7 @@
     clean.localBooks=(Array.isArray(s.localBooks)?s.localBooks:[]).slice(0,40)
       .filter(item=>item&&/^local-[a-f0-9-]{36}$/.test(item.id)&&typeof item.title==='string'&&item.title.trim())
       .map(item=>({id:item.id,title:item.title.trim().slice(0,160),author:String(item.author||'').slice(0,120),
-        kind:item.kind==='EPUB'?'EPUB':'TXT',source:'本地读物',cover:'indigo',local:true,
+        kind:['EPUB','PDF'].includes(item.kind)?item.kind:'TXT',source:'本地读物',cover:'indigo',local:true,
         ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})}));
     clean.onlineBookInfo={};
     for(const id of clean.onlineBooks){
@@ -256,6 +256,7 @@
       .map(item=>({id:item.id,name:item.name.trim().slice(0,120),
         platform:['PC','Switch','PlayStation','Xbox','Mobile','Other'].includes(item.platform)?item.platform:'Other',
         ...(Number.isInteger(item.minutes)&&item.minutes>=0&&item.minutes<=600000?{minutes:item.minutes}:{}),
+        ...(Number.isSafeInteger(item.steamAppId)&&item.steamAppId>0&&item.steamAppId<2**32?{steamAppId:item.steamAppId}:{}),
         ...(['ja','en','other'].includes(item.lang)?{lang:item.lang}:{})}));
     clean.gameNotes={};
     for(const [id,item] of Object.entries(s.gameNotes||{}).slice(0,500)){

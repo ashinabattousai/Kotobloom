@@ -66,36 +66,33 @@ function hydrateWordKnowledge(container,w) {
 
 function wordExamples(w){
  const k=wordKnowledge(w),result=[],seen=new Set();
- for(const e of [...(w.example?[{text:w.example,translation:w.translation||'',source:w.exampleSource||w.source||'',translationLang:w.translationLang}]:[]),...(k.examples||[])]){
+ for(const e of [...(w.example?[{text:w.example,translation:w.translation||'',source:w.exampleSource||w.source||'',lang:w.exampleLang||w.lang,translationLang:w.translationLang}]:[]),...(k.examples||[])]){
   if(!seen.has(e.text)&&!w.excludedExamples?.includes(e.text)){seen.add(e.text);result.push(e);}
  }
  return result;
 }
-function wordDefinition(w) {
- const nativeMeaning=w.meaningLang==='en'||w.meaningLang==='ja';
- const translated=!nativeMeaning&&!state.showChinese;
- const text=translated?w.englishMeaning:w.meaning;
- return text?`<p class="meaning" lang="${translated?'en':nativeMeaning?w.meaningLang:'zh-CN'}">${esc(text)}</p>`:'';
+function knowledgeLanguage(tag,fallback='und'){
+ return typeof tag==='string'&&/^(?:en|ja|zh|und)(?:-[a-z0-9]{2,8})*$/i.test(tag)?tag:fallback;
 }
 
-function knowledgeLanguage(tag,text,fallback=''){
- if(typeof tag==='string'&&/^(?:en|ja|zh)(?:-[a-z0-9]{2,8})*$/i.test(tag))return tag==='zh'?'zh-CN':tag;
- if(/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))return 'ja';
- if(/\p{Script=Han}/u.test(text))return fallback==='ja'?'ja':'zh-CN';
- return /[A-Za-z]/.test(text)?'en':fallback;
+function wordDefinition(w) {
+ const language=knowledgeLanguage(w.meaningLang);
+ const translated=(!state.showChinese&&(language==='und'||language.toLowerCase().startsWith('zh')));
+ const text=translated?w.englishMeaning:w.meaning;
+ return text?`<p class="meaning" lang="${esc(translated?'en':language)}">${esc(text)}</p>`:'';
 }
 
 function knowledgeExample(e,w,index,bilingual=false){
- const lang=knowledgeLanguage(e.lang||e.textLang,e.text,w.lang);
- const translationLang=knowledgeLanguage(e.translationLang,e.translation);
+ const lang=knowledgeLanguage(e.lang||e.textLang,w.lang);
+ const translationLang=knowledgeLanguage(e.translationLang);
  return `<article class="word-example"><div class="word-example-line"><p lang="${esc(lang)}">${esc(e.text)}</p><button class="icon-btn" data-action="knowledge-audio" data-word="${esc(w.id)}" data-example="${index}" ${bilingual?'data-bilingual="true"':''} aria-label="朗读例句 ${index+1}">${icon('sound',18)}</button></div>${e.translation?`<p class="word-example-translation" lang="${esc(translationLang)}" ${translationLang.toLowerCase().startsWith('zh')?'data-chinese-hint':''}>${esc(e.translation)}</p>`:''}</article>`;
 }
 function wordKnowledgeHTML(w){
  const k=wordKnowledge(w),examples=wordExamples(w),pos=Array.isArray(k.pos)?k.pos.join(' · '):k.pos;
- const senses=n2Reviewed[w.id]?.englishMeaning?[{definition:w.englishMeaning}]:(k.senses||[]);
+ const senses=n2Reviewed[w.id]?.englishMeaning?[{definition:w.englishMeaning,definitionLang:'en'}]:(k.senses||[]);
  const bilingual=(k.bilingual||[]).filter(e=>!w.excludedExamples?.includes(e.text)&&!examples.some(x=>x.text===e.text));
  const source=[w.source,w.exampleSource,k.senses?.length&&w.lang==='en'?'Wordset / WordNet · CC BY-SA 4.0':'',k.chinese?'lxl66566 · Unlicense':'',examples.length&&w.lang==='ja'&&!w.id.startsWith('work-')?'OpenJLPT / Tatoeba':''].filter(Boolean).join(' · ');
- return `<div class="word-knowledge"><div class="word-definition">${pos?`<p class="word-pos">${esc(pos)}</p>`:''}${wordDefinition(w)}${w.contextMeaning?`<p class="sub" data-chinese-hint>本句中 · ${esc(w.contextMeaning)}</p>`:''}</div>${k.usage?`<section class="word-usage" data-chinese-hint><h3>用法</h3><p>${esc(k.usage)}</p></section>`:''}${examples.length?`<section class="word-examples"><h3>例句</h3>${knowledgeExample(examples[0],w,0)}${examples.length>1?`<details class="word-more"><summary>更多例句 · ${examples.length-1}</summary>${examples.slice(1).map((e,i)=>knowledgeExample(e,w,i+1)).join('')}</details>`:''}</section>`:''}${senses.length?`<details class="word-senses"><summary>${w.lang==='en'?'词义与近义表达':'补充释义'} · ${senses.length}</summary><ol>${senses.map(s=>`<li>${s.pos?`<span class="word-pos">${esc(s.pos)}</span>`:''}<p lang="${knowledgeLanguage(s.definitionLang||s.lang,s.definition,'en')}">${esc(s.definition)}</p>${s.synonyms?.length?`<p class="word-synonyms">${s.synonyms.map(esc).join(' · ')}</p>`:''}${s.example?`<p class="sense-example" lang="${knowledgeLanguage(s.exampleLang||s.lang,s.example,'en')}">${esc(s.example)}</p>`:''}</li>`).join('')}</ol></details>`:''}${bilingual.length?`<details class="word-parallel"><summary>双语语境 · ${bilingual.length}</summary>${bilingual.map((e,i)=>knowledgeExample(e,w,i,true)).join('')}</details>`:''}${k.forms?.length?`<div class="word-forms"><span>其他写法</span><p>${k.forms.map(esc).join(' · ')}</p></div>`:''}${source?`<details class="word-provenance"><summary>来源</summary><p>${esc(source)}</p></details>`:''}${wordKnowledgePending(w)?'<div class="word-knowledge-status"></div>':''}</div>`;
+ return `<div class="word-knowledge"><div class="word-definition">${pos?`<p class="word-pos">${esc(pos)}</p>`:''}${wordDefinition(w)}${w.contextMeaning?`<p class="sub" data-chinese-hint>本句中 · ${esc(w.contextMeaning)}</p>`:''}</div>${k.usage?`<section class="word-usage" data-chinese-hint><h3>用法</h3><p>${esc(k.usage)}</p></section>`:''}${examples.length?`<section class="word-examples"><h3>例句</h3>${knowledgeExample(examples[0],w,0)}${examples.length>1?`<details class="word-more"><summary>更多例句 · ${examples.length-1}</summary>${examples.slice(1).map((e,i)=>knowledgeExample(e,w,i+1)).join('')}</details>`:''}</section>`:''}${senses.length?`<details class="word-senses"><summary>${w.lang==='en'?'词义与近义表达':'补充释义'} · ${senses.length}</summary><ol>${senses.map(s=>`<li>${s.pos?`<span class="word-pos">${esc(s.pos)}</span>`:''}<p lang="${esc(knowledgeLanguage(s.definitionLang||s.lang,k.senses?.includes(s)?'en':'und'))}">${esc(s.definition)}</p>${s.synonyms?.length?`<p class="word-synonyms">${s.synonyms.map(esc).join(' · ')}</p>`:''}${s.example?`<p class="sense-example" lang="${esc(knowledgeLanguage(s.exampleLang||s.lang,w.lang==='en'?'en':'und'))}">${esc(s.example)}</p>`:''}</li>`).join('')}</ol></details>`:''}${bilingual.length?`<details class="word-parallel"><summary>双语语境 · ${bilingual.length}</summary>${bilingual.map((e,i)=>knowledgeExample(e,w,i,true)).join('')}</details>`:''}${k.forms?.length?`<div class="word-forms"><span>其他写法</span><p>${k.forms.map(esc).join(' · ')}</p></div>`:''}${source?`<details class="word-provenance"><summary>来源</summary><p>${esc(source)}</p></details>`:''}${wordKnowledgePending(w)?'<div class="word-knowledge-status"></div>':''}</div>`;
 }
 document.addEventListener('click',e=>{
  const retry=e.target.closest('[data-action="knowledge-retry"]');
@@ -107,5 +104,5 @@ document.addEventListener('click',e=>{
  const el=e.target.closest('[data-action="knowledge-audio"]');if(!el)return;
  const w=findReviewCard(el.dataset.word);if(!w)return;
  const list=el.dataset.bilingual? (wordKnowledge(w).bilingual||[]).filter(e=>!w.excludedExamples?.includes(e.text)&&!wordExamples(w).some(x=>x.text===e.text)):wordExamples(w);
- const example=list[Number(el.dataset.example)];if(example)playStudyAudio(example.text,knowledgeLanguage(example.lang||example.textLang,example.text,w.lang).split('-')[0]);
+ const example=list[Number(el.dataset.example)];if(example)playStudyAudio(example.text,knowledgeLanguage(example.lang||example.textLang,w.lang).split('-')[0]);
 });

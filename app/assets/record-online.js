@@ -83,8 +83,14 @@ function lxSourceDialog(add=false){
  dialog(`<h2>洛雪自定义源</h2><form class="record-dialog-form" data-online-form="lxScript">
   <label>允许访问的 HTTPS 域名<textarea name="hosts" maxlength="4096" rows="3" placeholder="api.example.com">${esc((current.hosts||[]).join('\n'))}</textarea></label>
   <p>请填入脚本服务和音频 CDN 的域名，每行一个。请使用你有权使用的原始洛雪脚本。</p>
+  ${typeof window.Android?.musicLxFallbackEnabled==='function'?`<label><input type="checkbox" id="lx-fallback"
+    ${Android.musicLxFallbackEnabled()?'checked':''}> 自定义音源不可用时，允许用已导入的同名同歌手洛雪曲目替补</label>`:''}
   <div class="actions"><button class="btn" type="submit">选择 .js 音源文件</button>${current.name?'<button class="btn secondary" type="submit" data-save-lx-hosts>保存域名</button><button class="btn secondary" type="button" data-online-action="lxForget">移除洛雪音源</button>':''}</div>
  </form>`);
+ $('#lx-fallback')?.addEventListener('change',event=>{
+  const box=event.currentTarget;
+  if(!Android.setMusicLxFallback(box.checked)){box.checked=!box.checked;toast('替补音源设置保存失败。');}
+ });
 }
 
 function sourceDialog(add=false){

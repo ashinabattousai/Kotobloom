@@ -217,6 +217,8 @@ function bookArchiveDock(){
  </nav>`;
 }
 
+const localBookFormats=()=>window.Android?.supportsLocalPdf?.()?'TXT / EPUB / PDF':'TXT / EPUB';
+
 function renderBooks() {
   if(bookShelfTab==='sources')return renderBookSources();
   const discovering = bookShelfTab === 'discover';
@@ -225,7 +227,7 @@ function renderBooks() {
       <span class="archive-mark" aria-hidden="true">${icon('book',24)}</span>
       <h1>小说书库</h1>
       <div class="archive-header-actions">
-        ${!discovering&&typeof window.Android?.pickLocalBook==='function'?`<button class="archive-icon" data-action="import-local-book" aria-label="导入 TXT / EPUB" title="导入 TXT / EPUB">${icon('plus',21)}</button>`:''}
+        ${!discovering&&typeof window.Android?.pickLocalBook==='function'?`<button class="archive-icon" data-action="import-local-book" aria-label="导入 ${localBookFormats()}" title="导入 ${localBookFormats()}">${icon('plus',21)}</button>`:''}
         <button class="archive-icon" data-action="book-archive-search" aria-label="搜索作品">${icon('search',23)}</button>
       </div>
     </header>
@@ -395,7 +397,7 @@ async function openOnlineShelfBook(id,open=book=>openBook(null,book)) {
       if(!response.ok){
         if(request!==bookOpenSequence||route!==sourceRoute)return;
         if(typeof window.Android?.relinkLocalBook==='function'){
-          return confirmDialog('重新关联正文？','请选择原来的 TXT 或 EPUB 文件，保留已有的阅读位置和书签。',()=>Android.relinkLocalBook(id));
+          return confirmDialog('重新关联正文？','请选择原来的 '+meta.kind+' 文件，保留已有的阅读位置和书签。',()=>Android.relinkLocalBook(id));
         }
         throw Error('本机正文已找不到。');
       }

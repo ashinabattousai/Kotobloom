@@ -1,3 +1,5 @@
 -r game-service/requirements.txt
 numpy>=1.26,<3
 soundfile>=0.12,<1
+opencc-python-reimplemented==0.1.7
+pypinyin==0.55.0

@@ -7,6 +7,8 @@ import java.io.*;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.*;
 
 final class LnReaderBridge {
@@ -19,6 +21,8 @@ final class LnReaderBridge {
     private static final int DETAIL_LIMIT=4*1024*1024;
     private static final int CHAPTER_LIMIT=1_400_000;
     private static final String CONFIG="lnreader-config";
+    private static final Pattern LITERAL_HTTPS_HOST=Pattern.compile("https://([a-z0-9.-]+)(?=[:/?#\\s\\x22\\x27]|$)",
+            Pattern.CASE_INSENSITIVE);
     private final Context context;
     private final File root;
     private final Vault vault;
@@ -77,7 +81,8 @@ final class LnReaderBridge {
     }
 
     private JSONObject inspect(byte[] bytes) throws Exception{
-        JSONObject envelope=execute(new String(bytes,StandardCharsets.UTF_8),"inspect",null,new JSONObject(),new JSONObject(),null);
+        String scriptText=new String(bytes,StandardCharsets.UTF_8);
+        JSONObject envelope=execute(scriptText,"inspect",null,new JSONObject(),new JSONObject(),null);
         JSONObject info=envelope.getJSONObject("result");
         String id=info.optString("id"),name=info.optString("name");
         URL site=MusicSource.https(info.optString("site").trim(),false);
@@ -87,7 +92,15 @@ final class LnReaderBridge {
         info.put("site",site.toString()).put("host",host).put("fingerprint",MusicPluginPackage.hash(bytes));
         Preview preview=new Preview(bytes,info);
         synchronized(this){pending=preview;}
-        return new JSONObject(info.toString()).put("ticket",preview.ticket);
+        Set<String> suggestions=new LinkedHashSet<>();
+        Matcher literals=LITERAL_HTTPS_HOST.matcher(scriptText);
+        while(suggestions.size()<7&&literals.find()){
+            try {
+                String candidate=hostname(literals.group(1).toLowerCase(Locale.ROOT));
+                if(!candidate.equals(host))suggestions.add(candidate);
+            } catch(IOException ignored) {}
+        }
+        return new JSONObject(info.toString()).put("ticket",preview.ticket).put("suggestedHosts",new JSONArray(suggestions));
     }
 
     private synchronized JSONObject approve(String ticket,String extra) throws Exception {
@@ -124,7 +137,7 @@ final class LnReaderBridge {
         for(Iterator<String> keys=plugins.keys();keys.hasNext();){
             JSONObject row=plugins.getJSONObject(keys.next());
             sites.put(new JSONObject().put("id",row.getString("id")).put("name",row.getString("name"))
-                    .put("host",row.getString("host")).put("version",row.optString("version")).put("login",row.optBoolean("login")));
+                    .put("host",row.getString("host")).put("fingerprint",row.optString("fingerprint")).put("version",row.optString("version")).put("login",row.optBoolean("login")));
         }
         for(Iterator<String> keys=feeds.keys();keys.hasNext();){
             String id=keys.next();

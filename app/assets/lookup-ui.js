@@ -1,6 +1,6 @@
 'use strict';
 let lookupQuery='',lookupPage=0,lookupAnswer='',lookupError='',lookupBusy=false,lookupSerial=0,lookupFilter='all',lookupTimer=null;
-function lookupNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();}
+const lookupNorm = value => Deinflect.normalize(value);
 // Normalize the immutable bundled corpus once; personal cards stay live across edits and backup imports.
 let lookupIndex=null;
 const lookupCache=new Map(),lookupOrder=new Intl.Collator('zh-CN').compare;
@@ -43,7 +43,21 @@ function lookupMatches(q){
  const matches=personal.length
   ? bundled.concat(personal).sort((a,b)=>a.rank-b.rank||lookupOrder(a.w.word,b.w.word))
   : bundled;
- return matches.map(entry=>entry.w);
+ const found=matches.map(entry=>entry.w);
+ if(matches.some(entry=>entry.rank<2))return found;
+ const forms=new Map(Deinflect.candidates(term,'all').map(([form])=>[form,[]]));
+ forms.delete(term);
+ if(!forms.size)return found;
+ for(const {word,reading,w} of bundledLookupIndex()){
+  forms.get(word)?.push(w);
+  if(reading!==word)forms.get(reading)?.push(w);
+ }
+ const restored=new Map();
+ for(const words of forms.values()){
+  for(const w of words)restored.set(w.id,w);
+  if(restored.size>=12)break;
+ }
+ return [...restored.values(),...found.filter(w=>!restored.has(w.id))];
 }
 function rememberLookup(){if(!lookupQuery)return;state.lookupHistory=[lookupQuery,...(state.lookupHistory||[]).filter(q=>lookupNorm(q)!==lookupNorm(lookupQuery))].slice(0,12);save();}
 function setLookupQuery(q,remember=false){clearTimeout(lookupTimer);const next=q.trim().slice(0,160);if(next!==lookupQuery){lookupSerial++;lookupBusy=false;lookupAnswer='';lookupError='';}lookupQuery=next;lookupPage=0;if(remember)rememberLookup();updateLookup();}

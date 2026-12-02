@@ -84,10 +84,13 @@ https://www.gavo.t.u-tokyo.ac.jp/ojad/
 出典：日本食品標準成分表（八訂）増補2023年（文部科学省，使用 2026 年 3 月更正的本表）。
 https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html
 
-本项目选取 46 个食物编号，摘录可食部每 100 g 的热量、蛋白质、脂肪和总碳水化合物。中文名、英文名和检索别名由项目整理。原表中的痕量和缺测项留空。食品编号可在应用的份量页面查到。生成脚本和输入文件校验值见 app/scripts/build_food_catalog.py。
+收录 2,538 个食品编号，摘录可食部每 100 g 的热量、三大营养素、纤维、钠和盐。46 个常见条目附项目整理的中英名称和别名。痕量以 0 参与合计并保留痕量标记，缺测项留空，原表估计值带标记。食品编号可在应用的份量页面查到。生成脚本和输入文件校验值见 app/scripts/build_food_catalog.py。
 
-离线补充数据来自台湾卫生福利部食品药物管理署「食品营养成分资料集」，按政府资料开放授权条款第 1 版提供。项目保留繁体原名作别名，并使用 OpenCC 转换简体显示名。来源、下载和校验值见 sources/food/README.md。
+离线补充数据来自台湾卫生福利部食品药物管理署「食品营养成分资料集」，按政府资料开放授权条款第 1 版提供。项目保留繁体原名作别名，并使用 OpenCC 转换简体显示名、pypinyin 生成检索别名。来源、下载和校验值见 sources/food/README.md。
 https://data.gov.tw/dataset/8543
+
+离线 USDA 数据摘自 FoodData Central 的 SR Legacy 与 Foundation Foods，按 CC0 提供。下载地址与输入校验值见 app/scripts/build_usda_foods.py。
+https://fdc.nal.usda.gov/download-datasets/
 
 ## 饮食记录的在线数据源
 
@@ -95,7 +98,7 @@ https://data.gov.tw/dataset/8543
 https://world.openfoodfacts.org/terms-of-use
 https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/
 
-基础食材查询使用 USDA FoodData Central 的搜索接口，结果可来自多个数据集。在线条目保留 FDC 编号并链接到原始营养页。DEMO_KEY 为公开试用值，有公共请求限额。
+基础食材查询使用 USDA FoodData Central 的搜索接口，结果可来自多个数据集。在线条目保留 FDC 编号并链接到原始营养页。默认使用有限配额的公开试用值。Android 可加密保存用户自己申请的 USDA 密钥。
 https://fdc.nal.usda.gov/api-guide/
 
 在线结果按请求读取。饮食日记保存用户选定条目的份量和数值，食物库中显示的其余条目不写入本机。

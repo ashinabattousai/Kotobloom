@@ -44,6 +44,10 @@ public final class MusicPlaybackService extends Service {
     private int index = -1, duration, position, repeat, loopA = -1, loopB = -1;
     private float rate = 1f;
     private long lastPublished;
+    private long playbackRequest, frameSequence, queueVersion;
+    private final String playbackSession=java.util.UUID.randomUUID().toString();
+    private String publishedQueue="";
+
     private Integer pendingSeek;
     private boolean ready, seeking, wantPlay, playing, foreground, observe, focused;
     private boolean shuffled, focusInterrupted;
@@ -335,6 +339,7 @@ public final class MusicPlaybackService extends Service {
     }
 
     private void load(int target, int at, boolean autoplay) {
+        playbackRequest++;
         substitute="";
         releasePlayer();
         index = target;
@@ -362,6 +367,7 @@ public final class MusicPlaybackService extends Service {
         publish(true);
         if (!autoplay) return; // Restore the queue without opening media during app startup.
         openPlayer(song);
+        publish(false);
     }
 
     private void openPlayer(MusicCatalog.Song song) {
@@ -702,7 +708,11 @@ public final class MusicPlaybackService extends Service {
     private void publish(boolean updateNotification) {
         MusicCatalog.Song song = current();
         int at = currentPosition();
+        String state = song == null ? "idle" : !error.isEmpty() ? "error" : playing ? "playing"
+                : wantPlay && !focusInterrupted ? pendingResolution != null ? "resolving" : "buffering"
+                : duration > 0 && at >= duration ? "ended" : "paused";
         int mediaState = song == null ? PlaybackState.STATE_NONE : playing ? PlaybackState.STATE_PLAYING
+                : !error.isEmpty() ? PlaybackState.STATE_ERROR
                 : wantPlay && !focusInterrupted ? PlaybackState.STATE_BUFFERING : PlaybackState.STATE_PAUSED;
         if (updateNotification) {
             long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
@@ -719,6 +729,10 @@ public final class MusicPlaybackService extends Service {
         if (listener == null || !observe) return;
         JSONObject data = new JSONObject();
         MusicCatalog.put(data, "id", song == null ? "" : song.id);
+        MusicCatalog.put(data, "state", state);
+        MusicCatalog.put(data, "sessionId", playbackSession);
+        MusicCatalog.put(data, "requestId", playbackRequest);
+        MusicCatalog.put(data, "sequence", ++frameSequence);
         MusicCatalog.put(data, "position", at);
         MusicCatalog.put(data, "duration", duration);
         MusicCatalog.put(data, "playing", playing);
@@ -736,10 +750,16 @@ public final class MusicPlaybackService extends Service {
         if (updateNotification || queueChanged) {
             JSONArray ids = new JSONArray();
             for (MusicCatalog.Song item : queue) ids.put(item.id);
+            String fingerprint=ids.toString();
+            if(!fingerprint.equals(publishedQueue)){
+                queueVersion++;
+                publishedQueue=fingerprint;
+            }
             MusicCatalog.put(data, "queue", ids);
             MusicCatalog.put(data, "recent", new JSONArray(recentlyPlayed));
             queueChanged = false;
         }
+        MusicCatalog.put(data, "queueVersion", queueVersion);
         listener.accept(data);
     }
 
@@ -750,13 +770,13 @@ public final class MusicPlaybackService extends Service {
         if (loopB >= 0 && !seeking && at >= loopB) seek(loopA);
         long now = SystemClock.elapsedRealtime();
         if (now - lastSaved >= 5000) save();
-        if (now - lastPublished >= 650) publish(false);
+        if (now - lastPublished >= (observe ? 200 : 650)) publish(false);
         schedule();
     }
 
     private void schedule() {
         worker.removeCallbacks(clock);
-        if (playing) worker.postDelayed(clock, loopB >= 0 ? 65 : observe||roomObserver!=null ? 650 : 5000);
+        if (playing) worker.postDelayed(clock, loopB >= 0 ? 65 : observe ? 200 : roomObserver != null ? 650 : 5000);
     }
 
     private SharedPreferences playback() { return getSharedPreferences("music-playback", MODE_PRIVATE); }

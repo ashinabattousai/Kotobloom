@@ -155,6 +155,7 @@ function showFitnessProfile(){
     ${fselect('energyMode',localeText('全天消耗计算方式','Daily burn calculation','1日の消費量の計算方式'),[
       ['routine-plus-training',localeText('日常活动系数不含训练','Activity factor excludes workouts','活動係数に運動を含めない')],
       ['tdee',localeText('活动系数已含训练（TDEE）','Activity factor includes workouts (TDEE)','活動係数に運動を含める（TDEE）')]],p.energyMode||'routine-plus-training')}
+    <label class="fitness-field"><span>${localeText('体脂测量方法（选填）','Body fat measurement method (optional)','体脂肪率の計測方法（任意）')}</span><input name="bodyFatMethod" maxlength="60" value="${esc(p.bodyFatMethod||'')}"></label>
     ${fselect('activity',localeText('活动系数','Activity factor','活動係数'),[
       [0,localeText('久坐 · ×1.20','Mostly seated · ×1.20','座りがち · ×1.20')],
       [1,localeText('常走动 · ×1.35','Regular walking · ×1.35','歩くことが多い · ×1.35')],
@@ -393,9 +394,8 @@ function showFitnessWorkout(seed,editing=false){
 }
 
 function saveFitnessWorkout(day,data,id){
-  if(data.version===2){
-    const estimate=Fitness.estimate(data,Fitness.effective(state.foodDiary.profiles,day));
-    if(estimate.gross!=null&&estimate.net!=null)data={...data,snapshot:{version:2,...estimate}};
+  if(data.version===2&&!data.snapshot){
+    data={...data,snapshot:Fitness.snapshot(data,Fitness.effective(state.foodDiary.profiles,day))};
   }
   const workout={id:id||newFoodId('workout'),day,...data};
   const existing=state.foodDiary.workouts;

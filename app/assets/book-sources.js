@@ -5,15 +5,15 @@ const novelIdPattern=/^ln-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const novelCalls=new Map(),novelBooks=new Map(),novelChapterCalls=new Map();
 let novelSerial=0;
 const sourceRoom={catalog:null,view:null,busy:false,error:'',revision:0,index:null,indexPage:0,indexQuery:'',
- chaptersPage:0,selected:new Set(),batch:null};
+ chaptersPage:0,selected:new Set(),batch:null,checks:new Map()};
 const novelAvailable=()=>typeof window.Android?.novelCommand==='function';
 
-function novelRequest(action,args={}){
+function novelRequest(action,args={},deadline){
  const token='novel-'+(++novelSerial);
  return new Promise((resolve,reject)=>{
   if(!novelAvailable()){reject(Error('此功能可在 Android 应用中使用。'));return;}
   const timeout=setTimeout(()=>receiveNovelResult({token,error:'书源请求超时。'}),
-   action==='pick'||action==='webLogin'?600000:80000);
+   deadline??(action==='pick'||action==='webLogin'?600000:80000));
   novelCalls.set(token,{resolve,reject,timeout});
   try{
    if(action==='webLogin')Android.novelWebLogin(args.id,token);
@@ -157,13 +157,16 @@ function showNovelTrust(info){
   <p>允许插件通过原生接口访问以下站点并保存该站点的会话。</p>
   <strong data-user-copy>${esc(info.host)}</strong>
   <form id="novel-trust" class="source-form">
+   ${info.suggestedHosts?.length?`<fieldset><legend>从脚本发现的地址（由你勾选）</legend>${info.suggestedHosts.map(host=>
+   `<label class="row"><input type="checkbox" name="suggested" value="${esc(host)}"> <span>${esc(host)}</span></label>`).join('')}</fieldset>`:''}
    <label>额外授权主机名（可选）<input name="hosts" placeholder="api.example.com" maxlength="400"></label>
    <details><summary>文件 SHA-256</summary><code class="source-fingerprint">${esc(info.fingerprint)}</code></details>
    <button type="submit" class="btn">信任并启用</button>
   </form>`);
  $('#novel-trust').onsubmit=event=>{
   event.preventDefault();
-  const hosts=event.currentTarget.elements.hosts.value;
+  const data=new FormData(event.currentTarget);
+  const hosts=[data.get('hosts'),...data.getAll('suggested')].filter(Boolean).join(' ');
   approved=true;closeDialog();
   sourceRoomTask(()=>novelRequest('approve',{ticket:info.ticket,hosts}),catalog=>{sourceRoom.catalog=catalog;});
  };
@@ -197,6 +200,61 @@ async function batchNovelChapters(book){
  finally{sourceRoom.batch=null;paintSources();}
 }
 
+async function checkNovelSource(source){
+ const key=source.id+':'+(source.fingerprint||'');
+ return sourceRoomTask(async()=>{
+  const args={id:source.id,page:1};
+  const results=[];
+  for(const [action,input] of [['popular',args],['search',{...args,query:'a'}]]){
+   try{
+    const data=await novelRequest(action,input,8000);
+    results.push(Array.isArray(data.items)?null:'未返回作品列表');
+   }catch(error){results.push(error.message);}
+  }
+  if(results.every(error=>!error))return '已验证 · 热门与搜索';
+  if(results.some(error=>!error))return '部分可用 · '+(results[0]?'热门':'搜索')+'未完成';
+  return '检测失败 · '+(results[0]||'请重试');
+ },status=>sourceRoom.checks.set(key,status));
+}
+
+async function searchNovelSources(view,query){
+ const room=sourceRoom,revision=++room.revision;
+ view.query=query;
+ view.rows=room.catalog.plugins.map(source=>({source,items:null,error:''}));
+ room.error='';
+ const current=()=>room.revision===revision&&room.view===view&&route==='books'&&bookShelfTab==='sources';
+ const paintResults=()=>{
+  const results=$('#novel-aggregate-results');
+  if(current()&&results)results.innerHTML=novelAggregateResults(view);
+ };
+ paintResults();
+ let next=0;
+ const run=async()=>{
+  while(current()&&next<view.rows.length){
+   const row=view.rows[next++];
+   try{
+    const result=await novelRequest('search',{id:row.source.id,page:1,query},15000);
+    row.items=Array.isArray(result.items)?result.items:[];
+   }catch(error){row.error=error.message;}
+   paintResults();
+  }
+ };
+ await Promise.all(Array.from({length:Math.min(3,view.rows.length)},run));
+}
+
+function novelAggregateResults(view){
+ return view.rows.map((row,i)=>`<section><h3 data-user-copy>${esc(row.source.name)}</h3>
+    ${row.items?.length?`<ul class="source-list">${row.items.map((item,j)=>`<li><button class="source-title" data-novel="aggregate-detail" data-value="${i}" data-item="${j}"><strong data-user-copy>${esc(item.title)}</strong></button></li>`).join('')}</ul>`:
+    `<p class="sub">${esc(row.error||(row.items?'暂无匹配结果':'正在搜索…'))}</p>`}</section>`).join('');
+}
+
+function novelAggregateMarkup(view){
+ return `<h2>搜索已启用小说源</h2><form id="novel-aggregate-form" class="source-search">
+   <input name="query" type="search" value="${esc(view.query)}" aria-label="搜索小说" placeholder="书名或关键词" maxlength="100" required>
+   <button class="btn" type="submit">搜索</button></form>
+   <div id="novel-aggregate-results">${novelAggregateResults(view)}</div>`;
+}
+
 function sourceListMarkup(catalog){
  const index=sourceRoom.index;
  const query=sourceRoom.indexQuery.trim().toLocaleLowerCase();
@@ -204,10 +262,12 @@ function sourceListMarkup(catalog){
  const offset=sourceRoom.indexPage*24;
  return `<div class="source-actions row wrap">
    <button class="btn" type="button" data-novel="pick">导入 LNReader .js</button>
+   ${catalog.plugins.length?'<button class="btn secondary" type="button" data-novel="aggregate">搜索已启用小说源</button>':''}
   </div>
   <ul class="source-list" aria-label="已配置书源">
-   ${catalog.plugins.map((row,i)=>`<li><button type="button" class="source-title" data-novel="plugin" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small data-user-copy>${esc(row.host)}</small></button>
-    <div class="row wrap"><button class="small-link" data-novel="web-login" data-value="${i}">网页登录</button>
+   ${catalog.plugins.map((row,i)=>`<li><button type="button" class="source-title" data-novel="plugin" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small data-user-copy>${esc(row.host)}</small><small>${esc(sourceRoom.checks.get(row.id+':'+(row.fingerprint||''))||'未检测')}</small></button>
+    <div class="row wrap"><button class="small-link" data-novel="check" data-value="${i}" ${sourceRoom.busy?'disabled':''}>检测</button>
+     <button class="small-link" data-novel="web-login" data-value="${i}">网页登录</button>
      ${row.login?`<button class="small-link" data-novel="qr-login" data-value="${i}">扫码登录</button>`:''}
      <button class="small-link" data-novel="remove" data-value="${i}">移除</button></div></li>`).join('')}
    ${catalog.opds.map((row,i)=>`<li><button type="button" class="source-title" data-novel="opds" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small>OPDS 书库</small></button>
@@ -297,6 +357,7 @@ function renderBookSources(){
  if(!novelAvailable())content='<p class="sub">自定义书源可在 Android 应用中使用。</p>';
  else if(view?.kind==='detail')content=view.book?novelDetailMarkup(view.book):'';
  else if(view?.kind==='ln')content=novelBrowseMarkup(view);
+ else if(view?.kind==='aggregate')content=novelAggregateMarkup(view);
  else if(view?.kind==='opds')content=opdsBrowseMarkup(view);
  else if(room.catalog)content=sourceListMarkup(room.catalog);
  $('#main').innerHTML=`<div class="reading-library reading-sources">
@@ -341,6 +402,13 @@ document.addEventListener('click',event=>{
   case 'install-index':return inspectNovel('inspectRemote',{url:room.index.items[number].url});
   case 'index-page':room.indexPage+=number;return paintSources();
   case 'plugin':return browseNovelSource(source);
+  case 'check':if(source&&!room.busy)return checkNovelSource(source);return;
+  case 'aggregate':room.view={kind:'aggregate',query:'',rows:[]};return paintSources();
+  case 'aggregate-detail':{
+   const row=view?.rows?.[number],item=row?.items?.[Number(button.dataset.item)];
+   if(item)return loadNovelDetail(row.source,item);
+   return;
+  }
   case 'remove':return confirmDialog('移除插件？','已缓存的章节仍可在书架打开。',()=>sourceRoomTask(
    ()=>novelRequest('remove',{id:source.id}),value=>{room.catalog=value;}));
   case 'web-login':return novelRequest('webLogin',{id:source.id}).then(result=>{
@@ -394,6 +462,12 @@ document.addEventListener('change',event=>{
 });
 
 document.addEventListener('submit',event=>{
+ if(event.target.id==='novel-aggregate-form'){
+  event.preventDefault();
+  const query=String(new FormData(event.target).get('query')||'').trim();
+  if(query&&sourceRoom.view?.kind==='aggregate')searchNovelSources(sourceRoom.view,query);
+  return;
+ }
  const form=event.target,room=sourceRoom;
  if(route!=='books'||bookShelfTab!=='sources')return;
  if(form.id==='novel-search-form'){

@@ -16,13 +16,26 @@ import java.nio.charset.StandardCharsets;
 final class OnlineFood {
     private static final int MAX_RESPONSE = 760 * 1024;
 
-    static JSONObject request(String token, String address, String version) {
+    static JSONObject request(String token, String address, String version, String usdaKey) {
         JSONObject response = new JSONObject();
         HttpURLConnection connection = null;
         try {
             response.put("token", token);
             URI url = new URI(address);
             if (!allowed(url)) return failure(response, "forbidden-host");
+            if (isUsda(url)) {
+                // Ignore caller-supplied API credentials. Only this exact USDA origin receives the stored key.
+                String query = url.getRawQuery();
+                StringBuilder clean = new StringBuilder();
+                for (String field : query.split("&")) {
+                    if (!field.matches("(?i)(query|pageNumber|pageSize|dataType)=[^&]*")) continue;
+                    if (clean.length() > 0) clean.append('&');
+                    clean.append(field);
+                }
+                String key = usdaKey.isEmpty() ? "DEMO_KEY" : usdaKey;
+                url = URI.create("https://api.nal.usda.gov/fdc/v1/foods/search?"
+                        + clean + "&api_key=" + key);
+            }
             connection = (HttpURLConnection) url.toURL().openConnection();
             connection.setRequestMethod("GET");
             connection.setInstanceFollowRedirects(false);
@@ -69,6 +82,10 @@ final class OnlineFood {
     private static JSONObject failure(JSONObject response, String kind) {
         try { return response.put("status", 0).put("kind", kind); }
         catch (JSONException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    static boolean isUsda(URI url) {
+        return "api.nal.usda.gov".equals(url.getHost()) && allowed(url);
     }
 
     static boolean allowed(URI url) {

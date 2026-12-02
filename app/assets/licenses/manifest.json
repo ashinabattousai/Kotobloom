@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "notice": "NOTICE.md",
+  "entries": [
+    {
+      "path": "context-card-data.js",
+      "provider": "Kotobloom",
+      "license": "Project-authored",
+      "url": "https://github.com/ashinabattousai/Kotobloom",
+      "sha256": "8b826519227d20a3a4c288e7be0cf723b5d4fcfc29dcc07f0693b857d93dd37e"
+    },
+    {
+      "path": "food-catalog-extra.js",
+      "provider": "MEXT",
+      "license": "MEXT attribution terms",
+      "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html",
+      "version": "2026-03-27",
+      "sha256": "8d72326990e56eaf967eb45e07bb21e6a0fb2d59a73cd9728856540ecc021862"
+    },
+    {
+      "path": "food-catalog.js",
+      "provider": "MEXT",
+      "license": "MEXT attribution terms",
+      "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html",
+      "version": "2026-03-27",
+      "sha256": "e26e0a1e7f019945a65cada6eccd2e5ef31bb93d21f59ce265511c7f6108f5e0"
+    },
+    {
+      "path": "food-tw-fda-data.js",
+      "provider": "Taiwan FDA",
+      "license": "Taiwan Open Government Data License 1.0",
+      "url": "https://data.gov.tw/dataset/8543",
+      "sha256": "ba9ecfc2ae6c35d5c7377ff00270f95515553cc452d11891a56803bb5c016b7e"
+    },
+    {
+      "path": "food-usda-data.js",
+      "provider": "USDA FoodData Central",
+      "license": "CC0-1.0",
+      "url": "https://fdc.nal.usda.gov/download-datasets/",
+      "version": "SR Legacy 2018-04 and Foundation 2026-10-29",
+      "sha256": "e41cc299b32e8050e37121572803e536b5e9c241e5b037d9d201e2aa2697c140"
+    },
+    {
+      "path": "grammar-data.js",
+      "provider": "OpenJLPT and Kotobloom",
+      "license": "CC BY-SA 4.0 and project-authored annotations",
+      "url": "https://github.com/evanclan/OpenJLPT",
+      "sha256": "e7ae84567507afde97871a5e1112594acd50cb7f9281a472c9b9655dc48baae0"
+    },
+    {
+      "path": "lexicon.js",
+      "provider": "OpenJLPT, Tatoeba",
+      "license": "CC BY-SA 4.0 and CC BY 2.0 FR",
+      "url": "https://github.com/evanclan/OpenJLPT",
+      "sha256": "c486bf16d8ffe73e49f727059416f73d5c1dd502adfbad9bfeddc9ea0180fc8d"
+    },
+    {
+      "path": "library-data.js",
+      "provider": "OpenJLPT, WordTyper and ECDICT",
+      "license": "CC BY-SA 4.0 and MIT",
+      "url": "https://github.com/evanclan/OpenJLPT",
+      "sha256": "2d2f3ae87be2c2bc748eef8294d87876272414d53cbf0552d688644595e83abe"
+    },
+    {
+      "path": "pitch-accent-data.js",
+      "provider": "UniDic 2.1.2",
+      "license": "BSD-3-Clause",
+      "url": "https://clrd.ninjal.ac.jp/unidic/",
+      "sha256": "dedd8fc222858b312dd253dfa236af8e422a2a6bb48a4ffd71214a503836bbad"
+    },
+    {
+      "path": "sentence-data.js",
+      "provider": "OpenJLPT, JMdict, Tatoeba and Kotobloom",
+      "license": "CC BY-SA 4.0, CC BY 2.0 FR and project-authored annotations",
+      "url": "https://tatoeba.org/",
+      "sha256": "9c92bf1e475d72409126732f1cd824358da142677df65ea4a279be3a5f5dd4fd"
+    },
+    {
+      "path": "training-data.js",
+      "provider": "Kotobloom training catalog",
+      "license": "See training source metadata and NOTICE.md",
+      "url": "https://github.com/ashinabattousai/Kotobloom",
+      "sha256": "a928917320f055ef487ce14c79335f832beca5e4fe334a80c5bdb31243961047"
+    },
+    {
+      "path": "typewords-data.js",
+      "provider": "TypeWords headword selection and project mappings",
+      "license": "GPL-3.0-only selection and separately licensed definitions",
+      "url": "https://github.com/zyronon/TypeWords",
+      "sha256": "a418eb66cd1cb646669ff5b4a008ff4cda90520280bcdb3a778fb603e343edfb"
+    },
+    {
+      "path": "word-knowledge-data.js",
+      "provider": "Wordset, OpenJLPT, Tatoeba and Kotobloom",
+      "license": "See per-source attribution in NOTICE.md",
+      "url": "https://github.com/wordset/wordset-dictionary",
+      "sha256": "506bfdd9dbb396cf5eeb2593a5b643c9a1a1426298c0327940b3155123a8d505"
+    },
+    {
+      "path": "work-data.js",
+      "provider": "Kotobloom work exercises",
+      "license": "Project-authored",
+      "url": "https://github.com/ashinabattousai/Kotobloom",
+      "sha256": "d57a88d258ae7fb0e920eb9180fb2f016b23c7895c266cd32fb8a55179293e5d"
+    }
+  ],
+  "onlineSources": [
+    {
+      "provider": "Open Food Facts",
+      "license": "ODbL-1.0",
+      "url": "https://world.openfoodfacts.org/terms-of-use",
+      "redistribution": "online queries and user-selected diary snapshots"
+    }
+  ]
+}

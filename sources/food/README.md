@@ -13,3 +13,13 @@
 ```powershell
 & <python-with-opencc> app/scripts/build_taiwan_foods.py sources/food/tw-fda-nutrition.zip
 ```
+
+## 日本文部科学省
+
+使用[文部科学省公布的 2026-03-27 更正本表](https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html)。下载本表 XLSX 后运行 `python app/scripts/build_food_catalog.py <本表.xlsx>`。脚本检查原始档案 SHA-256，生成 46 条预览记录与 2,492 条日文补充记录。
+
+## USDA FoodData Central
+
+使用[官方数据下载页](https://fdc.nal.usda.gov/download-datasets/)的 SR Legacy 2018-04 CSV ZIP 和 Foundation Foods 2026-10-29 JSON ZIP。运行 `python app/scripts/build_usda_foods.py <SR-CSV.zip> <Foundation-JSON.zip>` 可生成 1,416 条基础食材记录。脚本中保存原始下载 SHA-256。资料按 CC0 提供。
+
+台湾食药署的当前生成脚本还使用 `pypinyin==0.55.0` 生成拼音全拼和首字母，并保留原始繁体名称。Open Food Facts 在线结果独立查询。数据文件的版本和校验值由 APK 构建生成。

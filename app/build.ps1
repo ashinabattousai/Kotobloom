@@ -31,6 +31,10 @@ foreach ($required in @($androidJar,$xzJar,$aapt2,$zipalign,$java,$javac,$jar,$k
   if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing build dependency: $required" }
 }
 [xml]$manifestInfo = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'AndroidManifest.xml') -Raw
+$application = $manifestInfo.DocumentElement.SelectSingleNode('application')
+if ($application.GetAttribute('debuggable','http://schemas.android.com/apk/res/android') -eq 'true') {
+  throw 'The source manifest must disable debugging for normal builds.'
+}
 $version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
 $buildName = if ($NovelTest) { "kotobloom-$version-noveltest" } else { "kotobloom-$version" }
 if (!$Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ($buildName + '/build') }
@@ -52,6 +56,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Study resource preview generation failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Word knowledge generation failed' }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_lookup_order.cjs')
 if ($LASTEXITCODE -ne 0) { throw 'Lookup order generation failed' }
+& $Node (Join-Path $PSScriptRoot 'scripts/build_license_manifest.cjs')
+if ($LASTEXITCODE -ne 0) { throw 'Data source licensing manifest generation failed' }
 function Run([string]$Exe,[string[]]$Arguments) {
   & $Exe @Arguments
   if ($LASTEXITCODE -ne 0) { throw "Command failed ($LASTEXITCODE): $Exe" }
@@ -63,6 +69,7 @@ Run $aapt2 @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',(Join-Path $
 $manifest = Join-Path $PSScriptRoot 'AndroidManifest.xml'
 $resourcePackage = @()
 if ($NovelTest) {
+  Write-Warning 'NovelTest is a debuggable, local-test-only APK.'
   $testPackage = Join-Path $Work 'AndroidManifest.noveltest.xml'
   $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"','package="com.kotobloom.app.noveltest"')
   $xml = $xml.Replace('android:name=".MainActivity"','android:name="com.kotobloom.app.MainActivity"')

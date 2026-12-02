@@ -4,31 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kotobloom 玻璃实验页</title>
-<style>
-:root { color-scheme:dark; font:16px system-ui,sans-serif; background:#111421; color:#f3f5ff; }
-body { max-width:60rem; margin:0 auto; padding:2rem 1.25rem 6rem; }
-h1 { font-size:clamp(1.7rem,5vw,2.7rem); margin:0 0 .6rem; }
-p { color:#c1c8e1; line-height:1.5; }
-.stage { position:relative; overflow:hidden; border:1px solid #575f83; border-radius:1.5rem;
-  height:clamp(16rem,58vw,26rem); background:
-  repeating-linear-gradient(90deg,#4dd8f8 0 1px,transparent 1px 22px),
-  repeating-linear-gradient(#dc91f9 0 1px,transparent 1px 22px),
-  radial-gradient(ellipse at 20% 18%,#2b4670,#171932 66%); }
-canvas { position:absolute; inset:0; width:100%; height:100%; display:none; }
-.lens { position:absolute; inset:32% 20%; border-radius:34px; display:grid; place-items:center;
-  border:1px solid #aab6de; color:#fff; font-weight:650; text-align:center; padding:.4rem; }
-[data-mode=webgl] canvas { display:block; }
-[data-mode=webgl] .lens { border-color:transparent; }
-[data-mode=balanced] .lens { background:#252b4e50; box-shadow:inset 0 1px 1px #dde5ff;
-  backdrop-filter:url(#warp) blur(1px); }
-[data-mode=solid] .lens { background:#2b365f; }
-nav { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); padding:.35rem; display:flex;
-  gap:.35rem; max-width:90vw; border:1px solid #666d8e; background:#1b2038; border-radius:2rem; }
-button { min-height:2.5rem; white-space:nowrap; border:0; border-radius:1.5rem; padding:.45rem .7rem;
-  background:transparent; color:inherit; font:inherit; cursor:pointer; }
-button[aria-pressed=true] { background:#a3caff; color:#12203a; }
-output { display:block; margin-top:.75rem; color:#c1c8e1; }
-</style>
+<link rel="stylesheet" href="../app/assets/glass-lab.css">
 </head>
 <body>
 <h1>玻璃折射实验</h1>
@@ -48,110 +24,6 @@ output { display:block; margin-top:.75rem; color:#c1c8e1; }
   <button data-variant="balanced">SVG 位移</button>
   <button data-variant="solid">实色</button>
 </nav>
-<script>
-'use strict';
-const stage=document.querySelector('.stage'), canvas=document.querySelector('canvas');
-const input=document.querySelector('#position'), status=document.querySelector('output');
-const modes=['webgl','balanced','solid'];
-const names={webgl:'WebGL2 折射',balanced:'SVG 位移',solid:'实色'};
-let gl,program,size,phase;
-
-function initialize(){
-  gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});
-  if(!gl) return;
-  const vertexSource=`#version 300 es
-  void main(){
-    vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
-    gl_Position=vec4(p*2.0-1.0,0.0,1.0);
-  }`;
-  const fragmentSource=`#version 300 es
-  precision highp float;
-  uniform vec2 size;
-  uniform float phase;
-  out vec4 color;
-
-  float roundedRect(vec2 p,vec2 extent,float radius){
-    vec2 q=abs(p)-extent+radius;
-    return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
-  }
-
-  vec3 grid(vec2 p){
-    vec2 cell=abs(mod(p+vec2(phase,0.0),22.0)-11.0);
-    vec3 background=mix(vec3(.09,.10,.20),vec3(.17,.28,.45),exp(-3.2*length(p/size-vec2(.2,.8))));
-    background=mix(background,vec3(.30,.85,.97),smoothstep(9.7,10.6,cell.x));
-    return mix(background,vec3(.86,.57,.98),smoothstep(9.7,10.6,cell.y));
-  }
-
-  void main(){
-    vec2 p=gl_FragCoord.xy, local=p-size*.5, extent=size*vec2(.30,.18);
-    float radius=min(34.0,extent.y-.5), d=roundedRect(local,extent,radius);
-    if(d>=0.0){color=vec4(grid(p),1.0);return;}
-    vec2 normal=normalize(vec2(
-      roundedRect(local+vec2(.5,0),extent,radius)-roundedRect(local-vec2(.5,0),extent,radius),
-      roundedRect(local+vec2(0,.5),extent,radius)-roundedRect(local-vec2(0,.5),extent,radius))
-      +vec2(.00001));
-    float rim=exp(d/11.0);
-    vec2 refract=normal*rim*15.0;
-    vec3 shifted=vec3(grid(p-refract*.86).r,grid(p-refract).g,grid(p-refract*1.15).b);
-    color=vec4(mix(shifted,vec3(.75,.85,1.0),.16*rim)+.10*rim*max(normal.y,0.0),1.0);
-  }`;
-  const shader=(kind,source)=>{
-    const compiled=gl.createShader(kind);
-    gl.shaderSource(compiled,source);
-    gl.compileShader(compiled);
-    if(!gl.getShaderParameter(compiled,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(compiled));
-    return compiled;
-  };
-  program=gl.createProgram();
-  gl.attachShader(program,shader(gl.VERTEX_SHADER,vertexSource));
-  gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragmentSource));
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  size=gl.getUniformLocation(program,'size');
-  phase=gl.getUniformLocation(program,'phase');
-}
-
-function draw(){
-  const offset=Number(input.value);
-  stage.style.backgroundPositionX=offset+'px';
-  if(stage.dataset.mode!=='webgl')return;
-  canvas.width=stage.clientWidth;
-  canvas.height=stage.clientHeight;
-  gl.viewport(0,0,canvas.width,canvas.height);
-  gl.useProgram(program);
-  gl.uniform2f(size,canvas.width,canvas.height);
-  gl.uniform1f(phase,-offset);
-  gl.drawArrays(gl.TRIANGLES,0,3);
-}
-
-function choose(wanted,updateUrl=true){
-  const mode=wanted==='webgl'&&(!program||gl.isContextLost())?'balanced':wanted;
-  stage.dataset.mode=mode;
-  for(const button of document.querySelectorAll('nav button'))
-    button.setAttribute('aria-pressed',String(button.dataset.variant===mode));
-  status.value='当前模式 '+names[mode]+(mode!==wanted?'（WebGL2 不可用）':'');
-  if(updateUrl){
-    const next=new URL(location.href);
-    next.searchParams.set('variant',mode);
-    history.replaceState(null,'',next);
-  }
-  draw();
-}
-try{initialize();}catch(error){console.error(error);program=null;}
-canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();choose('balanced');});
-document.querySelector('nav').addEventListener('click',event=>{
-  const target=event.target.closest('[data-variant]');
-  if(target)choose(target.dataset.variant);
-});
-document.addEventListener('keydown',event=>{
-  if(event.target.matches('input,button')||!['ArrowLeft','ArrowRight'].includes(event.key))return;
-  const direction=event.key==='ArrowRight'?1:-1;
-  choose(modes[(modes.indexOf(stage.dataset.mode)+direction+modes.length)%modes.length]);
-});
-input.addEventListener('input',draw);
-new ResizeObserver(draw).observe(stage);
-const initial=new URLSearchParams(location.search).get('variant');
-choose(modes.includes(initial)?initial:'webgl',false);
-</script>
+<script src="../app/assets/glass-lab.js"></script>
 </body>
 </html>

@@ -86,9 +86,11 @@ def verify(apk, assets):
         for name, content in dictionaries.items():
             if lzma.decompress(archive.read(name)) != content:
                 raise ValueError(f"APK dictionary differs from source: {name}")
+    digest = hashlib.sha256()
     with apk.open("rb") as content:
-        digest = hashlib.file_digest(content, "sha256").hexdigest()
-    return {"apk": str(apk), "bytes": apk.stat().st_size, "sha256": digest, "verifiedAssets": len(expected) + len(dictionaries)}
+        for chunk in iter(lambda: content.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return {"apk": str(apk), "bytes": apk.stat().st_size, "sha256": digest.hexdigest(), "verifiedAssets": len(expected) + len(dictionaries)}
 
 
 if __name__ == "__main__":

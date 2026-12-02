@@ -18,7 +18,7 @@ const recordCommand=(action,value='',at=0)=>{
 };
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
- (recordRoom.speed?Math.max(0,performance.now()-recordRoom.received)*recordRoom.rate:0)));
+ (recordRoom.speed?Math.min(200,Math.max(0,performance.now()-recordRoom.received))*recordRoom.rate:0)));
 const recordWide=matchMedia('(min-width: 651px)');
 const recordReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const recordCover=id=>'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
@@ -367,13 +367,18 @@ function receiveRecordEvent(name,data){
   updateRecordControls();
   return;
  }
+ if(typeof data.sessionId==='string'&&Number.isSafeInteger(data.sequence)){
+  if(room.sessionId===data.sessionId&&data.sequence<=room.sequence)return;
+  room.sessionId=data.sessionId;
+  room.sequence=data.sequence;
+ }
  const changed=room.track!==data.id;
  room.track=data.id;
  room.at=data.position;
  room.received=performance.now();
  room.duration=data.duration;
- room.speed=data.playing?1:0;
- room.loading=data.loading;
+ room.speed=(data.state?data.state==='playing':data.playing)?1:0;
+ room.loading=data.state?['resolving','buffering'].includes(data.state):data.loading;
  room.substitute=data.substitute||'';
  const fallbackLabel=room.view?.stage.querySelector('.record-substitute');
  if(fallbackLabel){fallbackLabel.hidden=!room.substitute;fallbackLabel.textContent=room.substitute?'替补音源 · '+room.substitute:'';}

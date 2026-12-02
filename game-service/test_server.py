@@ -14,10 +14,15 @@ class PlatformTests(unittest.IsolatedAsyncioTestCase):
         self.token = "a" * 40
         self.vault = {}
         server.pending.clear()
-        self.enterContext(patch.dict(os.environ, KOTO_GAME_ORIGIN="https://games.example.test",
-                                     KOTO_GAME_TOKEN=self.token, STEAM_WEB_API_KEY="fixture"))
-        self.enterContext(patch.object(server, "remember", side_effect=lambda k,v:self.vault.update({k:v})))
-        self.enterContext(patch.object(server, "recall", side_effect=self.vault.get))
+        patches = (
+            patch.dict(os.environ, KOTO_GAME_ORIGIN="https://games.example.test",
+                       KOTO_GAME_TOKEN=self.token, STEAM_WEB_API_KEY="fixture"),
+            patch.object(server, "remember", side_effect=lambda k, v: self.vault.update({k:v})),
+            patch.object(server, "recall", side_effect=self.vault.get),
+        )
+        for fixture in patches:
+            fixture.start()
+            self.addCleanup(fixture.stop)
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=server.app),
                                         base_url="https://games.example.test")
         self.addAsyncCleanup(self.client.aclose)

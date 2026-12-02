@@ -129,7 +129,7 @@ function previewLearningBackup(raw,archive=null) {
  const date=timestamp&&!isNaN(timestamp)?timestamp.toLocaleString():'旧版备份（未记录导出时间）';
  const summary=date+'。学习记录 '+Object.keys(imported.studyLog).length+' 天，自建词卡 '+imported.custom.length+
   ' 张，饮食 '+imported.foodDiary.entries.length+' 项，听力 '+materials.length+' 份。学习和饮食将被替换，原数据可撤回。已有听力材料会保留。'+
-  (imported.localBooks.length?'换设备时，打开本地读物可重新关联原 TXT 或 EPUB 文件。':'');
+  (imported.localBooks.length?'换设备时，打开本地读物可重新关联原本地读物文件。':'');
  let confirmed=false;
  confirmDialog('恢复这份备份？',summary+(archive?' 原声 '+archive.media.length+' 段。':''),()=>{
   confirmed=true;

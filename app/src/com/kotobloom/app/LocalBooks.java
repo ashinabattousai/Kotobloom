@@ -3,6 +3,10 @@ package com.kotobloom.app;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.graphics.pdf.PdfRenderer;
+import android.graphics.pdf.content.PdfPageTextContent;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.util.AtomicFile;
 import android.util.Xml;
@@ -26,7 +30,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 
-/** Keeps imported text and EPUB reading order in private app storage. */
+/** Keeps imported reading text in private app storage. */
 final class LocalBooks {
     static final int REQUEST = 39;
     static final int RELINK_REQUEST = 40;
@@ -36,17 +40,22 @@ final class LocalBooks {
 
     LocalBooks(Context context) { this.context = context; }
 
+    static boolean supportsPdf() { return Build.VERSION.SDK_INT >= 35; }
+
     synchronized JSONObject importBook(Uri uri, String restoreId) throws Exception {
         String filename = filename(uri);
         String lower = filename.toLowerCase(Locale.ROOT);
-        boolean epub = lower.endsWith(".epub");
-        if (!epub && !lower.endsWith(".txt")) throw new IOException("请选择 TXT 或 EPUB 文件。");
+        boolean epub = lower.endsWith(".epub"), pdf = lower.endsWith(".pdf");
+        if (pdf && !supportsPdf()) throw new IOException("本地 PDF 文本导入需要 Android 15 或以上版本。");
+        if (!epub && !pdf && !lower.endsWith(".txt")) throw new IOException("请选择受支持的本地读物文件。");
         String title = filename.substring(0, filename.lastIndexOf('.')).trim();
         if (title.isEmpty()) title = "本地读物";
         JSONObject pack;
         try (InputStream input = context.getContentResolver().openInputStream(uri)) {
             if (input == null) throw new IOException("无法读取所选文件。");
-            pack = epub ? readEpub(input, title) : new JSONObject().put("title", title)
+            if (epub) pack = readEpub(input, title);
+            else if (pdf) pack = new JSONObject().put("title", title).put("text", readPdf(input));
+            else pack = new JSONObject().put("title", title)
                     .put("text", decodeText(OnlineBooks.readLimited(input, MAX_TEXT)));
         }
         if (!epub && pack.getString("text").trim().isEmpty()) throw new IOException("TXT 文件没有正文。");
@@ -55,7 +64,7 @@ final class LocalBooks {
         if (restoreId != null && destination.getBaseFile().exists())
             throw new IOException("本机已有这本书的正文。");
         OnlineBooks.writeCache(destination, pack.toString().getBytes(StandardCharsets.UTF_8));
-        return metadata(id,pack,epub?"EPUB":"TXT");
+        return metadata(id,pack,epub?"EPUB":pdf?"PDF":"TXT");
     }
 
     synchronized JSONObject importEpub(InputStream input,String title,String id) throws Exception {
@@ -101,18 +110,52 @@ final class LocalBooks {
         return name == null ? "" : name;
     }
 
+    private String readPdf(InputStream input) throws IOException {
+        File temporary = File.createTempFile("local-book-", ".pdf", context.getCacheDir());
+        try {
+            copyArchive(input, temporary, "PDF");
+            try (ParcelFileDescriptor document = ParcelFileDescriptor.open(temporary, ParcelFileDescriptor.MODE_READ_ONLY);
+                 PdfRenderer renderer = new PdfRenderer(document)) {
+                if (renderer.getPageCount() > 600) throw new IOException("PDF 超过 600 页。");
+                int bytes = 0;
+                StringBuilder text = new StringBuilder();
+                for (int index = 0; index < renderer.getPageCount(); index++) {
+                    try (PdfRenderer.Page page = renderer.openPage(index)) {
+                        for (PdfPageTextContent content : page.getTextContents()) {
+                            String block = content.getText().trim();
+                            if (block.isEmpty()) continue;
+                            bytes += block.getBytes(StandardCharsets.UTF_8).length + 1;
+                            if (bytes > MAX_TEXT) throw new IOException("PDF 提取正文超过 4 MB。");
+                            text.append(block).append('\n');
+                        }
+                    }
+                }
+                if (text.length()==0) throw new IOException("没有提取到正文。扫描件可先识别文字，再导入 TXT。");
+                return text.toString();
+            } catch (SecurityException encrypted) {
+                throw new IOException("无法导入受保护的 PDF。", encrypted);
+            }
+        } finally {
+            temporary.delete();
+        }
+    }
+
+    private static void copyArchive(InputStream input, File destination, String format) throws IOException {
+        try (FileOutputStream output = new FileOutputStream(destination)) {
+            byte[] buffer = new byte[16384];
+            int size = 0, count;
+            while ((count = input.read(buffer)) != -1) {
+                size += count;
+                if (size > MAX_ARCHIVE) throw new IOException(format + " 文件超过 24 MB。");
+                output.write(buffer, 0, count);
+            }
+        }
+    }
+
     private JSONObject readEpub(InputStream input, String defaultTitle) throws Exception {
         File temporary = File.createTempFile("local-book-", ".epub", context.getCacheDir());
         try {
-            try (FileOutputStream output = new FileOutputStream(temporary)) {
-                byte[] buffer = new byte[16384];
-                int size = 0, count;
-                while ((count = input.read(buffer)) != -1) {
-                    size += count;
-                    if (size > MAX_ARCHIVE) throw new IOException("EPUB 文件超过 24 MB。");
-                    output.write(buffer, 0, count);
-                }
-            }
+            copyArchive(input, temporary, "EPUB");
             try (ZipFile zip = new ZipFile(temporary)) {
                 if (zip.size() > 4000) throw new IOException("EPUB 文件条目过多。");
                 XmlPullParser container = xml(readEntry(zip, "META-INF/container.xml", 64 * 1024));

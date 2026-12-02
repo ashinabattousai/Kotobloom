@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  function normalize(text){
-  return text.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();
+  return String(text??'').normalize('NFKC').replace(/[’]/g,"'").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).trim();
  }
  const japanese=[];
  function ja(suffix,replacement,input,output,whole=false){
@@ -105,7 +105,7 @@
  }
 
  function candidates(raw,lang,withinText=false){
-  const text=normalize(raw.replace(/[’]/g,"'"));
+  const text=normalize(raw);
   if(!text)return [];
   const japaneseText=lang==='ja'||(lang!=='en'&&/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text));
   let prefixes=[text.slice(0,80)];
@@ -123,7 +123,7 @@
    .map(([term,rule])=>[term,Array.from(prefix).length,rule])).slice(0,320);
  }
 
- const api={candidates};
+ const api={normalize,candidates};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
  else root.Deinflect=api;
 })(globalThis);

@@ -25,17 +25,40 @@
       .replace(/[^\p{L}\p{N}]/gu,'');
   }
 
+  const searchIndex = new WeakMap();
+  function foodTerms(food) {
+    if (!searchIndex.has(food)) {
+      const names = [food.zh,food.zhHant,food.ja,food.en].filter(Boolean).map(normalize);
+      const aliases = (food.aliases||[]).filter(Boolean).map(normalize);
+      searchIndex.set(food,{names,aliases,terms:[...names,...aliases]});
+    }
+    return searchIndex.get(food);
+  }
+
   function search(foods, query) {
     const full = normalize(query);
     if (!full) return foods;
+    const barcode=query.normalize('NFKC').replace(/[\s-]/g,'');
     const words = query.normalize('NFKC').split(/\s+/).map(normalize).filter(Boolean);
     return foods.flatMap(food=>{
-      const terms = [food.zh,food.ja,food.en,...(food.aliases||[])].filter(Boolean).map(normalize);
-      const rank = terms.includes(full) ? 0 : terms.some(term=>term.startsWith(full)) ? 1
-        : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 2 : -1;
+      const {names,aliases,terms} = foodTerms(food);
+      const exactCode = /^\d{8}(?:\d{4,6})?$/.test(barcode) &&
+        barcode === (food.barcode||(/^off-/.test(food.id) ? food.id.slice(4) : ''));
+      const rank = exactCode ? 0 : names.includes(full) || aliases.includes(full) ? 1
+        : terms.some(term=>term.startsWith(full)) ? 2
+        : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 3 : -1;
       return rank < 0 ? [] : [{food,rank}];
     }).sort((a,b)=>a.rank-b.rank).map(result=>result.food);
   }
+
+  const sources = {
+    mext:{pattern:/^mext-\d{5}$/,url:'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html',dataset:'日本食品標準成分表（八訂）増補2023年',license:'MEXT attribution terms',version:'2026-03-27',evidence:'official-table'},
+    tfda:{pattern:/^tfda-[a-z0-9]{1,20}$/,url:'https://data.gov.tw/dataset/8543',dataset:'食品營養成分資料集',license:'Taiwan Open Government Data License 1.0',evidence:'official-table'},
+    off:{pattern:/^off-\d{4,24}$/,url:'https://world.openfoodfacts.org/',dataset:'Open Food Facts',license:'ODbL 1.0',evidence:'community'},
+    usda:{pattern:/^usda-\d{1,12}$/,url:'https://fdc.nal.usda.gov/',dataset:'USDA FoodData Central',license:'CC0 1.0',evidence:'official-table'}
+  };
+  const usdaProviders={'Foundation':'usda-foundation','SR Legacy':'usda-sr','Survey (FNDDS)':'usda-fndds','Branded':'usda-branded'};
+  const foodStates=['raw','cooked','boiled','fried','dried','processed'];
 
   function cleanFood(value) {
     if (!value || !validId(value.id) || !['100g','100ml','serving'].includes(value.basis)) return null;
@@ -46,11 +69,28 @@
       if (value[key] != null && !validNumber(value[key],0,limits[key])) return null;
       data[key] = value[key] ?? null;
     }
-    const sourceIds = {mext:/^mext-\d{5}$/, off:/^off-\d{4,24}$/, usda:/^usda-\d{1,12}$/, tfda:/^tfda-[a-z0-9]{1,20}$/};
-    const source = Object.hasOwn(sourceIds,value.source) && sourceIds[value.source].test(value.id)
-      ? value.source : value.source === 'label' ? 'label' : 'manual';
+    const registered=Object.hasOwn(sources,value.source)?sources[value.source]:null;
+    const source = registered?.pattern.test(value.id) ? value.source
+      : ['label','recipe'].includes(value.source) ? value.source : 'manual';
+    const record=sources[source], provider=source==='usda'?((Object.hasOwn(usdaProviders,value.datasetType)?usdaProviders[value.datasetType]:'usda'))
+      : source==='manual'?'custom':source;
+    const providerId=record?value.id.slice(value.id.indexOf('-')+1):value.id;
     const aliases = Array.isArray(value.aliases) ? value.aliases.slice(0,30).map(alias=>textField(alias)).filter(Boolean) : [];
-    return {id:value.id,zh,ja,en,aliases,basis:value.basis,unit:textField(value.unit,16)||'份',source,serving:textField(value.serving),...data};
+    const marks=key=>Array.isArray(value[key])?[...new Set(value[key].filter(n=>Object.hasOwn(limits,n)&&data[n]!=null))]:[];
+    const zhHant=textField(value.zhHant);
+    const provenance=record?{url:record.url,dataset:record.dataset,license:record.license,
+      version:record.version||textField(value.provenance?.version??value.sourceVersion,40),
+      ...(validDate(value.provenance?.retrievedAt??value.retrievedAt)?{retrievedAt:value.provenance?.retrievedAt??value.retrievedAt}:{})}:null;
+    const food={id:value.id,foodId:provider+':'+providerId,provider,providerId,zh,ja,en,aliases,
+      names:{...(zh?{zhHans:zh}:{}),...(zhHant?{zhHant}:{}),...(ja?{ja}:{}),...(en?{en}:{})},
+      ...(zhHant?{zhHant}:{}),basis:value.basis,unit:textField(value.unit,16)||'份',source,
+      evidence:source==='recipe'?'recipe-estimate':source==='label'||provider==='usda-branded'?'label':record?.evidence||'user',
+      serving:textField(value.serving),brand:textField(value.brand),barcode:source==='off'?providerId:'',
+      state:foodStates.includes(value.state)?value.state:null,provenance,
+      ...(source==='usda'&&Object.hasOwn(usdaProviders,value.datasetType)?{datasetType:value.datasetType}:{}),
+      ...(value.nameReviewed===false?{nameReviewed:false}:{}),
+      traceNutrients:marks('traceNutrients'),estimatedNutrients:marks('estimatedNutrients'),...data};
+    return food;
   }
 
   function cleanPortion(value) {
@@ -147,7 +187,16 @@
     return {values,missing};
   }
 
-  const api = {meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
+  function estimateRecipe({id,name,ingredients,weight}) {
+    if(!Array.isArray(ingredients)||!ingredients.length||ingredients.length>30||!validNumber(weight,0.1,10000))return null;
+    const portions=ingredients.map(cleanPortion);
+    if(portions.some(part=>!part||part.food.basis!=='100g'))return null;
+    const {values,missing}=totals(portions);
+    const estimated=Object.fromEntries(nutrients.map(key=>[key,missing.has(key)?null:values[key]*100/weight]));
+    return cleanFood({id,zh:name,basis:'100g',unit:'g',source:'recipe',...estimated});
+  }
+
+  const api = {estimateRecipe,meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -178,6 +178,20 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(kjSaved.food.kcal,250);
     assert.equal(kjSaved.food.source,'label');
     assert.equal(kjSaved.food.zh,'包装米饼');
+    await click('food-add','snack');
+    await page.locator('#food-recipe').click();
+    await fill('recipe-name','鸡蛋配方夹具');
+    await fill('recipe-search','水煮鸡蛋');
+    await page.locator('#recipe-ingredient').selectOption('mext-12005');
+    await fill('recipe-grams','100');
+    await page.locator('#recipe-add').click();
+    await fill('recipe-yield','200');
+    assert.match(await page.locator('#recipe-preview').innerText(),/67 kcal/);
+    await submit('确认配方与份量');
+    await submit('保存记录');
+    const recipe=(await backup()).foodDiary.entries.at(-1);
+    assert.equal(recipe.food.source,'recipe');
+    assert.equal(recipe.food.kcal,67);
     assert.deepEqual(errors,[]);
     console.log('PASS food diary: 46 verified-source rows, trilingual aliases, offline diary, exact scaling, templates across days, editing, deletion, backup and responsive forms.');
   } finally {

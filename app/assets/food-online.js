@@ -17,14 +17,14 @@
     return /^(?:\d{8}|\d{12,14})$/.test(digits) ? digits : '';
   }
 
-  function requestUrl(kind, query, page=1) {
+  function requestUrl(kind, query, page=1, {demoKey=true}={}) {
     if (kind === 'off-detail' && barcode.test(query))
       return links.off+'api/v2/product/'+query+'.json?'+new URLSearchParams({fields:[...offFields,...offNutrition].join(',')});
     if (kind === 'off')
       return 'https://search.openfoodfacts.org/search?'+new URLSearchParams({q:query, page, page_size:12, fields:[...offFields,...offNutrition].join(',')});
     if (kind === 'usda')
       return 'https://api.nal.usda.gov/fdc/v1/foods/search?'+new URLSearchParams({
-        query,pageNumber:page,pageSize:8,api_key:'DEMO_KEY'
+        query,pageNumber:page,pageSize:8,...(demoKey?{api_key:'DEMO_KEY'}:{})
       });
     throw new Error('Unknown food source.');
   }
@@ -93,16 +93,30 @@
   }
 
   function usdaFood(item) {
-    if (!fdcId.test(String(item?.fdcId))) return null;
+    if (!fdcId.test(String(item?.fdcId))||!['Foundation','SR Legacy','Survey (FNDDS)','Branded'].includes(item.dataType)) return null;
     const en = safeText(item.description);
     if (!en) return null;
     const id = 'usda-'+item.fdcId;
+    const brand=safeText(item.brandName||item.brandOwner);
+    const datasetType=item.dataType;
+    const servings=item.labelNutrients;
+    if(datasetType==='Branded'&&servings&&Number.isFinite(item.servingSize)&&item.servingSize>0){
+      const measure=safeText(item.servingSizeUnit);
+      const label=(name,limit)=>value(servings[name]?.value,limit);
+      const food={id,en,brand,datasetType,source:'usda',basis:'serving',unit:'份',serving:safeText(item.householdServingFullText)||item.servingSize+' '+measure,
+        kcal:label('calories',9000),protein:label('protein',1000),fat:label('fat',1000),carbs:label('carbohydrates',1000),
+        fiber:label('fiber',1000),sugars:label('sugars',1000),sodiumMg:label('sodium',1000000)};
+      return {id,en,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
+    }
     const nutrients = Array.isArray(item.foodNutrients) ? item.foodNutrients : [];
-    const lookup = (number,unit,max) => value(nutrients.find(n=>n?.nutrientId===number && n.unitName===unit)?.value,max);
+    const lookup = (number,unit,max) => value(nutrients.find(n=>n?.nutrientId===number && n.unitName?.toUpperCase()===unit)?.value,max);
+    const kj=lookup(1062,'KJ',37656);
     const kcal = lookup(1008,'KCAL',9000) ?? lookup(2047,'KCAL',9000) ?? lookup(2048,'KCAL',9000)
-      ?? (lookup(1062,'KJ',37656) == null ? null : lookup(1062,'KJ',37656)/4.184);
-    return {id,en,food:kcal!=null?{id,en,basis:'100g',unit:'g',source:'usda',kcal,
-      protein:lookup(1003,'G',1000),fat:lookup(1004,'G',1000),carbs:lookup(1005,'G',1000)}:null};
+      ?? (kj==null?null:kj/4.184);
+    const food={id,en,basis:'100g',unit:'g',source:'usda',datasetType,brand,kcal,protein:lookup(1003,'G',1000),
+      fat:lookup(1004,'G',1000),carbs:lookup(1005,'G',1000),fiber:lookup(1079,'G',1000),
+      sugars:lookup(2000,'G',1000)??lookup(1063,'G',1000),sodiumMg:lookup(1093,'MG',1000000)};
+    return {id,en,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
   }
 
   function results(kind, payload) {
@@ -131,7 +145,9 @@
   function usdaQuery(query, localCatalog) {
     if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) return query;
     const term = root.FoodDiary.normalize(query);
-    return localCatalog.find(food=>[food.zh,food.ja,...food.aliases].some(name=>root.FoodDiary.normalize(name)===term))?.en || '';
+    const searchable=localCatalog.filter(food=>food.en);
+    const exact=searchable.find(food=>[food.zh,food.zhHant,food.ja,...(food.aliases||[])].filter(Boolean).some(name=>root.FoodDiary.normalize(name)===term));
+    return exact?.en||'';
   }
 
   const api = {links,requestUrl,sourceUrl,barcodeQuery,offProduct,results,usdaQuery};
