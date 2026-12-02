@@ -82,7 +82,7 @@
   combined.typingStats=map(a.typingStats,b.typingStats,(left,right)=>prefer(left,right,['attempts','errors']));
   const foodA=a.foodDiary,foodB=b.foodDiary;
   combined.foodDiary={...foodB,...foodA};
-  for(const field of ['entries','foods','templates','workouts','workoutTemplates'])
+  for(const field of ['entries','foods','templates','workouts','workoutTemplates','cyclePlans'])
    if(foodA[field]||foodB[field])combined.foodDiary[field]=array(foodA[field],foodB[field],entry=>entry.id,
     (left,right)=>prefer(left,right,['updatedAt','createdAt']));
   for(const field of ['goals','macroGoals','profiles'])combined.foodDiary[field]=map(foodA[field],foodB[field]);

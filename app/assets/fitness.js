@@ -66,7 +66,7 @@
       ['ski','sports',['高山滑雪（滑行时段）','Downhill skiing (active time)','アルペンスキー（滑走時間）']],['tai_chi','mobility',['太极','Tai chi','太極拳']],
       ['band','strength',['弹力带训练','Resistance bands','バンドトレーニング']],['circuit','strength',['循环训练','Circuit training','サーキット']],
       ['mobility','mobility',['关节活动度','Mobility drills','可動域運動']]
-    ].map(([id,cat,label])=>[id,cat,label,cat==='strength'?strength:['movement']]),
+    ].map(([id,cat,label])=>[id,cat,label,cat==='strength'?strength:id==='commute'?['movement','distance']:['movement']]),
     ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement'],[2.5,4,7]]
   ].map(([id,category,label,fields,levels])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels}])));
   const ranges={activeMinutes:[0,720],distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
@@ -84,6 +84,7 @@
        !split.every((n,i)=>number(n,[10,20,45][i],[35,35,65][i]))||
        Math.abs(split.reduce((a,b)=>a+b,0)-100)>0.001)return null;
     const result={age:p.age,cm:p.cm,kg:p.kg,sex:p.sex,activity:p.activity,split:[...split]};
+    if(p.energyMode==='tdee'||p.energyMode==='routine-plus-training')result.energyMode=p.energyMode;
     if(number(p.bodyFat,4,60))result.bodyFat=p.bodyFat;
     if(number(p.restHr,35,120))result.restHr=p.restHr;
     if(Object.hasOwn(goals,p.goalMode))result.goalMode=p.goalMode;
@@ -113,21 +114,50 @@
     return rows.reduce((sum,r)=>r.unit==='reps'&&(includeWarm||!r.warm)&&['pair','single','total','machine','added'].includes(r.mode)
       ?sum+(r.kg||0)*r.count*(r.mode==='pair'?2:1):sum,0);
   }
-  function inputIssue(e){
+  const speedLimits = {outdoor_bike:[3,80],commute:[3,60],run:[3,35],treadmill:[1,30],walk:[0.5,10]};
+  const modelSpeedLimits = {outdoor_bike:[8,45],run:[6.4,23],walk:[2,8]};
+  const wattLimits = {bike:1500,outdoor_bike:1500,row:1200};
+
+  function validity(e){
+    if(!e||!number(e.minutes,0.1,720)||!Object.hasOwn(kinds,e.kind))return {status:'incomplete'};
+    const speedField=Number.isFinite(e.distance)?'distance':Number.isFinite(e.pace)?'pace':null;
+    const speed=speedField==='distance'?e.distance/e.minutes*60:speedField==='pace'?60/e.pace:null;
+    const limit=speedLimits[e.kind];
+    if(limit&&speed!=null&&!number(speed,...limit))return {status:'implausible',field:speedField,value:speed,limit};
+    if(wattLimits[e.kind]&&e.watts!=null&&!number(e.watts,0,wattLimits[e.kind]))
+      return {status:'implausible',field:'watts',value:e.watts,limit:[0,wattLimits[e.kind]]};
+    const rates={swim:['swimMetres',5,120],jump_rope:['jumpCount',20,300]};
+    const rate=rates[e.kind];
+    if(rate){
+      const [field,min,max]=rate;
+      const total=e[field]??(e.kind==='swim'&&e.distance!=null?e.distance*1000:e.kind==='jump_rope'?e.reps:null);
+      if(total!=null&&!number(total/e.minutes,min,max))return {status:'implausible',field,value:total/e.minutes,limit:[min,max]};
+    }
+    if(e.manual!=null)return {status:'ok'};
+    if(e.weight==null)return {status:'incomplete'};
+    const model=modelSpeedLimits[e.kind];
+    if(model&&speed!=null&&!(e.kind==='outdoor_bike'&&e.watts!=null)&&!number(speed,...model))
+      return {status:'out-of-model',field:speedField,value:speed,limit:model};
+    return {status:'ok'};
+  }
+
+  function inputIssue(e,{historical=false}={}){
     for(const key of ['sets','reps','jumpCount','floors','steps']){
       if(e[key]!=null&&!Number.isInteger(e[key]))return key;
     }
     if(e.activeMinutes!=null&&e.activeMinutes>e.minutes)return 'activeMinutes';
     if(e.sets>1&&e.rest*(e.sets-1)>60*e.minutes)return 'rest';
-    return '';
+    if(historical)return '';
+    const check=validity(e);
+    return check.status==='implausible'?check.field:'';
   }
 
-  function exercise(e){
+  function exercise(e,{historical=false}={}){
     if(!e||!Object.hasOwn(kinds,e.kind)||!number(e.minutes,0.1,720)||
        !['moderate','vigorous','light'].includes(e.effort)||(e.weight==null?e.version!==2:!number(e.weight,30,400)))return null;
     const result={kind:e.kind,minutes:e.minutes,effort:e.effort,weight:e.weight};
     if(e.version===2){
-      if(inputIssue(e))return null;
+      if(inputIssue(e,{historical}))return null;
       result.version=2;
       if(e.setLog!=null){
         const rows=cleanSets(e.setLog);
@@ -171,6 +201,7 @@
     if(result.distance&&result.pace&&Math.abs(result.minutes/result.distance-result.pace)>0.05)return null;
     if(result.distance&&(result.kind==='run'||result.kind==='treadmill'||result.kind==='walk')&&result.distance/result.minutes*60>35)return null;
     if(result.pace&&!result.distance&&result.minutes/result.pace>300)return null;
+    if(!historical&&validity(result).status==='implausible')return null;
     return result;
   }
 
@@ -224,6 +255,18 @@
   }
 
   // Standard activity METs use the Adult Compendium reference resting rate.
+  // 2024 Adult Compendium codes 01010, 01020, 01030, 01040, 01050 and 01060.
+  // The speed anchors are representative points used for interpolation by Kotobloom.
+  const outdoorBikeAnchors=[[12,4],[17.6,6.8],[20.9,8],[24.1,10],[28.2,12],[35,16.8]];
+  function cyclingSpeedMet(speed){
+    const index=outdoorBikeAnchors.findIndex(([anchor])=>anchor>=speed);
+    if(index<0)return outdoorBikeAnchors.at(-1)[1];
+    if(index===0)return outdoorBikeAnchors[0][1];
+    const [lowSpeed,lowMet]=outdoorBikeAnchors[index-1];
+    const [highSpeed,highMet]=outdoorBikeAnchors[index];
+    return lowMet+(highMet-lowMet)*(speed-lowSpeed)/(highSpeed-lowSpeed);
+  }
+
   function activityMet(e,index){
     const format=formatLevels[e.kind];
     if(format&&Object.hasOwn(format,e.movement))return format[e.movement];
@@ -252,8 +295,8 @@
         return clamp([5.3,6,7.5][index]+Math.min(2,climbingMet(e,speed))+(e.load||0)/e.weight*2,5.3,9.2);
       case 'outdoor_bike':
         if(e.watts!=null)return step(e.watts,cyclingWatts);
-        return clamp((speed?step(speed,[[16,4],[20,6.8],[22.5,8],[25.7,10],[32,12],[Infinity,15.8]]):[4,6.8,10][index])
-          +Math.min(2,climbingMet(e,speed)),4,15.8);
+        return clamp((speed?cyclingSpeedMet(speed):[4,6.8,10][index])
+          +Math.min(2,climbingMet(e,speed)),4,16.8);
       case 'elliptical': return e.level>0?clamp(4+e.level/5,4,9):[4,5,9][index];
       case 'row': return e.watts!=null?step(e.watts,[[100,5],[150,7.5],[200,11],[Infinity,14]]):[3.5,5,7.3][index];
       case 'bike': return e.watts!=null?step(e.watts,cyclingWatts):[3.5,6.8,8][index];
@@ -290,6 +333,7 @@
   const methods={
     device:['设备活动热量','Device active energy','機器の活動量'],total:['设备总热量减静息','Device total less resting energy','機器の総量から安静時を除く'],
     plan:['按已完成训练与恢复估算','Completed work and recovery','完了分と休憩から推定'],legacy:['旧版计划摘要','Legacy plan estimate','旧プランの推定値'],
+    'speed-interp':['按速度平滑估算','Interpolated cycling speed estimate','速度を補間して推定'],
     speed:['按配速或距离与时间','Pace or distance and time','ペースまたは距離と時間'],power:['按平均功率','Average power','平均出力'],
     form:['按运动形式','Activity format','種目の形式'],effort:['按项目与主观强度粗估','Activity and perceived effort','種目と主観的強度'],
     count:['按动作频率','Movement rate','運動の頻度'],level:['按器械档位粗估','Machine level estimate','機器レベルから推定'],
@@ -309,7 +353,8 @@
     if(e.version===2&&e.kind==='other')return 'missing';
     if(Object.hasOwn(formats[e.kind]||{},e.movement))return 'form';
     if(['bike','row','outdoor_bike'].includes(e.kind)&&e.watts!=null)return 'power';
-    if(['run','treadmill','walk','outdoor_bike'].includes(e.kind)&&(e.distance||e.pace))return 'speed';
+    if(e.kind==='outdoor_bike'&&e.distance)return 'speed-interp';
+    if(['run','treadmill','walk'].includes(e.kind)&&(e.distance||e.pace))return 'speed';
     if((e.kind==='stairs'&&(e.steps||e.floors))||e.jumpCount)return 'count';
     if(['stairs','elliptical'].includes(e.kind)&&e.level>0)return 'level';
     if(strengthLevels[e.kind]&&e.sets&&e.reps&&e.rest!=null)return 'density';
@@ -322,8 +367,9 @@
   function estimate(e,p,restingRate=p?base(p).resting/1440:null){
     if(e.snapshot)return e.snapshot;
     const adultReference=referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
-    const method=adultReference&&p?.age>=60&&e.manual==null?'missing':estimateMethod(e);
-    if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total'))return {method:'missing',net:null,gross:null,intensity:0};
+    const check=validity(e);
+    const method=check.status!=='ok'||(adultReference&&p?.age>=60&&e.manual==null)?'missing':estimateMethod(e);
+    if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total'))return {method:'missing',net:null,gross:null,intensity:0,status:check.status};
     const standardRate=0.0175*e.weight;
     const resting=(restingRate??standardRate)*e.minutes;
     const intensity=met(e,p);
@@ -340,18 +386,19 @@
     const restingRate=result?result.resting/1440:null;
     const sessionBurns=sessions.map(e=>estimate(e,p,restingRate).net);
     const training=sessionBurns.reduce((sum,burn)=>sum+burn,0);
-    if(!result)return {training,sessionBurns};
-    const total=result.routine+training,goalMode=p.goalMode||'maintain';
+    const mode=p?.energyMode||'routine-plus-training';
+    if(!result)return {training,sessionBurns,mode};
+    const total=result.routine+(mode==='tdee'?0:training),goalMode=p.goalMode||'maintain';
     const adjustment=goals[goalMode]??0;
     const target=adjustment<0?Math.max(total+adjustment,result.resting,1200):total+adjustment;
-    return {...result,training,sessionBurns,total,target,goalMode,macro:macros(target,p.split)};
+    return {...result,training,sessionBurns,mode,total,target,goalMode,macro:macros(target,p.split)};
   }
 
   function macros(kcal,split){
     return Object.fromEntries(['protein','fat','carbs'].map((key,i)=>[key,kcal*split[i]/100/(i===1?9:4)]));
   }
 
-  const api={referenceActivities,methods,volume,cleanSets,inputIssue,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,summary,macros,parsePace,paceOf,distanceOf};
+  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,summary,macros,parsePace,paceOf,distanceOf};
   root.Fitness=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -29,19 +29,27 @@ function receiveFoodOnline(response) {
 function requestFoodOnline(kind,query,page,finish) {
   const url = FoodOnline.requestUrl(kind,query,page);
   const token = newFoodId('food-search');
-  const failure = {token,status:0};
+  const failure = {token,status:0,kind:'timeout'};
   const sent = foodOnlineRequests.send(token,finish,failure,()=>{
     if (native && typeof Android.searchFood === 'function') Android.searchFood(token,url);
     else fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout?.(22000)})
       .then(async response=>response.ok?{token,data:await response.json()}:{token,status:response.status})
-      .catch(()=>failure).then(receiveFoodOnline);
+      .catch(error=>({...failure,kind:error?.name==='TimeoutError'?'timeout':'network'})).then(receiveFoodOnline);
   });
   if(!sent)finish(failure);
 }
 
-function foodOnlineError(status) {
-  if (status===429) return '查询次数达到数据源上限。稍后重试，或打开官网查找。';
+function foodOnlineError({status,kind,retryAfter}) {
+  if (status===429) return Number.isInteger(retryAfter)&&retryAfter>0
+    ? `查询次数达到上限。请在 ${retryAfter} 秒后重试。` : '查询次数达到数据源上限。稍后重试，或打开官网查找。';
   if (status===404) return '这个商品目前无法查看。可以打开原始资料核对。';
+  if (status===401 || status===403) return '数据源拒绝了请求。可在官网查看该资料。';
+  if (kind==='timeout') return '等待数据源超时。已保留本机结果。';
+  if (kind==='dns' || kind==='network') return '网络暂不可用。已保留本机结果。';
+  if (kind==='tls') return '无法与数据源建立安全连接。';
+  if (kind==='too-large' || kind==='parse') return '数据源返回的结果暂不可读。';
+  if (kind==='forbidden-host') return '该数据源地址不可用。';
+  if (kind==='busy') return '正在处理其他查询，请稍后再试。';
   return '暂时未取得在线结果。请检查网络后重试。';
 }
 
@@ -107,7 +115,7 @@ function mountFoodPicker(query='', initial=null) {
       const shown = matches.slice(0,20);
       status.textContent = q ? (shown.length===matches.length?matches.length+' 条匹配':'显示前 '+shown.length+' 条，共 '+matches.length+' 条')
         : (recent.length?'最近吃过与常见食物':'常见食物');
-      box.innerHTML = (shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),formatFood(food.kcal)+' kcal')).join('')
+      box.innerHTML = (shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),foodEnergyLabel(food.kcal))).join('')
         : '<p class="sub">本机没有搜到。可以在线查找，或手填包装营养表。</p>')+
         (q?'<div class="food-find-actions"><button type="button" class="btn secondary" id="food-more-off">在线查更多包装食品</button>'+
           '<button type="button" class="btn secondary" id="food-more-usda">在线查更多基础食材</button></div>':'');
@@ -124,7 +132,7 @@ function mountFoodPicker(query='', initial=null) {
       : scope==='off'&&!offAvailable?'包装食品的在线检索可在 Android 应用内使用。':'');
     if (!result) {box.innerHTML='';return;}
     box.innerHTML = result.matches.length ? result.matches.map(item=>foodSearchRow(item,'food-online-item',
-      item.food?foodReference(item.food):'查看资料',item.food?formatFood(item.food.kcal)+' kcal':'')).join('')
+      item.food?foodReference(item.food):'查看资料',item.food?foodEnergyLabel(item.food.kcal):'')).join('')
       : '<p class="sub">这一页没有匹配。可换关键词、语言或数据源。</p>';
     if (!picker.loading && result.pageCount>1) {
       controls.innerHTML = '<button type="button" class="small-link" id="food-prev-page" '+(result.page<=1?'disabled':'')+'>上一页</button>'+
@@ -160,7 +168,7 @@ function mountFoodPicker(query='', initial=null) {
     requestFoodOnline(scope,query,page,response=>{
       if (!isCurrent(version)) return;
       picker.loading = false;
-      if (!response.data) {picker.error=foodOnlineError(response.status);draw();return;}
+      if (!response.data) {picker.error=foodOnlineError(response);draw();return;}
       try {
         const found = FoodOnline.results(scope,response.data);
         picker.resultsByScope.set(scope,{...found,page,sourceQuery:query});
@@ -191,7 +199,7 @@ function mountFoodPicker(query='', initial=null) {
         if (item) return showOnlineFood(item);
         picker.error = '这个条码没有查到商品。可试试商品名，或手填包装营养表。';
       } else {
-        picker.error = response.data?'数据源返回暂不可读的结果，请重试。':foodOnlineError(response.status);
+        picker.error = response.data?'数据源返回暂不可读的结果，请重试。':foodOnlineError(response);
       }
       draw();
     });

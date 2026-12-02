@@ -266,7 +266,16 @@ public class MainActivity extends Activity {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
         if(!prefs.edit().putString(field,encrypted).commit())throw new Exception("保存失败，请检查存储空间");
     }
-    private void pauseMusic(){ music.command("pause","",0); }
+    private enum AudioSource { MUSIC, PERSONAL, ONLINE_SPEECH, SYSTEM_SPEECH, LOCAL_CLIP, THEATER, RECORDING }
+
+    private void prepareAudio(AudioSource source) {
+        if (source != AudioSource.MUSIC) music.command("pause", "", 0);
+        if (source != AudioSource.PERSONAL) personalListening.pause();
+        if (source != AudioSource.ONLINE_SPEECH) onlineSpeech.stop();
+        stopPlayer();
+        if (source != AudioSource.SYSTEM_SPEECH) studySpeech.stop();
+        if (source != AudioSource.THEATER) theater.play(false);
+    }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
         @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
@@ -342,7 +351,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if(destroyed)return;
                 if("play".equals(action)||"playFavorite".equals(action)||"playOrdered".equals(action)||"select".equals(action)||"toggle".equals(action)||"onlinePlay".equals(action)||"playlistPlay".equals(action)||"lxPlay".equals(action)) {
-                    personalListening.pause(); onlineSpeech.stop(); stopPlayer(); studySpeech.stop();
+                    prepareAudio(AudioSource.MUSIC);
                 }
                 music.command(action,value,at);
             });
@@ -360,7 +369,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (!destroyed) personalListening.open(id, token); });
         }
         @JavascriptInterface public void seekPersonalAudio(String token, int position, int end, boolean play) {
-            runOnUiThread(() -> { if (!destroyed) { if(play) pauseMusic(); personalListening.seek(token, position, end, play); } });
+            runOnUiThread(() -> { if (!destroyed) { if(play) prepareAudio(AudioSource.PERSONAL); personalListening.seek(token, position, end, play); } });
         }
         @JavascriptInterface public void analyzeMusicTake(String token) {
             runOnUiThread(() -> { if (!destroyed) personalListening.analyzeTake(token, lessonRecording.getTake(token)); });
@@ -539,8 +548,13 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void searchFood(String token, String address) {
             if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
-            boolean accepted=submitNetwork(foodNetwork,()->event("foodOnline",OnlineFood.request(token,address)));
-            if(!accepted)event("foodOnline",obj("token",token,"status","0"));
+            boolean accepted=submitNetwork(foodNetwork,()->{
+                String version;
+                try { version=getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+                catch (android.content.pm.PackageManager.NameNotFoundException error) { version="unknown"; }
+                event("foodOnline",OnlineFood.request(token,address,version));
+            });
+            if(!accepted)event("foodOnline",obj("token",token,"kind","busy"));
         }
         @JavascriptInterface public void chat(String payload) {
             final JSONObject request;
@@ -552,12 +566,10 @@ public class MainActivity extends Activity {
                 event("api",obj("id",id,"error","已有请求正在处理，请稍后重试。"));
         }
         @JavascriptInterface public void speak(String text,String lang,float speed){speakTracked(text,lang,speed,"system-speech");}
-        @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{pauseMusic();stopPlayer();studySpeech.stop();try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
+        @JavascriptInterface public void speakOnline(String request){runOnUiThread(()->{prepareAudio(AudioSource.ONLINE_SPEECH);try{onlineSpeech.play(readSettings(),request);}catch(Exception e){event("notice","语音配置读取失败。");}});}
         @JavascriptInterface public void clearSpeechCache(){runOnUiThread(()->onlineSpeech.clearCache());}
         @JavascriptInterface public void speakTracked(String text,String lang,float speed,String token){runOnUiThread(()->{
-            onlineSpeech.stop();
-            stopPlayer();
-            pauseMusic();
+            prepareAudio(AudioSource.SYSTEM_SPEECH);
             studySpeech.speak(text,lang,speed,token);
         });}
         @JavascriptInterface public void playAudio(String path, float speed) {
@@ -576,10 +588,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void startLessonTake(String token) {
             runOnUiThread(() -> {
-                onlineSpeech.stop();
-                stopPlayer();
-                studySpeech.stop();
-                pauseMusic();
+                prepareAudio(AudioSource.RECORDING);
                 lessonRecording.start(token);
             });
         }
@@ -676,15 +685,12 @@ public class MainActivity extends Activity {
         });}
     }
     private void startListening(){
-        pauseMusic();
-        onlineSpeech.stop();stopPlayer();studySpeech.stop();Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        prepareAudio(AudioSource.RECORDING);
+        Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,pendingSpeechLang);i.putExtra(RecognizerIntent.EXTRA_PROMPT,"请说出你想练习的内容");i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
         try{startActivityForResult(i,8);}catch(Exception e){event("notice","这台设备没有可用的系统语音识别服务。可输入跟读文本，或安装支持英日语的识别服务。");}
     }
     private void playPackagedAudio(String path, float speed, String token) {
-        pauseMusic();
-        stopPlayer();
-        onlineSpeech.stop();
-        studySpeech.stop();
+        prepareAudio(AudioSource.LOCAL_CLIP);
         try (AssetFileDescriptor audio = getAssets().openFd(path)) {
             player = new MediaPlayer();
             player.setAudioAttributes(new AudioAttributes.Builder()
@@ -722,10 +728,7 @@ public class MainActivity extends Activity {
     }
 
     private void playLessonTake(String recordingToken, String playToken) {
-        pauseMusic();
-        stopPlayer();
-        onlineSpeech.stop();
-        studySpeech.stop();
+        prepareAudio(AudioSource.LOCAL_CLIP);
         File take = lessonRecording.getTake(recordingToken);
         if (take == null) {
             event("audioError", obj("token", playToken, "error", "这次录音已不可用，请重新录一遍。"));
@@ -849,7 +852,7 @@ public class MainActivity extends Activity {
             case "layout":runOnUiThread(()->theater.layout(input.optInt("x"),input.optInt("y"),
                     Math.max(0,Math.min(6000,input.optInt("width"))),Math.max(0,Math.min(6000,input.optInt("height")))));return;
             case "leave":runOnUiThread(()->theater.leave());return;
-            case "play":runOnUiThread(()->{if(theater.matches(token)){if(input.optBoolean("value")){music.command("pause","",0);personalListening.pause();onlineSpeech.stop();stopPlayer();studySpeech.stop();}theater.play(input.optBoolean("value"));}});return;
+            case "play":runOnUiThread(()->{if(theater.matches(token)){if(input.optBoolean("value"))prepareAudio(AudioSource.THEATER);theater.play(input.optBoolean("value"));}});return;
             case "lookup":runOnUiThread(()->{if(theater.matches(token))theater.lookup(input.optBoolean("value"));});return;
             case "seek":runOnUiThread(()->{if(theater.matches(token))theater.seek(input.optInt("at"));});return;
             case "rate":runOnUiThread(()->{if(theater.matches(token))theater.rate((float)input.optDouble("rate",1));});return;
@@ -857,7 +860,7 @@ public class MainActivity extends Activity {
             case "open":runOnUiThread(()->{
                 String id=input.optString("id");
                 listeningRoom.stopFollower();
-                music.command("pause","",0);
+                prepareAudio(AudioSource.THEATER);
                 theater.open(id,token,input.optInt("at"),()->videoSources.play(id));
             });return;
             case "pick":runOnUiThread(()->pickTheater(input.optString("kind"),token));return;

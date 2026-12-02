@@ -299,8 +299,32 @@ const fitnessMoves=Object.entries(fitnessMoveLibrary).flatMap(([part,groups])=>g
   id:row[1].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),part,equipment:Object.keys(fitnessEquipment)[i],
   label:row.slice(0,3),count:row[4],unit:row[5]?'seconds':'reps',cue:fitnessMoveCues[row[3]],pattern:fitnessMovementPattern(row[1],row[3])
 }))));
+// Bar movements are selected explicitly so the gym plan never assumes a particular station.
+const pullupCue=['稳定躯干，控制下降。','Keep your trunk steady and lower with control.','体幹を安定させ、ゆっくり下ろす。'];
+const pullupMovements=[
+  ['pull-up','标准引体向上','Pull-up','懸垂','body', 'reps',6],
+  ['wide-grip-pull-up','宽握引体向上','Wide-grip pull-up','ワイドグリップ懸垂','body','reps',6],
+  ['close-grip-pull-up','窄握引体向上','Close-grip pull-up','ナローグリップ懸垂','body','reps',6],
+  ['chin-up','反握引体向上','Chin-up','逆手懸垂','body','reps',6],
+  ['neutral-grip-pull-up','中立握引体向上','Neutral-grip pull-up','ニュートラルグリップ懸垂','body','reps',6],
+  ['band-assisted-pull-up','弹力带辅助引体向上','Band-assisted pull-up','バンド補助懸垂','band','reps',6],
+  ['machine-assisted-pull-up','器械辅助引体向上','Machine-assisted pull-up','マシン補助懸垂','assisted','reps',6,
+    ['配重越大，辅助越多。','A heavier counterweight provides more assistance.','カウンターウエイトが重いほど補助が大きくなる。']],
+  ['kipping-pull-up','借力引体向上','Kipping pull-up','キッピング懸垂','body','reps',5,
+    ['按借力技术单独记录。','Log this separately from strict pull-ups.','反動なしの懸垂と分けて記録する。']],
+  ['butterfly-pull-up','蝶式引体向上','Butterfly pull-up','バタフライ懸垂','body','reps',5,
+    ['按蝶式技术单独记录。','Log this separately from kipping and strict reps.','キッピングや反動なしの懸垂と分けて記録する。']],
+  ['weighted-pull-up','负重引体向上','Weighted pull-up','加重懸垂','added','reps',5],
+  ['eccentric-pull-up','离心引体向上','Eccentric pull-up','ネガティブ懸垂','body','reps',4],
+  ['dead-hang','悬垂','Dead hang','デッドハング','body','seconds',20,
+    ['按悬垂时长记录。','Record the duration of the hang.','ぶら下がった時間を記録する。']]
+];
+for(const [id,zh,en,ja,loadMode,unit,count,cue] of pullupMovements){
+  fitnessMoves.push({id,part:'back',equipment:'gym',label:[zh,en,ja],loadMode,unit,count,cue:cue||pullupCue,
+    pattern:'vertical-pull',activityType:loadMode==='assisted'?'weights':'bodyweight'});
+}
 const movementById=new Map(fitnessMoves.map(m=>[m.id,m]));
-const fitnessAliases={'卧推':'wotui wt chest press','下拉':'xiala xl pull down','深蹲':'shendun sd squat','划船':'huachuan hc rowing','硬拉':'yingla yl deadlift','俯卧撑':'fuwocheng fwc pushup','侧平举':'cepingju cpj','跑步':'paobu pb','步行':'buxing bx','游泳':'youyong yy','羽毛球':'yumaoqiu ymq'};
+const fitnessAliases={'引体':'yinti yt pull-up pullup','悬垂':'xuanchui xc hang 懸垂','卧推':'wotui wt chest press','下拉':'xiala xl pull down','深蹲':'shendun sd squat','划船':'huachuan hc rowing','硬拉':'yingla yl deadlift','俯卧撑':'fuwocheng fwc pushup','侧平举':'cepingju cpj','跑步':'paobu pb','步行':'buxing bx','游泳':'youyong yy','羽毛球':'yumaoqiu ymq'};
 const catalogFitness=typeof module!=='undefined'?require('./fitness.js'):Fitness;
 const catalogFood=typeof module!=='undefined'?require('./food-diary.js'):FoodDiary;
 const catalogue=fitnessMoves.map(m=>({...m,type:'move'})).concat(Object.entries(catalogFitness.kinds).map(([id,k])=>({id,type:'activity',label:k.label,equipment:'',part:''})));

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 const Diary = require('../assets/food-diary.js');
 const Online = require('../assets/food-online.js');
 const Core = require('../assets/core.js');
@@ -40,7 +40,7 @@ assert.equal(Online.results('usda',{foods:[{...usda,fdcId:123456,dataType:'Found
   {nutrientId:2047,unitName:'KCAL',value:240}]}],totalPages:1}).matches[0].food.kcal,240);
 
 (async()=>{
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page = await browser.newPage({viewport:{width:390,height:820}});
     const errors = [];

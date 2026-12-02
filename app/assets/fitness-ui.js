@@ -49,8 +49,8 @@ function readFitnessDraft(){
 }
 function fitnessMarkup(day,energy,intake,goal,sessions){
   const p=Fitness.effective(state.foodDiary.profiles,day);
-  const remaining=goal===null?0:goal-intake;
-  const percent=goal?Math.min(100,Math.max(0,intake/goal*100)):0;
+  const remaining=goal===null||intake==null?null:goal-intake;
+  const percent=goal&&intake!=null?Math.min(100,Math.max(0,intake/goal*100)):0;
   const goalButtons=Object.entries(fitnessGoals).map(([id,labels])=>
     `<button type="button" class="fitness-chip" data-action="fitness-goal" data-value="${id}" aria-pressed="${id===energy.goalMode}">${fl(labels)}</button>`).join('');
   const metric=(label,value)=>`<div><span>${label}</span><strong>${value}</strong></div>`;
@@ -90,22 +90,23 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
         <div class="fitness-energy-lead">
           <div class="fitness-budget">
             <span>${goal===null?localeText('已记摄入','Logged intake','記録済み摂取量'):localeText('当日摄入目标','Daily intake target','1日の摂取目標')}</span>
-            <strong class="fitness-target">${formatFood(goal??intake)} <small>kcal</small></strong>
+            <strong class="fitness-target">${goal==null&&intake==null?'—':formatFood(goal??intake)+' <small>kcal</small>'}</strong>
             ${goal===null?`<p class="sub">${localeText('添加身体档案，查看当天热量目标。','Add a body profile to see your daily calorie target.','身体情報を追加すると、摂取目標が表示されます。')}</p>`:
+              remaining==null?`<p class="sub">${localeText('当天有记录缺少热量。','Some entries have no energy value.','熱量が未記入の項目があります。')}</p>`:
               `<span class="fitness-remaining">${remaining<0?localeText('超出目标','Above target','目標超過'):localeText('距目标还差','Remaining to target','目標まで')} <strong>${formatFood(Math.abs(remaining))} kcal</strong></span>`}
           </div>
-          ${goal===null?`<div class="fitness-energy-ring" aria-hidden="true"><span>${icon('utensils',26)}</span></div>`:
+          ${goal===null||intake==null?`<div class="fitness-energy-ring" aria-hidden="true"><span>${icon('utensils',26)}</span></div>`:
             `<div class="fitness-energy-ring" style="--fitness-progress:${percent}%" role="progressbar" aria-valuemin="0" aria-valuemax="100"
               aria-valuenow="${Math.round(percent)}" aria-label="${localeText('摄入目标进度','Intake target progress','摂取目標の進捗')}"><span>${Math.round(percent)}<small>%</small></span></div>`}
         </div>
-        ${goal!==null?`<div class="fitness-budget-detail"><span>${localeText('已记摄入','Logged intake','記録済み摂取量')} <b>${formatFood(intake)} kcal</b></span>
+        ${goal!==null?`<div class="fitness-budget-detail"><span>${localeText('已记摄入','Logged intake','記録済み摂取量')} <b>${intake==null?'—':formatFood(intake)+' kcal'}</b></span>
           ${p?`<span>${localeText('全天预计消耗','Estimated daily burn','1日の推定消費量')} <b>${cal(energy.total)}</b></span>`:''}</div>`:''}
         ${p?`<div class="fitness-goals" role="group" aria-label="${localeText('目标模式','Goal mode','目標モード')}">${goalButtons}</div>
           ${FoodDiary.goalOn(state.foodDiary,day)!=null?`<small>${localeText('当前使用手动摄入目标','Using your custom intake target','手動で設定した摂取目標を使用中')}</small>`:''}`:''}
       </div>
       <div class="fitness-metrics" aria-label="${localeText('身体与活动指标','Body and activity metrics','身体と活動の指標')}">
         ${metric(localeText('静息代谢','Resting energy','安静時消費量'),p?cal(energy.resting):'—')}
-        ${metric(localeText('日常活动基线','Daily baseline','日常活動込み'),p?cal(energy.routine):'—')}
+        ${metric(energy.mode==='tdee'?'TDEE':localeText('日常活动基线','Daily baseline','日常活動込み'),p?cal(energy.routine):'—')}
         ${metric(localeText('净运动消耗','Net exercise','運動の追加分'),'+'+cal(energy.training))}
         ${metric('BMI',p?formatFood(energy.bmi):'—')}
       </div>
@@ -115,7 +116,7 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
      <ul>${sessions.map((e,index)=>`<li><button type="button" data-action="fitness-edit" data-value="${e.id}"><span><strong>${workoutLabel(e)}</strong>
      <small>${esc(workoutDetails(e))}</small></span><b>${energy.sessionBurns[index]==null?'—':'+'+cal(energy.sessionBurns[index])}</b></button></li>`).join('')}</ul></details>`:''}
     ${p?`<details class="fitness-method"><summary>${localeText('消耗怎么算','How burn is estimated','消費量の計算方法')}</summary>
-      <p class="sub">${localeText('全天预计消耗 = 静息代谢 × 日常活动系数 + 净运动消耗。公式和运动参数给出估算值。设备记录的活动热量直接计入，同一段运动只需记录一次。','Estimated burn adds routine activity and net exercise. Equations and activity details provide estimates. Device active calories count directly. Log each session once.','推定消費量は日常活動込みの消費量と運動追加分の合計です。計算式と運動情報による推定値です。機器の活動カロリーはそのまま加算します。同じ運動は1回記録してください。')}</p></details>`:''}
+      <p class="sub">${energy.mode==='tdee'?localeText('全天预计消耗 = 静息代谢 × 活动系数。训练消耗单独展示。','Estimated daily burn equals resting energy times the activity factor. Workouts are displayed separately.','1日の推定消費量は安静時消費量と活動係数の積です。運動消費量は別に表示します。'):localeText('全天预计消耗 = 静息代谢 × 日常活动系数 + 净运动消耗。公式和运动参数给出估算值。设备记录的活动热量直接计入，同一段运动只需记录一次。','Estimated burn adds routine activity and net exercise. Equations and activity details provide estimates. Device active calories count directly. Log each session once.','推定消費量は日常活動込みの消費量と運動追加分の合計です。計算式と運動情報による推定値です。機器の活動カロリーはそのまま加算します。同じ運動は1回記録してください。')}</p></details>`:''}
   </section>`;
 }
 
@@ -151,7 +152,10 @@ function showFitnessProfile(){
     ${fnumber('kg',localeText('体重 kg','Weight (kg)','体重 (kg)'),p.kg,30,400,0.1,true)}
     ${fselect('sex',localeText('公式使用的生理性别','Sex for equation','計算式で用いる性別'),[['',localeText('请选择','Select','選択してください')],['male',localeText('男性','Male','男性')],['female',localeText('女性','Female','女性')]],p.sex)}
     ${fnumber('bodyFat',localeText('体脂率 %（选填）','Body fat % (optional)','体脂肪率 %（任意）'),p.bodyFat,4,60,0.1)}
-    ${fselect('activity',localeText('日常活动，不含训练','Daily routine, excluding workouts','日常活動（運動を除く）'),[
+    ${fselect('energyMode',localeText('全天消耗计算方式','Daily burn calculation','1日の消費量の計算方式'),[
+      ['routine-plus-training',localeText('日常活动系数不含训练','Activity factor excludes workouts','活動係数に運動を含めない')],
+      ['tdee',localeText('活动系数已含训练（TDEE）','Activity factor includes workouts (TDEE)','活動係数に運動を含める（TDEE）')]],p.energyMode||'routine-plus-training')}
+    ${fselect('activity',localeText('活动系数','Activity factor','活動係数'),[
       [0,localeText('久坐 · ×1.20','Mostly seated · ×1.20','座りがち · ×1.20')],
       [1,localeText('常走动 · ×1.35','Regular walking · ×1.35','歩くことが多い · ×1.35')],
       [2,localeText('日常工作活动多 · ×1.50','Active daily work · ×1.50','身体を動かす仕事 · ×1.50')],
@@ -285,11 +289,16 @@ function showFitnessWorkout(seed,editing=false){
     return Object.keys({...before,...after}).every(k=>before[k]===after[k])?e:data;
   }
   function preview(){
-    const values=workoutValues(),issue=Fitness.inputIssue(values);
+    const values=workoutValues(),issue=Fitness.inputIssue(values),check=Fitness.validity(values);
+    form.querySelector('[type="submit"]').disabled=check.status==='implausible';
     for(const field of form.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
     const data=currentRecord();
     if(issue){
       controls[issue]?.setAttribute('aria-invalid','true');
+      if(check.status==='implausible'){
+        output.textContent=fl(fitnessFields[check.field])+' · '+localeText('数值与时长不相符，请检查单位和输入。','The value is inconsistent with the duration. Check the units and inputs.','数値と時間が合いません。単位と入力値を確認してください。');
+        return;
+      }
       output.textContent=issue==='activeMinutes'?fl(['实打时间超过总时长','Active time exceeds session duration','実働時間が合計時間を超えています']):issue==='rest'?localeText('组间休息已超过总时长，请检查休息秒数。','Rest exceeds session duration. Check rest seconds.','休憩時間が合計時間を超えています。'):
         fl(fitnessFields[issue])+' · '+localeText('请输入整数','Enter a whole number','整数を入力してください');
       return;
@@ -301,14 +310,16 @@ function showFitnessWorkout(seed,editing=false){
     const {net,gross,intensity,method}=Fitness.estimate(data,profile);
     const info=fl(Fitness.methods[method]);
     const notes=[info];
-    if(['speed','power','device','total','fixed','form','count','level'].includes(method))
+    if(method==='speed-interp')notes.push('2024 Compendium · 01010–01060');
+    if(['speed','speed-interp','power','device','total','fixed','form','count','level'].includes(method))
       notes.push(localeText('强度仅记录体感','Effort records how it felt','強度は体感の記録'));
     if(Fitness.referenceActivities[kind]&&method!=='missing'&&data.manual==null)notes.push('2024 Compendium · '+Fitness.referenceActivities[kind][0]);
     if(profile?.age>=60&&data.manual==null&&method!=='missing')notes.push(localeText('成人参考值 · 个体差异较大','Adult reference estimate','成人の参考推定値'));
     if(['row','bike'].includes(kind)&&data.level!=null)notes.push(localeText('档位仅供同台器械比较','Level is for same-machine comparisons','レベルは同一機器内で比較'));
     if(current.planMet!=null&&!data.planMet)notes.push(localeText('将按修改后的参数估算','Recalculating from your changes','変更した値で再推定'));
     if(method==='missing'){
-      output.textContent=info+' · '+localeText('仍可保存运动','You can still save the workout','運動は記録できます');return;
+      const reason=check.status==='out-of-model'?localeText('速度超出估算范围，可填写设备热量。','Speed is outside the model range. Device energy can be entered.','推定範囲外の速度です。機器の消費量を入力できます。'):info;
+      output.textContent=reason+' · '+localeText('仍可保存运动','You can still save the workout','運動は記録できます');return;
     }
     output.innerHTML=`<span>${localeText('预计净消耗','Estimated net burn','推定追加消費量')} <strong>+${cal(net)}</strong></span>
       <small>${localeText('估算总消耗','Estimated total','推定総消費量')} ${cal(gross)}

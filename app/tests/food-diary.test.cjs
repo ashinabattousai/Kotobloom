@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium} = require('playwright');
 const Core = require('../assets/core.js');
 const Diary = require('../assets/food-diary.js');
 const assets = path.join(__dirname,'../assets');
@@ -20,6 +20,12 @@ assert.equal(catalog.every(food=>Diary.cleanFood(food)),true);
 assert.equal(Diary.validDate('2026-02-29'),false);
 assert.equal(Diary.validDate('2024-02-29'),true);
 assert.equal(Diary.nutrition({food:firstMatch('鸡蛋'),amount:75}).kcal,100.5);
+const incomplete=Diary.cleanFood({...firstMatch('鸡蛋'),kcal:null,sodiumMg:100,fiber:0});
+assert.equal(incomplete.kcal,null);
+const incompleteTotals=Diary.totals([{food:incomplete,amount:50}]);
+assert.ok(incompleteTotals.missing.has('kcal'));
+assert.equal(incompleteTotals.values.sodiumMg,50);
+assert.equal(incompleteTotals.values.fiber,0);
 const legacy = {version:1,lang:'ja',custom:[],progress:{keep:{due:1,step:0,reviews:1}}};
 assert.deepEqual(Core.validateImport(legacy).foodDiary,Diary.empty());
 const historical=Diary.validate({goal:1900},'2026-11-23');
@@ -38,7 +44,7 @@ assert.ok(Math.abs(Diary.energyKcal(1046,'kJ')-250)<1e-8);
 assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken',day:'2026-11-21',meal:'snack',amount:Infinity,food:label}],goal:'1800'}}).foodDiary,Diary.empty());
 
 (async()=>{
-  const browser = await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page = await browser.newPage({viewport:{width:390,height:800}});
     const errors = [];

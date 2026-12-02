@@ -11,6 +11,7 @@ function sessionMove(item,sets=3,count=item.count,rest=60,met=3.5,day=fdate(),ke
   let defaultMode=item.equipment==='bodyweight'?'body':'total';
   if(/machine|cable|pulldown|leg press|pec deck/i.test(item.label[1]))defaultMode='machine';
   if(item.equipment==='dumbbell'||/dumbbell/i.test(item.label[1]))defaultMode=/single|alternating|goblet|suitcase|pullover/i.test(item.label[1])?'single':'pair';
+  if(item.loadMode)defaultMode=item.loadMode;
   const rows=Array.from({length:sets},(_,i)=>{
     const last=previous[i]||previous.at(-1);
     return {moveId:item.id,name:item.label[0],unit:item.unit,mode:defaultMode,kg:null,count,warm:false,side:null,...last,...(keepCount?{count,unit:item.unit}:{}),seconds:null,rir:null,done:false};

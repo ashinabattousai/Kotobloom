@@ -2,11 +2,11 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const Fitness=require('../assets/fitness.js'),Core=require('../assets/core.js');
 const {fitnessMoves,buildFitnessPlan}=require('../assets/fitness-plans.js');
 const base={version:2,kind:'run',weight:70,minutes:30,effort:'light'};
-assert.equal(new Set(fitnessMoves.map(x=>x.id)).size,120);
+assert.equal(new Set(fitnessMoves.map(x=>x.id)).size,132);
 for(const area of [...Object.keys(Fitness.parts),'push','pull']){
   for(const equipment of ['bodyweight','dumbbell','gym']){
     for(const minutes of [10,20,25,30,45,60]){
@@ -28,7 +28,7 @@ assert.equal(Fitness.exercise({...base,kind:'weights',minutes:1,sets:5,rest:120}
 assert.ok(Fitness.exercise({...base,version:undefined,kind:'weights',sets:1.5}));
 assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn({...base,kind:'badminton',activeMinutes:30}));
 (async()=>{
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try{
     const p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];
     p.on('pageerror',e=>errors.push(e.message));
@@ -39,6 +39,15 @@ assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn
     await p.clock.install({time:new Date(2026,10,29,12)});
     await p.goto(pathToFileURL(process.env.KOTOBLOOM_TEST_INDEX||path.resolve(__dirname,'../assets/index.html')).href);
     await enter();await action('fitness-catalog');
+    await p.locator('#move-query').fill('引体');
+    assert.equal(await p.locator('[data-choose="pull-up"]').count(),1);
+    await p.locator('#move-query').fill('chin-up');
+    assert.equal(await p.locator('[data-choose="chin-up"]').count(),1);
+    const defaults=await p.evaluate(()=>['machine-assisted-pull-up','weighted-pull-up','dead-hang'].map(id=>{
+      const row=sessionMove(movementById.get(id)).rows[0];
+      return [row.mode,row.unit];
+    }));
+    assert.deepEqual(defaults,[['assisted','reps'],['added','reps'],['body','seconds']]);
     await p.locator('#move-query').fill('wotui');
     const move='dumbbell-floor-press';
     await p.locator('[data-star="'+move+'"]').click();

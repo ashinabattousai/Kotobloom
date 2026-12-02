@@ -75,7 +75,7 @@
     const names = offNames(product), id = 'off-'+code;
     const serving = safeText(product.serving_size);
     const nutrients = product.nutriments || {};
-    const byServing = product.nutrition_data_per === 'serving' && serving && offEnergy(nutrients,'_serving') != null;
+    const byServing = product.nutrition_data_per === 'serving' && Boolean(serving);
     const packageBasis = unitType(product.product_quantity_unit) || unitType(product.quantity);
     const servingBasis = unitType(product.serving_quantity_unit) || unitType(serving);
     const basis = byServing ? 'serving' : packageBasis && servingBasis && packageBasis !== servingBasis ? '' : packageBasis || servingBasis;
@@ -83,9 +83,13 @@
     const kcal = offEnergy(nutrients,suffix);
     const food = {id,...names,source:'off',basis,unit:byServing?'份':basis==='100ml'?'mL':'g',kcal,
       protein:value(nutrients['proteins'+suffix],1000),
-      fat:value(nutrients['fat'+suffix],1000),carbs:value(nutrients['carbohydrates'+suffix],1000)};
+      fat:value(nutrients['fat'+suffix],1000),carbs:value(nutrients['carbohydrates'+suffix],1000),
+      fiber:value(nutrients['fiber'+suffix],1000),sugars:value(nutrients['sugars'+suffix],1000),
+      sodiumMg:value(nutrients['sodium'+suffix],1000),saltG:value(nutrients['salt'+suffix],1000)};
+    if (food.sodiumMg != null) food.sodiumMg *= 1000;
     if (byServing) food.serving = serving;
-    return {id,...names,food:basis && kcal != null ? food : null};
+    const hasNutrition = ['kcal','protein','fat','carbs','fiber','sugars','sodiumMg','saltG'].some(key=>food[key]!=null);
+    return {id,...names,food:basis && hasNutrition ? food : null};
   }
 
   function usdaFood(item) {

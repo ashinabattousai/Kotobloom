@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const Fitness=require('../assets/fitness.js');
 const Core=require('../assets/core.js');
 
@@ -25,6 +25,10 @@ near(Fitness.summary(null,[workout]).training,Fitness.burn(workout));
 const daily=Fitness.summary(profile,[workout]);
 near(daily.total,baseline.routine+Fitness.met(workout)*0.0175*70*30-baseline.resting*30/1440);
 near(daily.macro.protein*4+daily.macro.fat*9+daily.macro.carbs*4,daily.total);
+const tdee=Fitness.summary({...profile,energyMode:'tdee'},[workout]);
+assert.equal(tdee.mode,'tdee');
+near(tdee.total,baseline.routine);
+near(tdee.training,daily.training);
 const backup=Core.validateImport({...Core.emptyLearning(),foodDiary:{profiles:{'2026-11-25':profile},
   workouts:[{...workout,id:'workout-1',day:'2026-11-25'},{...workout,id:'invalid',day:'2026-11-31'}]}});
 assert.equal(backup.foodDiary.workouts.length,1);
@@ -34,7 +38,7 @@ assert.equal(Fitness.effective(backup.foodDiary.profiles,'2026-11-24'),null);
 
 assert.equal(Object.keys(Fitness.kinds).length,42);
 for(const kind of Object.keys(Fitness.kinds)){
-  const record=Fitness.exercise({...workout,kind});
+  const record=Fitness.exercise({...workout,kind,distance:kind==='swim'?0.75:workout.distance});
   assert.ok(record,kind);
   const estimate=Fitness.estimate(record);
   if(estimate.method==='missing')assert.equal(estimate.net,null);
@@ -61,6 +65,24 @@ near(Fitness.base({...profile,bodyFat:20}).resting,1579.6);
 assert.equal(Fitness.exercise({...diagnostics,kind:'swim',distance:0.75}).swimMetres,750);
 assert.equal(Fitness.met({...diagnostics,kind:'tennis',movement:'singles'}),7.3);
 assert.equal(Fitness.met({...diagnostics,kind:'basketball',movement:'shooting'}),4.5);
+const riding={kind:'outdoor_bike',weight:63,effort:'moderate',distance:7.6,version:2};
+const bikeProfile={...profile,kg:63,cm:170};
+const estimates=[30,28,21].map(minutes=>Fitness.estimate(Fitness.exercise({...riding,minutes})));
+const profiled=[30,28,21].map(minutes=>Fitness.estimate(Fitness.exercise({...riding,minutes}),bikeProfile));
+assert.deepEqual(estimates.map(e=>Math.round(e.gross)),[185,190,197]);
+assert.deepEqual(estimates.map(e=>Math.round(e.net)),[152,159,174]);
+assert.deepEqual(profiled.map(e=>Math.round(e.net)),[153,160,174]);
+assert.ok(estimates.every(e=>e.method==='speed-interp'));
+const badRide={...riding,minutes:2};
+assert.equal(Fitness.validity(badRide).status,'implausible');
+assert.equal(Fitness.exercise(badRide),null);
+assert.ok(Fitness.exercise(badRide,{historical:true}));
+assert.equal(Fitness.estimate(badRide).net,null);
+const fastRide={...riding,minutes:12,distance:10};
+assert.equal(Fitness.validity(fastRide).status,'out-of-model');
+assert.equal(Fitness.estimate(Fitness.exercise(fastRide)).net,null);
+assert.equal(Fitness.estimate(Fitness.exercise({...fastRide,manual:100,manualType:'active'})).net,100);
+assert.ok(Math.abs(Fitness.estimate({...riding,minutes:60,distance:16}).net-Fitness.estimate({...riding,minutes:60,distance:15.9}).net)<5);
 const targets=Object.fromEntries(Object.keys(Fitness.goals).map(mode=>[mode,Fitness.summary({...profile,goalMode:mode},[])]));
 near(targets.cut.target,baseline.resting);
 near(targets.cut_mild.target,baseline.routine-300);
@@ -97,7 +119,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planMet,3.4);
 assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
 
 (async()=>{
-  const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844}});
     const errors=[];
@@ -250,6 +272,6 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts.length),2);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('PASS: 42 activities, 120 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
+    console.log('PASS: 42 activities, 132 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
