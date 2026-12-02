@@ -40,6 +40,11 @@ test('bundled dictionary ranks the expected lemma in the first three results',as
       return errors;
     });
     assert.deepEqual(sample,[]);
+    const kanaLemma=await page.evaluate(async()=>({
+      search:lookupMatches('かけました')[0]?.word,
+      tap:(await lookupAtPoint('かけました。','ja'))[0]?.word
+    }));
+    assert.deepEqual(kanaLemma,{search:'かける',tap:'かける'});
     const workTags=await page.evaluate(()=>{
       const card=WORK_WORDS.find(w=>w.lang==='en'&&w.translation?.includes('\n'));
       const template=document.createElement('template');

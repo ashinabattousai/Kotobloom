@@ -741,6 +741,9 @@ body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none
 /* Optical layers occupy the rail beneath the independent, accessible controls. */
 .navigation-optics { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; pointer-events:none; visibility:hidden; z-index:0; }
 [data-optics=webgl2] > .navigation-optics { visibility:visible; }
+body #media-mini-slot > :is(#record-mini,#music-mini) { position:relative; isolation:isolate; }
+#media-mini-slot :is(#record-mini,#music-mini)[data-optics] button { color:#132c30; }
+body[data-theme=dark] #media-mini-slot :is(#record-mini,#music-mini)[data-optics] button { color:#f7fafb; }
 #app-sections[data-optics] .section-glider, #nav[data-optics] .liquid-thumb { opacity:0; }
 #nav[data-optics] button, :is(#record-mini,#music-mini)[data-optics] > button { position:relative; z-index:1; }
 @media (prefers-reduced-transparency:reduce) {

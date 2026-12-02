@@ -1,21 +1,11 @@
 'use strict';
 
 let foodDay = '', selectedMeal = 'breakfast';
-const foodNumber = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1});
 const foodSourcePage = 'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html';
 const foodDate = () => foodDay || Core.day();
 const currentFoodEntries = () => state.foodDiary.entries.filter(entry=>entry.day === foodDate());
 const newFoodId = prefix => prefix+'-'+(crypto.randomUUID?.() || (Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)));
 const unitOfFood = food => food.basis === '100g' ? 'g' : food.basis === '100ml' ? 'mL' : food.unit;
-const formatFood = value => foodNumber.format(value);
-const foodEnergyLabel = value => value == null ? '热量未提供' : formatFood(value)+' kcal';
-function foodEnergyTotal(entries) {
-  const {values,missing}=FoodDiary.totals(entries);
-  if (!missing.has('kcal')) return foodEnergyLabel(values.kcal);
-  if (entries.every(entry=>entry.food.kcal==null)) return foodEnergyLabel(null);
-  return '已知 '+foodEnergyLabel(values.kcal)+'（部分缺项）';
-}
-
 function updateFoodDiary(next) {
   const previous = state.foodDiary;
   state.foodDiary = next;
@@ -43,14 +33,6 @@ function foodSourceLabel(food) {
     : food.source === 'usda' ? 'USDA FoodData Central'
     : food.source === 'recipe' ? '配方估算 · 按原料和成品重量'
     : food.source === 'label' ? '包装营养标签（手填）' : '个人录入';
-}
-
-function homeFoodDiary() {
-  const recorded = state.foodDiary.entries.filter(entry=>entry.day === Core.day());
-  const detail = recorded.length ? '今日 '+foodEnergyTotal(recorded)
-    : '';
-  return '<button class="study-shortcut" data-action="nav" data-value="food-diary">'+icon('leaf',21)+
-    '<span><strong>饮食记录</strong>'+(detail?'<small>'+detail+'</small>':'')+'</span>'+icon('arrow',17)+'</button>';
 }
 
 function renderFoodDiary() {
@@ -88,7 +70,12 @@ function renderFoodMeal(meal,label,entries) {
 function drawFoodPicker(meal, query='', initial=null) {
   if ($('#modal').open) closeDialog();
   selectedMeal = meal;
-  mountFoodPicker(query,initial);
+  if(typeof FOOD_CATALOG!=='undefined')return mountFoodPicker(query,initial);
+  return afterResources(
+    ()=>loadAssetScript('food-catalog'),
+    ()=>{if(route==='food-diary'&&!$('#modal').open)mountFoodPicker(query,initial);},
+    '食品搜索读取失败，请重试。'
+  );
 }
 
 function mealOptions(value) {

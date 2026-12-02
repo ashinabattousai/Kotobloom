@@ -15,8 +15,9 @@ function bundledLookupIndex(){
  if(!lookupIndex){
   const words=Array.from(studyWordMap.values());
   lookupIndex=LOOKUP_ORDER.map(i=>lookupRecord(words[i]));
+  // A matching spelling precedes other entries that only share its pronunciation.
+  for(const {word,w} of lookupIndex)indexHeadword(word,w);
   for(const {word,reading,w} of lookupIndex){
-   indexHeadword(word,w);
    if(reading!==word)indexHeadword(reading,w);
   }
  }

@@ -61,9 +61,11 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     const screenshot = async name=>{
       if(process.env.KOTOBLOOM_QA_OUT){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,name+'.png'),animations:'disabled',style:'#toast{visibility:hidden}'});}
     };
+    assert.equal(await page.evaluate(()=>typeof renderFoodDiary),'undefined');
     await open();
     const day = await page.locator('#food-date').getAttribute('value');
     assert.equal(await kcal(),'0');
+    assert.equal(await page.evaluate(()=>typeof FOOD_CATALOG),'undefined');
     await click('food-add','breakfast');
     for (const q of ['鸡蛋','egg','たまご','雞蛋','ＥＧＧ']){
       await fill('food-find',q);

@@ -174,7 +174,7 @@ const routeViews = {
  lookup:renderLookup, settings:renderSettings, reader:renderReader, typing:renderTyping,
  work:renderWork, training:renderTraining, books:renderBooks, book:renderBook,
  cover:renderCoverEditor, music:renderRecordRoom, theater:renderTheater, 'personal-listening':renderPersonalListening, 'skill-review':renderSkillReview,
- accent:renderAccentSearch, 'food-diary':renderFoodDiary, games:()=>renderGames()
+ accent:renderAccentSearch, 'food-diary':()=>renderFoodDiary(), games:()=>renderGames()
 };
 function render(){
  const version=++renderVersion;

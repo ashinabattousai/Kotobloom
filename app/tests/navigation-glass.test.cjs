@@ -13,7 +13,7 @@ test('normal application navigation renders optical rails and recovers after con
     const cdp=await page.context().newCDPSession(page);
     const preference=value=>cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value}]});
     await preference('no-preference');
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+    await page.goto(pathToFileURL(process.env.KOTOBLOOM_TEST_INDEX||path.resolve(__dirname,'../assets/index.html')).href);
     const rails=page.locator('[data-optics=webgl2]');
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
     const bar=page.locator('#app-sections');
@@ -34,6 +34,67 @@ test('normal application navigation renders optical rails and recovers after con
     await page.locator('label[for=section-home]').click();
     await preference('no-preference');
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
-    if(process.env.KOTOBLOOM_GLASS_PREVIEW)await page.screenshot({path:process.env.KOTOBLOOM_GLASS_PREVIEW});
+    for(const id of ['record-mini','music-mini']){
+      const player=page.locator('#'+id);
+      await player.evaluate(el=>{
+        if(el.id==='record-mini'){
+          recordRoom.track='optics-fixture';
+          recordRoom.catalog.set(recordRoom.track,{id:recordRoom.track,title:'试听曲目'});
+          syncRecordMini();
+        }else{
+          el.querySelector('strong').textContent='听力练习';
+          el.hidden=false;
+        }
+        el.setAttribute('data-playing','');
+      });
+      await page.waitForFunction(id=>document.getElementById(id).dataset.optics==='webgl2',id);
+      const radii=await player.evaluate(el=>{
+        const gl=el.querySelector('canvas').getContext('webgl2');
+        const program=gl.getParameter(gl.CURRENT_PROGRAM);
+        const uniform=gl.getUniformLocation(program,'panelRadius');
+        const radius=gl.getUniform(program,uniform);
+        function snapshot(value){
+          gl.uniform1f(uniform,value);
+          gl.drawArrays(gl.TRIANGLES,0,3);
+          const pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
+          gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          return pixels;
+        }
+        const flat=snapshot(0),layered=snapshot(radius);
+        return {radius,changed:layered.reduce((count,v,i)=>count+(Math.abs(v-flat[i])>5),0)};
+      });
+      assert.ok(radii.radius>0 && radii.changed>50,id+' '+JSON.stringify(radii));
+      for(const theme of ['light','dark']){
+        await page.evaluate(theme=>{state.theme=theme;applyAppearance();},theme);
+        await page.waitForFunction(([id,theme])=>{
+          const gl=document.querySelector('#'+id+' canvas').getContext('webgl2');
+          const program=gl.getParameter(gl.CURRENT_PROGRAM);
+          return gl.getUniform(program,gl.getUniformLocation(program,'dark'))===Number(theme==='dark');
+        },[id,theme]);
+        const contrast=await player.evaluate(el=>{
+          const canvas=el.querySelector('canvas'),gl=canvas.getContext('webgl2');
+          const box=canvas.getBoundingClientRect(),text=el.querySelector('strong');
+          const label=text.getBoundingClientRect(),pixel=new Uint8Array(4);
+          const x=(label.left+label.width/2-box.left)*canvas.width/box.width;
+          const y=(box.bottom-label.top-label.height/2)*canvas.height/box.height;
+          gl.drawArrays(gl.TRIANGLES,0,3);
+          gl.readPixels(Math.max(0,Math.min(canvas.width-1,x)),Math.max(0,Math.min(canvas.height-1,y)),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+          function luminance(rgb){
+            const [r,g,b]=Array.from(rgb,channel=>{
+              const v=Number(channel)/255;
+              return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+            });
+            return .2126*r+.7152*g+.0722*b;
+          }
+          const bg=luminance(pixel),fg=luminance(getComputedStyle(text).color.match(/\d+/g));
+          return (Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05);
+        });
+        assert.ok(contrast>=4.5,id+' '+theme+' title contrast '+contrast);
+        if(id==='record-mini'&&theme==='light'&&process.env.KOTOBLOOM_GLASS_PREVIEW){
+          await page.screenshot({path:process.env.KOTOBLOOM_GLASS_PREVIEW});
+        }
+      }
+      await player.evaluate(el=>{el.hidden=true;el.removeAttribute('data-playing');});
+    }
   } finally {await browser.close();}
 });

@@ -332,6 +332,9 @@ function paintRecordFrame(){
  if(room.speed&&room.preview===null)room.frame=requestAnimationFrame(paintRecordFrame);
 }
 
+document.getElementById('record-mini').addEventListener('error',event=>{
+ if(event.target.matches?.('.record-art img'))event.target.hidden=true;
+},true);
 function syncRecordMini(){
  const mini=$('#record-mini'),song=recordSong();
  if(!mini)return;

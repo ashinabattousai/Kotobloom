@@ -8,6 +8,7 @@ let workResourcesReady=false,workResourceLoad=null;
 let bookWordsReady=false,bookWordsLoad=null;
 let lookupResourcesReady=false,lookupResourcesLoad=null;
 let grammarReady=false,grammarLoad=null;
+let foodDiaryReady=false;
 
 function loadAssetScript(name) {
   if(assetScriptLoads.has(name))return assetScriptLoads.get(name);
@@ -103,8 +104,10 @@ function prepareStudyRoute(){
   return {load:loadInterfaceCopy,message:localeText('正在读取界面文字…','Loading interface text…','表示言語を読み込み中…')};
  if(route==='games'&&typeof renderGames==='undefined')
   return {load:()=>loadAssetScript('games'),message:'正在读取游戏库…'};
- if(route==='food-diary'&&(typeof fitnessMarkup==='undefined'||typeof mountFoodPicker==='undefined'||typeof FOOD_CATALOG==='undefined'))
-  return {load:()=>Promise.all(['fitness-ui','food-online-ui','food-catalog'].map(loadAssetScript)),message:'正在读取饮食与运动记录…'};
+ if(route==='food-diary'&&!foodDiaryReady){
+  const scripts=['fitness-ui','food-ui','food-online','food-online-ui','food-calendar','intake-cards'];
+  return {load:()=>Promise.all(scripts.map(loadAssetScript)).then(()=>{foodDiaryReady=true;}),message:'正在读取饮食与运动记录…'};
+ }
  if(route==='training'&&typeof TRAINING==='undefined')return {load:()=>loadAssetScript('training-data'),message:'正在读取培训资料…'};
  if(route==='words'&&typeof tapeLibraryOpen!=='undefined'&&tapeLibraryOpen)return null;
  if(route==='words'&&!catalogOverview&&library().tab==='saved'&&!bookWordsReady&&
