@@ -5,9 +5,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const http=require('node:http');
 const path=require('node:path');
-const {chromium}=require('H:/CodexData/caches/user-cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const assets=path.resolve(__dirname,'../assets');
-const launch=()=>chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const launch=()=>chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
 
 test('LNReader worker adapts compiled plugins, combines paginated chapters and routes requests through the host',async()=>{
  const vendor=fs.readFileSync(path.join(assets,'lnreader-libs.js')).toString('base64');
@@ -124,6 +124,7 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
      novelFixture.calls.push({action,data});
      let result;
      if(action==='sources')result={plugins:[plugin],opds:[profile],indexUrl:''};
+     if(action==='index')result={url:data.url,items:[{name:'社区目录样本',lang:'ja',url:'https://example.test/plugin.js'}]};
      if(action==='pick')result={...plugin,name:'新书源',ticket:'check-1',fingerprint:'abcdef',version:'1'};
      if(action==='approve')result={plugins:[plugin],opds:[profile],indexUrl:''};
      if(action==='popular'||action==='search')result={items:[{title:'雨の日',path:'/novel'}]};
@@ -144,6 +145,11 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>nav('books'));
   await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
+  await page.getByText('社区插件索引',{exact:true}).click();
+  await page.locator('#novel-community-index').click();
+  await page.getByRole('button',{name:/社区目录样本/}).waitFor();
+  assert.match(await page.evaluate(()=>novelFixture.calls.find(call=>call.action==='index').data.url),/raw\.githubusercontent\.com\/LNReader\/lnreader-plugins\/plugins\/v3\.0\.0/);
+  assert.equal(await page.evaluate(()=>novelFixture.calls.some(call=>call.action==='approve')),false);
   await page.locator('[data-novel=pick]').click();
   await page.locator('#novel-trust').waitFor();
   assert.equal(await page.evaluate(()=>novelFixture.calls.some(call=>call.action==='approve')),false);

@@ -1,5 +1,6 @@
 'use strict';
 
+const lnreaderCommunityIndex='https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json';
 const novelIdPattern=/^ln-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const novelCalls=new Map(),novelBooks=new Map(),novelChapterCalls=new Map();
 let novelSerial=0;
@@ -224,7 +225,8 @@ function sourceListMarkup(catalog){
   <details class="source-settings" ${index||sourceRoom.openForm==='index'?'open':''}><summary>社区插件索引</summary>
    <form id="novel-index-form" class="source-form">
     <label>plugins.min.json 的 HTTPS 地址<input name="url" type="url" value="${esc(catalog.indexUrl||'')}" required maxlength="1024"></label>
-    <button class="btn secondary" type="submit">读取插件索引</button>
+    <button class="btn secondary" type="submit">读取自定义索引</button>
+    <button class="btn secondary" type="submit" id="novel-community-index" formnovalidate>读取 LNReader 社区索引</button>
    </form>
    ${index?`<form id="novel-index-filter" class="source-form">
      <label>筛选名称或语言<input name="query" type="search" value="${esc(sourceRoom.indexQuery)}" maxlength="80"></label>
@@ -403,6 +405,7 @@ document.addEventListener('submit',event=>{
   if(room.busy)return;
   const opds=form.id==='novel-opds-form';
   const data=Object.fromEntries(new FormData(form));
+  if(!opds&&event.submitter?.id==='novel-community-index')data.url=lnreaderCommunityIndex;
   room.openForm=opds?'opds':'index';
   sourceRoomTask(()=>novelRequest(opds?'opdsSetup':'index',data),value=>{
    if(opds){
