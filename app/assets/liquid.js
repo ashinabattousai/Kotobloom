@@ -3,6 +3,7 @@
 const NS='http://www.w3.org/2000/svg',nav=document.querySelector('#nav'),motion=matchMedia('(prefers-reduced-motion:reduce)');
 const svg=document.createElementNS(NS,'svg'),defs=document.createElementNS(NS,'defs');
 svg.setAttribute('width',0);svg.setAttribute('height',0);svg.setAttribute('aria-hidden','true');svg.classList.add('liquid-definitions');svg.append(defs);document.body.append(svg);
+const refractivePanels='#nav,#app-sections,#record-mini,#music-mini';
 const surfaces=new Map(),maps=new Map(),stats={frames:0,maps:0,active:false};
 let serial=0,thumb,initialized=false,frame=0,last=0,drag=null,suppress=0,morph=null;
 let pos={x:0,y:0},target={x:0,y:0},velocity={x:0,y:0},size={w:0,h:0};
@@ -37,8 +38,8 @@ function fit(el,w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight)){
  if(!w||!h)return;let s=surfaces.get(el);
  if(!s){const f=document.createElementNS(NS,'filter'),image=document.createElementNS(NS,'feImage'),bend=document.createElementNS(NS,'feDisplacementMap');f.id=`liquid-lens-${++serial}`;
   for(const [k,v]of Object.entries({filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',x:0,y:0,'color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
-  image.setAttribute('result','normal');image.setAttribute('preserveAspectRatio','none');for(const[k,v]of Object.entries({in:'SourceGraphic',in2:'normal',xChannelSelector:'R',yChannelSelector:'G',scale:el.classList.contains('dock-search')?8:12}))bend.setAttribute(k,v);
-  f.append(image,bend);defs.append(f);s={f,image,w:0,h:0};surfaces.set(el,s);el.classList.add('liquid-surface');el.style.setProperty('--liquid-refraction',`url("#${f.id}")`);observer.observe(el);
+  image.setAttribute('result','normal');image.setAttribute('preserveAspectRatio','none');for(const[k,v]of Object.entries({in:'SourceGraphic',in2:'normal',xChannelSelector:'R',yChannelSelector:'G',scale:el.matches(refractivePanels)?40:el.classList.contains('dock-search')?8:12}))bend.setAttribute(k,v);
+  f.append(image,bend);defs.append(f);s={f,image,w:0,h:0};surfaces.set(el,s);if(!el.matches(refractivePanels))el.classList.add('liquid-surface');el.style.setProperty('--liquid-refraction',`url("#${f.id}")`);observer.observe(el);
  }
  if(s.w===w&&s.h===h)return;const r=Math.min(parseFloat(getComputedStyle(el).borderRadius)||28,w/2,h/2);
  for(const n of[s.f,s.image]){n.setAttribute('width',w);n.setAttribute('height',h);}s.image.setAttribute('href',mapFor(w,h,r));s.w=w;s.h=h;
@@ -93,6 +94,7 @@ function move(next,instant=false){target={x:next.x,y:next.y};if(instant||reduced
 function refresh(instant=false){
  if(morph&&!document.querySelector('#lookup-input')){morph.remove();morph=null;}
  for(const[el,s]of surfaces)if(!el.isConnected){observer.unobserve(el);s.f.remove();surfaces.delete(el);}
+ for(const el of document.querySelectorAll(refractivePanels))fit(el);
  if(!thumb?.isConnected){thumb=document.createElement('span');thumb.className='liquid-thumb';thumb.setAttribute('aria-hidden','true');nav.prepend(thumb);initialized=false;}
  if(!nav.offsetWidth){resetDrag();move(target,true);for(const el of document.querySelectorAll('.reader-player'))fit(el);return;}
  const b=buttons().find(b=>b.getAttribute('aria-current')==='page')||buttons()[0];if(!b)return;const n=coords(b),resize=Math.abs(n.w-size.w)>.5||Math.abs(n.h-size.h)>.5;
