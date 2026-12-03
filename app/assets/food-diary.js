@@ -39,7 +39,9 @@
   function foodTerms(food) {
     if (!searchIndex.has(food)) {
       const names = [food.zh,food.zhHant,food.ja,food.en].filter(Boolean).map(normalize);
-      const aliases = (food.aliases||[]).filter(Boolean).map(normalize);
+      // In the mainland diary, 土豆 means potato. TFDA also uses it as a regional name for peanuts.
+      const peanut = food.source==='tfda' && food.zh?.includes('花生');
+      const aliases = (food.aliases||[]).filter(alias=>alias && !(peanut && alias==='土豆')).map(normalize);
       const description=[food.zh,food.zhHant,food.ja,food.en].filter(Boolean).join(' ');
       const states=food.state&&Object.hasOwn(stateWords,food.state)?[food.state]
         :Object.keys(stateSignals).filter(key=>stateSignals[key].test(description));
@@ -56,7 +58,8 @@
     const segmented = query.normalize('NFKC').replace(/水煮|生鮮|生鲜|生食|熟食|油炸|干燥|乾燥|加工/g,' $& ');
     const separated = segmented.replace(/^生(?=白米|大米|雞|鸡|牛肉|豬肉|猪肉|魚|鱼)/,'raw ');
     const words = separated.split(/\s+/).map(normalize).filter(Boolean);
-    return foods.flatMap(food=>{
+    const groups=[[],[],[],[],[]];
+    for(const food of foods){
       const {names,aliases,terms} = foodTerms(food);
       const exactCode = /^\d{8}(?:\d{4,6})?$/.test(barcode) &&
         barcode === (food.barcode||(/^off-/.test(food.id) ? food.id.slice(4) : ''));
@@ -65,8 +68,9 @@
         : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 3 : -1;
       // Mainland pantry names such as 土豆 take precedence over regional homonyms.
       const localExact = rank===1 && (food.source==='nhc' || food.source==='cncdc');
-      return rank < 0 ? [] : [{food,rank:localExact?0.5:rank}];
-    }).sort((a,b)=>a.rank-b.rank).map(result=>result.food);
+      if(rank>=0)groups[rank===0?0:localExact?1:rank+1].push(food);
+    }
+    return groups.flat();
   }
 
   const sources = {

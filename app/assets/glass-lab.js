@@ -26,24 +26,23 @@ function initialize(){
     return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
   }
 
-  vec3 grid(vec2 p){
-    vec2 cell=abs(mod(p+vec2(phase,0.0),22.0)-11.0);
-    vec3 background=mix(vec3(.09,.10,.20),vec3(.17,.28,.45),exp(-3.2*length(p/size-vec2(.2,.8))));
-    background=mix(background,vec3(.30,.85,.97),smoothstep(9.7,10.6,cell.x));
-    return mix(background,vec3(.86,.57,.98),smoothstep(9.7,10.6,cell.y));
+  vec3 backdrop(vec2 p){
+    vec2 light=vec2(.20+phase/100.,.8);
+    float glow=1.-smoothstep(.0,.68,length(p/size-light));
+    return mix(vec3(.07,.08,.14),vec3(.32,.48,.57),glow);
   }
 
   void main(){
     vec2 p=gl_FragCoord.xy, local=p-size*.5, extent=size*vec2(.30,.18);
     float radius=min(34.0,extent.y-.5), d=roundedRect(local,extent,radius);
-    if(d>=0.0){color=vec4(grid(p),1.0);return;}
+    if(d>=0.0){color=vec4(backdrop(p),1.0);return;}
     vec2 normal=normalize(vec2(
       roundedRect(local+vec2(.5,0),extent,radius)-roundedRect(local-vec2(.5,0),extent,radius),
       roundedRect(local+vec2(0,.5),extent,radius)-roundedRect(local-vec2(0,.5),extent,radius))
       +vec2(.00001));
     float rim=exp(d/11.0);
     vec2 refract=normal*rim*15.0;
-    vec3 shifted=vec3(grid(p-refract*.86).r,grid(p-refract).g,grid(p-refract*1.15).b);
+    vec3 shifted=vec3(backdrop(p-refract*.86).r,backdrop(p-refract).g,backdrop(p-refract*1.15).b);
     color=vec4(mix(shifted,vec3(.75,.85,1.0),.16*rim)+.10*rim*max(normal.y,0.0),1.0);
   }`;
   const shader=(kind,source)=>{
@@ -64,7 +63,7 @@ function initialize(){
 
 function draw(){
   const offset=Number(input.value);
-  stage.style.backgroundPositionX=offset+'px';
+  stage.style.setProperty('--light-x',(20+offset)+'%');
   if(stage.dataset.mode!=='webgl')return;
   const width=Math.min(stage.clientWidth,1200),height=Math.min(stage.clientHeight,640);
   if(!width||!height||document.hidden)return;
@@ -72,7 +71,7 @@ function draw(){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.useProgram(program);
   gl.uniform2f(size,canvas.width,canvas.height);
-  gl.uniform1f(phase,-offset);
+  gl.uniform1f(phase,offset);
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
 

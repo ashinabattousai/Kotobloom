@@ -4,9 +4,7 @@ h1 { font-size:clamp(1.7rem,5vw,2.7rem); margin:0 0 .6rem; }
 p { color:#c1c8e1; line-height:1.5; }
 .stage { position:relative; overflow:hidden; border:1px solid #575f83; border-radius:1.5rem;
   height:clamp(12rem,45vw,21rem); background:
-  repeating-linear-gradient(90deg,#4dd8f8 0 1px,transparent 1px 22px),
-  repeating-linear-gradient(#dc91f9 0 1px,transparent 1px 22px),
-  radial-gradient(ellipse at 20% 18%,#2b4670,#171932 66%); }
+  radial-gradient(ellipse at var(--light-x,20%) 20%,#527a91,#121424 72%); }
 canvas { position:absolute; inset:0; width:100%; height:100%; display:none; }
 .lens { position:absolute; inset:32% 20%; border-radius:34px; display:grid; place-items:center;
   border:1px solid #aab6de; color:#fff; font-weight:650; text-align:center; padding:.4rem; }
