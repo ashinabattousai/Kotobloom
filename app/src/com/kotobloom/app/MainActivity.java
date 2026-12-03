@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private SharedPreferences prefs;
     private WebViewInsets viewportInsets;
+    private boolean theaterUnderlay;
 
     private boolean startupDark() {
         String mode = prefs.getString("appearanceTheme", "system");
@@ -123,7 +124,7 @@ public class MainActivity extends Activity {
     private void applyWindowTheme(boolean dark) {
         int color = startupColor(dark);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
-        web.setBackgroundColor(color);
+        web.setBackgroundColor(theaterUnderlay ? Color.TRANSPARENT : color);
         ((View) web.getParent()).setBackgroundColor(color);
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -136,6 +137,12 @@ public class MainActivity extends Activity {
                 controller.setSystemBarsAppearance(dark ? 0 : light, light);
             }
         }
+    }
+
+    private void setTheaterUnderlay(boolean visible) {
+        if (theaterUnderlay == visible) return;
+        theaterUnderlay = visible;
+        web.setBackgroundColor(visible ? Color.TRANSPARENT : startupColor(startupDark()));
     }
 
     @Override public void onCreate(Bundle b){
@@ -874,9 +881,19 @@ public class MainActivity extends Activity {
 
     private void theaterCommand(String action,JSONObject input,String token) {
         switch(action){
-            case "layout":runOnUiThread(()->theater.layout(input.optInt("x"),input.optInt("y"),
-                    Math.max(0,Math.min(6000,input.optInt("width"))),Math.max(0,Math.min(6000,input.optInt("height")))));return;
-            case "leave":runOnUiThread(()->theater.leave());return;
+            case "layout":{
+                int width=Math.max(0,Math.min(6000,input.optInt("width")));
+                int height=Math.max(0,Math.min(6000,input.optInt("height")));
+                runOnUiThread(()->{
+                    setTheaterUnderlay(width>0 && height>0);
+                    theater.layout(input.optInt("x"),input.optInt("y"),width,height);
+                });
+                return;
+            }
+            case "leave":runOnUiThread(()->{
+                theater.leave();
+                setTheaterUnderlay(false);
+            });return;
             case "play":runOnUiThread(()->{if(theater.matches(token)){if(input.optBoolean("value"))prepareAudio(AudioSource.THEATER);theater.play(input.optBoolean("value"));}});return;
             case "lookup":runOnUiThread(()->{if(theater.matches(token))theater.lookup(input.optBoolean("value"));});return;
             case "seek":runOnUiThread(()->{if(theater.matches(token))theater.seek(input.optInt("at"));});return;
