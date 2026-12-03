@@ -30,7 +30,14 @@
       "provider": "国家卫生健康委 WS/T 557—2017 / Kotobloom 家常参考配方",
       "license": "卫生行业标准营养事实 / Project-authored recipes",
       "url": "https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12",
-      "sha256": "4da809a58719f0af5d3f1aee29de4e5594c408a0a4393d83bc10718a6fa290c8"
+      "sha256": "ce9513beb0a09f3c4a703f432d4d561fcc44736dc66e171aee39da57d1c8eab3"
+    },
+    {
+      "path": "food-pantry-data.js",
+      "provider": "中国疾病预防控制中心营养与健康所 · 中国食物成分表",
+      "license": "公开查询营养数值，自编分类和常用名",
+      "url": "https://nlc.chinanutri.cn/fq/",
+      "sha256": "31f7ec0610b1cb5c809f2866627de22fab92d6cd24fbd65ffef8a6fc8f36a759"
     },
     {
       "path": "food-tw-fda-data.js",

@@ -105,11 +105,11 @@ function mountFoodPicker(query='', initial=null) {
     if (!recentById.has(entry.food.id)) recentById.set(entry.food.id,entry.food);
   }
   const recent = [...recentById.values()];
-  const withCatalog=foods=>[...new Map([...recent,...CHINA_FOOD_CATALOG,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
+  const withCatalog=foods=>[...new Map([...recent,...CHINA_FOOD_CATALOG,...PANTRY_FOODS,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
   let available = withCatalog([]);
   const local = new Map(available.map(food=>[food.id,food]));
   const picker = {scope:'local',resultsByScope:new Map(),...initial,local,
-    localType:initial?.localType||'all',request:0,loading:false,error:'',query};
+    localType:initial?.localType||'all',group:initial?.group||'',localPage:initial?.localPage||1,request:0,loading:false,error:'',query};
   foodPicker = picker;
   dialog('<h2>记食物</h2><div class="food-scopes" role="group" aria-label="食物库">'+
     Object.entries(foodScopes).map(([key,label])=>'<button type="button" class="btn secondary" data-food-scope="'+key+'" aria-pressed="false">'+label+'</button>').join('')+
@@ -117,8 +117,9 @@ function mountFoodPicker(query='', initial=null) {
     '<input type="search" id="food-find" maxlength="100" autocomplete="off" enterkeyhint="search" aria-describedby="food-query-source">'+
     '<button type="submit" class="btn" id="food-query-submit" hidden>搜索</button></div></form>'+
     '<div class="food-local-filters" role="group" aria-label="食物分类">'+
-    [['all','全部'],['dishes','家常菜'],['ingredients','中国食材']].map(([id,name])=>'<button type="button" class="small-link" data-food-type="'+id+'">'+name+'</button>').join('')+
-    '</div><p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
+    [['all','全部'],['dishes','家常菜'],['ingredients','食材原料']].map(([id,name])=>'<button type="button" class="small-link" data-food-type="'+id+'">'+name+'</button>').join('')+
+    '</div><div id="food-pantry-filter" hidden><label for="food-pantry-group">原料分类</label><select id="food-pantry-group"><option value="">全部原料</option>'+
+    Object.keys(pantryGroups).map(group=>'<option>'+esc(group)+'</option>').join('')+'</select></div><p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
     '<div id="food-results" class="food-search-results"></div><div id="food-page-controls" class="food-search-page"></div>'+
     '<div class="food-find-actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button>'+
     '<button type="button" class="btn secondary" id="food-recipe">按配方估算</button>'+
@@ -141,7 +142,7 @@ function mountFoodPicker(query='', initial=null) {
       button.setAttribute('aria-pressed', String(active));
       button.classList.toggle('secondary',!active);
     }
-    input.placeholder = isLocal?'土豆丝、猪瘦肉、番茄炒蛋':scope==='off'?'商品名、品牌或条码':'鸡蛋 / boiled egg / ゆで卵';
+    input.placeholder = isLocal?'土豆、胡萝卜、柚子、土豆丝':scope==='off'?'商品名、品牌或条码':'鸡蛋 / boiled egg / ゆで卵';
     submit.hidden = isLocal;
     submit.disabled = !picker.query.trim() || picker.loading || (scope==='off'&&!offAvailable);
     official.hidden = isLocal;
@@ -152,16 +153,32 @@ function mountFoodPicker(query='', initial=null) {
     $('.food-local-filters').hidden=!isLocal;
     for(const button of document.querySelectorAll('[data-food-type]'))
       button.setAttribute('aria-pressed',String(button.dataset.foodType===picker.localType));
+    $('#food-pantry-filter').hidden=!isLocal || picker.localType!=='ingredients';
+    $('#food-pantry-group').value=picker.group;
     if (isLocal) {
       const q = picker.query.trim();
       const filtered=picker.localType==='dishes'?available.filter(food=>food.source==='recipe')
-        :picker.localType==='ingredients'?available.filter(food=>food.source==='nhc'):available;
+        :picker.localType==='ingredients'?available.filter(food=>food.group && (!picker.group || food.group===picker.group)):available;
       const matches = q ? FoodDiary.search(filtered,q) : filtered;
-      const shown = matches.slice(0,20);
-      status.textContent = q ? (shown.length===matches.length?matches.length+' 条匹配':'显示前 '+shown.length+' 条，共 '+matches.length+' 条')
-        : (recent.length?'最近吃过与常见食物':'常见食物');
+      const pages = Math.max(1, Math.ceil(matches.length/20));
+      picker.localPage = Math.min(picker.localPage,pages);
+      const start = (picker.localPage-1)*20;
+      const shown = matches.slice(start,start+20);
+      status.textContent = (q?'匹配结果':picker.localType==='ingredients'?(picker.group||'全部原料'):picker.localType==='dishes'?'家常菜':recent.length?'最近吃过与常见食物':'常见食物')+
+        ' · '+matches.length+' 项'+(pages>1?' · 第 '+picker.localPage+' / '+pages+' 页':'');
+      if (pages>1) {
+        for (const [step,label] of [[-1,'上一页'],[1,'下一页']]) {
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='small-link';
+          button.textContent=label;
+          button.disabled=picker.localPage+step<1 || picker.localPage+step>pages;
+          button.onclick=()=>{picker.localPage+=step;draw();box.scrollTop=0;};
+          controls.append(button);
+        }
+      }
       box.innerHTML = (shown.length?shown.map(food=>{
-          const sourceLabel=food.recipe?'参考配方 · ':food.source==='nhc'?'中国 · ':'';
+          const sourceLabel=food.recipe?'参考配方 · ':food.group?'中国 · '+esc(food.group)+' · ':'';
           const row=foodSearchRow(food,'food-select',sourceLabel+foodReference(food),foodEnergyLabel(food.kcal));
           return food.recipe?'<div class="food-recipe-result">'+row+
             '<button type="button" class="small-link" data-action="food-adjust-recipe" data-value="'+esc(food.id)+'">调整配方</button></div>':row;
@@ -266,6 +283,7 @@ function mountFoodPicker(query='', initial=null) {
   $('#food-find-form').onsubmit = event=>{event.preventDefault();searchPage(1);};
   function updateQuery() {
     if (picker.query.trim()!==input.value.trim()) {
+      picker.localPage=1;
       picker.resultsByScope.clear();
       resetRequest();
     }
@@ -284,7 +302,8 @@ function mountFoodPicker(query='', initial=null) {
       draw();
     };
   }
-  for(const button of document.querySelectorAll('[data-food-type]'))button.onclick=()=>{picker.localType=button.dataset.foodType;draw();};
+  for(const button of document.querySelectorAll('[data-food-type]'))button.onclick=()=>{picker.localType=button.dataset.foodType;picker.localPage=1;draw();};
+  $('#food-pantry-group').onchange=event=>{picker.group=event.target.value;picker.localPage=1;draw();};
   official.onclick = ()=>{
     if (picker.scope==='local') return;
     const query = picker.query.trim();
@@ -314,8 +333,8 @@ function mountFoodPicker(query='', initial=null) {
 
 function currentFoodPickerState() {
   if (!$('#food-find') || !foodPicker) return null;
-  const {scope,resultsByScope,query,localType} = foodPicker;
-  return {scope,resultsByScope,query,localType};
+  const {scope,resultsByScope,query,localType,group,localPage} = foodPicker;
+  return {scope,resultsByScope,query,localType,group,localPage};
 }
 
 function showOnlineFood(item) {

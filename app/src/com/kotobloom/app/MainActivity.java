@@ -456,6 +456,9 @@ public class MainActivity extends Activity {
             try{
                 Uri uri=Uri.parse(value);String host=uri.getHost();
                 if(!"https".equalsIgnoreCase(uri.getScheme())||uri.getUserInfo()!=null||!("fw-robot.feishu.cn".equals(host)||"pan.baidu.com".equals(host)||"mastergo.com".equals(host)
+                    ||("nlc.chinanutri.cn".equals(host)&&uri.getPath().matches("/fq/(?:foodinfo/[0-9]{1,6}\\.html)?"))
+                    ||("www.nhc.gov.cn".equals(host)&&"/ewebeditor/uploadfile/2018/03/20180312095210298.pdf".equals(uri.getPath()))
+                    ||("data.gov.tw".equals(host)&&"/dataset/8543".equals(uri.getPath()))
                     ||"www.mext.go.jp".equals(host)||"fooddb.mext.go.jp".equals(host)
                     ||"world.openfoodfacts.org".equals(host)||"fdc.nal.usda.gov".equals(host)
                     ||("www.aozora.gr.jp".equals(host)&&uri.getPath().matches("/cards/[0-9]{6}/card[0-9]+\\.html"))))throw new IllegalArgumentException();

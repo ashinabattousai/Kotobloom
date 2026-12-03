@@ -28,6 +28,7 @@ function foodNames(food) {
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
+    : food.source === 'cncdc' ? '中国食物成分表 · 每 100 g 可食部'
     : food.source === 'nhc' ? '中国卫健委 · 每 100 g'
     : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
     : food.source === 'off' ? 'Open Food Facts · 包装资料'
@@ -71,9 +72,9 @@ function renderFoodMeal(meal,label,entries) {
 function drawFoodPicker(meal, query='', initial=null) {
   if ($('#modal').open) closeDialog();
   selectedMeal = meal;
-  if(typeof FOOD_CATALOG!=='undefined'&&typeof CHINA_FOOD_CATALOG!=='undefined')return mountFoodPicker(query,initial);
+  if(typeof FOOD_CATALOG!=='undefined'&&typeof CHINA_FOOD_CATALOG!=='undefined'&&typeof PANTRY_FOODS!=='undefined')return mountFoodPicker(query,initial);
   return afterResources(
-    ()=>Promise.all(['food-catalog','food-china'].map(loadAssetScript)),
+    ()=>Promise.all(['food-catalog','food-china','food-pantry-data'].map(loadAssetScript)),
     ()=>{if(route==='food-diary'&&!$('#modal').open)mountFoodPicker(query,initial);},
     '食品搜索读取失败，请重试。'
   );
@@ -355,6 +356,7 @@ document.addEventListener('click',event=>{
       dialog(`<h2>食物数据来源</h2>
         <p class="sub">家常菜按参考原料和成品重量折算。可在菜名旁调整配方。</p>
         <ul class="food-credit-list">
+          <li><a href="https://nlc.chinanutri.cn/fq/">中国食物成分表 · 中国疾控中心营养与健康所</a></li>
           <li><a href="https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12">中国卫健委 WS/T 557—2017 表 E.1</a></li>
           <li><a href="https://data.gov.tw/dataset/8543">台湾食品营养成分资料</a></li>
           <li><a href="${foodSourcePage}">日本食品标准成分表</a></li>

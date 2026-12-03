@@ -67,7 +67,8 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(await kcal(),'0');
     assert.equal(await page.evaluate(()=>typeof FOOD_CATALOG),'undefined');
     await click('food-add','breakfast');
-    for(const [query,id] of [['土豆丝','recipe-cn-sour-potato'],['猪瘦肉','nhc-pork-lean'],['番茄炒蛋','recipe-cn-tomato-egg'],['青椒肉丝','recipe-cn-pepper-pork']]){
+    await page.waitForFunction(()=>foodPicker?.local.has('tfda-d3500201'));
+    for(const [query,id] of [['土豆','nhc-potato'],['胡萝卜','nhc-carrot'],['柚子','cncdc-711'],['西兰花','cncdc-465'],['鸡胸肉','cncdc-880'],['土豆丝','recipe-cn-sour-potato'],['猪瘦肉','nhc-pork-lean'],['番茄炒蛋','recipe-cn-tomato-egg'],['青椒肉丝','recipe-cn-pepper-pork']]){
       await fill('food-find',query);
       assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),id);
     }
@@ -206,6 +207,32 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     const recipe=(await backup()).foodDiary.entries.at(-1);
     assert.equal(recipe.food.source,'recipe');
     assert.equal(recipe.food.kcal,67);
+    await click('food-add','snack');
+    await page.locator('[data-food-type=ingredients]').click();
+    const group=page.locator('#food-pantry-group');
+    assert.match(await page.locator('#food-result-count').innerText(),/387 项/);
+    await group.selectOption('水果');
+    const first=page.locator('#food-results [data-action=food-select]').first();
+    const firstId=await first.getAttribute('data-value');
+    await submit('下一页');
+    assert.notEqual(await first.getAttribute('data-value'),firstId);
+    await submit('上一页');
+    assert.equal(await first.getAttribute('data-value'),firstId);
+    await fill('food-find','柚子');
+    await click('food-select','cncdc-711');
+    await page.locator('#food-back-to-search').click();
+    assert.equal(await group.inputValue(),'水果');
+    await click('food-select','cncdc-711');
+    await fill('food-amount','150');
+    await submit('保存记录');
+    await page.reload();
+    const pomelo=(await backup()).foodDiary.entries.at(-1);
+    assert.equal(pomelo.food.zh,'柚子');
+    assert.equal(pomelo.amount,150);
+    assert.equal(pomelo.food.provenance.url,'https://nlc.chinanutri.cn/fq/foodinfo/711.html');
+    assert.equal(pomelo.food.fiber,null);
+    assert.equal(pomelo.food.sodiumMg,3);
+    assert.ok(Math.abs(Diary.nutrition(pomelo).kcal-179/4.184*1.5)<1e-8);
     assert.deepEqual(errors,[]);
     console.log('PASS food diary: 46 verified-source rows, trilingual aliases, offline diary, exact scaling, templates across days, editing, deletion, backup and responsive forms.');
   } finally {

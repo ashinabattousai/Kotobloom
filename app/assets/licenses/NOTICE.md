@@ -160,3 +160,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 音乐插件二维码由 QR Code Generator 1.4.4 在本机生成。[MIT 许可](qrcode-generator-MIT.txt)
+
+食材原料的增补数据取自中国疾控中心营养与健康所发布的《中国食物成分表》公开查询平台。每条保留原始编号，可从份量页核对来源。营养值按每 100 克可食部，能量按 1 kcal = 4.184 kJ 换算。未提供数值的项目留空。
+https://nlc.chinanutri.cn/fq/

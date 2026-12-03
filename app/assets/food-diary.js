@@ -63,11 +63,14 @@
       const rank = exactCode ? 0 : names.includes(full) || aliases.includes(full) ? 1
         : terms.some(term=>term.startsWith(full)) ? 2
         : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 3 : -1;
-      return rank < 0 ? [] : [{food,rank}];
+      // Mainland pantry names such as 土豆 take precedence over regional homonyms.
+      const localExact = rank===1 && (food.source==='nhc' || food.source==='cncdc');
+      return rank < 0 ? [] : [{food,rank:localExact?0.5:rank}];
     }).sort((a,b)=>a.rank-b.rank).map(result=>result.food);
   }
 
   const sources = {
+    cncdc:{pattern:/^cncdc-[1-9]\d{0,5}$/,url:'https://nlc.chinanutri.cn/fq/',dataset:'中国食物成分表 · 营养与健康所',license:'公开查询营养数值',evidence:'official-table'},
     nhc:{pattern:/^nhc-[a-z][a-z0-9-]{1,29}$/,url:'https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12',dataset:'国家卫生健康委 WS/T 557—2017 表 E.1',license:'卫生行业标准营养数据',version:'2017',evidence:'official-table'},
     mext:{pattern:/^mext-\d{5}$/,url:'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html',dataset:'日本食品標準成分表（八訂）増補2023年',license:'MEXT attribution terms',version:'2026-03-27',evidence:'official-table'},
     tfda:{pattern:/^tfda-[a-z0-9]{1,20}$/,url:'https://data.gov.tw/dataset/8543',dataset:'食品營養成分資料集',license:'Taiwan Open Government Data License 1.0',evidence:'official-table'},
@@ -95,7 +98,7 @@
     const aliases = Array.isArray(value.aliases) ? value.aliases.slice(0,30).map(alias=>textField(alias)).filter(Boolean) : [];
     const marks=key=>Array.isArray(value[key])?[...new Set(value[key].filter(n=>Object.hasOwn(limits,n)&&data[n]!=null))]:[];
     const zhHant=textField(value.zhHant);
-    const provenance=record?{url:record.url,dataset:record.dataset,license:record.license,
+    const provenance=record?{url:source==='cncdc'?record.url+'foodinfo/'+providerId+'.html':record.url,dataset:record.dataset,license:record.license,
       version:record.version||textField(value.provenance?.version??value.sourceVersion,40),
       ...(validDate(value.provenance?.retrievedAt??value.retrievedAt)?{retrievedAt:value.provenance?.retrievedAt??value.retrievedAt}:{})}:null;
     const food={id:value.id,foodId:provider+':'+providerId,provider,providerId,zh,ja,en,aliases,

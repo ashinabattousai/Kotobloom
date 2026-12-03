@@ -9,6 +9,7 @@
   "pitch-accent-data.js": {"provider": "UniDic 2.1.2", "license": "BSD-3-Clause", "url": "https://clrd.ninjal.ac.jp/unidic/"},
   "typewords-data.js": {"provider": "TypeWords headword selection and project mappings", "license": "GPL-3.0-only selection and separately licensed definitions", "url": "https://github.com/zyronon/TypeWords"},
   "word-knowledge-data.js": {"provider": "Wordset, OpenJLPT, Tatoeba and Kotobloom", "license": "See per-source attribution in NOTICE.md", "url": "https://github.com/wordset/wordset-dictionary"},
+  "food-pantry-data.js": {"provider":"中国疾病预防控制中心营养与健康所 · 中国食物成分表","license":"公开查询营养数值，自编分类和常用名","url":"https://nlc.chinanutri.cn/fq/"},
   "food-china.js": {
     "provider": "国家卫生健康委 WS/T 557—2017 / Kotobloom 家常参考配方",
     "license": "卫生行业标准营养事实 / Project-authored recipes",

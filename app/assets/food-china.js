@@ -21,9 +21,9 @@ const chinaFoodIngredients = [
   {"id":"nhc-mung-sprout","zh":"绿豆芽","aliases":["豆芽","鹅黄豆芽"],"kcal":18.0,"protein":2.1,"sodiumMg":4.4},
   {"id":"nhc-carrot","zh":"胡萝卜","aliases":["红萝卜","胡萝卜丝"],"kcal":37.0,"protein":1.0,"sodiumMg":71.4},
   {"id":"nhc-radish","zh":"白萝卜","aliases":["萝卜","白萝卜生"],"kcal":20.0,"protein":0.9,"sodiumMg":61.8},
-  {"id":"nhc-potato","zh":"土豆（生）","aliases":["马铃薯","洋芋","生土豆","土豆丝生","土豆丝原料"],"kcal":76.0,"protein":2.0,"sodiumMg":2.7},
+  {"id":"nhc-potato","zh":"土豆（生）","aliases":["土豆","马铃薯","洋芋","生土豆","土豆丝生","土豆丝原料"],"kcal":76.0,"protein":2.0,"sodiumMg":2.7},
   {"id":"nhc-lotus-root","zh":"莲藕","aliases":["藕","藕片","藕生"],"kcal":70.0,"protein":1.9,"sodiumMg":44.2},
-  {"id":"nhc-napa","zh":"大白菜","aliases":["白菜","大白菜叶","娃娃菜"],"kcal":15.0,"protein":1.4,"sodiumMg":48.4},
+  {"id":"nhc-napa","zh":"大白菜","aliases":["白菜","大白菜叶"],"kcal":15.0,"protein":1.4,"sodiumMg":48.4},
   {"id":"nhc-onion","zh":"洋葱","aliases":["葱头","洋葱丝"],"kcal":39.0,"protein":1.1,"sodiumMg":4.4},
   {"id":"nhc-chives","zh":"韭菜","aliases":["韭菜叶"],"kcal":26.0,"protein":2.4,"sodiumMg":8.1},
   {"id":"nhc-celery","zh":"芹菜","aliases":["芹菜梗","芹菜茎"],"kcal":20.0,"protein":1.2,"sodiumMg":159.0},
@@ -71,6 +71,20 @@ const chinaFoodIngredients = [
   {"id":"nhc-soy-sauce","zh":"酱油","aliases":["普通酱油"],"kcal":63.0,"protein":5.6,"sodiumMg":5757.0},
   {"id":"nhc-vinegar","zh":"醋","aliases":["食醋","米醋"],"kcal":31.0,"protein":2.1,"sodiumMg":262.1},
 ].map(food=>({...food,source:'nhc',basis:'100g',unit:'g'}));
+
+const nhcIngredientGroups = {
+  '肉蛋奶':'beef-lean pork-lean lamb-lean pork-liver chicken egg milk beef-liver duck-egg century-egg duck salted-egg',
+  '谷物豆类':'rice-raw millet noodles tofu cornmeal soybean black-soy mung soy-milk',
+  '鱼虾贝类':'crucian grass-carp hairtail prawn sundried-shrimp',
+  '菌菇藻类':'laver mushroom shiitake',
+  '水果':'jube-fresh jube-dried',
+  '坚果种子':'peanuts',
+  '油脂调味':'soy-sauce vinegar preserved-mustard',
+  '蔬菜薯类':'potato carrot radish soy-sprout mung-sprout lotus-root napa onion chives celery cabbage bok-choy cucumber zucchini eggplant tomato pepper winter-melon lettuce spinach loofah hyacinth-beans peas water-chestnut arrowhead sweet-potato scallion taro yam cilantro bitter-melon celtuce cauliflower'
+};
+const nhcGroupsById = new Map(Object.entries(nhcIngredientGroups).flatMap(([group, ids]) =>
+  ids.split(' ').map(id => ['nhc-'+id, group])));
+for (const food of chinaFoodIngredients) food.group = nhcGroupsById.get(food.id);
 
 const chinaRecipeIngredients = new Map(chinaFoodIngredients.map(food=>[food.id.slice(4),food]));
 for(const [id,zh,kcal,fat] of [['oil','食用油',900,100],['water','水',0,0]]){
