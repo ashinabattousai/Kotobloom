@@ -9,6 +9,11 @@
   "pitch-accent-data.js": {"provider": "UniDic 2.1.2", "license": "BSD-3-Clause", "url": "https://clrd.ninjal.ac.jp/unidic/"},
   "typewords-data.js": {"provider": "TypeWords headword selection and project mappings", "license": "GPL-3.0-only selection and separately licensed definitions", "url": "https://github.com/zyronon/TypeWords"},
   "word-knowledge-data.js": {"provider": "Wordset, OpenJLPT, Tatoeba and Kotobloom", "license": "See per-source attribution in NOTICE.md", "url": "https://github.com/wordset/wordset-dictionary"},
+  "food-china.js": {
+    "provider": "国家卫生健康委 WS/T 557—2017 / Kotobloom 家常参考配方",
+    "license": "卫生行业标准营养事实 / Project-authored recipes",
+    "url": "https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12"
+  },
   "food-catalog.js": {"provider": "MEXT", "license": "MEXT attribution terms", "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html", "version": "2026-03-27"},
   "food-catalog-extra.js": {"provider": "MEXT", "license": "MEXT attribution terms", "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html", "version": "2026-03-27"},
   "food-tw-fda-data.js": {"provider": "Taiwan FDA", "license": "Taiwan Open Government Data License 1.0", "url": "https://data.gov.tw/dataset/8543"},

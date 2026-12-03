@@ -16,6 +16,39 @@ test('normal application navigation renders optical rails and recovers after con
     await page.goto(pathToFileURL(process.env.KOTOBLOOM_TEST_INDEX||path.resolve(__dirname,'../assets/index.html')).href);
     const rails=page.locator('[data-optics=webgl2]');
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
+    await page.locator('.ambient-scene[data-scene-optics=webgl2]').waitFor();
+    const shared=await page.evaluate(()=>{
+      const canvas=document.querySelector('#app-sections canvas');
+      const scene=document.querySelector('.navigation-optics-scene');
+      function sample(el,screenX,screenY,flat){
+        const gl=el.getContext('webgl2'),box=el.getBoundingClientRect();
+        const program=gl.getParameter(gl.CURRENT_PROGRAM);
+        const radius=gl.getUniformLocation(program,'panelRadius');
+        const lenses=gl.getUniformLocation(program,'lensCount');
+        const oldRadius=gl.getUniform(program,radius),count=gl.getUniform(program,lenses);
+        if(flat){gl.uniform1f(radius,0);gl.uniform1i(lenses,0);}
+        gl.drawArrays(gl.TRIANGLES,0,3);
+        const pixel=new Uint8Array(4);
+        gl.readPixels(Math.floor((screenX-box.left)*el.width/box.width),
+          Math.floor((box.bottom-screenY)*el.height/box.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        if(flat){gl.uniform1f(radius,oldRadius);gl.uniform1i(lenses,count);gl.drawArrays(gl.TRIANGLES,0,3);}
+        return [...pixel];
+      }
+      const rect=canvas.getBoundingClientRect();
+      const differences=[];
+      for(const part of [.12,.38,.62,.86]){
+        const x=rect.left+rect.width*part,y=rect.top+rect.height*.48;
+        const source=sample(scene,x,y,false);
+        const flat=sample(canvas,x,y,true);
+        differences.push(Math.max(...flat.map((v,i)=>Math.abs(v-source[i]))));
+      }
+      return differences;
+    });
+    assert.ok(shared.filter(delta=>delta<=5).length>=3,'Glass samples the shared canvas: '+shared);
+    await page.evaluate(()=>nav('books'));
+    await page.waitForFunction(()=>!document.querySelector('[data-scene-optics]')&&!document.querySelector('[data-optics]'));
+    await page.evaluate(()=>nav('home'));
+    await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
     const bar=page.locator('#app-sections');
     const before=await bar.screenshot();
     await page.locator('label[for=section-food-diary]').click();

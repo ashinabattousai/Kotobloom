@@ -1,7 +1,7 @@
 'use strict';
 
 const foodOnlineRequests=requestQueue(22000);
-const foodScopes = {local:'本机',off:'包装食品',usda:'基础食材'};
+const foodScopes = {local:'家常菜与食材',off:'包装食品',usda:'基础食材'};
 let foodPicker = null;
 const offSearchTimes=[];
 
@@ -105,18 +105,20 @@ function mountFoodPicker(query='', initial=null) {
     if (!recentById.has(entry.food.id)) recentById.set(entry.food.id,entry.food);
   }
   const recent = [...recentById.values()];
-  const withCatalog=foods=>[...new Map([...recent,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
+  const withCatalog=foods=>[...new Map([...recent,...CHINA_FOOD_CATALOG,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
   let available = withCatalog([]);
   const local = new Map(available.map(food=>[food.id,food]));
   const picker = {scope:'local',resultsByScope:new Map(),...initial,local,
-    request:0,loading:false,error:'',query};
+    localType:initial?.localType||'all',request:0,loading:false,error:'',query};
   foodPicker = picker;
   dialog('<h2>记食物</h2><div class="food-scopes" role="group" aria-label="食物库">'+
     Object.entries(foodScopes).map(([key,label])=>'<button type="button" class="btn secondary" data-food-scope="'+key+'" aria-pressed="false">'+label+'</button>').join('')+
-    '</div><form id="food-find-form"><label for="food-find">查找食物</label><div class="food-find-row">'+
+    '</div><form id="food-find-form"><label for="food-find">搜菜名或食材</label><div class="food-find-row">'+
     '<input type="search" id="food-find" maxlength="100" autocomplete="off" enterkeyhint="search" aria-describedby="food-query-source">'+
     '<button type="submit" class="btn" id="food-query-submit" hidden>搜索</button></div></form>'+
-    '<p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
+    '<div class="food-local-filters" role="group" aria-label="食物分类">'+
+    [['all','全部'],['dishes','家常菜'],['ingredients','中国食材']].map(([id,name])=>'<button type="button" class="small-link" data-food-type="'+id+'">'+name+'</button>').join('')+
+    '</div><p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
     '<div id="food-results" class="food-search-results"></div><div id="food-page-controls" class="food-search-page"></div>'+
     '<div class="food-find-actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button>'+
     '<button type="button" class="btn secondary" id="food-recipe">按配方估算</button>'+
@@ -139,21 +141,31 @@ function mountFoodPicker(query='', initial=null) {
       button.setAttribute('aria-pressed', String(active));
       button.classList.toggle('secondary',!active);
     }
-    input.placeholder = isLocal?'鸡蛋 / egg / たまご':scope==='off'?'商品名、品牌或条码':'鸡蛋 / boiled egg / ゆで卵';
+    input.placeholder = isLocal?'土豆丝、猪瘦肉、番茄炒蛋':scope==='off'?'商品名、品牌或条码':'鸡蛋 / boiled egg / ゆで卵';
     submit.hidden = isLocal;
     submit.disabled = !picker.query.trim() || picker.loading || (scope==='off'&&!offAvailable);
     official.hidden = isLocal;
     $('#food-key-settings').hidden=scope!=='usda'||!foodKeyAvailable;
     controls.innerHTML = '';
-    source.textContent = isLocal?(picker.offlineIncomplete?'部分离线资料暂不可用':'日本、台湾与 USDA 官方食品资料 · 可离线查询'):scope==='off'?'Open Food Facts · 支持粘贴包装上的数字条码'
+    source.textContent = isLocal?(picker.offlineIncomplete?'部分离线资料暂不可用':'中国食材与家常配方 · 其他成分表也可离线查找'):scope==='off'?'Open Food Facts · 支持粘贴包装上的数字条码'
       :'USDA FoodData Central · '+(foodKeyAvailable&&Android.hasFoodKey()?'私人密钥':'公开试用额度')+' · 支持英文与已收录的中日文别名';
+    $('.food-local-filters').hidden=!isLocal;
+    for(const button of document.querySelectorAll('[data-food-type]'))
+      button.setAttribute('aria-pressed',String(button.dataset.foodType===picker.localType));
     if (isLocal) {
       const q = picker.query.trim();
-      const matches = q ? FoodDiary.search(available,q) : available;
+      const filtered=picker.localType==='dishes'?available.filter(food=>food.source==='recipe')
+        :picker.localType==='ingredients'?available.filter(food=>food.source==='nhc'):available;
+      const matches = q ? FoodDiary.search(filtered,q) : filtered;
       const shown = matches.slice(0,20);
       status.textContent = q ? (shown.length===matches.length?matches.length+' 条匹配':'显示前 '+shown.length+' 条，共 '+matches.length+' 条')
         : (recent.length?'最近吃过与常见食物':'常见食物');
-      box.innerHTML = (shown.length?shown.map(food=>foodSearchRow(food,'food-select',foodReference(food),foodEnergyLabel(food.kcal))).join('')
+      box.innerHTML = (shown.length?shown.map(food=>{
+          const sourceLabel=food.recipe?'参考配方 · ':food.source==='nhc'?'中国 · ':'';
+          const row=foodSearchRow(food,'food-select',sourceLabel+foodReference(food),foodEnergyLabel(food.kcal));
+          return food.recipe?'<div class="food-recipe-result">'+row+
+            '<button type="button" class="small-link" data-action="food-adjust-recipe" data-value="'+esc(food.id)+'">调整配方</button></div>':row;
+        }).join('')
         : '<p class="sub">本机没有搜到。可以在线查找，或手填包装营养表。</p>')+
         (q?'<div class="food-find-actions"><button type="button" class="btn secondary" id="food-more-off">在线查更多包装食品</button>'+
           '<button type="button" class="btn secondary" id="food-more-usda">在线查更多基础食材</button></div>':'');
@@ -272,6 +284,7 @@ function mountFoodPicker(query='', initial=null) {
       draw();
     };
   }
+  for(const button of document.querySelectorAll('[data-food-type]'))button.onclick=()=>{picker.localType=button.dataset.foodType;draw();};
   official.onclick = ()=>{
     if (picker.scope==='local') return;
     const query = picker.query.trim();
@@ -301,8 +314,8 @@ function mountFoodPicker(query='', initial=null) {
 
 function currentFoodPickerState() {
   if (!$('#food-find') || !foodPicker) return null;
-  const {scope,resultsByScope,query} = foodPicker;
-  return {scope,resultsByScope,query};
+  const {scope,resultsByScope,query,localType} = foodPicker;
+  return {scope,resultsByScope,query,localType};
 }
 
 function showOnlineFood(item) {

@@ -1,61 +1,98 @@
-/* The rail and its lens share one procedural background. Text stays in the DOM. */
+/* Viewport-aligned glass lenses sample the same ambient field as the visible page. */
 (() => {
   'use strict';
+  const scene=document.querySelector('.ambient-scene');
   const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
   const vertex = `#version 300 es
     void main() {
       vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
       gl_Position = vec4(p * 2.0 - 1.0, 0, 1);
     }`;
+  // The visible scene and every lens evaluate the same field at viewport coordinates.
   const fragment = `#version 300 es
     precision highp float;
-    uniform vec2 size;
+    uniform vec2 size, origin, viewportSize;
     uniform float scale, dark, panelRadius;
     uniform vec3 tintA, tintB;
-    uniform vec4 lens;
+    uniform int lensCount;
+    uniform vec4 lenses[3];
     out vec4 color;
-    vec3 field(vec2 p) {
-      float x = (p.x + p.y * .34) / max(size.x,size.y);
-      float wave = sin(x * 14.0 + p.y * .037);
-      vec3 tint = mix(tintA, tintB, .5 + .5 * wave);
-      float ribbon = smoothstep(.16,.30,wave) - smoothstep(.36,.64,wave);
-      return mix(tint, vec3(1.), ribbon * mix(.39,.18,dark));
+
+    vec3 backdrop(vec2 screen) {
+      vec2 uv = screen / viewportSize;
+      vec3 paper = mix(vec3(.98,.99,1.),vec3(.055,.072,.105),dark);
+      vec3 sky = mix(tintA,tintB,smoothstep(.06,.98,uv.x));
+      vec3 field = mix(paper,sky,mix(.51,.63,dark));
+      float spacing = 23.;
+      vec2 cell = abs(fract((screen+spacing*.5)/spacing)-.5)*spacing;
+      float grid = 1. - smoothstep(.21,1.1,min(cell.x,cell.y));
+      field = mix(field,mix(vec3(.24,.35,.57),vec3(.62,.73,.89),dark),grid*mix(.072,.095,dark));
+
+      // Curved colour bands on the ambient layer continue through the glass.
+      float ridge = .59 - .17*sin((uv.x-.17)*6.0) - .17*uv.x;
+      float across = (uv.y-ridge)*viewportSize.y;
+      float header = (uv.y-.064+.051*sin(uv.x*8.4-.8))*viewportSize.y;
+      float player = (uv.y-.91+.07*sin(uv.x*6.3+.4))*viewportSize.y;
+      for(int i=0;i<4;i++){
+        float offset=float(i)-1.5;
+        float distance = abs(across - offset*23.);
+        float band = 1.-smoothstep(7.,8.,distance);
+        band=max(band,(1.-smoothstep(4.,5.1,abs(header-offset*14.)))*smoothstep(.14,.38,uv.x));
+        band=max(band,(1.-smoothstep(5.,6.1,abs(player-offset*17.)))*smoothstep(.55,.8,uv.x));
+        vec3 hue = mix(mix(tintA,vec3(.11,.51,.55),.64),mix(tintB,vec3(.23,.36,.69),.66),float(i)/3.);
+        field = mix(field,hue,band*mix(.54,.85,dark));
+      }
+      return field;
     }
-    // Signed distance and outward normal, including the straight sides of a capsule.
-    vec3 outline(vec2 p, vec2 halfSize, float radius) {
-      vec2 q = abs(p) - halfSize + radius;
-      vec2 corner = max(q,0.0);
-      float n = length(corner);
-      vec2 axis = q.x > q.y ? vec2(1.,0.) : vec2(0.,1.);
-      return vec3(sign(p) * (n > .0001 ? corner/n : axis), n + min(max(q.x,q.y),0.) - radius);
+    vec3 outline(vec2 p,vec2 halfSize,float radius) {
+      vec2 q = abs(p)-halfSize+radius;
+      vec2 corner=max(q,0.);
+      float lengthCorner=length(corner);
+      vec2 axis=q.x>q.y?vec2(1.,0.):vec2(0.,1.);
+      return vec3(sign(p)*(lengthCorner>.0001?corner/lengthCorner:axis),
+        lengthCorner+min(max(q.x,q.y),0.)-radius);
     }
-    float profile(float d, float band) {
-      float t = clamp(-d/band,0.,1.);
-      float k = 1. - pow(t,.30);
-      return k*k * (1. - smoothstep(-.6,.6,d));
+    float depthProfile(float d,float band) {
+      float rise=1.-pow(clamp(-d/band,0.,1.),.30);
+      return rise*rise;
     }
-    vec3 background(vec2 p, float dispersion) {
-      if (panelRadius < .5) return field(p);
-      vec3 edge = outline(p-size*.5,size*.5,panelRadius);
-      vec2 sampleAt = p - edge.xy * (25.*dispersion*profile(edge.z,12.));
-      float bevel = .25*exp(-abs(edge.z+1.1))*(.65-.35*edge.y) - .09*exp(-abs(edge.z+3.)*.5);
-      vec3 tint = field(sampleAt);
-      vec3 surface = mix(mix(tint,vec3(1.),.24),mix(tint,vec3(.055,.075,.095),.63),dark);
-      return surface + bevel;
+    vec3 throughPanel(vec2 p) {
+      if(panelRadius<.5)return backdrop(p+origin);
+      vec2 halfSize=size*.5, local=p-halfSize;
+      vec3 edge=outline(local,halfSize-1.,max(1.,panelRadius-1.));
+      float inside=1.-smoothstep(-.75,.75,edge.z);
+      if(inside==0.)return backdrop(p+origin);
+      float profile=depthProfile(edge.z,clamp(halfSize.y,15.,45.));
+      vec2 q=origin+p-local*.075-edge.xy*(52.*profile);
+      vec2 fringe=edge.xy*(2.8*profile);
+      vec3 split=vec3(backdrop(q+fringe).r,backdrop(q).g,backdrop(q-fringe).b);
+      vec3 clear=mix(split,(backdrop(q+vec2(.65,0.))+backdrop(q-vec2(.65,0.))+
+        backdrop(q+vec2(0.,.65))+backdrop(q-vec2(0.,.65)))*.25,.14);
+      float bevel=.09*exp(-pow((edge.z+2.2)/.92,2.));
+      float rim=exp(-pow((edge.z+.62)/.70,2.))*(.30+.28*max(0.,dot(edge.xy,vec2(-.53,-.85))));
+      clear=mix(clear,vec3(.97,.99,1.),mix(.11,.02,dark))*(1.-bevel);
+      clear=mix(clear,vec3(.038,.057,.089),dark*.26);
+      clear=mix(clear,vec3(.88,1.,.985),rim);
+      return mix(backdrop(p+origin),clear,inside);
     }
     void main() {
-      vec2 p = vec2(gl_FragCoord.x / scale, size.y - gl_FragCoord.y / scale);
-      vec2 halfSize = lens.zw * .5;
-      vec3 edge = outline(p-lens.xy,halfSize,min(halfSize.x,halfSize.y));
-      vec2 bend = 24.*edge.xy*profile(edge.z,10.);
-      float inside = 1. - smoothstep(-.7,.7,edge.z);
-      vec3 base = background(p,1.);
-      if (inside==0.) { color=vec4(base,1.); return; }
-      // The playback control samples the already refracted player surface.
-      vec3 refracted = vec3(background(p-bend*.77,.77).r,background(p-bend,1.).g,background(p-bend*1.24,1.24).b);
-      vec3 glass = mix(refracted,vec3(1.),mix(.24,.12,dark)) - .11*exp(-abs(edge.z)/5.);
-      glass += vec3(.44)*exp(-abs(edge.z+1.2))*(.65-.35*edge.y);
-      color = vec4(mix(base,glass,inside),1.);
+      vec2 p=vec2(gl_FragCoord.x/scale,size.y-gl_FragCoord.y/scale);
+      vec3 result=throughPanel(p);
+      for(int i=0;i<3;i++){
+        if(i>=lensCount)break;
+        vec4 lens=lenses[i];
+        vec2 local=p-lens.xy, halfSize=lens.zw*.5;
+        vec3 edge=outline(local,halfSize-1.,min(halfSize.x,halfSize.y)-1.);
+        float inside=1.-smoothstep(-.65,.65,edge.z);
+        if(inside==0.)continue;
+        float k=depthProfile(edge.z,14.);
+        vec2 q=p-local*.15-edge.xy*(24.*k), fringe=edge.xy*(1.35*k);
+        vec3 lensTint=vec3(throughPanel(q+fringe).r,throughPanel(q).g,throughPanel(q-fringe).b);
+        float highlight=exp(-pow((edge.z+.45)/.7,2.))*(.28+.26*max(-edge.y,0.));
+        lensTint=mix(lensTint,vec3(.94,1.,.98),mix(.08,.03,dark)+highlight);
+        result=mix(result,lensTint,inside);
+      }
+      color=vec4(result,1.);
     }`;
 
   function programFor(gl) {
@@ -73,12 +110,15 @@
       return null;
     }
     gl.useProgram(program);
-    return Object.fromEntries(['size','scale','dark','panelRadius','lens','tintA','tintB'].map(name => [name,gl.getUniformLocation(program,name)]));
+    return Object.fromEntries(['size','origin','viewportSize','scale','dark','panelRadius','lensCount','lenses[0]','tintA','tintB']
+      .map(name => [name,gl.getUniformLocation(program,name)]));
   }
 
-  function attach(host, selector, player = false) {
+  function attach(host, selector) {
     const canvas = document.createElement('canvas');
-    canvas.className = 'navigation-optics';
+    const isScene=!selector;
+    const opticsKey=isScene?'sceneOptics':'optics';
+    canvas.className = isScene?'navigation-optics-scene':'navigation-optics';
     canvas.setAttribute('aria-hidden','true');
     host.append(canvas);
     let gl, uniforms, attempted = false, pending = 0;
@@ -99,54 +139,64 @@
     function draw() {
       pending = 0;
       if (document.hidden) return;
-      if (transparency.matches || document.body.classList.contains('reduce-transparency')) {
-        delete host.dataset.optics;
+      if (transparency.matches || document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
+        delete host.dataset[opticsKey];
         return;
       }
       if (!host.getClientRects().length) return;
       const rect = canvas.getBoundingClientRect();
-      const marker = host.querySelector(selector);
-      if (!rect.width || !rect.height || !marker) return;
+      const markers = selector?[...host.querySelectorAll(selector)].slice(0,3):[];
+      if (!rect.width || !rect.height || !isScene&&!markers.length) return;
       if (!attempted) {
         attempted = true;
         gl = canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
         uniforms = gl && programFor(gl);
       }
       if (!uniforms || gl.isContextLost()) return;
-      const scale = Math.min(devicePixelRatio,1.75);
+      const scale = isScene?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,1.75);
       const width = Math.max(1,Math.round(rect.width*scale)), height = Math.max(1,Math.round(rect.height*scale));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      const lens = marker.getBoundingClientRect();
       gl.viewport(0,0,width,height);
       gl.uniform2f(uniforms.size,rect.width,rect.height);
       gl.uniform1f(uniforms.scale,scale);
       gl.uniform1f(uniforms.dark,Number(dark));
-      const radius = player ? parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0 : 0;
+      gl.uniform2f(uniforms.origin,rect.left,rect.top);
+      gl.uniform2f(uniforms.viewportSize,innerWidth,innerHeight);
+      const radius = isScene?0:parseFloat(getComputedStyle(host).borderTopLeftRadius)||20;
       gl.uniform1f(uniforms.panelRadius,Math.min(radius,rect.width/2,rect.height/2));
       gl.uniform3fv(uniforms.tintA,palette[0]);
       gl.uniform3fv(uniforms.tintB,palette[1]);
-      gl.uniform4f(uniforms.lens,lens.left-rect.left+lens.width/2,lens.top-rect.top+lens.height/2,lens.width,lens.height);
+      const lenses=new Float32Array(12);
+      markers.forEach((marker,i)=>{
+        const lens=marker.getBoundingClientRect();
+        lenses.set([lens.left-rect.left+lens.width/2,lens.top-rect.top+lens.height/2,lens.width,lens.height],i*4);
+      });
+      gl.uniform1i(uniforms.lensCount,markers.length);
+      gl.uniform4fv(uniforms['lenses[0]'],lenses);
       gl.drawArrays(gl.TRIANGLES,0,3);
-      host.dataset.optics = 'webgl2';
-      if (marker.getAnimations().some(animation => animation.playState === 'running')) schedule();
+      host.dataset[opticsKey] = 'webgl2';
+      if (markers.some(marker=>marker.getAnimations().some(animation=>animation.playState==='running'))) schedule();
     }
     canvas.addEventListener('webglcontextlost',event => {
       event.preventDefault();
-      delete host.dataset.optics;
+      delete host.dataset[opticsKey];
       uniforms = null;
     });
     canvas.addEventListener('webglcontextrestored',() => { attempted = false; schedule(); });
     host.addEventListener('transitionrun',schedule);
     host.addEventListener('transitionend',schedule);
     new ResizeObserver(schedule).observe(host);
+    window.addEventListener('resize',schedule);
+    if(!isScene)window.addEventListener('scroll',schedule,{passive:true});
     new MutationObserver(schedule).observe(host,{subtree:true,attributes:true,attributeFilter:['aria-current','style','checked']});
-    new MutationObserver(paletteChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme','data-tape-theme','data-section','class']});
+    new MutationObserver(paletteChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme','data-tape-theme','data-section','data-route','class']});
     transparency.addEventListener('change',schedule);
     document.addEventListener('visibilitychange',schedule);
     paletteChanged();
   }
+  attach(scene);
   attach(document.querySelector('#app-sections'),'.section-glider');
   attach(document.querySelector('#nav'),'.liquid-thumb');
-  attach(document.querySelector('#record-mini'),'[data-record-action=toggle]',true);
-  attach(document.querySelector('#music-mini'),'[data-mini=play]',true);
+  attach(document.querySelector('#record-mini'),'[data-record-action=toggle],[data-record-action=next]');
+  attach(document.querySelector('#music-mini'),'[data-mini=play],[data-mini=next],[data-mini=close]');
 })();

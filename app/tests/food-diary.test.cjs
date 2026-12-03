@@ -67,6 +67,18 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(await kcal(),'0');
     assert.equal(await page.evaluate(()=>typeof FOOD_CATALOG),'undefined');
     await click('food-add','breakfast');
+    for(const [query,id] of [['土豆丝','recipe-cn-sour-potato'],['猪瘦肉','nhc-pork-lean'],['番茄炒蛋','recipe-cn-tomato-egg'],['青椒肉丝','recipe-cn-pepper-pork']]){
+      await fill('food-find',query);
+      assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),id);
+    }
+    await fill('food-find','土豆丝');
+    await click('food-adjust-recipe','recipe-cn-sour-potato');
+    assert.equal(await page.locator('#recipe-yield').inputValue(),'305');
+    const estimate=await page.locator('#recipe-preview').innerText();
+    const oil=page.getByRole('spinbutton',{name:'食用油（克）'});
+    await oil.fill('20');
+    assert.notEqual(await page.locator('#recipe-preview').innerText(),estimate);
+    await page.locator('#recipe-back').click();
     for (const q of ['鸡蛋','egg','たまご','雞蛋','ＥＧＧ']){
       await fill('food-find',q);
       assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),'mext-12005');

@@ -355,3 +355,95 @@
 .fitness-constraints label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
 
 .fitness-template-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+
+.quick-workout-library { margin-block:12px 16px; }
+.quick-workout-library > label { margin:0 0 6px; }
+.quick-workout-library > p { margin:6px 0; }
+.quick-workout-grid {
+ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));
+ gap:6px; max-height:min(248px,32dvh); overflow:auto; overscroll-behavior:contain;
+ scrollbar-gutter:stable; padding:2px;
+}
+.quick-workout-grid > button {
+ display:grid; gap:2px; align-content:center; text-align:start; min-width:0;
+ background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:10px;
+ padding:6px 9px; overflow-wrap:anywhere;
+}
+.quick-workout-grid > button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); }
+.quick-workout-grid small { color:var(--muted); }
+
+#modal:has(.fitness-session-layout) { width:min(1060px,calc(100vw - 20px)); }
+.fitness-session-layout { align-items:start; }
+.fitness-plan-settings {
+ padding:14px; border-radius:14px; background:var(--surface-soft); min-width:0;
+}
+.fitness-plan-settings h3,.fitness-plan-sequence h3 { margin:0; font-size:1.06rem; }
+.fitness-plan-settings [data-budget] { margin-block:6px 12px; }
+.fitness-plan-settings .fitness-fields { gap:8px; }
+.fitness-plan-settings > .fitness-field { margin-top:10px; }
+.fitness-plan-sequence { min-width:0; }
+.fitness-plan-sequence-head {
+ display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-block:0 8px;
+}
+[data-move-count] { color:var(--muted); white-space:nowrap; font-size:.85rem; }
+.fitness-plan-moves li { counter-increment:movement; margin-block:0 8px; border:1px solid var(--line); border-radius:12px; padding:0 10px; }
+.fitness-plan-moves details[data-expand] > summary {
+ display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-content:center;
+ padding-block:5px; list-style:none;
+}
+.fitness-plan-moves details[data-expand] > summary::-webkit-details-marker { display:none; }
+.fitness-plan-moves details[data-expand] > summary::before {
+ content:counter(movement,decimal-leading-zero); color:var(--muted); font-size:.8rem;
+ font-variant-numeric:tabular-nums;
+}
+.fitness-plan-moves summary small { display:block; color:var(--muted); font-size:.8rem; }
+.fitness-plan-moves details[open] > summary { border-bottom:1px solid var(--line); }
+.fitness-session-controls { display:grid; gap:8px; }
+.fitness-session-time { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
+.fitness-session-time .fitness-field { flex:1 1 115px; margin:0; }
+.fitness-session-save { margin-top:6px; }
+#fitness-plan-form .fitness-session-footer {
+ margin-top:14px; padding:10px 0 4px; background:var(--panel-raised); border-top:1px solid var(--line);
+}
+@media (min-width:760px) {
+ .fitness-session-layout { grid-template-columns:minmax(240px,1fr) minmax(0,2fr); gap:18px; }
+ .fitness-session-layout .fitness-plan-settings { border-inline-end:0; padding-inline:14px; }
+ .fitness-session-controls { grid-template-columns:minmax(220px,1fr) minmax(0,2fr); }
+ #fitness-plan-form .fitness-session-footer { position:sticky; bottom:-4px; z-index:2; }
+ #modal:has(.fitness-session-layout) { scroll-padding-bottom:118px; }
+}
+@media (max-width:479px) {
+ .quick-workout-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .fitness-plan-settings .fitness-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .fitness-plan-settings .fitness-field > span { overflow-wrap:anywhere; }
+}
+
+
+.fitness-plan-moves .fitness-set-row {
+ grid-template-columns:48px minmax(0,1fr) auto; align-items:end; gap:5px 8px; padding-block:6px;
+}
+.fitness-plan-moves .fitness-set-row[data-load=true] { grid-template-columns:48px repeat(2,minmax(0,1fr)) auto; }
+.fitness-plan-moves .fitness-set-row > .fitness-field { margin:0; }
+.fitness-plan-moves .fitness-set-options { display:contents; }
+.fitness-plan-moves .fitness-set-meta {
+ grid-column:1/-1; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,114px),1fr)); gap:10px;
+ padding:8px; border-radius:10px; background:var(--surface-soft);
+}
+.fitness-plan-moves .fitness-set-options:not([open]) .fitness-set-meta { display:none; }
+.fitness-plan-moves .fitness-set-options > summary { align-self:end; white-space:nowrap; }
+.fitness-plan-moves .fitness-set-meta .fitness-field { margin:0; }
+@media(max-width:440px) {
+ .fitness-plan-moves .fitness-set-row { gap:4px 5px; }
+ #modal .fitness-plan-moves .fitness-set-options > summary { padding-inline:3px; }
+}
+
+#fitness-workout .fitness-chips { flex-wrap:wrap; overflow:visible; }
+#fitness-workout .fitness-presets { margin-block:12px 4px; }
+
+.fitness-plan-sequence .fitness-phases { display:flex; flex-wrap:wrap; gap:4px 10px; margin-block:0 8px; }
+.fitness-plan-sequence .fitness-phases:empty { display:none; }
+.fitness-plan-sequence .fitness-phases label {
+ display:flex; align-items:center; gap:6px; padding:5px 8px; min-height:44px;
+ border-radius:8px; background:var(--surface-soft); font-size:.85rem;
+}

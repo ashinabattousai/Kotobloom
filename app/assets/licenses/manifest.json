@@ -26,6 +26,13 @@
       "sha256": "9be051955143f854b5892af10495d115c624673f0b345d61d41309b0d9cf656e"
     },
     {
+      "path": "food-china.js",
+      "provider": "国家卫生健康委 WS/T 557—2017 / Kotobloom 家常参考配方",
+      "license": "卫生行业标准营养事实 / Project-authored recipes",
+      "url": "https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12",
+      "sha256": "4da809a58719f0af5d3f1aee29de4e5594c408a0a4393d83bc10718a6fa290c8"
+    },
+    {
       "path": "food-tw-fda-data.js",
       "provider": "Taiwan FDA",
       "license": "Taiwan Open Government Data License 1.0",

@@ -29,7 +29,7 @@ function newFitnessSession(area){
   const day=fdate(),id=newFoodId('workout');
   return {schema:2,id,day,area:Object.hasOwn(Fitness.parts,area)||Object.hasOwn(fitnessPlanPatterns,area)?area:'fullbody',
     duration:25,equipment:'bodyweight',effort:'moderate',variation:0,weight:Fitness.effective(state.foodDiary.profiles,day)?.kg??null,
-    started:0,pausedAt:0,pausedMs:0,deadline:0,phasesDone:{},expanded:0,moves:[]};
+    started:0,pausedAt:0,pausedMs:0,deadline:0,phasesDone:{},expanded:-1,moves:[]};
 }
 function repeatFitnessRecord(record){
   if(readFitnessDraft()){showFitnessPlan();return;}
@@ -48,11 +48,11 @@ function rowSummary(r){
 }
 function setEditor(r,i,j){
   const selects=(key,labels,val)=>fselect(key,fl(labels),byLabel(val),r[key]);
-  return `<div class="fitness-set-row" data-row="${j}" data-owner="${i}">
+  return `<div class="fitness-set-row" data-row="${j}" data-owner="${i}" data-load="${!['body','band'].includes(r.mode)}">
     <button type="button" class="fitness-chip fitness-mark" data-move="${i}" data-set="${j}" aria-pressed="${!!r.done}" aria-label="${esc(r.name+' · '+(j+1)+' · '+rowSummary(r))}">${r.done?'✓ ':''}${j+1}</button>
     ${fnumber('count',fl(rowUnits[r.unit]),r.count,r.unit==='reps'?1:0.1,9000,r.unit==='reps'?1:'any',!!r.done)}
     ${['body','band'].includes(r.mode)?'':fnumber('kg',fl(loadLabels[r.mode]),r.kg,0,1000)}
-    <details class="fitness-set-options"><summary>${tFit('组设置','Set options','セット設定')}</summary>
+    <details class="fitness-set-options"><summary>${tFit('组设置','Set options','セット設定')}</summary><div class="fitness-set-meta">
       ${selects('mode',['负荷方式','Load convention','負荷の種類'],loadLabels)}
       ${selects('unit',['计量','Measure','単位'],rowUnits)}
       ${fselect('side',tFit('侧别','Side','左右'),[['','—'],['left',tFit('左','Left','左')],['right',tFit('右','Right','右')]],r.side)}
@@ -61,7 +61,7 @@ function setEditor(r,i,j){
       <label class="fitness-field"><span>${tFit('器械编号或弹力带','Machine ID or band','器具番号・バンド')}</span><input name="equipmentNote" maxlength="60" value="${esc(r.equipmentNote||'')}"></label>
       <label><input type="checkbox" name="warm" ${r.warm?' checked':''}> ${tFit('热身组','Warm-up set','ウォームアップセット')}</label>
       <button type="button" class="fitness-chip" data-copy="${j}" data-owner="${i}" ${j?'':'disabled'}>${tFit('复制上一组','Copy previous set','前のセットをコピー')}</button>
-    </details></div>`;
+    </div></details></div>`;
 }
 const setSeconds=r=>r.seconds??(r.unit==='seconds'?r.count:r.unit==='reps'?r.count*3.5:0);
 function completedRows(d){return d.moves.flatMap(m=>m.rows.filter(r=>r.done));}
@@ -116,7 +116,11 @@ function showFitnessPlan(area,item,supplied){
   if(!d.moves.length)populatePlan(d);
   const parts={...Fitness.parts,...Object.fromEntries(Object.entries(fitnessPlanPatterns).map(([id,p])=>[id,p.label]))};
   dialog(`<h2>${tFit('训练计划','Training plan','トレーニングプラン')}</h2><p class="sub">${esc(d.day)}</p>
-    <form id="fitness-plan-form" class="fitness-form"><div class="fitness-session-layout"><aside>
+    <form id="fitness-plan-form" class="fitness-form">
+    <div class="fitness-session-layout">
+    <aside class="fitness-plan-settings" aria-labelledby="fitness-plan-settings-title">
+    <h3 id="fitness-plan-settings-title">${tFit('训练设置','Session settings','トレーニング設定')}</h3>
+    <p class="sub" data-budget></p>
     <div class="fitness-fields" ${d.custom?'hidden':''}>
     ${fselect('area',tFit('训练重点','Focus','重点部位'),byLabel(parts),d.area)}
     ${fselect('equipment',tFit('可用器材','Equipment','器具'),byLabel(fitnessEquipment),d.equipment)}
@@ -127,15 +131,25 @@ function showFitnessPlan(area,item,supplied){
     ${fnumber('weight',tFit('运动时体重 kg','Body weight (kg)','体重 kg'),d.weight,30,400,0.1)}
     <div class="fitness-chips"><button type="button" class="fitness-chip" data-session="vary" ${d.custom?'hidden':''}>${tFit('换一套搭配','Another combination','別の組み合わせ')}</button>
     <button type="button" class="fitness-chip" data-session="add">${tFit('添加动作','Add movement','種目を追加')}</button></div>
-    <p class="sub" data-budget></p><div class="fitness-phases"></div></aside>
-    <ol class="fitness-plan-moves"></ol></div>
-    <div class="fitness-form-footer"><div class="fitness-rest" hidden><span>${tFit('组间休息','Rest','休憩')} <b data-rest-time></b></span>
+    </aside>
+    <section class="fitness-plan-sequence" aria-labelledby="fitness-plan-sequence-title">
+      <div class="fitness-plan-sequence-head"><h3 id="fitness-plan-sequence-title">${tFit('动作顺序','Movement order','種目の順番')}</h3><span data-move-count></span></div>
+      <div class="fitness-phases" aria-label="${tFit('训练阶段','Session phases','トレーニング段階')}"></div>
+      <ol class="fitness-plan-moves"></ol>
+    </section></div>
+    <div class="fitness-form-footer fitness-session-footer"><div class="fitness-rest" hidden><span>${tFit('组间休息','Rest','休憩')} <b data-rest-time></b></span>
     <button type="button" class="fitness-chip" data-rest-action="extend">+15 s</button><button type="button" class="fitness-chip" data-rest-action="skip">${tFit('跳过','Skip','スキップ')}</button></div>
-    <div class="fitness-actions"><button type="button" class="fitness-chip" data-session="clock"></button><span data-elapsed></span>
-    ${fnumber('actualMinutes',tFit('实练分钟（可校正）','Session minutes (override)','運動時間の訂正（分）'),d.actualMinutes,0.1,720,0.1)}</div>
-    <output class="fitness-estimate" role="status"></output><div class="fitness-actions">
-    <button type="button" class="btn secondary" data-session="next"></button><button class="btn" type="submit">${tFit('完成并记录','Finish and save','完了して記録')}</button>
-    <button class="btn ghost" type="button" data-session="discard">${tFit('放弃草稿','Discard draft','下書きを破棄')}</button></div></div></form>`);
+    <div class="fitness-session-controls">
+      <div class="fitness-session-time">
+        <div class="fitness-actions"><button type="button" class="fitness-chip" data-session="clock"></button><span data-elapsed></span></div>
+        ${fnumber('actualMinutes',tFit('实练分钟（可校正）','Session minutes (override)','運動時間の訂正（分）'),d.actualMinutes,0.1,720,0.1)}
+      </div>
+      <div><output class="fitness-estimate" role="status"></output><div class="fitness-actions fitness-session-save">
+        <button type="button" class="btn secondary" data-session="next"></button>
+        <button class="btn" type="submit">${tFit('完成并记录','Finish and save','完了して記録')}</button>
+        <button class="btn ghost" type="button" data-session="discard">${tFit('放弃草稿','Discard draft','下書きを破棄')}</button>
+      </div></div>
+    </div></div></form>`);
   const form=$('#fitness-plan-form'),controls=form.elements,moves=form.querySelector('ol'),status=form.querySelector('output');
   const clock=form.querySelector('[data-session=clock]'),modal=$('#modal');
   let timer,saveError=false;
@@ -180,12 +194,13 @@ function showFitnessPlan(area,item,supplied){
     form.querySelector('[data-budget]').textContent=d.custom?tFit('自选动作','Custom session','選んだ種目'):[fl(parts[d.area]),fl(fitnessEquipment[d.equipment]),d.duration+' min',fl(fitnessEffort[d.effort])].join(' · ');
     form.querySelector('.fitness-phases').innerHTML=Object.entries(d.phases||{}).filter(([,n])=>n>0).map(([key,n])=>
       `<label><input type="checkbox" data-phase="${key}" ${d.phasesDone[key]?'checked':''}>${fl(phaseLabels[key])} · ${n} min</label>`).join('');
+    form.querySelector('[data-move-count]').textContent=tFit(d.moves.length+' 个动作',d.moves.length+' movements',d.moves.length+' 種目');
     moves.innerHTML=d.moves.map((m,i)=>{
       const previous=priorMoveSets(m.id,d.day);
       const working=previous.filter(row=>!row.warm);
       const prior=working.length?working:previous;
       const name=moveName(m);
-      return `<li><details ${i===d.expanded?'open':''} data-expand="${i}"><summary><strong>${esc(name)}</strong><span>${m.rows.filter(r=>r.done).length}/${m.rows.length}</span></summary>
+      return `<li><details ${i===d.expanded?'open':''} data-expand="${i}"><summary><div><strong>${esc(name)}</strong><small>${tFit('组间休息','Rest','休憩')} ${m.rest} s</small></div><span>${m.rows.filter(r=>r.done).length}/${m.rows.length}</span></summary>
       <p class="sub">${esc(prior.length?tFit('上次','Last time','前回')+' · '+prior.map(rowSummary).join(' / '):movementById.get(m.id)?.cue?fl(movementById.get(m.id).cue):fl(Fitness.parts[m.part]||Fitness.parts.fullbody))}</p>
       ${m.rows.map((r,j)=>setEditor(r,i,j)).join('')}
       <div class="fitness-chips"><button type="button" class="fitness-chip" data-extra="${i}">${tFit('加一组','Add a set','セット追加')}</button>
@@ -223,7 +238,7 @@ function showFitnessPlan(area,item,supplied){
   form.addEventListener('change',e=>{
     if(!['area','duration','equipment','effort','quiet','noBench'].includes(e.target.name))return;
     d[e.target.name]=e.target.type==='checkbox'?e.target.checked:e.target.name==='duration'?Number(e.target.value):e.target.value;
-    d.variation=0;d.expanded=0;populatePlan(d);persist();display();
+    d.variation=0;d.expanded=-1;populatePlan(d);persist();display();
   });
   form.addEventListener('click',e=>{
     const summary=e.target.closest('[data-expand]>summary');

@@ -67,6 +67,20 @@
       ['band','strength',['弹力带训练','Resistance bands','バンドトレーニング']],['circuit','strength',['循环训练','Circuit training','サーキット']],
       ['mobility','mobility',['关节活动度','Mobility drills','可動域運動']]
     ].map(([id,cat,label])=>[id,cat,label,cat==='strength'?strength:id==='commute'?['movement','distance']:['movement']]),
+    ['square_dance','cardio',["广场舞","Chinese square dance","中国広場ダンス"],['activeMinutes']],
+    ['aerobics','cardio',["健身操","Aerobic exercise","エアロビクス"],['activeMinutes']],
+    ['step_aerobics','cardio',["踏板操（低踏板）","Low step aerobics","ステップエアロビクス"],['activeMinutes']],
+    ['jog','cardio',["慢跑","Jogging","ジョギング"],['activeMinutes']],
+    ['dog_walk','cardio',["遛狗","Walking the dog","犬の散歩"],['activeMinutes']],
+    ['water_aerobics','cardio',["水中健身操","Water aerobics","水中エアロビクス"],['activeMinutes']],
+    ['ballroom','cardio',["交谊舞（快节奏）","Fast ballroom dance","社交ダンス・速め"],['activeMinutes']],
+    ['frisbee','sports',["休闲飞盘","Recreational frisbee","フリスビー"],['activeMinutes']],
+    ['ultimate','sports',["极限飞盘","Ultimate frisbee","アルティメット"],['activeMinutes']],
+    ['golf','sports',["高尔夫","Golf","ゴルフ"],['activeMinutes']],
+    ['squash','sports',["壁球","Squash","スカッシュ"],['activeMinutes']],
+    ['bowling','sports',["保龄球","Indoor bowling","ボウリング"],['activeMinutes']],
+    ['billiards','sports',["台球","Billiards","ビリヤード"],['activeMinutes']],
+    ['cricket','sports',["板球","Cricket","クリケット"],['activeMinutes']],
     ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement'],[2.5,4,7]]
   ].map(([id,category,label,fields,levels])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels}])));
   const ranges={activeMinutes:[0,720],distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
@@ -370,7 +384,21 @@
   // Adult Compendium 2024, 19–59 years. Fixed entries describe a reference activity.
   const referenceActivities={
     trail:['12140',9.3,'running'],skate:['15590',7,'sports'],commute:['01011',6.8,'bicycling'],volleyball:['15710',4,'sports'],baseball:['15620',5,'sports'],
-    tai_chi:['15670',3.3,'sports'],kayak:['18100',5,'water-activities']
+    tai_chi:['15670',3.3,'sports'],kayak:['18100',5,'water-activities'],
+    square_dance:['03028',5.5,'dancing'],
+    aerobics:['02000',7.3,'conditioning-exercise'],
+    step_aerobics:['02001',5.5,'conditioning-exercise'],
+    jog:['12020',7.5,'running'],
+    dog_walk:['17165',3.0,'walking'],
+    water_aerobics:['18355',5.5,'water-activities'],
+    ballroom:['03030',5.5,'dancing'],
+    frisbee:['15240',3.0,'sports'],
+    ultimate:['15250',8.0,'sports'],
+    golf:['15255',4.5,'sports'],
+    squash:['15652',7.3,'sports'],
+    bowling:['15092',3.8,'sports'],
+    billiards:['15080',2.5,'sports'],
+    cricket:['15150',4.8,'sports']
   };
   function estimateMethod(e){
     if(e.manual!=null)return e.manualType==='active'?'device':'total';

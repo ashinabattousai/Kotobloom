@@ -80,3 +80,24 @@ body[data-theme] #modal .food-scopes .btn { font-size:.84rem; padding-inline:4px
 .cycle-target { stroke: currentColor; opacity: .65; }
 .cycle-actual { stroke: var(--accent, #287a62); }
 .cycle-dots { fill: var(--accent, #287a62); }
+
+
+.food-local-filters { display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:8px; }
+.food-local-filters[hidden] { display:none; }
+.food-local-filters > button[aria-pressed=true] { color:var(--accent); background:var(--accent-soft); }
+.food-recipe-result { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:4px; border-bottom:1px solid var(--line); }
+.food-recipe-result > :first-child { min-width:0; border-bottom:0; }
+.food-recipe-result > [data-action=food-adjust-recipe] { margin-inline-end:4px; padding-inline:7px; }
+
+.food-recipe-ingredient {
+ display:grid; grid-template-columns:minmax(0,1fr) minmax(60px,100px) auto auto;
+ align-items:center; gap:5px; padding-block:4px;
+}
+.food-recipe-ingredient label,.food-recipe-ingredient input { margin:0; min-width:0; }
+
+@media(max-width:480px) {
+ .food-recipe-result { grid-template-columns:minmax(0,1fr) auto; }
+ .food-recipe-result > .food-row { gap:4px; padding-inline:4px; }
+ .food-recipe-result .food-row-values { font-size:.86rem; }
+ .food-recipe-result > [data-action=food-adjust-recipe] { font-size:.8rem; padding-inline:4px; }
+}

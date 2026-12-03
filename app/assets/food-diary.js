@@ -68,6 +68,7 @@
   }
 
   const sources = {
+    nhc:{pattern:/^nhc-[a-z][a-z0-9-]{1,29}$/,url:'https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12',dataset:'国家卫生健康委 WS/T 557—2017 表 E.1',license:'卫生行业标准营养数据',version:'2017',evidence:'official-table'},
     mext:{pattern:/^mext-\d{5}$/,url:'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html',dataset:'日本食品標準成分表（八訂）増補2023年',license:'MEXT attribution terms',version:'2026-03-27',evidence:'official-table'},
     tfda:{pattern:/^tfda-[a-z0-9]{1,20}$/,url:'https://data.gov.tw/dataset/8543',dataset:'食品營養成分資料集',license:'Taiwan Open Government Data License 1.0',evidence:'official-table'},
     off:{pattern:/^off-\d{4,24}$/,url:'https://world.openfoodfacts.org/',dataset:'Open Food Facts',license:'ODbL 1.0',evidence:'community'},

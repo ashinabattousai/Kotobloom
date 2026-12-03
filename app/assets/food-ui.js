@@ -15,7 +15,7 @@ function updateFoodDiary(next) {
 }
 
 function foodNames(food) {
-  if(!state.showChinese){
+  if(!state.showChinese&&(food.ja||food.en)){
     const language=state.lang==='ja'?'ja':'en', alternate=language==='ja'?'en':'ja';
     return '<strong lang="'+(food[language]?language:alternate)+'">'+esc(food[language]||food[alternate]||localeText('未提供译名','Name unavailable in this language','この言語での食品名なし'))+'</strong>';
   }
@@ -28,6 +28,7 @@ function foodNames(food) {
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
+    : food.source === 'nhc' ? '中国卫健委 · 每 100 g'
     : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
     : food.source === 'off' ? 'Open Food Facts · 包装资料'
     : food.source === 'usda' ? 'USDA FoodData Central'
@@ -70,9 +71,9 @@ function renderFoodMeal(meal,label,entries) {
 function drawFoodPicker(meal, query='', initial=null) {
   if ($('#modal').open) closeDialog();
   selectedMeal = meal;
-  if(typeof FOOD_CATALOG!=='undefined')return mountFoodPicker(query,initial);
+  if(typeof FOOD_CATALOG!=='undefined'&&typeof CHINA_FOOD_CATALOG!=='undefined')return mountFoodPicker(query,initial);
   return afterResources(
-    ()=>loadAssetScript('food-catalog'),
+    ()=>Promise.all(['food-catalog','food-china'].map(loadAssetScript)),
     ()=>{if(route==='food-diary'&&!$('#modal').open)mountFoodPicker(query,initial);},
     '食品搜索读取失败，请重试。'
   );
@@ -98,7 +99,7 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   if ($('#modal').open) closeDialog();
   const previous = [...state.foodDiary.entries].reverse().find(item=>item.food.id === food.id && item.food.basis === food.basis);
   const amount = entry?.amount ?? previous?.amount ?? (food.basis === 'serving' ? 1 : 100);
-  const sourceUrl = food.source==='mext'?foodSourcePage:FoodOnline.sourceUrl(food.id);
+  const sourceUrl = food.source==='mext'?foodSourcePage:FoodOnline.sourceUrl(food.id)||FoodDiary.cleanFood(food)?.provenance?.url;
   const nutritionAtBase = [['protein','蛋白质','g'],['fat','脂肪','g'],['carbs','碳水','g'],['fiber','膳食纤维','g'],
     ['sugars','糖','g'],['sodiumMg','钠','mg'],['saltG','盐','g']].filter(([key])=>food[key]!=null).map(([key,label,unit])=>
     label+' '+(food.traceNutrients?.includes(key)?'微量':(food.estimatedNutrients?.includes(key)?'约 ':'')+formatFood(food[key])+' '+unit)).join(' · ');
@@ -134,10 +135,10 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   };
 }
 
-function showRecipeBuilder(catalog,origin) {
-  const ingredients=[];
+function showRecipeBuilder(catalog,origin,preset=null) {
+  const ingredients=preset?.recipe?.ingredients.slice()||[];
   dialog(`<h2>按配方估算</h2><form id="food-recipe-form">
-    <label for="recipe-name">食物名称</label><input id="recipe-name" maxlength="100" required value="${esc(origin.query)}">
+    <label for="recipe-name">食物名称</label><input id="recipe-name" maxlength="100" required value="${esc(preset?.zh||origin.query)}">
     <label for="recipe-search">查找原料（每 100 g）</label><input id="recipe-search" type="search" maxlength="100">
     <div class="food-form-pair"><div><label for="recipe-ingredient">原料</label><select id="recipe-ingredient"></select></div>
     <div><label for="recipe-grams">原料克数</label><input id="recipe-grams" type="number" min="0.001" max="10000" step="any"></div></div>
@@ -151,6 +152,7 @@ function showRecipeBuilder(catalog,origin) {
   const masses=catalog.filter(food=>food.basis==='100g');
   const byId=new Map(masses.map(food=>[food.id,food]));
   const name=$('#recipe-name'),search=$('#recipe-search'),selector=$('#recipe-ingredient'),grams=$('#recipe-grams'),weight=$('#recipe-yield');
+  if(preset)weight.value=preset.recipe.weight;
   const id=newFoodId('custom-food');
   const estimate=()=>FoodDiary.estimateRecipe({id,name:name.value,ingredients,weight:weight.valueAsNumber});
   function preview() {
@@ -162,7 +164,7 @@ function showRecipeBuilder(catalog,origin) {
   }
   function drawIngredients(){
     $('#recipe-items').innerHTML=ingredients.map(({food,amount},i)=>
-      `<li class="row between"><span>${esc(food.zh||food.ja||food.en)} · ${formatFood(amount)} g</span><button class="small-link" type="button" data-remove-ingredient="${i}">移除</button></li>`).join('');
+      `<li class="food-recipe-ingredient"><label for="recipe-part-${i}">${esc(food.zh||food.ja||food.en)}</label><input id="recipe-part-${i}" data-recipe-portion="${i}" type="number" value="${amount}" min=".001" max="10000" step="any" aria-label="${esc(food.zh||food.ja||food.en)}（克）" required><span>g</span><button class="small-link" type="button" data-remove-ingredient="${i}">移除</button></li>`).join('');
     preview();
   }
   search.oninput=drawOptions;
@@ -173,6 +175,12 @@ function showRecipeBuilder(catalog,origin) {
     ingredients.push(portion);
     grams.value='';
     drawIngredients();
+  };
+  $('#recipe-items').oninput=event=>{
+    const field=event.target;
+    if(field.dataset.recipePortion===undefined)return;
+    ingredients[Number(field.dataset.recipePortion)].amount=field.valueAsNumber;
+    preview();
   };
   $('#recipe-items').onclick=event=>{
     const button=event.target.closest('[data-remove-ingredient]');
@@ -186,6 +194,7 @@ function showRecipeBuilder(catalog,origin) {
     showFoodPortion(food,null,origin);
   };
   drawOptions();
+  drawIngredients();
 }
 
 function showManualFood(item=null, origin=currentFoodPickerState()) {
@@ -321,6 +330,11 @@ document.addEventListener('click',event=>{
       if (food) return showFoodPortion(food);
       break;
     }
+    case 'food-adjust-recipe': {
+      const food=foodPicker?.local.get(value);
+      if(food?.recipe)return showRecipeBuilder([...foodPicker.local.values()],currentFoodPickerState(),food);
+      break;
+    }
     case 'food-online-item': return foodPicker?.openItem(value);
     case 'food-edit': {
       const entry = currentFoodEntries().find(item=>item.id === value);
@@ -338,7 +352,17 @@ document.addEventListener('click',event=>{
     case 'food-delete':
     case 'food-delete-template': return askFoodRemoval(action,value);
     case 'food-credit':
-      if (native && typeof Android.openExternal === 'function') Android.openExternal(foodSourcePage);
-      else window.open(foodSourcePage,'_blank','noopener,noreferrer');
+      dialog(`<h2>食物数据来源</h2>
+        <p class="sub">家常菜按参考原料和成品重量折算。可在菜名旁调整配方。</p>
+        <ul class="food-credit-list">
+          <li><a href="https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12">中国卫健委 WS/T 557—2017 表 E.1</a></li>
+          <li><a href="https://data.gov.tw/dataset/8543">台湾食品营养成分资料</a></li>
+          <li><a href="${foodSourcePage}">日本食品标准成分表</a></li>
+          <li><a href="https://fdc.nal.usda.gov/">美国 USDA FoodData Central</a></li>
+        </ul>`);
+      $('#modal .food-credit-list').onclick=event=>{
+        const link=event.target.closest('a');
+        if(link){event.preventDefault();openFoodDatabase(link.href);}
+      };
   }
 });

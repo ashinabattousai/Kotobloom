@@ -81,6 +81,14 @@ https://www.gavo.t.u-tokyo.ac.jp/ojad/
 
 ## 饮食记录的离线食物成分
 
+中国食材摘录国家卫生健康委 WS/T 557—2017 表 E.1 的每 100 g 能量、蛋白质和钠。猪瘦肉脂肪取《中国食物成分表标准版》第六版相关卫健委公开资料。未提供的指标保留未知。家常菜为本应用录入的参考配方，按原料克数和成品重量折算。
+https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12
+https://wjw.shanxi.gov.cn/sxsawb/jkkp/202607/t20260717_10178807.shtml
+
+新增快速记录运动的参考代谢当量来自 2024 Adult Compendium of Physical Activities，应用按活动代码标注。
+https://pacompendium.com/wp-content/uploads/2024/02/1_2024-adult-compendium_1_2024.pdf
+
+
 出典：日本食品標準成分表（八訂）増補2023年（文部科学省，使用 2026 年 3 月更正的本表）。
 https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html
 

@@ -192,6 +192,8 @@ function recentFitnessWorkouts(day){
   return [...unique.values()];
 }
 
+const quickWorkoutAliases = {"square_dance":["广场健身舞","健身舞"],"aerobics":["有氧操","跳操","有氧健身操"],"step_aerobics":["踏板操"],"jog":["小跑","跑步慢跑"],"dog_walk":["遛弯","溜狗","遛狗散步"],"water_aerobics":["水中有氧","水中运动"],"ballroom":["交际舞","交谊舞","华尔兹"],"frisbee":["飞盘","掷飞盘"],"ultimate":["团队飞盘","比赛飞盘"],"golf":["高尔夫球","打高尔夫"],"squash":["打壁球"],"bowling":["保龄","打保龄球"],"billiards":["桌球","斯诺克","中式八球"],"cricket":["打板球"],"run":["跑步","晨跑","夜跑"],"hiking":["徒步","爬山","登山"],"outdoor_bike":["骑车","公路车","山地车","自行车"],"bike":["室内单车","固定自行车"],"row":["划船器"],"stairs":["爬楼","爬楼梯"],"hiit":["HIIT","间歇有氧"],"bodyweight":["俯卧撑","深蹲","引体向上"],"core":["平板支撑","卷腹"],"boxing":["搏击","拳击操"],"tai_chi":["太极拳"],"other":["自定义","八段锦","匹克球","自由训练"]};
+
 function showFitnessWorkout(seed,editing=false){
   const day=fdate(), profile=Fitness.effective(state.foodDiary.profiles,day);
   const e=seed?(editing?seed:{...seed,weight:profile?.kg,avgHr:null,manual:null,manualType:'active'})
@@ -205,9 +207,6 @@ function showFitnessWorkout(seed,editing=false){
   dialog(`<h2>${editing?localeText('编辑运动','Edit workout','運動を編集'):localeText('记运动','Log workout','運動を記録')}</h2>
     <p class="sub">${esc(day)}</p>
     <form id="fitness-workout" class="fitness-form">
-      ${editing?'':`<div class="fitness-chips fitness-presets" aria-label="${localeText('常用运动','Workout presets','よく使う種目')}">
-        ${presets.map(([kind,mins])=>chip('preset',fl(Fitness.kinds[kind].label)+' · '+minutesLabel(mins),kind)).join('')}
-      </div>`}
       ${recent.length?`<details class="fitness-recent"${seed?' open':''}><summary>${localeText('最近运动','Recent workouts','最近の運動')}</summary>
         <div class="fitness-chips">${recent.map(item=>chip('repeat',workoutLabel(item)+' · '+minutesLabel(item.minutes),item.id)).join('')}</div>
       </details>`:''}
@@ -215,12 +214,21 @@ function showFitnessWorkout(seed,editing=false){
         ${[['',localeText('全部','All','すべて')],...byLabel(Fitness.categories)].map(([id,label])=>
           `<button type="button" class="fitness-chip" data-category="${id}" aria-pressed="${!id}">${label}</button>`).join('')}
       </div>
+      ${editing?'':`<section class="quick-workout-library">
+        <label for="quick-workout-search">${localeText('搜索全部运动','Search all activities','全種目を検索')}</label>
+        <input id="quick-workout-search" type="search" autocomplete="off" placeholder="${localeText('例如 广场舞、台球、爬楼','e.g. dance, billiards, stairs','例 ダンス、ビリヤード、階段')}">
+        <p class="sub" data-quick-workout-count aria-live="polite"></p>
+        <div class="quick-workout-grid" role="group" aria-label="${localeText('运动搜索结果','Matching activities','検索結果')}"></div>
+      </section>`}
       <div class="fitness-fields">
         <label class="fitness-field"><span>${localeText('运动项目','Activity','運動種目')}</span><select name="kind" aria-label="${localeText('运动项目','Activity','運動種目')}">${groups('')}</select></label>
         ${fnumber('minutes',localeText('总时长 分钟','Total duration (min)','合計時間 (分)'),e.minutes,0.1,720,0.1,true)}
         ${fnumber('weight',localeText('运动时体重 kg','Weight during exercise (kg)','運動時体重 (kg)'),e.weight,30,400,0.1,false)}
         ${fselect('effort',localeText('整体强度','Overall effort','全体の強度'),byLabel(fitnessEffort),e.effort)}
       </div>
+      ${editing?'':`<div class="fitness-chips fitness-presets" aria-label="${localeText('常用运动','Workout presets','よく使う種目')}">
+        ${presets.map(([kind,mins])=>chip('preset',fl(Fitness.kinds[kind].label)+' · '+minutesLabel(mins),kind)).join('')}
+      </div>`}
       <div class="fitness-fields" id="workout-details"></div>
       <details class="fitness-device"${e.manual!=null||e.avgHr!=null?' open':''}>
         <summary>${localeText('设备热量与心率','Device calories & heart rate','機器の消費量と心拍数')}</summary>
@@ -246,7 +254,26 @@ function showFitnessWorkout(seed,editing=false){
   const form=$('#fitness-workout'), controls=form.elements;
   const fields=$('#workout-details'), output=form.querySelector('output');
   const detailsByKind=new Map();
-  let kind=e.kind, current=e;
+  let kind=e.kind, current=e, activeCategory='';
+  const search=form.querySelector('#quick-workout-search');
+  const results=form.querySelector('.quick-workout-grid');
+  const normalizeActivity=value=>value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');
+  function drawQuickWorkouts(){
+    if(!results)return;
+    const query=normalizeActivity(search.value);
+    const matches=Object.entries(Fitness.kinds).filter(([id,activity])=>
+      (!activeCategory||activeCategory===activity.category)&&
+      [id,...activity.label,...(quickWorkoutAliases[id]||[])].some(name=>normalizeActivity(name).includes(query)));
+    form.querySelector('[data-quick-workout-count]').textContent=matches.length
+      ?localeText(matches.length+' 项运动',matches.length+' activities',matches.length+'種目')
+      :localeText('没有匹配的项目。可选「其他运动」手填名称。','No matches. Choose Other and enter a name.','一致なし。「その他」で種目名を入力できます。');
+    if(!matches.length){
+      results.innerHTML=`<button type="button" data-workout-kind="other"><strong>${fl(Fitness.kinds.other.label)}</strong><small>${esc(search.value.trim())}</small></button>`;
+      return;
+    }
+    results.innerHTML=matches.map(([id,activity])=>`<button type="button" data-workout-kind="${id}" aria-pressed="${id===kind}"><strong>${esc(fl(activity.label))}</strong><small>${esc(fl(Fitness.categories[activity.category]))}</small></button>`).join('');
+  }
+  if(search)search.addEventListener('input',drawQuickWorkouts);
   const setValue=(key,value)=>{controls[key].value=value??'';};
   function workoutValues(){
     const data=readFitnessForm(form);
@@ -332,6 +359,7 @@ function showFitnessWorkout(seed,editing=false){
   function selectKind(next){
     detailsByKind.set(kind,readFitnessForm(form));
     kind=next;
+    if(results)for(const button of results.querySelectorAll('[data-workout-kind]'))button.setAttribute('aria-pressed',String(button.dataset.workoutKind===kind));
     updateFields(detailsByKind.get(kind)||{});
     preview();
   }
@@ -348,6 +376,9 @@ function showFitnessWorkout(seed,editing=false){
     setValue('manual',null);
     setValue('manualType','active');
     detailsByKind.clear();
+    activeCategory='';
+    if(search)search.value='';
+    drawQuickWorkouts();
     updateFields(item);
     preview();
   }
@@ -372,17 +403,34 @@ function showFitnessWorkout(seed,editing=false){
     if(!button)return;
     if(button.hasAttribute('data-category')){
       const category=button.dataset.category;
+      activeCategory=category;
+      if(search)search.value='';
       const previous=kind;
       controls.kind.innerHTML=groups(category);
       if([...controls.kind.options].some(option=>option.value===previous))setValue('kind',previous);
       else selectKind(controls.kind.value);
       form.querySelectorAll('[data-category]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+      drawQuickWorkouts();
+    }else if(button.dataset.workoutKind){
+      const next=button.dataset.workoutKind;
+      if(next==='other'&&activeCategory&&activeCategory!==Fitness.kinds.other.category){
+        activeCategory='';
+        controls.kind.innerHTML=groups('');
+        form.querySelectorAll('[data-category]').forEach(item=>item.setAttribute('aria-pressed',String(!item.dataset.category)));
+      }
+      setValue('kind',next);
+      if(next!==kind)selectKind(next);
+      if(next==='other'&&search?.value.trim()){
+        setValue('movement',search.value.trim().slice(0,80));
+        preview();
+      }
     }else if(button.dataset.preset){
       applyTemplate({kind:button.dataset.preset,minutes:presets.find(([id])=>id===button.dataset.preset)[1],effort:'moderate'});
     }else if(button.dataset.repeat){
       applyTemplate(recent.find(item=>item.id===button.dataset.repeat));
     }
   });
+  drawQuickWorkouts();
   preview();
   form.onsubmit=event=>{
     event.preventDefault();

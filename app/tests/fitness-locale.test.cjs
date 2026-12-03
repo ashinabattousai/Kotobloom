@@ -36,7 +36,7 @@ assert.deepEqual(Fitness.effective(backup.foodDiary.profiles,'2026-11-25'),profi
 assert.equal(Fitness.effective(backup.foodDiary.profiles,'2026-11-24'),null);
 
 
-assert.equal(Object.keys(Fitness.kinds).length,42);
+assert.equal(Object.keys(Fitness.kinds).length,56);
 for(const kind of Object.keys(Fitness.kinds)){
   const record=Fitness.exercise({...workout,kind,distance:kind==='swim'?0.75:workout.distance});
   assert.ok(record,kind);
@@ -175,9 +175,20 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     await page.setViewportSize({width:390,height:844});
     await page.locator('[data-action=fitness-view][data-value=training]').click();
     await action('fitness-add').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),42);
+    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),56);
+    const quickSearch=page.locator('#quick-workout-search');
+    await quickSearch.fill('广场健身舞');
+    assert.equal(await page.locator('[data-workout-kind]').count(),1);
+    await page.locator('[data-workout-kind=square_dance]').click();
+    assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'square_dance');
+    await quickSearch.fill('中式八球');
+    await page.locator('[data-workout-kind=billiards]').click();
+    assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'billiards');
+    await quickSearch.fill('八段锦');
+    await page.locator('[data-workout-kind=other]').click();
+    assert.equal(await page.locator('#fitness-workout [name=movement]').inputValue(),'八段锦');
     await page.locator('[data-category=sports]').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),12);
+    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),19);
     await page.locator('[data-category=cardio]').click();
     await page.locator('#fitness-workout [name=kind]').selectOption('swim');
     await fill('#fitness-workout','swimMetres',750);
@@ -209,6 +220,8 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
       await page.locator('#modal').evaluate(d=>d.scrollTop=0);
       await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'fitness-plan-phone.png'),animations:'disabled'});
     }
+    assert.equal(await form.locator('.fitness-plan-moves details[open]').count(),0);
+    await form.locator('.fitness-plan-moves summary').first().click();
     await form.locator('[data-move="0"][data-set="0"]').click();
     assert.equal(await form.locator('[name=equipment]').isDisabled(),true);
     assert.equal(await form.locator('.fitness-rest').isVisible(),true);
@@ -272,6 +285,6 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts.length),2);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('PASS: 42 activities, 132 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
+    console.log('PASS: 56 activities, 132 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

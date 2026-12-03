@@ -750,3 +750,14 @@ body[data-theme=dark] #media-mini-slot :is(#record-mini,#music-mini)[data-optics
   body[data-theme] :is(#app-sections,#nav,.quick-panel,.room-nav,.dock-search) { background:var(--panel); backdrop-filter:none!important; }
   .navigation-optics { visibility:hidden!important; }
 }
+
+
+.ambient-scene > .navigation-optics-scene {
+ position:absolute; inset:0; width:100%; height:100%; visibility:hidden; pointer-events:none;
+}
+.ambient-scene[data-scene-optics=webgl2] > .navigation-optics-scene { visibility:visible; }
+.ambient-scene[data-scene-optics=webgl2] > :is(.aurora,.room-light,.ambient-photo,.ambient-light) { display:none; }
+.ambient-scene[data-scene-optics=webgl2]::after { content:none; }
+@media (prefers-reduced-transparency:reduce) {
+ .ambient-scene > .navigation-optics-scene { visibility:hidden; }
+}
