@@ -101,7 +101,7 @@ function renderFoodCalendar() {
   const monthLabel=foodCalendarFormatter().format(month);
   if (!content.firstElementChild) {
     content.innerHTML=`
-      <div class="food-calendar-head" data-glass-toolbar>
+      <div class="food-calendar-head">
         <button type="button" class="icon-btn" data-calendar-month="-1" aria-label="${localeText('上个月','Previous month','前月')}">${icon('back',20)}</button>
         <strong class="food-calendar-month" aria-live="polite"></strong>
         <button type="button" class="icon-btn" data-calendar-month="1" aria-label="${localeText('下个月','Next month','翌月')}">${icon('arrow',20)}</button>

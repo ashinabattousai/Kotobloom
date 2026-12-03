@@ -33,21 +33,15 @@ const observer=new ResizeObserver(entries=>{
  }
 });
 observer.observe(nav);
-function fit(el,w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight),styleSurface=true){
+function fit(el,w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight)){
  if(!w||!h)return;let s=surfaces.get(el);
  if(!s){const f=document.createElementNS(NS,'filter'),image=document.createElementNS(NS,'feImage'),bend=document.createElementNS(NS,'feDisplacementMap');f.id=`liquid-lens-${++serial}`;
   for(const [k,v]of Object.entries({filterUnits:'userSpaceOnUse',primitiveUnits:'userSpaceOnUse',x:0,y:0,'color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
   image.setAttribute('result','normal');image.setAttribute('preserveAspectRatio','none');for(const[k,v]of Object.entries({in:'SourceGraphic',in2:'normal',xChannelSelector:'R',yChannelSelector:'G',scale:el.classList.contains('dock-search')?8:12}))bend.setAttribute(k,v);
-  f.append(image,bend);defs.append(f);s={f,image,w:0,h:0};surfaces.set(el,s);if(styleSurface)el.classList.add('liquid-surface');el.style.setProperty('--liquid-refraction',`url("#${f.id}")`);observer.observe(el);
+  f.append(image,bend);defs.append(f);s={f,image,w:0,h:0};surfaces.set(el,s);el.classList.add('liquid-surface');el.style.setProperty('--liquid-refraction',`url("#${f.id}")`);observer.observe(el);
  }
  if(s.w===w&&s.h===h)return;const r=Math.min(parseFloat(getComputedStyle(el).borderRadius)||28,w/2,h/2);
  for(const n of[s.f,s.image]){n.setAttribute('width',w);n.setAttribute('height',h);}s.image.setAttribute('href',mapFor(w,h,r));s.w=w;s.h=h;
-}
-function releaseBackdrop(el){
- const surface=surfaces.get(el);
- if(!surface)return;
- observer.unobserve(el);surface.f.remove();surfaces.delete(el);
- el.style.removeProperty('--liquid-refraction');
 }
 function coords(b,n=nav.getBoundingClientRect()){
  const r=b.getBoundingClientRect();
@@ -98,7 +92,7 @@ function tick(time){
 function move(next,instant=false){target={x:next.x,y:next.y};if(instant||reduced()||document.hidden){cancelAnimationFrame(frame);frame=0;stats.active=false;last=0;pos={...target};velocity={x:0,y:0};paint();return;}if(!frame){last=0;frame=requestAnimationFrame(tick);stats.active=true;}}
 function refresh(instant=false){
  if(morph&&!document.querySelector('#lookup-input')){morph.remove();morph=null;}
- for(const el of surfaces.keys())if(!el.isConnected)releaseBackdrop(el);
+ for(const[el,s]of surfaces)if(!el.isConnected){observer.unobserve(el);s.f.remove();surfaces.delete(el);}
  if(!thumb?.isConnected){thumb=document.createElement('span');thumb.className='liquid-thumb';thumb.setAttribute('aria-hidden','true');nav.prepend(thumb);initialized=false;}
  if(!nav.offsetWidth){resetDrag();move(target,true);for(const el of document.querySelectorAll('.reader-player'))fit(el);return;}
  const b=buttons().find(b=>b.getAttribute('aria-current')==='page')||buttons()[0];if(!b)return;const n=coords(b),resize=Math.abs(n.w-size.w)>.5||Math.abs(n.h-size.h)>.5;
@@ -190,5 +184,5 @@ window.addEventListener('pointerdown',()=>{gestureDown=true;pauseAmbient();},{pa
 for(const type of ['pointerup','pointercancel'])window.addEventListener(type,()=>{gestureDown=false;pauseAmbient();},{passive:true});
 window.addEventListener('blur',()=>{gestureDown=false;pauseAmbient();});
 window.addEventListener('scroll',pauseAmbient,{passive:true});
-window.LiquidGlass={refresh,morphSearch,stats,fitBackdrop:(el,w,h)=>fit(el,w,h,false),releaseBackdrop};refresh(true);
+window.LiquidGlass={refresh,morphSearch,stats};refresh(true);
 })();

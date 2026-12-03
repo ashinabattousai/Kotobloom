@@ -8,7 +8,7 @@
 </head>
 <body>
 <h1>玻璃折射实验</h1>
-<p>移动背景光源，比较三种模式下玻璃边缘和文字的清晰度。</p>
+<p>比较同一网格在三种模式下的边缘变形。移动网格偏移，观察透镜与文字。</p>
 <svg width="0" height="0" aria-hidden="true">
   <filter id="warp"><feTurbulence baseFrequency=".025" numOctaves="1" seed="5" result="map"/>
     <feDisplacementMap in="SourceGraphic" in2="map" scale="11" xChannelSelector="R" yChannelSelector="G"/>
@@ -17,7 +17,7 @@
 <div class="stage" data-mode="solid">
   <canvas aria-hidden="true"></canvas><div class="lens">放課後テープ</div>
 </div>
-<p><label>光源位置 <input id="position" type="range" min="0" max="60" value="0"></label></p>
+<p><label>网格偏移 <input id="position" type="range" min="0" max="21" value="0"></label></p>
 <output aria-live="polite"></output>
 <nav aria-label="渲染模式">
   <button data-variant="webgl">WebGL2 折射</button>

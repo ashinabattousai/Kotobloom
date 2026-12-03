@@ -17,23 +17,6 @@ test('normal application navigation renders optical rails and recovers after con
     const rails=page.locator('[data-optics=webgl2]');
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
     await page.locator('.ambient-scene[data-scene-optics=webgl2]').waitFor();
-    const backdropStep=await page.locator('.navigation-optics-scene').evaluate(canvas=>{
-      const gl=canvas.getContext('webgl2');
-      gl.drawArrays(gl.TRIANGLES,0,3);
-      const {width,height}=canvas;
-      const pixels=new Uint8Array(width*height*4);
-      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-      let maxStep=0;
-      for(let y=0;y<height-1;y+=3){
-        for(let x=0;x<width-1;x+=3){
-          const p=4*(y*width+x);
-          for(let c=0;c<3;c++)maxStep=Math.max(maxStep,
-            Math.abs(pixels[p+c]-pixels[p+c+4]),Math.abs(pixels[p+c]-pixels[p+c+width*4]));
-        }
-      }
-      return maxStep;
-    });
-    assert.ok(backdropStep<=2,'Ambient field has an abrupt colour step: '+backdropStep);
     const shared=await page.evaluate(()=>{
       const canvas=document.querySelector('#app-sections canvas');
       const scene=document.querySelector('.navigation-optics-scene');
@@ -67,30 +50,6 @@ test('normal application navigation renders optical rails and recovers after con
     await page.evaluate(()=>nav('home'));
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
     const bar=page.locator('#app-sections');
-    await page.evaluate(()=>nav('food-diary'));
-    let first=true;
-    for(const [action,target] of [['food-calendar','.food-calendar-head'],['food-add','.food-scopes'],['fitness-plan','.fitness-session-save']]){
-      await page.locator('[data-action="'+action+'"]').first().click();
-      const surface=page.locator('#modal '+target);
-      await surface.scrollIntoViewIfNeeded();
-      await surface.locator('canvas:visible').waitFor();
-      const reused=await surface.evaluate(el=>{
-        const canvas=el.querySelector('canvas');
-        const same=canvas===window.previousSheetLens;
-        window.previousSheetLens=canvas;
-        const gl=canvas.getContext('webgl2');
-        const program=gl.getParameter(gl.CURRENT_PROGRAM);
-        return {same,markers:gl.getUniform(program,gl.getUniformLocation(program,'lensCount'))};
-      });
-      assert.equal(reused.same,!first);
-      assert.ok(reused.markers>=2);
-      first=false;
-      if(process.env.KOTOBLOOM_SHEET_PREVIEW && action==='food-calendar'){
-        await page.screenshot({path:process.env.KOTOBLOOM_SHEET_PREVIEW,animations:'disabled'});
-      }
-      await page.keyboard.press('Escape');
-    }
-    await page.evaluate(()=>nav('home'));
     const before=await bar.screenshot();
     await page.locator('label[for=section-food-diary]').click();
     await page.waitForFunction(()=>document.body.dataset.section==='food-diary');

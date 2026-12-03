@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.*;
 import java.util.*;
 import java.util.zip.*;
-import org.tukaani.xz.DeltaOptions;
-import org.tukaani.xz.FilterOptions;
 import org.tukaani.xz.LZMA2Options;
 import org.tukaani.xz.XZ;
 import org.tukaani.xz.XZOutputStream;
@@ -92,13 +90,9 @@ public class PackageApk {
     }
 
     private static void packDictionary(ZipFile input,ZipEntry original,ZipOutputStream output,String name) throws IOException{
-        // Adjacent 32-bit trie offsets have correlated bytes. Keep the same decoder memory budget.
-        LZMA2Options compression=new LZMA2Options(4);
-        boolean trieOffsets=name.endsWith("/base.dat.gz") || name.endsWith("/check.dat.gz");
-        FilterOptions[] filters=trieOffsets?new FilterOptions[]{new DeltaOptions(4),compression}:new FilterOptions[]{compression};
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
         try(InputStream gzip=new GZIPInputStream(input.getInputStream(original),65536);
-            XZOutputStream xz=new XZOutputStream(buffer,filters,XZ.CHECK_CRC32)){
+            XZOutputStream xz=new XZOutputStream(buffer,new LZMA2Options(4),XZ.CHECK_CRC32)){
             gzip.transferTo(xz);
         }
         writeAsset(output,name.substring(0,name.length()-3)+".xz",buffer.toByteArray(),true);
@@ -123,7 +117,6 @@ public class PackageApk {
     public static void main(String[] args) throws Exception {
         Set<String> seen=new HashSet<>();
         try(ZipFile input=new ZipFile(args[0]); ZipOutputStream output=new ZipOutputStream(Files.newOutputStream(Path.of(args[2])))){
-            output.setLevel(Deflater.BEST_COMPRESSION);
             Set<String> bundledSources = new HashSet<>();
             Map<String, byte[]> generated = new HashMap<>();
             generated.put(CASSETTE, bundleStyles(input, bundledSources));

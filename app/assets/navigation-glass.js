@@ -21,8 +21,28 @@
     vec3 backdrop(vec2 screen) {
       vec2 uv = screen / viewportSize;
       vec3 paper = mix(vec3(.98,.99,1.),vec3(.055,.072,.105),dark);
-      vec3 sky = mix(tintA,tintB,smoothstep(0.,1.,uv.x*.78+uv.y*.22));
-      return mix(paper,sky,mix(.37,.45,dark));
+      vec3 sky = mix(tintA,tintB,smoothstep(.06,.98,uv.x));
+      vec3 field = mix(paper,sky,mix(.51,.63,dark));
+      float spacing = 23.;
+      vec2 cell = abs(fract((screen+spacing*.5)/spacing)-.5)*spacing;
+      float grid = 1. - smoothstep(.21,1.1,min(cell.x,cell.y));
+      field = mix(field,mix(vec3(.24,.35,.57),vec3(.62,.73,.89),dark),grid*mix(.072,.095,dark));
+
+      // Curved colour bands on the ambient layer continue through the glass.
+      float ridge = .59 - .17*sin((uv.x-.17)*6.0) - .17*uv.x;
+      float across = (uv.y-ridge)*viewportSize.y;
+      float header = (uv.y-.064+.051*sin(uv.x*8.4-.8))*viewportSize.y;
+      float player = (uv.y-.91+.07*sin(uv.x*6.3+.4))*viewportSize.y;
+      for(int i=0;i<4;i++){
+        float offset=float(i)-1.5;
+        float distance = abs(across - offset*23.);
+        float band = 1.-smoothstep(7.,8.,distance);
+        band=max(band,(1.-smoothstep(4.,5.1,abs(header-offset*14.)))*smoothstep(.14,.38,uv.x));
+        band=max(band,(1.-smoothstep(5.,6.1,abs(player-offset*17.)))*smoothstep(.55,.8,uv.x));
+        vec3 hue = mix(mix(tintA,vec3(.11,.51,.55),.64),mix(tintB,vec3(.23,.36,.69),.66),float(i)/3.);
+        field = mix(field,hue,band*mix(.54,.85,dark));
+      }
+      return field;
     }
     vec3 outline(vec2 p,vec2 halfSize,float radius) {
       vec2 q = abs(p)-halfSize+radius;
@@ -94,20 +114,17 @@
       .map(name => [name,gl.getUniformLocation(program,name)]));
   }
 
-  function attach(container, selector, surfaceSelector) {
-    let host=surfaceSelector?null:container;
+  function attach(host, selector) {
     const canvas = document.createElement('canvas');
     const isScene=!selector;
     const opticsKey=isScene?'sceneOptics':'optics';
     canvas.className = isScene?'navigation-optics-scene':'navigation-optics';
     canvas.setAttribute('aria-hidden','true');
-    if(host)host.append(canvas);
-    const resize=new ResizeObserver(schedule);
-    if(host)resize.observe(host);
+    host.append(canvas);
     let gl, uniforms, attempted = false, pending = 0;
     let palette = [], dark = false;
     function paletteChanged() {
-      const style = getComputedStyle(host||container);
+      const style = getComputedStyle(host);
       dark = document.body.dataset.theme === 'dark';
       const fallback = dark ? ['#274b47','#483957'] : ['#bde9df','#d8cbed'];
       palette = ['--cover-start','--cover-end'].map((token,i) => {
@@ -122,24 +139,12 @@
     function draw() {
       pending = 0;
       if (document.hidden) return;
-      if (surfaceSelector) {
-        const next=container.open?(container.querySelector(surfaceSelector) ||
-          container.querySelector('.actions:has(>button:nth-of-type(2))')):null;
-        if (next!==host) {
-          if (host) { delete host.dataset[opticsKey]; resize.unobserve(host); window.LiquidGlass?.releaseBackdrop(host); }
-          host=next;
-          if(host){host.append(canvas);resize.observe(host);}
-          else canvas.remove();
-        }
-        if(!host)return;
-      }
       if (transparency.matches || document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
         delete host.dataset[opticsKey];
         return;
       }
       if (!host.getClientRects().length) return;
       const rect = canvas.getBoundingClientRect();
-      if (surfaceSelector && (rect.bottom<=0 || rect.top>=innerHeight)) return;
       const markers = selector?[...host.querySelectorAll(selector)].slice(0,3):[];
       if (!rect.width || !rect.height || !isScene&&!markers.length) return;
       if (!attempted) {
@@ -151,7 +156,6 @@
       const scale = isScene?Math.min(devicePixelRatio,1):Math.min(devicePixelRatio,1.75);
       const width = Math.max(1,Math.round(rect.width*scale)), height = Math.max(1,Math.round(rect.height*scale));
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-      if (!isScene) window.LiquidGlass?.fitBackdrop(host,Math.round(rect.width),Math.round(rect.height));
       gl.viewport(0,0,width,height);
       gl.uniform2f(uniforms.size,rect.width,rect.height);
       gl.uniform1f(uniforms.scale,scale);
@@ -175,25 +179,21 @@
     }
     canvas.addEventListener('webglcontextlost',event => {
       event.preventDefault();
-      if(host)delete host.dataset[opticsKey];
+      delete host.dataset[opticsKey];
       uniforms = null;
     });
     canvas.addEventListener('webglcontextrestored',() => { attempted = false; schedule(); });
-    container.addEventListener('transitionrun',schedule);
-    container.addEventListener('transitionend',schedule);
-    if(surfaceSelector){
-      new MutationObserver(schedule).observe(container,{childList:true,attributes:true,attributeFilter:['open']});
-      container.addEventListener('scroll',schedule,{passive:true,capture:true});
-    }
+    host.addEventListener('transitionrun',schedule);
+    host.addEventListener('transitionend',schedule);
+    new ResizeObserver(schedule).observe(host);
     window.addEventListener('resize',schedule);
     if(!isScene)window.addEventListener('scroll',schedule,{passive:true});
-    new MutationObserver(schedule).observe(container,{subtree:true,attributes:true,attributeFilter:['aria-current','aria-pressed','style','checked']});
+    new MutationObserver(schedule).observe(host,{subtree:true,attributes:true,attributeFilter:['aria-current','style','checked']});
     new MutationObserver(paletteChanged).observe(document.body,{attributes:true,attributeFilter:['data-theme','data-tape-theme','data-section','data-route','class']});
     transparency.addEventListener('change',schedule);
     document.addEventListener('visibilitychange',schedule);
     paletteChanged();
   }
-  attach(document.querySelector('#modal'),'button:not([hidden])','[data-glass-toolbar]');
   attach(scene);
   attach(document.querySelector('#app-sections'),'.section-glider');
   attach(document.querySelector('#nav'),'.liquid-thumb');

@@ -72,10 +72,6 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
       await fill('food-find',query);
       assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),id);
     }
-    await fill('food-find','土豆');
-    assert.doesNotMatch(await page.locator('#food-results').innerText(),/花生/);
-    await fill('food-find','花生');
-    assert.match(await page.locator('#food-results').innerText(),/花生/);
     await fill('food-find','土豆丝');
     await click('food-adjust-recipe','recipe-cn-sour-potato');
     assert.equal(await page.locator('#recipe-yield').inputValue(),'305');

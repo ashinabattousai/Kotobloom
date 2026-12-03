@@ -144,7 +144,7 @@ function showFitnessPlan(area,item,supplied){
         <div class="fitness-actions"><button type="button" class="fitness-chip" data-session="clock"></button><span data-elapsed></span></div>
         ${fnumber('actualMinutes',tFit('实练分钟（可校正）','Session minutes (override)','運動時間の訂正（分）'),d.actualMinutes,0.1,720,0.1)}
       </div>
-      <div><output class="fitness-estimate" role="status"></output><div class="fitness-actions fitness-session-save" data-glass-toolbar>
+      <div><output class="fitness-estimate" role="status"></output><div class="fitness-actions fitness-session-save">
         <button type="button" class="btn secondary" data-session="next"></button>
         <button class="btn" type="submit">${tFit('完成并记录','Finish and save','完了して記録')}</button>
         <button class="btn ghost" type="button" data-session="discard">${tFit('放弃草稿','Discard draft','下書きを破棄')}</button>
