@@ -1,6 +1,10 @@
 'use strict';
 
 const theaterSources={selected:null,stack:[],items:[],offset:0,more:false,busy:false,error:'',query:'',serial:0};
+const publicVideoPresets=[
+ ['blender','org.blender.kotobloom.films','Blender 开放电影'],
+ ['nasa','gov.nasa.svs.kotobloom','NASA 科学影像']
+];
 
 async function updateTheaterCatalog(action='catalog',data={}){
  try{theater.sourceCatalog=await theaterRequest(action,data);}
@@ -41,7 +45,10 @@ function renderTheaterSources(){
  const can=method=>selected?.capabilities?.includes(method);
  const folder=state.stack.at(-1);
  target.innerHTML=`
-  <div class="row wrap"><button class="btn secondary" data-theater-source="import">导入视频插件</button></div>
+  <div class="row wrap"><button class="btn secondary" data-theater-source="import">导入视频插件</button>
+   ${publicVideoPresets.filter(([,id])=>!entries.some(row=>row.kind==='plugin'&&row.id===id))
+    .map(([key,,name])=>`<button class="btn secondary" data-theater-source="preset" data-value="${key}">添加 ${name}</button>`).join('')}
+  </div>
   ${theaterServerForm()}
   <div class="theater-source-list">${entries.length?entries.map((row,index)=>`<div class="theater-source-row">
      <button type="button" class="small-link" aria-pressed="${selected===row}" data-theater-source="select" data-value="${index}" data-user-copy>${esc(row.title)}</button>
@@ -80,6 +87,13 @@ function renderTheaterSources(){
   if(!button)return;
   const {theaterSource:action,value}=button.dataset,item=entries[Number(value)];
   if(action==='import')return pickTheaterFile('plugin');
+  if(action==='preset'){
+   button.disabled=true;
+   return theaterRequest('pluginPreset',{id:value}).then(info=>{
+    if(route==='theater'&&theater.tab==='sources'&&target.isConnected)showTheaterPluginTrust(info);
+    else return theaterRequest('pluginDiscard',{ticket:info.ticket});
+   }).catch(error=>toast(error.message)).finally(()=>{button.disabled=false;});
+  }
   if(action==='select'){
    Object.assign(state,{selected:item,stack:[],items:[],offset:0,more:false,error:'',query:'',
     method:item.kind==='plugin'?item.capabilities.find(method=>method==='home'||method==='categories'):''});

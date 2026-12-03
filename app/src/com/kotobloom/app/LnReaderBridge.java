@@ -57,6 +57,11 @@ final class LnReaderBridge {
     JSONObject command(String action,JSONObject input) throws Exception{
         switch(action){
             case "sources":return sources();
+            case "inspectPreset":{
+                String id=input.getString("id");
+                if(!id.equals("kakuyomu")&&!id.equals("wanderinginn"))throw new IOException("找不到这个公开书源。");
+                return inspect(MusicSource.bytes(context.getAssets().open("source-presets/"+id+".js"),SCRIPT_LIMIT));
+            }
             case "inspectRemote":return inspect(downloadPlugin(input.getString("url")));
             case "approve":return approve(input.getString("ticket"),input.optString("hosts"));
             case "discard":discard(input.optString("ticket"));return new JSONObject();
@@ -67,7 +72,8 @@ final class LnReaderBridge {
             case "book":return publicBook(requireBook(input.getString("id")));
             case "chapter":return chapter(input.getString("id"),input.getInt("page"));
             case "login":return login(input);
-            case "opdsSetup":return addOpds(input);
+            case "opdsSetup":return addOpds(input,true);
+            case "opdsSave":return addOpds(input,false);
             case "opdsRemove":return remove("opds",input.getString("id"));
             case "opdsBrowse":return opds.browse(configurationItem("opds",input.getString("id")),input.optString("href"));
             case "opdsImport":return opds.download(configurationItem("opds",input.getString("id")),
@@ -298,7 +304,7 @@ final class LnReaderBridge {
         return result;
     }
 
-    private JSONObject addOpds(JSONObject input) throws Exception{
+    private JSONObject addOpds(JSONObject input,boolean browseNow) throws Exception{
         URL address=MusicSource.https(input.getString("url").trim(),true);
         String user=limit(input.optString("user"),120),password=limit(input.optString("password"),512);
         if(user.indexOf(':')>=0)throw new IOException("用户名不能包含冒号。");
@@ -306,7 +312,7 @@ final class LnReaderBridge {
         String id="opds-"+UUID.nameUUIDFromBytes((address+"\n"+user).getBytes(StandardCharsets.UTF_8));
         JSONObject profile=new JSONObject().put("url",address.toString()).put("user",user)
                 .put("password",password).put("name",title.isEmpty()?address.getHost():title);
-        JSONObject first=opds.browse(profile,"");
+        JSONObject first=browseNow?opds.browse(profile,""):null;
         synchronized(this){
             JSONObject config=config(),systems=group(config,"opds");
             if(!systems.has(id)&&systems.length()>=12)throw new IOException("最多可连接 12 个 OPDS 书库。");

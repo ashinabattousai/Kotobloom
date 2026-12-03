@@ -3,6 +3,7 @@ package com.kotobloom.app;
 import android.content.Context;
 import android.net.Uri;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import org.json.*;
 
@@ -19,8 +20,22 @@ final class MusicPluginActions {
     MusicPluginActions(Context context,String kind){this.context=context;this.kind=kind;store=new MusicPluginStore(context,kind);}
 
     JSONObject inspect(Uri uri) throws Exception{
+        return inspect(context.getContentResolver().openInputStream(uri));
+    }
+
+    JSONObject inspectPreset(String id) throws Exception{
+        String file;
+        if(kind.equals("music") && id.equals("incompetech"))file="incompetech.kotoplug";
+        else if(kind.equals("music") && id.equals("open-music"))file="open-music.kotoplug";
+        else if(kind.equals("video") && id.equals("blender"))file="blender.kotoplug";
+        else if(kind.equals("video") && id.equals("nasa"))file="nasa.kotoplug";
+        else throw new IOException("找不到这个公开来源。");
+        return inspect(context.getAssets().open("source-presets/"+file));
+    }
+
+    private JSONObject inspect(InputStream input) throws Exception{
         pending=null;ticket=null;candidate=null;
-        byte[] bytes=MusicSource.bytes(context.getContentResolver().openInputStream(uri),MusicPluginPackage.LIMIT);
+        byte[] bytes=MusicSource.bytes(input,MusicPluginPackage.LIMIT);
         MusicPluginPackage plugin=MusicPluginPackage.read(bytes);
         if(!plugin.kind.equals(kind))throw new IOException("插件类型与当前来源页不匹配。");
         pending=bytes;candidate=plugin;ticket=UUID.randomUUID().toString();

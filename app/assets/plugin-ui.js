@@ -1,6 +1,10 @@
 'use strict';
 
 const musicPlugins={items:[],account:new Map(),id:'',itemsPage:[],page:1,action:'',args:{},epoch:0,more:false,busy:false,message:''};
+const publicMusicPresets=[
+ ['incompetech','com.incompetech.kotobloom.music','Kevin MacLeod'],
+ ['open-music','org.openmusicarchive.kotobloom','Open Music Archive']
+];
 let pluginLogin=null,pluginLoginTimer=0,pluginLoginEpoch=0;
 
 function recordCanPlugins(){
@@ -13,6 +17,8 @@ function renderMusicPlugins(target){
  target.innerHTML=`<div class="record-source-title"><h2>自定义音源</h2><div>
   ${recordSourceButton('showNavidrome','Navidrome')}${recordSourceButton('showLx','洛雪音源')}
   ${recordSourceButton('pluginPick','导入插件')}</div></div>
+  <div class="row wrap">${publicMusicPresets.filter(([,id])=>!state.items.some(item=>item.id===id))
+    .map(([key,,name])=>recordSourceButton('pluginPreset','添加 '+name,key)).join('')}</div>
   <p class="record-source-status" role="status">${esc(state.message)}</p>
   ${state.items.length?`<div class="record-plugin-list">${state.items.map(pluginRow).join('')}</div>`:
    '<p class="record-source-placeholder">选择自己信任的 .kotoplug 文件。</p>'}
@@ -191,6 +197,7 @@ function pluginControl(action,id){
   case 'showPlugins':
    recordOnline.source='plugins';recordCommand('pluginList');renderRecordOnline();return true;
   case 'pluginPick':recordCommand('pluginPick');return true;
+  case 'pluginPreset':recordCommand('pluginPreset',id);return true;
   case 'pluginSelect':{
    const source=state.items.find(item=>item.id===id);
    if(!source)return true;

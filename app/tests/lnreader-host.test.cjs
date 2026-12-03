@@ -124,6 +124,7 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
      novelFixture.calls.push({action,data});
      let result;
      if(action==='sources')result={plugins:[plugin],opds:[profile],indexUrl:''};
+     if(action==='opdsSave')result={plugins:[plugin],opds:[profile,{id:'public-test',name:data.name}],indexUrl:''};
      if(action==='index')result={url:data.url,items:[{name:'社区目录样本',lang:'ja',url:'https://example.test/plugin.js'}]};
      if(action==='pick')result={...plugin,name:'新书源',ticket:'check-1',fingerprint:'abcdef',version:'1',
       suggestedHosts:['cdn.example.test','static.example.test']};
@@ -146,6 +147,12 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>nav('books'));
   await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
+  await page.getByText('添加公开书源',{exact:true}).click();
+  await page.getByRole('button',{name:'添加 维基文库 · 英语'}).click();
+  await page.locator('[data-novel=opds]').filter({hasText:'维基文库 · 英语'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>novelFixture.calls.filter(call=>call.action.startsWith('opds'))),[
+   {action:'opdsSave',data:{name:'维基文库 · 英语',url:'https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml'}}
+  ]);
   await page.getByText('社区插件索引',{exact:true}).click();
   await page.locator('#novel-community-index').click();
   await page.getByRole('button',{name:/社区目录样本/}).waitFor();
