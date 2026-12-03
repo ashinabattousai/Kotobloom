@@ -37,3 +37,20 @@ Kotobloom 接收 OPDS 1.2/Atom、HTTPS、可选 Basic Auth，目录、下载及�
 | Apple HLS 样本 | 官方 [HLS 样本](https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8) 返回 `200 application/x-mpegURL`，正文含 `#EXT-X-STREAM-INF`。当前放映室视频插件接收 MP4，唱片室的 M3U 导入也会拒绝这种清单。[Apple 样本说明](https://developer.apple.com/streaming/examples/) |
 
 基线版本可使用上述 MP4 构建 `kind: video` 的 `.kotoplug`，或从发布页下载后通过本地选档导入。放映室还可用账号连接自有或获授权的 Jellyfin / Emby。插件返回可进行字节范围请求的 HTTPS MP4 及可选文本字幕 URL，设备必须支持相应编解码。影视站首页不能当作媒体服务器地址或 MP4 流。[放映室说明](theater.md) · [视频源实现](../app/src/com/kotobloom/app/VideoSources.java)
+
+## OPPO Pad 2 本轮实测
+
+使用 0.14.9（94–95）完成来源配置和复测。两个音乐插件、两个视频插件、两个 LNReader 源和三个 OPDS 目录都已保存。
+
+| 来源 | 平板上的验证结果 |
+| --- | --- |
+| Kakuyomu | App 的热门和搜索检查通过。 |
+| The Wandering Inn | 热门和搜索检查通过，目录显示 844 章，已打开第 1.00 章正文。 |
+| The Anarchist Library | 已打开 OPDS 首层目录。 |
+| 英语维基文库、textos.info | 电脑可读取 Atom，平板初次读取超时。已从原站下载 textos.info《El Umbral》EPUB，平板本地导入后翻至第 5 页，正文正常显示。 |
+| Open Music Archive | 目录显示三首歌曲，《55》曾进入播放状态，但复测直连长时间缓冲。原站 MP3 导入本地后已开播，进度超过 0:02，总时长 1:28。 |
+| Kevin MacLeod | 可读取曲目目录与时长，当前平板直连重试未能完成开播。 |
+| NASA 科学影像 | 可浏览影片，短版地出直连读取超时。完整 MP4 本地导入后，95 版实测有画面、播放进度推进，总时长 2:55。 |
+| Blender 开放电影 | 可列出《Big Buck Bunny》，平板本轮直连播放未通过。 |
+
+放映室验证还发现 WebView 的不透明背景遮住了原生画面。95 版让 WebView 只在放映时露出视频画面，离开放映恢复主题背景。95 版在仓库分支和保留平板既有性能调整的设备源码上均完成构建及签名检查。
