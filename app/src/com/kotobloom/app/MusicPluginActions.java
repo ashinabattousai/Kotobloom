@@ -27,6 +27,7 @@ final class MusicPluginActions {
         String file;
         if(kind.equals("music") && id.equals("incompetech"))file="incompetech.kotoplug";
         else if(kind.equals("music") && id.equals("open-music"))file="open-music.kotoplug";
+        else if(kind.equals("video") && id.equals("w3school"))file="w3school.kotoplug";
         else if(kind.equals("video") && id.equals("blender"))file="blender.kotoplug";
         else if(kind.equals("video") && id.equals("nasa"))file="nasa.kotoplug";
         else throw new IOException("找不到这个公开来源。");

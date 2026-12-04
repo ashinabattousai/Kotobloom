@@ -2,6 +2,8 @@
 
 const lnreaderCommunityIndex='https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json';
 const publicNovelPresets=[
+ ['sf','m.sfacg.com','菠萝包轻小说'],
+ ['cite','www.cite.com.tw','城邦讀書花園 · 小說試閱'],
  ['kakuyomu','kakuyomu.jp','カクヨム Kakuyomu'],
  ['wanderinginn','wanderinginn.com','The Wandering Inn']
 ];

@@ -178,7 +178,15 @@ final class MusicSource {
 
     URL audio(MusicCatalog.Song song) throws Exception {
         if (song.kind.equals("https")) return https(song.remote, true);
-        if (song.kind.equals("lx")) return new LxMusic(context).audio(song);
+        if (song.kind.equals("lx")) {
+            LxMusic custom = new LxMusic(context);
+            if (custom.installed()) {
+                try { return custom.audio(song); }
+                catch (InterruptedException stopped) { throw stopped; }
+                catch (Exception unavailable) { if (Thread.currentThread().isInterrupted()) throw unavailable; }
+            }
+            return PublicLxAudio.resolve(song);
+        }
         return forSong(song).endpoint("stream", "id", song.remote);
     }
 

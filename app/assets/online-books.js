@@ -235,6 +235,7 @@ function renderBooks() {
       <input id="book-discover-query" type="search" aria-label="搜索作品" placeholder="书名、作者或假名" enterkeyhint="search" maxlength="100" value="${esc(bookSearch)}">
       <button type="button" class="archive-icon" data-action="book-archive-search-close" aria-label="关闭搜索">${icon('close',18)}</button>
       </div>`:''}
+    ${novelAvailable()?'<div class="row wrap"><button class="btn" data-action="book-shelf-tab" data-value="sources">在线小说书源</button><button class="small-link" data-action="book-all-sources">跨书源搜书</button></div>':''}
     <div class="archive-section-head">
       <h2>${discovering?'青空文庫':'我的书架'}</h2>
       <div class="archive-view-controls" aria-label="书籍显示方式">
@@ -479,6 +480,7 @@ document.addEventListener('click', event => {
   if (!button || button.disabled) return;
   const {action,value} = button.dataset;
   if (button.closest('.archive-book-detail')&&['add-online-book','open-online-book'].includes(action)) closeDialog();
+  if(action==='book-all-sources'){selectBookShelf('sources');sourceRoom.view={kind:'aggregate',query:bookSearch.trim(),rows:[]};paintSources();if(bookSearch.trim())searchNovelSources(sourceRoom.view,bookSearch.trim());return;}
   if (action === 'book-shelf-tab') selectBookShelf(value);
   else if (action === 'book-view') {
     archiveModes[bookShelfTab]=value;

@@ -59,7 +59,7 @@ final class LnReaderBridge {
             case "sources":return sources();
             case "inspectPreset":{
                 String id=input.getString("id");
-                if(!id.equals("kakuyomu")&&!id.equals("wanderinginn"))throw new IOException("找不到这个公开书源。");
+                if(!id.equals("kakuyomu")&&!id.equals("wanderinginn")&&!id.equals("cite")&&!id.equals("sf"))throw new IOException("找不到这个公开书源。");
                 return inspect(MusicSource.bytes(context.getAssets().open("source-presets/"+id+".js"),SCRIPT_LIMIT));
             }
             case "inspectRemote":return inspect(downloadPlugin(input.getString("url")));

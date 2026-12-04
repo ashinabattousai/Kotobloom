@@ -1,6 +1,6 @@
 'use strict';
 
-const theater={tab:'screen',library:[],active:null,position:0,duration:0,playing:false,wantsPlay:false,foreground:!document.hidden,
+const theater={tab:'sources',library:[],active:null,position:0,duration:0,playing:false,wantsPlay:false,foreground:!document.hidden,
  ready:false,error:'',width:0,height:0,main:[],secondary:[],offset:0,secondaryOffset:0,translation:'show',
  panel:true,fullscreen:false,windowedScroll:0,marked:[],onlyMarked:false,query:'',page:0,loop:null,selected:-1,
  token:'',layout:'',pendingLookup:null,video:null,artifacts:[],tracks:[],savedAt:0,sourceCatalog:null};
@@ -224,7 +224,7 @@ function renderTheater(){
  $('#main').innerHTML=`<section class="theater-room">
    <header class="theater-header"><h1 lang="ja">放課後シアター</h1>${renderMediaStages('theater')}
     <div class="row wrap theater-tabs" role="group" aria-label="放映室导航">
-     ${[['screen','放映'],['library','片库'],['sources','来源']].map(([name,label])=>`<button type="button" class="small-link" data-theater-action="tab" data-value="${name}" aria-pressed="${state.tab===name}">${label}</button>`).join('')}
+     ${[['sources','在线片源'],['screen','放映'],['library','片库']].map(([name,label])=>`<button type="button" class="small-link" data-theater-action="tab" data-value="${name}" aria-pressed="${state.tab===name}">${label}</button>`).join('')}
      <button class="btn secondary" data-theater-action="pick" data-value="video">导入视频</button>
     </div></header>
    ${state.tab==='sources'?'<div id="theater-source-panel"></div>':state.tab==='library'||!visual?theaterLibraryMarkup():
@@ -247,6 +247,7 @@ function renderTheater(){
      </div></section>`}
    <input id="theater-file" type="file" hidden>
  </section>`;
+ syncRoomNavigation();
  if(state.tab==='sources')return renderTheaterSources();
  if(!visual){if(theaterNative()&&!state.library.length&&!state.libraryPainted){state.libraryPainted=true;loadTheaterLibrary();}return;}
  if(state.video)$('#theater-stage').prepend(state.video);

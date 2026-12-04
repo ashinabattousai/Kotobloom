@@ -2,6 +2,7 @@
 
 const theaterSources={selected:null,stack:[],items:[],offset:0,more:false,busy:false,error:'',query:'',serial:0};
 const publicVideoPresets=[
+ ['w3school','cn.w3school.kotobloom.video','W3School 中文站 · 公开视频'],
  ['blender','org.blender.kotobloom.films','Blender 开放电影'],
  ['nasa','gov.nasa.svs.kotobloom','NASA 科学影像']
 ];
