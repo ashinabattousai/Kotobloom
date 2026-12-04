@@ -1,6 +1,18 @@
 'use strict';
 
 const lnreaderCommunityIndex='https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json';
+const publicNovelPresets=[
+ ['sf','m.sfacg.com','菠萝包轻小说'],
+ ['narou','ncode.syosetu.com','小説を読もう！· 日文原作'],
+ ['cite','www.cite.com.tw','城邦讀書花園 · 小說試閱'],
+ ['kakuyomu','kakuyomu.jp','カクヨム Kakuyomu'],
+ ['wanderinginn','wanderinginn.com','The Wandering Inn']
+];
+const publicOpdsPresets=[
+ {name:'维基文库 · 英语',url:'https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml'},
+ {name:'textos.info · 西班牙语',url:'https://www.textos.info/novedades.atom'},
+ {name:'The Anarchist Library · 英语',url:'https://theanarchistlibrary.org/opds'}
+];
 const novelIdPattern=/^ln-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const novelCalls=new Map(),novelBooks=new Map(),novelChapterCalls=new Map();
 let novelSerial=0;
@@ -151,6 +163,13 @@ function browseOpdsSource(source,href='',trail=[]){
  return sourceRoomTask(()=>novelRequest('opdsBrowse',{id:source.id,href}),feed=>{sourceRoom.view.feed=feed;});
 }
 
+function connectOpdsSource(data){
+ return sourceRoomTask(()=>novelRequest('opdsSetup',data),value=>{
+  sourceRoom.catalog=value;
+  sourceRoom.view={kind:'opds',source:value.opds.find(row=>row.id===value.id),href:'',trail:[],feed:value.feed};
+ }).finally(()=>{if(Object.hasOwn(data,'password'))data.password='';});
+}
+
 function showNovelTrust(info){
  let approved=false;
  dialog(`<h2>信任轻小说插件</h2><p data-user-copy><strong>${esc(info.name)}</strong> ${esc(info.version)}</p>
@@ -158,7 +177,7 @@ function showNovelTrust(info){
   <strong data-user-copy>${esc(info.host)}</strong>
   <form id="novel-trust" class="source-form">
    ${info.suggestedHosts?.length?`<fieldset><legend>从脚本发现的地址（由你勾选）</legend>${info.suggestedHosts.map(host=>
-   `<label class="row"><input type="checkbox" name="suggested" value="${esc(host)}"> <span>${esc(host)}</span></label>`).join('')}</fieldset>`:''}
+   `<label class="row"><input type="checkbox" name="suggested" ${info.searchHost===host?'checked':''} value="${esc(host)}"> <span>${esc(host)}</span></label>`).join('')}</fieldset>`:''}
    <label>额外授权主机名（可选）<input name="hosts" placeholder="api.example.com" maxlength="400"></label>
    <details><summary>文件 SHA-256</summary><code class="source-fingerprint">${esc(info.fingerprint)}</code></details>
    <button type="submit" class="btn">信任并启用</button>
@@ -264,6 +283,12 @@ function sourceListMarkup(catalog){
    <button class="btn" type="button" data-novel="pick">导入 LNReader .js</button>
    ${catalog.plugins.length?'<button class="btn secondary" type="button" data-novel="aggregate">搜索已启用小说源</button>':''}
   </div>
+  <details class="source-settings" ${sourceRoom.openForm==='public'?'open':''}><summary>添加公开书源</summary><div class="row wrap">
+   ${publicNovelPresets.filter(([,host])=>!catalog.plugins.some(row=>row.host===host))
+     .map(([key,,name])=>`<button type="button" class="btn secondary" data-novel="preset" data-value="${key}">添加 ${name}</button>`).join('')}
+   ${publicOpdsPresets.map(({name},i)=>catalog.opds.some(row=>row.name===name)?'':
+     `<button type="button" class="btn secondary" data-novel="opds-preset" data-value="${i}">添加 ${name}</button>`).join('')}
+  </div></details>
   <ul class="source-list" aria-label="已配置书源">
    ${catalog.plugins.map((row,i)=>`<li><button type="button" class="source-title" data-novel="plugin" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small data-user-copy>${esc(row.host)}</small><small>${esc(sourceRoom.checks.get(row.id+':'+(row.fingerprint||''))||'未检测')}</small></button>
     <div class="row wrap"><button class="small-link" data-novel="check" data-value="${i}" ${sourceRoom.busy?'disabled':''}>检测</button>
@@ -399,6 +424,12 @@ document.addEventListener('click',event=>{
   case 'back':return sourceBack();
   case 'retry':return refreshBookSources();
   case 'pick':return inspectNovel('pick');
+  case 'preset':room.openForm='public';return inspectNovel('inspectPreset',{id:value});
+  case 'opds-preset':{
+   if(room.busy||!publicOpdsPresets[number])return;
+   room.openForm='public';
+   return sourceRoomTask(()=>novelRequest('opdsSave',publicOpdsPresets[number]),catalog=>{room.catalog=catalog;});
+  }
   case 'install-index':return inspectNovel('inspectRemote',{url:room.index.items[number].url});
   case 'index-page':room.indexPage+=number;return paintSources();
   case 'plugin':return browseNovelSource(source);
@@ -481,13 +512,9 @@ document.addEventListener('submit',event=>{
   const data=Object.fromEntries(new FormData(form));
   if(!opds&&event.submitter?.id==='novel-community-index')data.url=lnreaderCommunityIndex;
   room.openForm=opds?'opds':'index';
-  sourceRoomTask(()=>novelRequest(opds?'opdsSetup':'index',data),value=>{
-   if(opds){
-    room.catalog=value;
-    room.view={kind:'opds',source:value.opds.find(row=>row.id===value.id),href:'',trail:[],feed:value.feed};
-   }else{
-    room.index=value;room.indexPage=0;room.indexQuery='';room.catalog.indexUrl=value.url;
-   }
-  }).finally(()=>{if(opds)data.password='';});
+  if(opds){connectOpdsSource(data);return;}
+  sourceRoomTask(()=>novelRequest('index',data),value=>{
+   room.index=value;room.indexPage=0;room.catalog.indexUrl=value.url;
+  });
  }
 });

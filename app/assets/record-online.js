@@ -69,7 +69,7 @@ function renderLxSource(target){
  ${source.sources?.length>1?`<label class="record-lx-switch">当前音源<select data-lx-select>${source.sources.map(item=>
   `<option value="${esc(item.id)}" ${item.id===source.active?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>`:''}
  ${source.name?`<p data-user-copy><strong>${esc(source.name)}</strong><small> · ${esc(platforms)}</small></p>`:
- '<p class="record-source-placeholder">导入原始洛雪音源脚本后，可以播放已导入歌单中的曲目。</p>'}
+ '<p class="record-source-placeholder">歌单会通过 GD音乐台（music.gdstudio.xyz）在线播放，也可以选择自己的洛雪音源。</p>'}
  <form class="record-source-search" data-online-form="lxSearch">
   <input name="query" type="search" maxlength="150" value="${esc(online.lxQuery)}" placeholder="搜索已导入的洛雪歌曲" aria-label="搜索已导入的洛雪歌曲">
   <button type="submit">搜索</button><button type="button" data-online-action="import">导入歌单</button>
@@ -179,7 +179,7 @@ function recordOnlineEvent(data){
    if($('#modal').open)closeDialog();
    dialog(`<h2>歌单预览</h2><p data-user-copy><strong>${esc(data.name)}</strong></p>
     <p data-user-copy>${data.count} ${localeText('首可导入','tracks available','曲をインポートできます')}${data.skipped?' · '+data.skipped+' '+localeText('首来源未接入或无法匹配','unavailable or unmatched','曲は音源未接続または一致なし'):''}</p>
-    ${data.count?`<button class="btn" type="button" data-online-action="commit" data-online-id="${esc(data.id)}">导入到歌词练习</button>`:''}`);
+    ${data.count?`<button class="btn" type="button" data-online-action="commit" data-online-id="${esc(data.id)}">导入我的歌单</button>`:''}`);
    break;
   case 'imported':
    if($('#modal').open)closeDialog();

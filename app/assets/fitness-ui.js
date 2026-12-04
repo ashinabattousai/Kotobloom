@@ -1,7 +1,7 @@
 'use strict';
 
 const fitnessFields={
-  activeMinutes:['实打分钟（其余算休息）','Active minutes (rest excluded)','実働時間（分）'],
+  activeMinutes:['实际运动分钟','Active minutes (rest excluded)','実働時間（分）'],
   distance:['距离 km','Distance (km)','距離 (km)'],pace:['配速 分:秒/km','Pace (min:sec/km)','ペース (分:秒/km)'],
   elevation:['累计爬升 m','Elevation gain (m)','獲得標高 (m)'],grade:['坡度 %','Incline (%)','傾斜 (%)'],
   floors:['楼层','Floors','階数'],steps:['步数','Steps','歩数'],level:['器材档位','Machine level','マシンレベル'],
@@ -33,8 +33,23 @@ const fitnessGoals={
   cut_mild:['温和减脂','Gentle cut','緩やかな減量'],cut:['减脂','Cut','減量'],
   maintain:['维持','Maintain','維持'],bulk:['增肌','Gain','増量']
 };
-const workoutLabel=e=>e.planMet!=null&&e.targetPart?fl(Fitness.parts[e.targetPart]):fl(Fitness.kinds[e.kind].label);
-const minutesLabel=minutes=>formatFood(minutes)+' min';
+const workoutLabel=e=>{
+  const move=e.movementId&&typeof movementById!=='undefined'&&movementById.get(e.movementId);
+  return move?fl(move.label):e.movementId&&e.movement?e.movement:
+    e.planMet!=null&&e.targetPart?fl(Fitness.parts[e.targetPart]):fl(Fitness.kinds[e.kind].label);
+};
+const minutesLabel=minutes=>minutes==null?localeText('时长未填','Duration unspecified','時間未入力'):formatFood(minutes)+' min';
+const workoutDurationLabel=workout=>workout.durationEstimate?
+  fl(['约 ','About ','約 '])+minutesLabel(workout.minutes):minutesLabel(workout.minutes);
+const durationEstimateDetail=source=>({
+  sets:fl(['按每次 3.5 秒和组间休息估算。未填休息时，每组之间按 60 秒。','Estimated using 3.5 s per rep and rest. Unspecified rests use 60 s.','1回3.5秒とセット間休憩で推定。休憩未入力は60秒。']),
+  reps:fl(['没填组数时，按每组最多 10 次、每次 3.5 秒估算。未填休息时，组间按 120 秒。','Without a set count, assume up to 10 reps per set at 3.5 s per rep and 120 s rest unless supplied.','セット数未入力なら1セット最大10回、1回3.5秒、休憩は未入力なら120秒で推定。']),
+  distance:fl(['按距离和配速估算时长。','Duration estimated from distance and pace.','距離とペースから時間を推定しました。']),
+  default:fl(['使用该运动类别的默认时长。','Using the default duration for this activity category.','この運動分類の既定の時間を使用します。'])
+})[source];
+const workoutLoadLabel=mode=>mode==='assisted'?fl(['辅助减重 kg','Assistance kg','補助 kg']):
+  mode==='added'?fl(['额外负重 kg','Added load kg','追加負荷 kg']):fl(fitnessFields.load);
+const workoutRepsLabel=sets=>sets?fl(fitnessFields.reps):fl(['总次数','Total reps','合計回数']);
 const chooseLabel=()=>localeText('可不填','Optional','任意');
 
 let fitnessLogOpen=false,fitnessPlanRequest=0;
@@ -55,6 +70,7 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
     `<button type="button" class="fitness-chip" data-action="fitness-goal" data-value="${id}" aria-pressed="${id===energy.goalMode}">${fl(labels)}</button>`).join('');
   const metric=(label,value)=>`<div><span>${label}</span><strong>${value}</strong></div>`;
   const loggedMinutes=sessions.reduce((sum,e)=>sum+e.minutes,0);
+  const recordedDuration=workoutDurationLabel({minutes:loggedMinutes,durationEstimate:sessions.some(e=>e.durationEstimate)});
   const draft=readFitnessDraft();
   let energyView=false;
   try{energyView=localStorage.getItem('kotobloom.fitness.view')==='energy';}catch{}
@@ -64,6 +80,7 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
     <div class="fitness-head">
       <h2 id="fitness-title"><span class="fitness-title-icon">${icon('dumbbell',20)}</span>${localeText('能量与训练','Energy & training','エネルギーと運動')}</h2>
       <div class="fitness-utility">
+        ${fitnessCaptureButton()}
         ${fbutton('fitness-profile',localeText('身体档案','Body profile','身体情報'),'','ghost')}
         ${fbutton('fitness-week',localeText('近 7 日','Last 7 days','直近7日'),'','ghost')}
       </div>
@@ -72,7 +89,7 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
       `<button class="fitness-chip" data-action="fitness-view" data-value="${key}" aria-pressed="${energyView===(key==='energy')}">${title}</button>`).join('')}</div>
     <div class="fitness-training" ${energyView?'hidden':''}>
       <div class="fitness-training-head">
-        <div><h3>${localeText('今天怎么练','Today’s training','今日のトレーニング')}</h3><span class="sub">${minutesLabel(loggedMinutes)} · ${localeText('净运动消耗','Active energy','運動追加分')} ${cal(energy.training)}${missingCount?' · '+fl(['待估算','Unestimated','推定なし'])+' '+missingCount:''}</span></div>
+        <div><h3>${localeText('今天怎么练','Today’s training','今日のトレーニング')}</h3><span class="sub">${recordedDuration} · ${localeText('净运动消耗','Active energy','運動追加分')} ${cal(energy.training)}${missingCount?' · '+fl(['待估算','Unestimated','推定なし'])+' '+missingCount:''}</span></div>
         <div class="fitness-actions">
           ${fbutton('fitness-plan',draft?localeText('继续训练','Resume session','運動を再開'):localeText('开始训练','Start training','運動を開始'),'','fitness-primary')}
           ${fbutton('fitness-add',localeText('快速记运动','Quick log','運動を記録'),'','secondary')}
@@ -113,7 +130,7 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
     </div>
     ${sessions.length?'':`<div class="fitness-log-empty"><strong>${localeText('当天运动','Workouts for this day','この日の運動')}</strong><span>${localeText('还没有运动记录','No workouts logged','運動記録なし')}</span></div>`}
     ${sessions.length?`<details class="fitness-log"${fitnessLogOpen?' open':''}><summary>${localeText('当天运动','Workouts for this day','この日の運動')} · ${sessions.length} · ${minutesLabel(loggedMinutes)} · +${cal(energy.training)}</summary>
-     <ul>${sessions.map((e,index)=>`<li><button type="button" data-action="fitness-edit" data-value="${e.id}"><span><strong>${workoutLabel(e)}</strong>
+     <ul>${sessions.map((e,index)=>`<li><button type="button" data-action="fitness-edit" data-value="${e.id}"><span><strong>${esc(workoutLabel(e))}</strong>
      <small>${esc(workoutDetails(e))}</small></span><b>${energy.sessionBurns[index]==null?'—':'+'+cal(energy.sessionBurns[index])}</b></button></li>`).join('')}</ul></details>`:''}
     ${p?`<details class="fitness-method"><summary>${localeText('消耗怎么算','How burn is estimated','消費量の計算方法')}</summary>
       <p class="sub">${energy.mode==='tdee'?localeText('全天预计消耗 = 静息代谢 × 活动系数。训练消耗单独展示。','Estimated daily burn equals resting energy times the activity factor. Workouts are displayed separately.','1日の推定消費量は安静時消費量と活動係数の積です。運動消費量は別に表示します。'):localeText('全天预计消耗 = 静息代谢 × 日常活动系数 + 净运动消耗。公式和运动参数给出估算值。设备记录的活动热量直接计入，同一段运动只需记录一次。','Estimated burn adds routine activity and net exercise. Equations and activity details provide estimates. Device active calories count directly. Log each session once.','推定消費量は日常活動込みの消費量と運動追加分の合計です。計算式と運動情報による推定値です。機器の活動カロリーはそのまま加算します。同じ運動は1回記録してください。')}</p></details>`:''}
@@ -124,10 +141,10 @@ function workoutDetails(e){
   const distance=Fitness.distanceOf(e);
   const paceText=Fitness.kinds[e.kind].fields.includes('pace')?displayPace(Fitness.paceOf(e)):'';
   const extra=Fitness.kinds[e.kind].fields.filter(key=>e[key]!=null&&typeof e[key]==='number'&&!['distance','pace'].includes(key))
-    .map(key=>fl(fitnessFields[key])+' '+formatFood(e[key]));
+    .map(key=>(key==='load'?workoutLoadLabel(e.loadMode):key==='reps'?workoutRepsLabel(e.sets):fl(fitnessFields[key]))+' '+formatFood(e[key]));
   const format=Fitness.formats[e.kind]?.[e.movement];
-  const movements=e.planItems?localeText(e.planItems+' 个动作',e.planItems+' movements',e.planItems+' 種目'):format?fl(format):e.movement;
-  return [movements,minutesLabel(e.minutes),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
+  const movements=e.planItems?localeText(e.planItems+' 个动作',e.planItems+' movements',e.planItems+' 種目'):format?fl(format):e.movementId?'':e.movement;
+  return [movements,workoutDurationLabel(e),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
 }
 function displayPace(pace){
   if(!pace)return '';
@@ -192,47 +209,61 @@ function recentFitnessWorkouts(day){
   return [...unique.values()];
 }
 
-const quickWorkoutAliases = {"square_dance":["广场健身舞","健身舞"],"aerobics":["有氧操","跳操","有氧健身操"],"step_aerobics":["踏板操"],"jog":["小跑","跑步慢跑"],"dog_walk":["遛弯","溜狗","遛狗散步"],"water_aerobics":["水中有氧","水中运动"],"ballroom":["交际舞","交谊舞","华尔兹"],"frisbee":["飞盘","掷飞盘"],"ultimate":["团队飞盘","比赛飞盘"],"golf":["高尔夫球","打高尔夫"],"squash":["打壁球"],"bowling":["保龄","打保龄球"],"billiards":["桌球","斯诺克","中式八球"],"cricket":["打板球"],"run":["跑步","晨跑","夜跑"],"hiking":["徒步","爬山","登山"],"outdoor_bike":["骑车","公路车","山地车","自行车"],"bike":["室内单车","固定自行车"],"row":["划船器"],"stairs":["爬楼","爬楼梯"],"hiit":["HIIT","间歇有氧"],"bodyweight":["俯卧撑","深蹲","引体向上"],"core":["平板支撑","卷腹"],"boxing":["搏击","拳击操"],"tai_chi":["太极拳"],"other":["自定义","八段锦","匹克球","自由训练"]};
 
 function showFitnessWorkout(seed,editing=false){
-  const day=fdate(), profile=Fitness.effective(state.foodDiary.profiles,day);
+  if(typeof fitnessCatalogueById==='undefined'){
+    const date=fdate();
+    return afterResources(()=>loadAssetScript('fitness-plans'),()=>{
+      if(route==='food-diary'&&fdate()===date&&!$('#modal').open)showFitnessWorkout(seed,editing);
+    },fl(['运动目录读取失败，请重试。','Could not load the activity catalogue.','運動一覧を読み込めませんでした。']));
+  }
+  const day=editing?seed.day:fdate(), profile=Fitness.effective(state.foodDiary.profiles,day);
   const e=seed?(editing?seed:{...seed,weight:profile?.kg,avgHr:null,manual:null,manualType:'active'})
     :{kind:'run',effort:'moderate',weight:profile?.kg};
   const recent=editing?[]:recentFitnessWorkouts(day);
   const presets=[['run',30],['walk',30],['weights',45],['outdoor_bike',30]];
   const chip=(key,label,value)=>`<button type="button" class="fitness-chip" data-${key}="${esc(value)}">${esc(label)}</button>`;
-  const groups=category=>Object.entries(Fitness.categories).filter(([id])=>!category||id===category).map(([id,label])=>
+  const groups=()=>Object.entries(Fitness.categories).map(([id,label])=>
     `<optgroup label="${esc(fl(label))}">${Object.entries(Fitness.kinds).filter(([,kind])=>kind.category===id)
       .map(([key,kind])=>foption(key,fl(kind.label),e.kind)).join('')}</optgroup>`).join('');
+  const kindPicker=`<label class="fitness-field"><span>${fl(['运动类别','Activity category','運動の分類'])}</span><select name="kind" aria-label="${fl(['运动项目','Activity','運動種目'])}">${groups()}</select></label>`;
+  const weightInput=fnumber('weight',fl(['运动时体重 kg','Weight during exercise (kg)','運動時体重 (kg)']),e.weight,30,400,0.1);
+  const searchFields=`<div class="fitness-chips" role="group" aria-label="${fl(['运动分类','Activity category','運動の分類'])}">
+        ${[['',fl(['全部','All','すべて'])],...byLabel(Fitness.categories)].map(([id,label])=>
+          `<button type="button" class="fitness-chip" data-category="${id}" aria-pressed="${!id}">${label}</button>`).join('')}
+      </div>
+      <section class="quick-workout-library">
+        <label for="quick-workout-search">${fl(['搜索运动或动作','Search activities and movements','運動・種目を検索'])}</label>
+        <input id="quick-workout-search" type="search" autocomplete="off" placeholder="${fl(['例如 髋外展、臀推、匹克球','e.g. hip abduction, hip thrust, pickleball','例 ヒップアブダクション、ヒップスラスト'])}">
+        <p class="sub" data-quick-workout-count aria-live="polite"></p>
+        <div class="quick-workout-grid" role="group" aria-label="${fl(['运动搜索结果','Matching activities','検索結果'])}"></div>
+      </section>`;
   dialog(`<h2>${editing?localeText('编辑运动','Edit workout','運動を編集'):localeText('记运动','Log workout','運動を記録')}</h2>
     <p class="sub">${esc(day)}</p>
-    <form id="fitness-workout" class="fitness-form">
+    <form id="fitness-workout" class="fitness-form${editing?' fitness-workout-editor':''}">
       ${recent.length?`<details class="fitness-recent"${seed?' open':''}><summary>${localeText('最近运动','Recent workouts','最近の運動')}</summary>
         <div class="fitness-chips">${recent.map(item=>chip('repeat',workoutLabel(item)+' · '+minutesLabel(item.minutes),item.id)).join('')}</div>
       </details>`:''}
-      <div class="fitness-chips" role="group" aria-label="${localeText('运动分类','Activity category','運動の分類')}">
-        ${[['',localeText('全部','All','すべて')],...byLabel(Fitness.categories)].map(([id,label])=>
-          `<button type="button" class="fitness-chip" data-category="${id}" aria-pressed="${!id}">${label}</button>`).join('')}
-      </div>
-      ${editing?'':`<section class="quick-workout-library">
-        <label for="quick-workout-search">${localeText('搜索全部运动','Search all activities','全種目を検索')}</label>
-        <input id="quick-workout-search" type="search" autocomplete="off" placeholder="${localeText('例如 广场舞、台球、爬楼','e.g. dance, billiards, stairs','例 ダンス、ビリヤード、階段')}">
-        <p class="sub" data-quick-workout-count aria-live="polite"></p>
-        <div class="quick-workout-grid" role="group" aria-label="${localeText('运动搜索结果','Matching activities','検索結果')}"></div>
-      </section>`}
+      ${editing?`<details class="fitness-edit-activity"><summary>
+        <strong data-current-activity>${esc(e.movement||workoutLabel(e))}</strong>
+        <span>${fl(['更换动作','Change activity','種目を変更'])}</span>
+      </summary><div class="fitness-edit-picker">${searchFields}${kindPicker}</div></details>`:searchFields}
       <div class="fitness-fields">
-        <label class="fitness-field"><span>${localeText('运动项目','Activity','運動種目')}</span><select name="kind" aria-label="${localeText('运动项目','Activity','運動種目')}">${groups('')}</select></label>
-        ${fnumber('minutes',localeText('总时长 分钟','Total duration (min)','合計時間 (分)'),e.minutes,0.1,720,0.1,true)}
-        ${fnumber('weight',localeText('运动时体重 kg','Weight during exercise (kg)','運動時体重 (kg)'),e.weight,30,400,0.1,false)}
+        ${editing?'':kindPicker}
+        ${fnumber('minutes',localeText('总时长 分钟（留空自动估算）','Total minutes (blank for estimate)','合計時間（空欄で推定）'),e.durationEstimate?null:e.minutes,0.1,720,0.1)}
+        ${editing?'':weightInput}
         ${fselect('effort',localeText('整体强度','Overall effort','全体の強度'),byLabel(fitnessEffort),e.effort)}
       </div>
       ${editing?'':`<div class="fitness-chips fitness-presets" aria-label="${localeText('常用运动','Workout presets','よく使う種目')}">
         ${presets.map(([kind,mins])=>chip('preset',fl(Fitness.kinds[kind].label)+' · '+minutesLabel(mins),kind)).join('')}
       </div>`}
       <div class="fitness-fields" id="workout-details"></div>
+      <p class="sub workout-duration-note" hidden></p>
+      <p class="sub workout-method"></p>
       <details class="fitness-device"${e.manual!=null||e.avgHr!=null?' open':''}>
-        <summary>${localeText('设备热量与心率','Device calories & heart rate','機器の消費量と心拍数')}</summary>
+        <summary>${editing?fl(['体重、心率与设备热量','Weight, heart rate and device calories','体重・心拍数・機器の消費量']):fl(['设备热量与心率','Device calories & heart rate','機器の消費量と心拍数'])}</summary>
         <div class="fitness-fields">
+          ${editing?weightInput:''}
           ${fnumber('manual',localeText('设备显示 kcal','Device reading (kcal)','機器の表示 (kcal)'),e.manual,0,6000)}
           ${fselect('manualType',localeText('读数类型','Reading type','表示の種類'),[
             ['active',localeText('活动热量','Active calories','活動カロリー')],
@@ -240,30 +271,26 @@ function showFitnessWorkout(seed,editing=false){
           ${fnumber('avgHr',localeText('平均心率 bpm','Average heart rate (bpm)','平均心拍数 (bpm)'),e.avgHr,...Fitness.ranges.avgHr,1)}
         </div>
       </details>
-      <p class="sub workout-method"></p>
       <div class="fitness-form-footer">
+      <output class="fitness-validation fitness-estimate" role="status"></output>
       ${editing&&e.snapshot?`<label><input type="checkbox" id="fitness-recalculate"> ${localeText('按当前模型重新估算','Recalculate with the current model','現在のモデルで再計算')}</label>
       <small>${localeText('原记录净消耗','Previously recorded net burn','記録時の追加消費量')} ${cal(e.snapshot.net)}</small>`:''}
-      <output class="fitness-validation fitness-estimate" role="status"></output>
       <div class="fitness-actions">
         <button class="btn" type="submit">${localeText('保存运动','Save workout','運動を保存')}</button>
-        ${editing?fbutton('fitness-remove',localeText('删除运动','Delete workout','運動を削除'),e.id):''}
       </div></div>
+      ${editing?`<details class="fitness-edit-delete"><summary>${fl(['记录管理','Manage record','記録の管理'])}</summary>${fbutton('fitness-remove',fl(['删除运动','Delete workout','運動を削除']),e.id,'ghost')}</details>`:''}
     </form>`);
 
   const form=$('#fitness-workout'), controls=form.elements;
   const fields=$('#workout-details'), output=form.querySelector('output');
   const detailsByKind=new Map();
-  let kind=e.kind, current=e, activeCategory='';
+  let kind=e.kind, current=e, activeCategory='', selectedMove=e.movementId||'', resultLimit=12;
   const search=form.querySelector('#quick-workout-search');
   const results=form.querySelector('.quick-workout-grid');
-  const normalizeActivity=value=>value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,'');
+  const editPicker=form.querySelector('.fitness-edit-activity');
+  const activityTitle=form.querySelector('[data-current-activity]');
   function drawQuickWorkouts(){
-    if(!results)return;
-    const query=normalizeActivity(search.value);
-    const matches=Object.entries(Fitness.kinds).filter(([id,activity])=>
-      (!activeCategory||activeCategory===activity.category)&&
-      [id,...activity.label,...(quickWorkoutAliases[id]||[])].some(name=>normalizeActivity(name).includes(query)));
+    const matches=searchFitnessCatalogue(search.value,{category:activeCategory,favorites:fitnessFavorites()});
     form.querySelector('[data-quick-workout-count]').textContent=matches.length
       ?localeText(matches.length+' 项运动',matches.length+' activities',matches.length+'種目')
       :localeText('没有匹配的项目。可选「其他运动」手填名称。','No matches. Choose Other and enter a name.','一致なし。「その他」で種目名を入力できます。');
@@ -271,22 +298,27 @@ function showFitnessWorkout(seed,editing=false){
       results.innerHTML=`<button type="button" data-workout-kind="other"><strong>${fl(Fitness.kinds.other.label)}</strong><small>${esc(search.value.trim())}</small></button>`;
       return;
     }
-    results.innerHTML=matches.map(([id,activity])=>`<button type="button" data-workout-kind="${id}" aria-pressed="${id===kind}"><strong>${esc(fl(activity.label))}</strong><small>${esc(fl(Fitness.categories[activity.category]))}</small></button>`).join('');
+    results.innerHTML=matches.slice(0,resultLimit).map(item=>`<button type="button" data-workout-kind="${item.id}" aria-pressed="${item.id===(selectedMove||kind)}"><strong>${esc(fl(item.label))}</strong><small>${esc(fitnessCatalogueLabel(item))}</small></button>`).join('');
+    if(matches.length>resultLimit)results.insertAdjacentHTML('beforeend',`<button type="button" data-quick-more>${fl(['更多结果','More results','さらに表示'])}</button>`);
   }
-  if(search)search.addEventListener('input',drawQuickWorkouts);
+  search.addEventListener('input',()=>{resultLimit=12;drawQuickWorkouts();});
   const setValue=(key,value)=>{controls[key].value=value??'';};
   function workoutValues(){
     const data=readFitnessForm(form);
     if('pace' in data)data.pace=Fitness.parsePace(data.pace);
     if(data.swimUnit==='km'&&data.swimMetres!=null)data.swimMetres*=1000;
     data.version=2;
+    if(selectedMove)data.movementId=selectedMove;
+    const loadMode=fitnessCatalogueById.get(selectedMove)?.loadMode||
+      (data.kind===current.kind&&data.movement===current.movement?current.loadMode:null);
+    if(['assisted','added'].includes(loadMode))data.loadMode=loadMode;
     const sameDetails=Fitness.kinds[kind].fields.every(k=>(data[k]||null)===(current[k]||null));
     if(editing&&current.kind===kind&&current.planMet!=null&&data.effort===current.effort&&sameDetails){
       data.planMet=current.planMet;
       data.planItems=current.planItems;
       if(!controls.targetPart)data.targetPart=current.targetPart;
     }
-    return data;
+    return Fitness.withDefaultDuration(data);
   }
   let swimUnit='m';
   function updateFields(data){
@@ -309,7 +341,8 @@ function showFitnessWorkout(seed,editing=false){
     form.querySelector('.workout-method').textContent=Fitness.kinds[kind].fields.includes('pace')
       ?localeText('填写距离或配速即可，估算值随输入更新。','Enter distance or pace to update the estimate.','距離かペースを入力すると推定値が更新されます。')
       :Fitness.kinds[kind].category==='strength'
-        ?localeText('总时长包含组间休息。','Include rests in the total duration.','合計時間にはセット間の休憩を含めます。'):'';
+        ?localeText('总时长包含组间休息。','Include rests in the total duration.','合計時間にはセット間の休憩を含めます。'):
+        kind==='outdoor_bike'?fl(['填实际骑行分钟可扣除停车时间。有功率或设备热量时优先填实测值。','Moving minutes exclude stops. Use power or device calories when available.','実走行時間で停車を除外できます。計測したパワーや消費量があれば入力してください。']):'';
   }
   function currentRecord(){
     const data=Fitness.exercise(workoutValues());
@@ -321,6 +354,13 @@ function showFitnessWorkout(seed,editing=false){
   }
   function preview(){
     const values=workoutValues(),issue=Fitness.inputIssue(values),check=Fitness.validity(values);
+    if(activityTitle)activityTitle.textContent=values.movement||workoutLabel(values);
+    if(controls.load)controls.load.closest('label').querySelector('span').textContent=workoutLoadLabel(values.loadMode);
+    if(controls.reps)controls.reps.closest('label').querySelector('span').textContent=workoutRepsLabel(values.sets);
+    const durationNote=form.querySelector('.workout-duration-note');
+    durationNote.hidden=!values.durationEstimate;
+    durationNote.textContent=values.durationEstimate?
+      workoutDurationLabel(values)+' · '+durationEstimateDetail(values.durationEstimate):'';
     form.querySelector('[type="submit"]').disabled=check.status==='implausible';
     for(const field of form.querySelectorAll('[aria-invalid]'))field.removeAttribute('aria-invalid');
     const data=currentRecord();
@@ -341,6 +381,8 @@ function showFitnessWorkout(seed,editing=false){
     const {net,gross,intensity,method}=Fitness.estimate(data,profile);
     const info=fl(Fitness.methods[method]);
     const notes=[info];
+    if(data.weight==null&&profile?.kg!=null&&method!=='missing'&&data.manual==null)
+      notes.push(fl(['采用当天身体档案体重','Uses body weight from your profile for that date','当日の身体情報の体重を使用']));
     if(method==='speed-interp')notes.push('2024 Compendium · 01010–01060');
     if(['speed','speed-interp','power','device','total','fixed','form','count','level'].includes(method))
       notes.push(localeText('强度仅记录体感','Effort records how it felt','強度は体感の記録'));
@@ -359,17 +401,19 @@ function showFitnessWorkout(seed,editing=false){
   function selectKind(next){
     detailsByKind.set(kind,readFitnessForm(form));
     kind=next;
-    if(results)for(const button of results.querySelectorAll('[data-workout-kind]'))button.setAttribute('aria-pressed',String(button.dataset.workoutKind===kind));
+    selectedMove='';
     updateFields(detailsByKind.get(kind)||{});
+    drawQuickWorkouts();
     preview();
   }
   function applyTemplate(item){
     current=item;
-    controls.kind.innerHTML=groups('');
+    controls.kind.innerHTML=groups();
     form.querySelectorAll('[data-category]').forEach(button=>button.setAttribute('aria-pressed',String(!button.dataset.category)));
     kind=item.kind;
+    selectedMove=item.movementId||'';
     setValue('kind',kind);
-    setValue('minutes',item.minutes);
+    setValue('minutes',item.durationEstimate?null:item.minutes);
     setValue('weight',profile?.kg);
     setValue('effort',item.effort);
     setValue('avgHr',null);
@@ -397,32 +441,36 @@ function showFitnessWorkout(seed,editing=false){
     swimUnit=next;
     preview();
   });
-  form.addEventListener('input',event=>{if(event.target!==controls.kind&&event.target!==controls.swimUnit)preview();});
+  form.addEventListener('input',event=>{
+    if(event.target===controls.movement&&selectedMove){selectedMove='';drawQuickWorkouts();}
+    if(event.target!==controls.kind&&event.target!==controls.swimUnit&&event.target!==search)preview();
+  });
   form.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    if(button.hasAttribute('data-category')){
+    if(button.hasAttribute('data-quick-more')){
+      resultLimit+=24;
+      drawQuickWorkouts();
+    }else if(button.hasAttribute('data-category')){
       const category=button.dataset.category;
       activeCategory=category;
-      if(search)search.value='';
-      const previous=kind;
-      controls.kind.innerHTML=groups(category);
-      if([...controls.kind.options].some(option=>option.value===previous))setValue('kind',previous);
-      else selectKind(controls.kind.value);
+      resultLimit=12;
       form.querySelectorAll('[data-category]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
       drawQuickWorkouts();
     }else if(button.dataset.workoutKind){
-      const next=button.dataset.workoutKind;
-      if(next==='other'&&activeCategory&&activeCategory!==Fitness.kinds.other.category){
-        activeCategory='';
-        controls.kind.innerHTML=groups('');
-        form.querySelectorAll('[data-category]').forEach(item=>item.setAttribute('aria-pressed',String(!item.dataset.category)));
-      }
+      const item=fitnessCatalogueById.get(button.dataset.workoutKind);
+      const next=item?.kind||'other';
       setValue('kind',next);
       if(next!==kind)selectKind(next);
-      if(next==='other'&&search?.value.trim()){
-        setValue('movement',search.value.trim().slice(0,80));
-        preview();
+      selectedMove=item?.type==='move'?item.id:'';
+      if(controls.movement)setValue('movement',selectedMove?item.label[0]:next==='other'?search.value.trim().slice(0,80):'');
+      if(selectedMove&&controls.targetPart)setValue('targetPart',item.part);
+      drawQuickWorkouts();
+      preview();
+      if(editPicker){
+        search.blur();
+        editPicker.open=false;
+        editPicker.querySelector('summary').focus({preventScroll:true});
       }
     }else if(button.dataset.preset){
       applyTemplate({kind:button.dataset.preset,minutes:presets.find(([id])=>id===button.dataset.preset)[1],effort:'moderate'});
@@ -445,7 +493,7 @@ function showFitnessWorkout(seed,editing=false){
 }
 
 function saveFitnessWorkout(day,data,id){
-  if(data.version===2&&!data.snapshot){
+  if(data.version===2&&!data.snapshot&&!data.durationUnknown){
     data={...data,snapshot:Fitness.snapshot(data,Fitness.effective(state.foodDiary.profiles,day))};
   }
   const workout={id:id||newFoodId('workout'),day,...data};
@@ -552,6 +600,7 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('[data-action^="fitness-"]');
   if(!button||route!=='food-diary')return;
   const {action,value}=button.dataset, day=fdate();
+  if(action==='fitness-capture')return showFitnessCapture();
   if(action==='fitness-view'){
     const energy=value==='energy',card=button.closest('.fitness-card');
     try{localStorage.setItem('kotobloom.fitness.view',value);}catch{}

@@ -2,12 +2,14 @@
 
 const foodNumber = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1});
 const formatFood = value => foodNumber.format(value);
-const foodEnergyLabel = value => value == null ? '热量未提供' : formatFood(value)+' kcal';
+const foodEnergyLabel = (value,estimated=false) => value == null ? '热量未提供' : (estimated?'约 ':'')+formatFood(value)+' kcal';
+const foodEnergyEstimated = food => food.estimatedNutrients?.includes('kcal')||food.source==='recipe';
 function foodEnergyTotal(entries) {
   const {values,missing}=FoodDiary.totals(entries);
-  if (!missing.has('kcal')) return foodEnergyLabel(values.kcal);
+  const estimated=entries.some(entry=>entry.food.kcal!=null&&foodEnergyEstimated(entry.food));
+  if (!missing.has('kcal')) return foodEnergyLabel(values.kcal,estimated);
   if (entries.every(entry=>entry.food.kcal==null)) return foodEnergyLabel(null);
-  return '已知 '+foodEnergyLabel(values.kcal)+'（部分缺项）';
+  return '已知 '+foodEnergyLabel(values.kcal,estimated)+'（部分缺项）';
 }
 
 function homeFoodDiary() {

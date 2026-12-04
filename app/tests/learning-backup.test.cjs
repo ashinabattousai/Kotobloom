@@ -51,6 +51,25 @@ const {chromium}=require('playwright');
   await page.waitForFunction(()=>!backupBusy);
   assert.equal(await page.evaluate(()=>state.nickname),'导入前的数据');
 
+  await page.evaluate(()=>{
+   const food={id:'custom-food-test',zh:'米饭',basis:'100g',kcal:130};
+   const earlier={id:'food-entry-earlier',day:'2026-11-30',meal:'lunch',food,amount:150};
+   const latest={id:'food-entry-latest',day:'2026-12-04',meal:'lunch',food,amount:120};
+   updateLearning({foodDiary:{...state.foodDiary,entries:[latest]}});
+   window.foodBackup={...savedBackup,foodDiary:{...savedBackup.foodDiary,entries:[earlier,{...latest,amount:999}]}};
+   NativeEvent('import',JSON.stringify(foodBackup));
+  });
+  await page.locator('#merge-backup-food').click();
+  await page.locator('#confirm-action').click();
+  await page.waitForFunction(()=>!backupBusy);
+  assert.deepEqual(await page.evaluate(()=>state.foodDiary.entries.map(e=>[e.day,e.amount])),
+   [['2026-12-04',120],['2026-11-30',150]]);
+  assert.equal(await page.evaluate(()=>state.nickname),'导入前的数据');
+  await page.evaluate(()=>NativeEvent('import',JSON.stringify(foodBackup)));
+  await page.locator('#merge-backup-food').click();
+  await page.locator('#confirm-action').click();
+  assert.equal(await page.evaluate(()=>state.foodDiary.entries.length),2);
+
   await page.evaluate(()=>nav('personal-listening'));
   await action('personal-open').click();
   await page.locator('#confirm-action').click();

@@ -97,6 +97,7 @@ final class MusicOnlineBridge {
                 event("snapshotReady",sourceSettings());
             });return true;
             case "pluginList": run("plugin",this::pluginList); return true;
+            case "pluginPreset": run("plugin",()->event("pluginInspect",plugins.inspectPreset(input))); return true;
             case "pluginApprove": run("plugin",()->{plugins.approve(input);pluginList();}); return true;
             case "pluginDiscard": run("plugin",()->plugins.discard(input)); return true;
             case "pluginRemove": run("plugin",()->{plugins.store.remove(input);pluginList();}); return true;

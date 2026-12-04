@@ -1,0 +1,102 @@
+/* From Uiverse.io by LightAndy1 - https://uiverse.io/LightAndy1/wise-emu-13
+   MIT License, Copyright (c) Tsiangana (Tsiangana Zau), LightAndy1 (LightAndy) */
+.fit-capture-slot {
+  width: 164px;
+  height: 60px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fit-capture-slot .fit-capture-button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-content: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 50%;
+  background: #f47fff;
+  color: #fff;
+  fill: currentColor;
+  box-shadow: 0 4px 25px rgb(0 0 0 / 10%);
+  cursor: pointer;
+  transition: transform .2s;
+}
+.fit-capture-ring, .fit-capture-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.fit-capture-ring { width: 60px; height: 60px; background: #fff; }
+.fit-capture-icon { width: 50px; height: 50px; background: #5865f2; }
+.fit-capture-tip {
+  position: absolute;
+  top: -2px;
+  left: -45px;
+  z-index: -1;
+  transform: translateX(-32%);
+  box-sizing: border-box;
+  width: 160px;
+  height: 52px;
+  padding-right: 16px;
+  border-radius: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  background: linear-gradient(-90deg,#f47fff 0%,#5865f2 75%,#5865f2 100%);
+  color: #fff;
+  font: 600 18px Montserrat,sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: left .6s,opacity .6s;
+}
+.fit-capture-tip::before {
+  content: "";
+  position: absolute;
+  right: -.2em;
+  top: 50%;
+  width: .6em;
+  height: .6em;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--background,transparent);
+}
+.fit-capture-slot:hover .fit-capture-button,
+.fit-capture-slot:focus-within .fit-capture-button {
+  transform: translateX(-50px);
+  transition: transform .5s linear;
+}
+.fit-capture-slot:hover .fit-capture-tip,
+.fit-capture-slot:focus-within .fit-capture-tip {
+  left: 100%;
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .fit-capture-slot .fit-capture-button { transform: translateX(-50px); }
+  .fit-capture-slot .fit-capture-tip { left: 100%; opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fit-capture-slot .fit-capture-button, .fit-capture-slot .fit-capture-tip { transition: none; }
+}
+.fit-capture-form { display: grid; gap: 12px; min-width: 0; }
+.fit-capture-form h2, .fit-capture-form p { margin: 0; }
+.fit-capture-form label { margin-top: 8px; font-weight: 600; }
+.fit-capture-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  color: inherit;
+  background: var(--sheet);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+.fit-capture-form textarea:focus-visible { outline: 2px solid var(--accent); }
+.fit-capture-status:empty { display: none; }
+.fit-capture-form .actions { justify-content: flex-end; flex-wrap: wrap; }

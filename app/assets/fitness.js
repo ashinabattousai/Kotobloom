@@ -34,7 +34,7 @@
     ['treadmill','cardio',['跑步机','Treadmill','トレッドミル'],['distance','pace','grade']],
     ['walk','cardio',['步行','Walking','ウォーキング'],['distance','pace','grade']],
     ['hiking','cardio',['徒步登山','Hiking','ハイキング'],['distance','elevation','load']],
-    ['outdoor_bike','cardio',['户外骑行','Outdoor cycling','サイクリング'],['distance','elevation','watts']],
+    ['outdoor_bike','cardio',['户外骑行','Outdoor cycling','サイクリング'],['distance','elevation','watts','activeMinutes']],
     ['bike','cardio',['动感单车','Stationary cycling','エアロバイク'],['distance','watts','level']],
     ['stairs','cardio',['爬楼机','Stair climber','ステアクライマー'],['floors','steps','level']],
     ['row','cardio',['划船机','Rowing machine','ローイングマシン'],['distance','watts','level']],
@@ -81,14 +81,142 @@
     ['bowling','sports',["保龄球","Indoor bowling","ボウリング"],['activeMinutes']],
     ['billiards','sports',["台球","Billiards","ビリヤード"],['activeMinutes']],
     ['cricket','sports',["板球","Cricket","クリケット"],['activeMinutes']],
+    ...[
+      ['pickleball','sports','匹克球','Pickleball','ピックルボール'],
+      ['padel','sports','板式网球','Padel','パデル'],
+      ['petanque','sports','法式滚球','Pétanque','ペタンク'],
+      ['bocce','sports','意式滚球','Bocce','ボッチェ'],
+      ['handball','sports','手球','Handball','ハンドボール'],
+      ['rugby','sports','橄榄球','Rugby','ラグビー'],
+      ['american_football','sports','美式橄榄球','American football','アメリカンフットボール'],
+      ['softball','sports','垒球','Softball','ソフトボール'],
+      ['sepak_takraw','sports','藤球','Sepak takraw','セパタクロー'],
+      ['footbag','sports','花式毽球','Footbag','フットバッグ'],
+      ['jianzi','sports','踢毽子','Jianzi','ジェンズ'],
+      ['lacrosse','sports','长曲棍球','Lacrosse','ラクロス'],
+      ['field_hockey','sports','陆地曲棍球','Field hockey','フィールドホッケー'],
+      ['ice_hockey','sports','冰球','Ice hockey','アイスホッケー'],
+      ['floorball','sports','地板球','Floorball','フロアボール'],
+      ['broomball','sports','冰上扫帚球','Broomball','ブルームボール'],
+      ['curling','sports','冰壶','Curling','カーリング'],
+      ['archery','sports','射箭','Archery','アーチェリー'],
+      ['fencing','sports','击剑','Fencing','フェンシング'],
+      ['judo','sports','柔道','Judo','柔道'],
+      ['karate','sports','空手道','Karate','空手道'],
+      ['taekwondo','sports','跆拳道','Taekwondo','テコンドー'],
+      ['bjj','sports','巴西柔术','Brazilian jiu-jitsu','ブラジリアン柔術'],
+      ['wrestling','sports','摔跤','Wrestling','レスリング'],
+      ['kendo','sports','剑道','Kendo','剣道'],
+      ['muay_thai','sports','泰拳','Muay Thai','ムエタイ'],
+      ['sanda','sports','散打','Sanda','散打'],
+      ['capoeira','sports','卡波耶拉','Capoeira','カポエイラ'],
+      ['hula_hoop','cardio','呼啦圈','Hula hoop','フラフープ'],
+      ['trampoline','cardio','蹦床','Trampoline','トランポリン'],
+      ['orienteering','cardio','定向越野','Orienteering','オリエンテーリング'],
+      ['nordic_walk','cardio','北欧式健走','Nordic walking','ノルディックウォーキング'],
+      ['rucking','cardio','负重快走','Rucking','ラッキング'],
+      ['scooter','cardio','脚蹬滑板车','Kick scooter','キックスケーター'],
+      ['inline_speed','sports','速度轮滑','Inline speed skating','インラインスピードスケート'],
+      ['skateboard','sports','滑板','Skateboarding','スケートボード'],
+      ['parkour','sports','跑酷','Parkour','パルクール'],
+      ['slackline','sports','走扁带','Slacklining','スラックライン'],
+      ['unicycle','sports','独轮车','Unicycling','一輪車'],
+      ['bmx','sports','小轮车 BMX','BMX','BMX'],
+      ['mountain_bike','cardio','山地骑行','Mountain biking','マウンテンバイク'],
+      ['e_bike','cardio','电助力骑行','E-bike','電動アシスト自転車'],
+      ['snowboard','sports','单板滑雪','Snowboarding','スノーボード'],
+      ['cross_country_ski','cardio','越野滑雪','Cross-country skiing','クロスカントリースキー'],
+      ['snowshoe','cardio','雪鞋徒步','Snowshoeing','スノーシュー'],
+      ['ice_skating','sports','滑冰','Ice skating','アイススケート'],
+      ['figure_skating','sports','花样滑冰','Figure skating','フィギュアスケート'],
+      ['sledding','sports','雪橇滑行','Sledding','そり滑り'],
+      ['sup','sports','站立式桨板','Stand-up paddleboarding','スタンドアップパドル'],
+      ['canoe','sports','划独木舟','Canoeing','カヌー'],
+      ['dragon_boat','sports','划龙舟','Dragon boat racing','ドラゴンボート'],
+      ['rowing_water','cardio','赛艇划船','On-water rowing','ローイング競技'],
+      ['openwater_swim','cardio','公开水域游泳','Open-water swimming','オープンウォータースイミング'],
+      ['water_polo','sports','水球','Water polo','水球'],
+      ['artistic_swim','sports','花样游泳','Artistic swimming','アーティスティックスイミング'],
+      ['surfing','sports','冲浪','Surfing','サーフィン'],
+      ['windsurfing','sports','帆板','Windsurfing','ウィンドサーフィン'],
+      ['kitesurfing','sports','风筝冲浪','Kitesurfing','カイトサーフィン'],
+      ['snorkeling','sports','浮潜','Snorkeling','シュノーケリング'],
+      ['scuba','sports','水肺潜水','Scuba diving','スクーバダイビング'],
+      ['horseback','sports','骑马','Horseback riding','乗馬'],
+      ['discgolf','sports','飞盘高尔夫','Disc golf','ディスクゴルフ'],
+      ['wheelchair_basketball','sports','轮椅篮球','Wheelchair basketball','車いすバスケットボール'],
+      ['wheelchair_tennis','sports','轮椅网球','Wheelchair tennis','車いすテニス'],
+      ['handcycling','cardio','手摇自行车','Handcycling','ハンドサイクル'],
+      ['boccia','sports','硬地滚球','Boccia','ボッチャ'],
+      ['goalball','sports','盲人门球','Goalball','ゴールボール'],
+      ['pound','cardio','鼓棒有氧','Drumstick aerobics','ドラムスティックエクササイズ'],
+      ['dance_game','cardio','体感舞蹈游戏','Dance rhythm game','ダンスリズムゲーム'],
+      ['boxing_game','cardio','体感拳击','Motion-control boxing','体感ボクシング'],
+      ['pole_dance','sports','钢管舞','Pole dance','ポールダンス'],
+      ['aerial_silks','sports','空中绸吊','Aerial silks','エアリアルシルク'],
+      ['aerial_hoop','sports','空中吊环','Aerial hoop','エアリアルフープ'],
+      ['qigong','mobility','气功','Qigong','気功'],
+      ['baduanjin','mobility','八段锦','Baduanjin','八段錦'],
+      ['foam_rolling','mobility','泡沫轴放松','Foam rolling','フォームローラー'],
+      ['reformer','mobility','器械普拉提','Reformer Pilates','リフォーマーピラティス'],
+      ['aerial_yoga','mobility','空中瑜伽','Aerial yoga','空中ヨガ'],
+      ['dance_salsa','cardio','萨尔萨舞','Salsa dancing','サルサ'],
+      ['dance_break','sports','霹雳舞','Breaking','ブレイキン'],
+      ['dance_ballet','mobility','芭蕾训练','Ballet training','バレエ'],
+      ['dance_tap','cardio','踢踏舞','Tap dancing','タップダンス'],
+      ['dance_zumba','cardio','尊巴','Zumba','ズンバ'],
+      ['battle_rope','strength','战绳','Battle ropes','バトルロープ'],
+      ['sled_push','strength','推雪橇训练','Sled push','スレッドプッシュ'],
+      ['sled_pull','strength','拉雪橇训练','Sled pull','スレッドプル'],
+      ['farmer_carry','strength','农夫行走','Farmer carry','ファーマーズキャリー'],
+      ['sandbag','strength','沙袋负重训练','Sandbag training','サンドバッグトレーニング'],
+      ['strongman','strength','大力士训练','Strongman training','ストロングマン'],
+      ['weightlifting','strength','奥林匹克举重','Olympic weightlifting','ウエイトリフティング'],
+      ['powerlifting','strength','力量举','Powerlifting','パワーリフティング'],
+      ['gymnastics','sports','体操','Gymnastics','体操競技'],
+      ['rhythmic_gymnastics','sports','艺术体操','Rhythmic gymnastics','新体操'],
+      ['discus','sports','掷铁饼','Discus throw','円盤投げ'],
+      ['javelin','sports','掷标枪','Javelin throw','やり投げ'],
+      ['shot_put','sports','推铅球','Shot put','砲丸投げ'],
+      ['high_jump','sports','跳高','High jump','走高跳'],
+      ['long_jump','sports','跳远','Long jump','走幅跳'],
+      ['pole_vault','sports','撑杆跳','Pole vault','棒高跳'],
+      ['obstacle_race','sports','障碍赛','Obstacle course racing','障害物レース'],
+      ['trail_ultra','cardio','超长距离越野跑','Ultratrail running','ウルトラトレイル'],
+      ['race_walk','cardio','竞走','Race walking','競歩'],
+      ['stair_running','cardio','跑楼梯','Stair running','階段ランニング']
+    ].map(([id,category,...label])=>[id,category,label,category==='strength'?strength:['movement'],null,true]),
     ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement'],[2.5,4,7]]
-  ].map(([id,category,label,fields,levels])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels}])));
+  ].map(([id,category,label,fields,levels,unrated=false])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels,unrated}])));
   const ranges={activeMinutes:[0,720],distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
     floors:[0,3000],steps:[0,100000],level:[0,100],load:[0,1000],sets:[1,1000],
     reps:[1,1000],rest:[0,3600],watts:[0,2000],swimMetres:[1,30000],jumpCount:[1,50000],avgHr:[40,230]};
   const factors=[1.2,1.35,1.5,1.65];
   const effortIndex={light:0,moderate:1,vigorous:2};
+  const secondsPerRep=3.5;
+  const durationSources=['sets','reps','distance','default'];
+  const defaultMinutes={cardio:30,strength:10,sports:30,mobility:10};
+  const defaultSpeed={run:8,jog:7,walk:4.8,hiking:4,outdoor_bike:15,bike:15,commute:15,trail:7,treadmill:6};
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+
+  function withDefaultDuration(workout){
+    if(workout.minutes!=null||!Object.hasOwn(kinds,workout.kind))return workout;
+    const {sets,reps,rest,distance,pace,activeMinutes,kind}=workout;
+    let minutes=defaultMinutes[kinds[kind].category];
+    let durationEstimate='default';
+    if(number(reps,1,1000)&&Number.isInteger(reps)){
+      const hasSets=Number.isInteger(sets)&&number(sets,1,1000);
+      const count=hasSets?sets:Math.ceil(reps/10);
+      const restSeconds=number(rest,0,3600)?rest:hasSets?60:120;
+      const totalReps=hasSets?sets*reps:reps;
+      minutes=(totalReps*secondsPerRep+(count-1)*restSeconds)/60;
+      durationEstimate=hasSets?'sets':'reps';
+    }else if(number(distance,0.01,300)&&(number(pace,2,60)||Object.hasOwn(defaultSpeed,kind))){
+      minutes=distance*(number(pace,2,60)?pace:60/defaultSpeed[kind]);
+      durationEstimate='distance';
+    }
+    return {...workout,minutes:clamp(Math.ceil(Math.max(minutes,activeMinutes??0)*10)/10,0.1,720),durationEstimate};
+  }
 
   function profile(p){
     if(!p||!number(p.age,19,78)||!Number.isInteger(p.age)||!number(p.cm,100,250)||
@@ -162,8 +290,9 @@
     for(const key of ['sets','reps','jumpCount','floors','steps']){
       if(e[key]!=null&&!Number.isInteger(e[key]))return key;
     }
-    if(e.activeMinutes!=null&&e.activeMinutes>e.minutes)return 'activeMinutes';
-    if(e.sets>1&&e.rest*(e.sets-1)>60*e.minutes)return 'rest';
+    if(e.activeMinutes!=null&&(e.activeMinutes>e.minutes||
+      (e.kind==='outdoor_bike'&&e.distance&&e.activeMinutes===0)))return 'activeMinutes';
+    if(e.minutes!=null&&e.sets>1&&e.rest*(e.sets-1)>60*e.minutes)return 'rest';
     if(historical)return '';
     const check=validity(e);
     return check.status==='implausible'?check.field:'';
@@ -171,7 +300,7 @@
 
   const estimateStates=['ok','out-of-model','implausible','incomplete'];
   const exerciseModel='fitness-2026.12';
-  const cyclingModel='bike-interp-2024.1';
+  const cyclingModel='bike-interp-2024.2';
   const snapshotFields = ['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes',
     'planMet','manual','avgHr','steps','floors','jumpCount','swimMetres','sets','reps','rest','level'];
   function snapshotInputs(data) {
@@ -197,10 +326,14 @@
   }
 
   function exercise(e,{historical=false}={}){
-    if(!e||!Object.hasOwn(kinds,e.kind)||!number(e.minutes,0.1,720)||
+    const untimed=e?.version===2&&e.durationUnknown===true&&e.minutes===null;
+    if(!e||!Object.hasOwn(kinds,e.kind)||(!untimed&&!number(e.minutes,0.1,720))||
        !['moderate','vigorous','light'].includes(e.effort)||(e.weight==null?e.version!==2:!number(e.weight,30,400)))return null;
     const result={kind:e.kind,minutes:e.minutes,effort:e.effort,weight:e.weight};
+    if(typeof e.movementId==='string'&&/^[a-z0-9][a-z0-9-]{0,89}$/.test(e.movementId))result.movementId=e.movementId;
+    if(untimed)result.durationUnknown=true;
     if(e.version===2){
+      if(!untimed&&durationSources.includes(e.durationEstimate))result.durationEstimate=e.durationEstimate;
       if(inputIssue(e,{historical}))return null;
       result.version=2;
       if(e.setLog!=null){
@@ -231,6 +364,7 @@
     }
     if(number(e.avgHr,...ranges.avgHr))result.avgHr=e.avgHr;
     if(Object.hasOwn(parts,e.targetPart))result.targetPart=e.targetPart;
+    if(result.load!=null&&['assisted','added'].includes(e.loadMode))result.loadMode=e.loadMode;
     if(result.targetPart&&number(e.planMet,1.2,15)){
       result.planMet=e.planMet;
       if(Number.isInteger(e.planItems)&&number(e.planItems,1,e.version===2?30:6))result.planItems=e.planItems;
@@ -240,7 +374,7 @@
       result.manual=e.manual;result.manualType=e.manualType;
     }
     if(result.distance&&result.pace&&Math.abs(result.minutes/result.distance-result.pace)>0.05)return null;
-    if(result.distance&&(result.kind==='run'||result.kind==='treadmill'||result.kind==='walk')&&result.distance/result.minutes*60>35)return null;
+    if(result.minutes!=null&&result.distance&&(result.kind==='run'||result.kind==='treadmill'||result.kind==='walk')&&result.distance/result.minutes*60>35)return null;
     if(result.pace&&!result.distance&&result.minutes/result.pace>300)return null;
     if(!historical&&validity(result).status==='implausible')return null;
     return result;
@@ -265,7 +399,7 @@
     const clock=text.match(/^(\d{1,2}):([0-5]\d)$/);
     return clock?Number(clock[1])+Number(clock[2])/60:/^\d+(?:[.,]\d+)?$/.test(text)?Number(text.replace(',','.')):NaN;
   }
-  const paceOf=e=>e.distance?e.minutes/e.distance:(e.pace??null);
+  const paceOf=e=>e.distance&&e.minutes?e.minutes/e.distance:(e.pace??null);
   const distanceOf=e=>e.distance??(e.pace?e.minutes/e.pace:null);
   const step=(value,bands)=>bands.find(([limit])=>value<limit)?.[1]??bands.at(-1)[1];
 
@@ -286,7 +420,7 @@
   function strengthMet(e,index){
     const starting=strengthLevels[e.kind][index];
     if(e.sets==null||e.reps==null||e.rest==null)return starting;
-    const active=e.sets*e.reps*3.5;
+    const active=e.sets*e.reps*secondsPerRep;
     const recovery=(e.sets-1)*e.rest;
     const intervalRatio=active/(active+recovery);
     const measuredRatio=active/(e.minutes*60);
@@ -298,7 +432,7 @@
   // Standard activity METs use the Adult Compendium reference resting rate.
   // 2024 Adult Compendium codes 01010, 01020, 01030, 01040, 01050 and 01060.
   // The speed anchors are representative points used for interpolation by Kotobloom.
-  const outdoorBikeAnchors=[[12,4],[17.6,6.8],[20.9,8],[24.1,10],[28.2,12],[35,16.8]];
+  const outdoorBikeAnchors=[[16.09344,4],[17.6,6.8],[20.9,8],[24.1,10],[28.2,12],[35,16.8]];
   function cyclingSpeedMet(speed){
     const index=outdoorBikeAnchors.findIndex(([anchor])=>anchor>=speed);
     if(index<0)return outdoorBikeAnchors.at(-1)[1];
@@ -334,10 +468,13 @@
       }
       case 'hiking':
         return clamp([5.3,6,7.5][index]+Math.min(2,climbingMet(e,speed))+(e.load||0)/e.weight*2,5.3,9.2);
-      case 'outdoor_bike':
+      case 'outdoor_bike': {
         if(e.watts!=null)return step(e.watts,cyclingWatts);
-        return clamp((speed?cyclingSpeedMet(speed):[4,6.8,10][index])
-          +Math.min(2,climbingMet(e,speed)),4,16.8);
+        const ride=e.activeMinutes>0?{...e,minutes:e.activeMinutes}:e;
+        const movingSpeed=e.distance&&ride.minutes?60*e.distance/ride.minutes:0;
+        return clamp((movingSpeed?cyclingSpeedMet(movingSpeed):[4,6.8,10][index])
+          +Math.min(2,climbingMet(ride,movingSpeed)),4,16.8);
+      }
       case 'elliptical': return e.level>0?clamp(4+e.level/5,4,9):[4,5,9][index];
       case 'row': return e.watts!=null?step(e.watts,[[100,5],[150,7.5],[200,11],[Infinity,14]]):[3.5,5,7.3][index];
       case 'bike': return e.watts!=null?step(e.watts,cyclingWatts):[3.5,6.8,8][index];
@@ -405,7 +542,7 @@
     if(e.weight==null)return 'missing';
     if(e.planMet!=null)return e.setLog?'plan':'legacy';
     if(e.version===2&&e.activeMinutes!=null&&(referenceActivities[e.kind]||kinds[e.kind].levels||formatLevels[e.kind]?.[e.movement]))return 'intervals';
-    if(e.version===2&&e.kind==='other')return 'missing';
+    if((e.version===2&&e.kind==='other')||kinds[e.kind].unrated)return 'missing';
     if(Object.hasOwn(formats[e.kind]||{},e.movement))return 'form';
     if(['bike','row','outdoor_bike'].includes(e.kind)&&e.watts!=null)return 'power';
     if(e.kind==='outdoor_bike'&&e.distance)return 'speed-interp';
@@ -420,8 +557,12 @@
     return 'effort';
   }
   const cyclingCodes=['01010','01020','01030','01040','01050','01060'];
+  function withReferenceWeight(workout,profile){
+    return workout.weight==null&&number(profile?.kg,30,400)?{...workout,weight:profile.kg}:workout;
+  }
   function estimate(e,p,restingRate=p?base(p).resting/1440:null){
     if(e.snapshot)return e.snapshot;
+    e=withReferenceWeight(e,p);
     const adultReference=referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
     const check=validity(e);
     const method=check.status!=='ok'||(adultReference&&p?.age>=60&&e.manual==null)?'missing':estimateMethod(e);
@@ -444,7 +585,7 @@
 
   function snapshot(e,profile){
     if(e.snapshot)return e.snapshot;
-    const inputs=snapshotInputs(e);
+    const inputs=snapshotInputs(withReferenceWeight(e,profile));
     return {version:3,...estimate(e,profile),inputs};
   }
 
@@ -467,7 +608,7 @@
     return Object.fromEntries(['protein','fat','carbs'].map((key,i)=>[key,kcal*split[i]/100/(i===1?9:4)]));
   }
 
-  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,effective,base,burn,met,estimate,snapshot,summary,macros,parsePace,paceOf,distanceOf};
+  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,withDefaultDuration,effective,base,burn,met,estimate,snapshot,summary,macros,parsePace,paceOf,distanceOf};
   root.Fitness=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

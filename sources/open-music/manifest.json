@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "org.openmusicarchive.kotobloom",
+  "kind": "music",
+  "name": "Open Music Archive · CC BY-SA 4.0",
+  "version": "1.0.0",
+  "capabilities": ["home", "search", "stream"],
+  "permissions": ["network"],
+  "network": {"domains": ["www.openmusicarchive.org"], "methods": ["GET"]}
+}

@@ -36,7 +36,7 @@ assert.deepEqual(Fitness.effective(backup.foodDiary.profiles,'2026-11-25'),profi
 assert.equal(Fitness.effective(backup.foodDiary.profiles,'2026-11-24'),null);
 
 
-assert.equal(Object.keys(Fitness.kinds).length,56);
+assert.ok(Object.keys(Fitness.kinds).length>=150);
 for(const kind of Object.keys(Fitness.kinds)){
   const record=Fitness.exercise({...workout,kind,distance:kind==='swim'?0.75:workout.distance});
   assert.ok(record,kind);
@@ -69,9 +69,11 @@ const riding={kind:'outdoor_bike',weight:63,effort:'moderate',distance:7.6,versi
 const bikeProfile={...profile,kg:63,cm:170};
 const estimates=[30,28,21].map(minutes=>Fitness.estimate(Fitness.exercise({...riding,minutes})));
 const profiled=[30,28,21].map(minutes=>Fitness.estimate(Fitness.exercise({...riding,minutes}),bikeProfile));
-assert.deepEqual(estimates.map(e=>Math.round(e.gross)),[185,190,197]);
-assert.deepEqual(estimates.map(e=>Math.round(e.net)),[152,159,174]);
-assert.deepEqual(profiled.map(e=>Math.round(e.net)),[153,160,174]);
+assert.deepEqual(estimates.map(e=>Math.round(e.gross)),[132,135,197]);
+assert.deepEqual(estimates.map(e=>Math.round(e.net)),[99,104,174]);
+assert.deepEqual(profiled.map(e=>Math.round(e.net)),[100,104,174]);
+assert.equal(Fitness.estimate({...riding,minutes:30,manual:151,manualType:'active'}).net,151);
+assert.equal(Fitness.estimate({...riding,minutes:30,activeMinutes:30}).net,estimates[0].net);
 assert.ok(estimates.every(e=>e.method==='speed-interp'));
 const badRide={...riding,minutes:2};
 assert.equal(Fitness.validity(badRide).status,'implausible');
@@ -149,7 +151,8 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     const expected=Fitness.summary(profile,[workout,{...workout,kind:'cable',minutes:20,sets:3,reps:12,rest:60,load:35}]);
     assert.equal(await page.evaluate(()=>Math.round(fitnessForDay(foodDate()).total)),Math.round(expected.total));
 
-    assert.equal(await page.evaluate(()=>assetScriptLoads.has('fitness-plans')),false);
+    assert.equal(await page.evaluate(()=>assetScriptLoads.has('fitness-plans')),true);
+    assert.equal(await page.evaluate(()=>assetScriptLoads.has('fitness-session')),false);
     const labels=['maintain','cut_mild','cut','bulk'];
     await page.locator('[data-action=fitness-view][data-value=energy]').click();
     for(const mode of labels){
@@ -175,7 +178,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     await page.setViewportSize({width:390,height:844});
     await page.locator('[data-action=fitness-view][data-value=training]').click();
     await action('fitness-add').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),56);
+    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),Object.keys(Fitness.kinds).length);
     const quickSearch=page.locator('#quick-workout-search');
     await quickSearch.fill('广场健身舞');
     assert.equal(await page.locator('[data-workout-kind]').count(),1);
@@ -185,10 +188,10 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     await page.locator('[data-workout-kind=billiards]').click();
     assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'billiards');
     await quickSearch.fill('八段锦');
-    await page.locator('[data-workout-kind=other]').click();
-    assert.equal(await page.locator('#fitness-workout [name=movement]').inputValue(),'八段锦');
+    await page.locator('[data-workout-kind=baduanjin]').click();
+    assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'baduanjin');
     await page.locator('[data-category=sports]').click();
-    assert.equal(await page.locator('#fitness-workout [name=kind] option').count(),19);
+    assert.equal(await page.locator('#fitness-workout [name=kind]').inputValue(),'baduanjin');
     await page.locator('[data-category=cardio]').click();
     await page.locator('#fitness-workout [name=kind]').selectOption('swim');
     await fill('#fitness-workout','swimMetres',750);
@@ -280,11 +283,12 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts.length),3);
     if(!await page.locator('.fitness-log').evaluate(node=>node.open))await page.locator('.fitness-log summary').click();
     await action('fitness-edit').click();
+    await page.locator('.fitness-edit-delete summary').click();
     await action('fitness-remove').click();
     await page.locator('#confirm-action').click();
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts.length),2);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('PASS: 56 activities, 132 movements, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
+    console.log('PASS activity catalogue, personalized estimates, layouts, goals, workout presets, timer, weekly view, backup and three languages');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

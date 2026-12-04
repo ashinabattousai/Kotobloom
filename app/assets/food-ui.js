@@ -28,8 +28,8 @@ function foodNames(food) {
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
-    : food.source === 'cncdc' ? '中国食物成分表 · 每 100 g 可食部'
-    : food.source === 'nhc' ? '中国卫健委 · 每 100 g'
+    : food.source === 'cncdc' ? '中国食物成分表'
+    : food.source === 'nhc' ? '中国卫健委'
     : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
     : food.source === 'off' ? 'Open Food Facts · 包装资料'
     : food.source === 'usda' ? 'USDA FoodData Central'
@@ -40,6 +40,7 @@ function foodSourceLabel(food) {
 function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
   const workouts=dateWorkouts(day), energy=fitnessForDay(day,workouts);
+  const estimated=entries.some(entry=>entry.food.kcal!=null&&foodEnergyEstimated(entry.food));
   const goal=FoodDiary.goalOn(state.foodDiary,day)??(energy.target==null?null:Math.round(energy.target));
   const known=new Set(FoodDiary.nutrients.filter(key=>entries.some(entry=>entry.food[key]!=null)));
   const profile=Fitness.effective(state.foodDiary.profiles,day);
@@ -49,10 +50,12 @@ function renderFoodDiary() {
     '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="'+esc(localeText('记录日期','Diary date','記録日')+' '+day)+'">'+
     icon('calendar',18)+'<span>'+foodDateFormatter().format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button></div>'+
     fitnessMarkup(day,energy,missing.has('kcal')?null:values.kcal,goal,workouts)+'<div class="food-layout"><div class="food-overview">'+intakeCards(values,goal,targets,known,missing)+
+    (estimated?'<p class="sub food-missing">热量合计含估算值，点食品记录可查看参考份量。</p>':'')+
     (['kcal','protein','fat','carbs'].some(key=>missing.has(key))?'<p class="sub food-missing">营养合计只计入已记录的数值。</p>':'')+
+    (entries.some(captureMissingEnergy)?'<button class="small-link" type="button" data-action="food-fill-capture-energy">补算本日速记热量</button>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
     '<button class="btn secondary" data-action="food-templates">常用餐</button><button class="btn secondary" data-action="food-cycle">'+localeText('周期计划','Cycle plans','期間プラン')+'</button></div></div>'+
-    '<div class="food-ledger">'+Object.entries(FoodDiary.meals).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
+    '<div class="food-ledger">'+Object.entries(FoodDiary.meals).filter(([meal])=>meal!=='unspecified'||entries.some(e=>e.meal===meal)).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
     '<button class="small-link food-credit" data-action="food-credit">食物成分表来源</button></div>';
   const workoutLog=$('.fitness-log');
   if(workoutLog)workoutLog.ontoggle=()=>{if(workoutLog.isConnected)fitnessLogOpen=workoutLog.open;};
@@ -63,7 +66,7 @@ function renderFoodMeal(meal,label,entries) {
     '<h2 id="food-meal-'+meal+'">'+label+'</h2><span class="food-meal-total">'+foodEnergyTotal(entries)+'</span>'+
     '<button class="small-link" data-action="food-add" data-value="'+meal+'" aria-label="添加'+label+'">'+icon('plus',17)+' 添加</button></div>'+
     (entries.length?'<ul class="food-meal-entries">'+entries.map(entry=>'<li><button class="food-row" data-action="food-edit" data-value="'+entry.id+'">'+
-      '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+foodEnergyLabel(FoodDiary.nutrition(entry).kcal)+'</strong>'+
+      '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+foodEnergyLabel(FoodDiary.nutrition(entry).kcal,foodEnergyEstimated(entry.food))+'</strong>'+
       '<small>'+formatFood(entry.amount)+' '+esc(unitOfFood(entry.food))+'</small></span></button></li>').join('')+'</ul>'+
       '<button class="small-link food-save-template" data-action="food-save-template" data-value="'+meal+'">存为常用餐</button>'
       :'')+'</section>';
@@ -105,7 +108,7 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
     ['sugars','糖','g'],['sodiumMg','钠','mg'],['saltG','盐','g']].filter(([key])=>food[key]!=null).map(([key,label,unit])=>
     label+' '+(food.traceNutrients?.includes(key)?'微量':(food.estimatedNutrients?.includes(key)?'约 ':'')+formatFood(food[key])+' '+unit)).join(' · ');
   dialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
-    '<p class="sub">'+esc(foodSourceLabel(food))+' · '+foodReference(food)+' · '+foodEnergyLabel(food.kcal)+'</p>'+
+    '<p class="sub">'+esc(foodSourceLabel(food))+' · '+foodReference(food)+' · '+foodEnergyLabel(food.kcal,foodEnergyEstimated(food))+'</p>'+
     (nutritionAtBase?'<p class="sub">'+nutritionAtBase+'</p>':'')+(sourceUrl?'<button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
     '<form id="food-portion-form"><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(entry?.meal||selectedMeal)+'</select>'+
     foodAmountInput(amount)+'<p class="food-form-estimate" id="food-estimate" aria-live="polite"></p>'+
@@ -115,7 +118,7 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   $('#food-unit').textContent = '（'+unitOfFood(food)+'）';
   const update = () => {
     const amount = $('#food-amount').valueAsNumber;
-    const result = Number.isFinite(amount) && amount > 0 ? foodEnergyLabel(FoodDiary.nutrition({food,amount}).kcal) : '—';
+    const result = Number.isFinite(amount) && amount > 0 ? foodEnergyLabel(FoodDiary.nutrition({food,amount}).kcal,foodEnergyEstimated(food)) : '—';
     $('#food-estimate').textContent = '本次热量 '+result;
   };
   $('#food-amount').addEventListener('input',update);
@@ -321,6 +324,7 @@ document.addEventListener('click',event=>{
   const {action,value} = button.dataset;
   switch (action) {
     case 'food-add': return drawFoodPicker(value || selectedMeal);
+    case 'food-fill-capture-energy': return fillCapturedFoodEnergy(button);
     case 'food-goal': return showFoodGoal();
     case 'food-calendar': return openFoodCalendar();
     case 'food-flip': return flipIntakeCard(button);

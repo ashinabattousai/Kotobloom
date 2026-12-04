@@ -253,6 +253,7 @@ final class VideoSources {
     JSONObject pluginCommand(String action,JSONObject input) throws Exception{
         String id=input.optString("id");
         switch(action){
+            case "pluginPreset":return plugins.inspectPreset(id);
             case "pluginApprove":plugins.approve(input.getString("ticket"));return catalog();
             case "pluginDiscard":plugins.discard(input.getString("ticket"));return new JSONObject();
             case "pluginRemove":plugins.store.remove(id);return catalog();

@@ -54,9 +54,51 @@ final class LnReaderBridge {
         opds=new OpdsCatalog(books);
     }
 
+    private final android.util.LruCache<Integer,JSONObject> chineseGlossShards=new android.util.LruCache<>(4);
+
+    private synchronized JSONObject offlineChineseGloss(String word) throws Exception {
+        int shard=word.codePointAt(0)%256;
+        JSONObject entries=chineseGlossShards.get(shard);
+        if(entries==null){
+            String name=String.format(Locale.ROOT,"chinese-gloss/%02x.gz",shard);
+            try(InputStream input=context.getAssets().open(name);
+                InputStream gzip=new java.util.zip.GZIPInputStream(input)){
+                entries=new JSONObject(new String(MusicSource.bytes(gzip,4*1024*1024),StandardCharsets.UTF_8));
+            }
+            chineseGlossShards.put(shard,entries);
+        }
+        JSONArray entry=entries.optJSONArray(word);
+        return entry==null?null:new JSONObject().put("reading",entry.getString(0)).put("meaning",entry.getString(1));
+    }
+
     JSONObject command(String action,JSONObject input) throws Exception{
         switch(action){
             case "sources":return sources();
+            case "segmentChinese":{
+                String text=input.getString("text");
+                android.icu.text.BreakIterator words=android.icu.text.BreakIterator.getWordInstance(Locale.SIMPLIFIED_CHINESE);
+                words.setText(text);
+                JSONArray lengths=new JSONArray();
+                for(int start=words.first(),end=words.next();end!=android.icu.text.BreakIterator.DONE;start=end,end=words.next()){
+                    lengths.put(end-start);
+                }
+                return new JSONObject().put("lengths",lengths);
+            }
+            case "chineseGloss":{
+                String word=input.optString("word");
+                if(!word.matches("[\\p{IsHan}]{1,24}"))throw new IOException("仅支持中文词条。");
+                JSONObject local=offlineChineseGloss(word);
+                if(local!=null)return local;
+                String url="https://www.zdic.net/hans/"+android.net.Uri.encode(word);
+                return new JSONObject().put("html",MusicSource.readText(new java.net.URL(url),900000));
+            }
+            case "inspectPreset":{
+                String id=input.getString("id");
+                if(!id.equals("narou")&&!id.equals("kakuyomu")&&!id.equals("wanderinginn")&&!id.equals("cite")&&!id.equals("sf"))throw new IOException("找不到这个公开书源。");
+                JSONObject preset=inspect(MusicSource.bytes(context.getAssets().open("source-presets/"+id+".js"),SCRIPT_LIMIT));
+                if(id.equals("narou"))preset.put("searchHost","yomou.syosetu.com");
+                return preset;
+            }
             case "inspectRemote":return inspect(downloadPlugin(input.getString("url")));
             case "approve":return approve(input.getString("ticket"),input.optString("hosts"));
             case "discard":discard(input.optString("ticket"));return new JSONObject();
@@ -67,7 +109,8 @@ final class LnReaderBridge {
             case "book":return publicBook(requireBook(input.getString("id")));
             case "chapter":return chapter(input.getString("id"),input.getInt("page"));
             case "login":return login(input);
-            case "opdsSetup":return addOpds(input);
+            case "opdsSetup":return addOpds(input,true);
+            case "opdsSave":return addOpds(input,false);
             case "opdsRemove":return remove("opds",input.getString("id"));
             case "opdsBrowse":return opds.browse(configurationItem("opds",input.getString("id")),input.optString("href"));
             case "opdsImport":return opds.download(configurationItem("opds",input.getString("id")),
@@ -298,7 +341,7 @@ final class LnReaderBridge {
         return result;
     }
 
-    private JSONObject addOpds(JSONObject input) throws Exception{
+    private JSONObject addOpds(JSONObject input,boolean browseNow) throws Exception{
         URL address=MusicSource.https(input.getString("url").trim(),true);
         String user=limit(input.optString("user"),120),password=limit(input.optString("password"),512);
         if(user.indexOf(':')>=0)throw new IOException("用户名不能包含冒号。");
@@ -306,7 +349,7 @@ final class LnReaderBridge {
         String id="opds-"+UUID.nameUUIDFromBytes((address+"\n"+user).getBytes(StandardCharsets.UTF_8));
         JSONObject profile=new JSONObject().put("url",address.toString()).put("user",user)
                 .put("password",password).put("name",title.isEmpty()?address.getHost():title);
-        JSONObject first=opds.browse(profile,"");
+        JSONObject first=browseNow?opds.browse(profile,""):null;
         synchronized(this){
             JSONObject config=config(),systems=group(config,"opds");
             if(!systems.has(id)&&systems.length()>=12)throw new IOException("最多可连接 12 个 OPDS 书库。");

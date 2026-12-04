@@ -21,6 +21,14 @@
 | 练工作或日常对话 | **对话**。可练本地情景，也可在设置中添加 OpenAI 兼容 API，启用开放式对话。 |
 | 记录热量与三大营养素 | **今天 → 饮食记录**。选择日期和餐次，再从本机或在线食物库选取食物，也可手填包装营养表。 |
 
+## 公开书源、音源与视频源
+
+- 在 **资料库 → 书架 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn 或公开 OPDS 目录。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
+- 在 **影音 → 唱片室 → 在线音源 → 自定义音源** 添加 Kevin MacLeod 或 Open Music Archive。Navidrome 等 OpenSubsonic 服务器使用自己的 HTTPS 地址和账号。
+- 在 **影音 → 放映室 → 来源** 添加 Blender 开放电影或 NASA 科学影像，也可使用自己的 Jellyfin / Emby 服务器。
+
+内置插件通过现有的域名和权限确认后启用。链接、格式和实测范围见[公开内容源核查](docs/source-catalog-research.md)。修改预设原始文件后，运行 `python sources/build-packages.py --presets` 更新随 APK 提供的插件。
+
 ## 离线词典与复习
 
 在 Android 上打开底栏 **查词 → 离线词典 → 导入 Yomitan ZIP**，可导入格式 3 的词条、日语音高与词频词典。查词页会合并显示导入词典的释义，小说阅读器从点到的字起查询最长可匹配的词形。导入的词条保存在本机，换机时可重新导入原 ZIP。普通学习备份保留复习进度。

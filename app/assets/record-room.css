@@ -1,4 +1,4 @@
-body[data-route=music] .glass-dock { display: none; }
+
 body[data-route=music] main { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 .record-room {
  --record-cover: 124 104 187;

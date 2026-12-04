@@ -43,7 +43,7 @@ function renderRecordRoom(){
     <button type="button" data-record-action="player">正在播放</button><button type="button" data-record-action="library">曲库</button>
     ${recordCanOnline()?'<button type="button" data-record-action="online">在线音源</button>':''}
     ${phase6Available()?`<button type="button" data-phase6="room">${lanView.mode==='host'?'一起听 · 房主':lanView.mode==='guest'?'一起听 · 已加入':'一起听'}</button>`:''}
-    <button type="button" data-record-action="practice">歌词练习</button><button type="button" class="record-import" data-record-action="import">导入歌曲</button>
+    <button type="button" data-record-action="practice">我的歌单与歌词练习</button><button type="button" class="record-import" data-record-action="import">导入歌曲</button>
    </div>
   </header>
   <div class="record-body">
@@ -251,6 +251,7 @@ function updateRecordMode(){
 function recordMode(mode){
  recordRoom.mode=mode;
  updateRecordMode();
+ if(route==='music')syncRoomNavigation();
  if(route==='music')window.scrollTo(0,0);
 }
 

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "id": "gov.nasa.svs.kotobloom",
+  "kind": "video",
+  "name": "NASA 科学影像",
+  "version": "1.0.0",
+  "capabilities": ["home", "search", "detail", "streams"],
+  "permissions": ["network"],
+  "network": {"domains": ["svs.gsfc.nasa.gov"], "methods": ["GET"]}
+}

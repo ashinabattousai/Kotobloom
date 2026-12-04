@@ -428,7 +428,6 @@ public final class MusicPlaybackService extends Service {
                 java.net.URL resolved = null;
                 String error = null;
                 try {
-                    if (!new LxMusic(this).installed()) throw new java.io.IOException("请先导入洛雪自定义音源。");
                     try (java.io.FileInputStream cached = mediaCache.open(song.id,"audio")) { }
                     catch (java.io.FileNotFoundException missing) { resolved = source.audio(song); }
                 } catch (Exception failure) {

@@ -50,6 +50,9 @@ test('theater bridges source browsing, responsive captions and video card creati
   await page.locator('label[for=section-music]').click();
   await page.locator('[data-action=nav][data-value=theater]').click();
   assert.equal(await page.locator('label[for=section-music]').textContent(),'影音');
+  const sidebar=page.getByRole('navigation',{name:'放映室侧栏'});
+  assert.equal(await sidebar.getByRole('button',{name:'在线片源'}).getAttribute('aria-current'),'page');
+  await sidebar.getByRole('button',{name:'片库'}).click();
   await theater('open','0').click();
   await page.waitForFunction(()=>theater.ready);
   await page.evaluate(async()=>{
