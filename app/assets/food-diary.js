@@ -3,7 +3,7 @@
 
   const fitness = typeof module !== 'undefined' ? require('./fitness.js') : root.Fitness;
   const cycles = typeof module !== 'undefined' ? require('./cycle-plans.js') : root.CyclePlans;
-  const meals = {breakfast:'早餐', lunch:'午餐', dinner:'晚餐', snack:'加餐'};
+  const meals = {breakfast:'早餐', lunch:'午餐', dinner:'晚餐', snack:'加餐', unspecified:'未分餐'};
   const macros = ['protein','fat','carbs'];
   const limits = {kcal:9000,protein:1000,fat:1000,carbs:1000,fiber:1000,sugars:1000,sodiumMg:1000000,saltG:1000};
   const nutrients = Object.keys(limits);

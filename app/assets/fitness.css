@@ -373,6 +373,72 @@
 .quick-workout-grid > button[aria-pressed=true] { border-color:var(--accent); background:var(--accent-soft); }
 .quick-workout-grid small { color:var(--muted); }
 
+#modal:has(.fitness-workout-editor) {
+  width:min(680px,calc(100vw - 20px));
+  max-width:calc(100vw - 20px);
+}
+.fitness-workout-editor {
+  display:grid;
+  min-width:0;
+  gap:12px;
+}
+.fitness-workout-editor > .fitness-fields { margin:0; }
+.fitness-workout-editor > .sub { margin:0; }
+.fitness-workout-editor > .sub:empty { display:none; }
+.fitness-edit-activity {
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-md);
+  background:var(--accent-soft);
+}
+.fitness-edit-activity > summary {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:4px 12px;
+  min-height:48px;
+  padding:10px 14px;
+  color:var(--ink);
+  cursor:pointer;
+}
+.fitness-edit-activity > summary span {
+  color:var(--accent);
+  font-size:.875rem;
+}
+.fitness-edit-picker {
+  padding:12px;
+  background:var(--sheet);
+  border-radius:0 0 var(--radius-md) var(--radius-md);
+  border-top:1px solid var(--line);
+}
+.fitness-edit-picker .quick-workout-library { margin:10px 0; }
+.fitness-edit-picker .quick-workout-grid {
+  max-height:min(230px,32dvh);
+  overflow:auto;
+}
+.fitness-workout-editor .fitness-form-footer {
+  position:static;
+  display:grid;
+  gap:8px;
+  margin:0;
+  padding:12px 14px;
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+}
+.fitness-workout-editor .fitness-form-footer label { margin:0; }
+.fitness-workout-editor .fitness-actions { justify-content:flex-end; margin:0; }
+.fitness-edit-delete summary {
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  color:var(--muted);
+  cursor:pointer;
+}
+.fitness-edit-delete button { color:var(--red); }
+@media (max-width:480px) {
+  .fitness-workout-editor .fitness-actions .btn { width:100%; }
+}
+
 #modal:has(.fitness-session-layout) { width:min(1060px,calc(100vw - 20px)); }
 .fitness-session-layout { align-items:start; }
 .fitness-plan-settings {

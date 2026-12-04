@@ -6,7 +6,8 @@ const {chromium}=require('playwright');
 const Fitness=require('../assets/fitness.js'),Core=require('../assets/core.js');
 const {fitnessMoves,buildFitnessPlan}=require('../assets/fitness-plans.js');
 const base={version:2,kind:'run',weight:70,minutes:30,effort:'light'};
-assert.equal(new Set(fitnessMoves.map(x=>x.id)).size,132);
+assert.equal(new Set(fitnessMoves.map(x=>x.id)).size,fitnessMoves.length);
+assert.ok(fitnessMoves.length>=250);
 for(const area of [...Object.keys(Fitness.parts),'push','pull']){
   for(const equipment of ['bodyweight','dumbbell','gym']){
     for(const minutes of [10,20,25,30,45,60]){
@@ -23,6 +24,11 @@ for(const area of [...Object.keys(Fitness.parts),'push','pull']){
 assert.equal(Fitness.estimate({...base,distance:5}).method,'speed');
 assert.equal(Fitness.estimate({...base,manual:200,manualType:'total'}).net,163.25);
 assert.equal(Fitness.estimate({...base,weight:null}).net,null);
+const profileWeight={kg:63,cm:178,age:27,sex:'male',activity:0};
+const missingWeight={...base,weight:null};
+assert.equal(Fitness.estimate(missingWeight,profileWeight).net,Fitness.estimate({...base,weight:63},profileWeight).net);
+assert.equal(Fitness.snapshot(missingWeight,profileWeight).inputs.weight,63);
+assert.equal(missingWeight.weight,null);
 assert.equal(Fitness.exercise({...base,kind:'weights',sets:1.5}),null);
 assert.equal(Fitness.exercise({...base,kind:'weights',minutes:1,sets:5,rest:120}),null);
 assert.ok(Fitness.exercise({...base,version:undefined,kind:'weights',sets:1.5}));
@@ -125,6 +131,42 @@ assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn
     assert.match(await quick.locator('output').innerText(),/305 kcal[\s\S]*强度仅记录体感/);
     await quick.locator('[name=distance]').fill('');assert.match(await quick.locator('output').innerText(),/349 kcal/);
     await p.keyboard.press('Escape');
+    await action('fitness-add');
+    const search=quick.locator('#quick-workout-search');
+    await search.fill('髋外展');
+    await quick.locator('[data-workout-kind=machine-hip-abduction]').click();
+    assert.equal(await quick.locator('[name=movement]').inputValue(),'器械髋外展');
+    await quick.locator('[name=sets]').fill('3');
+    await quick.locator('[name=reps]').fill('12');
+    await quick.locator('[type=submit]').click();
+    await p.locator('.fitness-log [data-action=fitness-edit]').last().click();
+    assert.equal(await search.isVisible(),false);
+    await quick.locator('.fitness-edit-activity > summary').click();
+    await search.fill('臀推');
+    await quick.locator('[data-workout-kind=barbell-hip-thrust]').click();
+    assert.equal(await search.isVisible(),false);
+    assert.equal(await quick.locator('[name=movement]').inputValue(),'杠铃臀推');
+    await quick.locator('[name=sets]').fill('3');
+    await quick.locator('[name=reps]').fill('12');
+    await quick.locator('[type=submit]').click();
+    const relabelled=await p.evaluate(()=>state.foodDiary.workouts.at(-1));
+    assert.equal(relabelled.movementId,'barbell-hip-thrust');
+    assert.equal(relabelled.minutes,4.1);
+    assert.equal(relabelled.durationEstimate,'sets');
+    assert.equal(relabelled.reps,12);
+    await p.locator('.fitness-log [data-action=fitness-edit]').last().click();
+    await quick.locator('[name=minutes]').fill('6');
+    await quick.locator('[type=submit]').click();
+    const corrected=await p.evaluate(()=>state.foodDiary.workouts.at(-1));
+    assert.equal(corrected.minutes,6);
+    assert.equal(corrected.durationEstimate,undefined);
+    await p.locator('.fitness-log [data-action=fitness-edit]').first().click();
+    await hist.locator('[data-history-move]').first().click();
+    await p.locator('#move-query').fill('kuanwaizhan');
+    await p.locator('[data-choose=machine-hip-abduction]').click();
+    await hist.locator('[type=submit]').click();
+    assert.equal(await p.evaluate(()=>state.foodDiary.workouts[0].setLog[0].moveId),'machine-hip-abduction');
+    assert.equal(await p.evaluate(()=>state.foodDiary.workouts[0].setLog[2].count),9);
     assert.deepEqual(errors,[]);
     console.log('PASS: 2700 schedules, catalogue, source selection, search, favourites, per-set load, draft reload, pause/resume, overtime, backup, history edit and template.');
   }finally{await browser.close();}

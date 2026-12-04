@@ -68,6 +68,7 @@ function foodOnlineError({status,kind,retryAfter}) {
 }
 
 function foodReference(food) {
+  if(food.estimatedNutrients?.includes('kcal')&&food.serving?.includes('≈'))return esc(food.serving);
   return food.basis==='serving' ? (food.serving?'每份 '+esc(food.serving):'每 1 '+esc(food.unit))
     : (food.basis==='100ml'?'每 100 mL':'每 100 g');
 }

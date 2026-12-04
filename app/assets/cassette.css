@@ -28,6 +28,7 @@
 @import url("chinese-switch.css") layer(legacy);
 @import url("prism-redesign.css") layer(legacy);
 @import url("fitness.css") layer(components);
+@import url("fitness-capture.css") layer(components);
 @import url("context-card.css") layer(components);
 @import url("theater.css") layer(components);
 @import url("book-sources.css") layer(components);

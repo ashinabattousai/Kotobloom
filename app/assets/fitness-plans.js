@@ -321,43 +321,273 @@ const pullupMovements=[
 ];
 for(const [id,zh,en,ja,loadMode,unit,count,cue] of pullupMovements){
   fitnessMoves.push({id,part:'back',equipment:'gym',label:[zh,en,ja],loadMode,unit,count,cue:cue||pullupCue,
+    ...(id==='pull-up'?{aliases:['引体向上','标准引体','引體向上']}:{}),
     pattern:'vertical-pull',activityType:loadMode==='assisted'?'weights':'bodyweight'});
+}
+// Additional movements are available for explicit selection. Automatic programmes keep their original exercise pools.
+const catalogueMoveGroups=[
+ ['legs','gym','machine',[
+  '器械髋外展|Machine hip abduction|マシンヒップアブダクション|髋外展 宽外展 坐姿髋外展 外展机 臀外展 kuanwaizhan kwz hip abduction abductor',
+  '器械髋内收|Machine hip adduction|マシンヒップアダクション|髋内收 内收机 kuanneishou hip adduction adductor',
+  '器械臀推|Machine hip thrust|マシンヒップスラスト|臀推 臀推机 tuntui tt glute drive',
+  '绳索髋外展|Cable hip abduction|ケーブルヒップアブダクション|髋外展',
+  '绳索髋内收|Cable hip adduction|ケーブルヒップアダクション|髋内收',
+  '绳索后踢腿|Cable glute kickback|ケーブルグルートキックバック|臀后踢 臀部后踢',
+  '腿举机提踵|Leg press calf raise|レッグプレスカーフレイズ',
+  '哈克深蹲|Hack squat|ハックスクワット',
+  '钟摆深蹲|Pendulum squat|ペンデュラムスクワット',
+  'V 型深蹲|V squat|Vスクワット',
+  '腰带深蹲|Belt squat|ベルトスクワット',
+  '倒蹬腿举|Incline leg press|インクラインレッグプレス',
+  '水平腿举|Horizontal leg press|水平レッグプレス',
+  '单腿腿举|Single leg press|片脚レッグプレス',
+  '俯卧腿弯举|Lying leg curl|ライイングレッグカール',
+  '站姿腿弯举|Standing leg curl|スタンディングレッグカール',
+  '器械坐姿提踵|Machine seated calf raise|マシンシーテッドカーフレイズ',
+  '器械站姿提踵|Machine standing calf raise|マシンスタンディングカーフレイズ',
+  '反向挺身|Reverse hyperextension|リバースハイパーエクステンション',
+  '绳索胯下拉|Cable pull-through|ケーブルプルスルー'
+ ]],
+ ['legs','gym','total',[
+  '杠铃臀推|Barbell hip thrust|バーベルヒップスラスト|臀推 杠铃顶髋 tuntui hip thrust',
+  '史密斯臀推|Smith machine hip thrust|スミスマシンヒップスラスト|臀推',
+  '杠铃臀桥|Barbell glute bridge|バーベルグルートブリッジ',
+  '杠铃罗马尼亚硬拉|Barbell Romanian deadlift|バーベルルーマニアンデッドリフト|RDL',
+  '杠铃早安式|Barbell good morning|バーベルグッドモーニング',
+  '六角杠硬拉|Trap bar deadlift|トラップバーデッドリフト',
+  '相扑硬拉|Sumo deadlift|相撲デッドリフト',
+  '垫高硬拉|Deficit deadlift|デフィシットデッドリフト',
+  '架上硬拉|Rack pull|ラックプル',
+  '泽奇深蹲|Zercher squat|ゼルチャースクワット',
+  '箱式深蹲|Box squat|ボックススクワット',
+  '暂停深蹲|Pause squat|ポーズスクワット',
+  '史密斯保加利亚分腿蹲|Smith Bulgarian split squat|スミスブルガリアンスクワット'
+ ]],
+ ['legs','dumbbell','single',[
+  '哑铃臀推|Dumbbell hip thrust|ダンベルヒップスラスト|臀推',
+  '哑铃单腿罗马尼亚硬拉|Single leg dumbbell Romanian deadlift|片脚ダンベルルーマニアンデッドリフト',
+  '哑铃台阶上步|Dumbbell step-up|ダンベルステップアップ',
+  '哑铃侧向上步|Dumbbell lateral step-up|ダンベルラテラルステップアップ',
+  '哑铃后撤箭步蹲|Dumbbell reverse lunge|ダンベルリバースランジ',
+  '哑铃交叉箭步蹲|Dumbbell curtsy lunge|ダンベルカーテシーランジ',
+  '哑铃哥萨克深蹲|Dumbbell Cossack squat|ダンベルコサックスクワット'
+ ]],
+ ['legs','bodyweight','body',[
+  '侧卧髋外展|Side-lying hip abduction|横向きヒップアブダクション|侧抬腿 髋外展',
+  '站姿髋外展|Standing hip abduction|立位ヒップアブダクション|髋外展',
+  '自重臀推|Bodyweight hip thrust|自重ヒップスラスト|臀推',
+  '单腿臀推|Single-leg hip thrust|片脚ヒップスラスト|臀推',
+  '蚌式开合|Clamshell|クラムシェル|蚌壳式',
+  '消防栓式侧抬腿|Fire hydrant|ファイアハイドラント|跪姿髋外展',
+  '跪姿后踢腿|Donkey kick|ドンキーキック',
+  '蛙式臀桥|Frog pump|フロッグパンプ',
+  '北欧腿弯举|Nordic hamstring curl|ノルディックハムストリングカール',
+  '反向北欧挺身|Reverse Nordic curl|リバースノルディック',
+  '手枪蹲|Pistol squat|ピストルスクワット',
+  '虾式深蹲|Shrimp squat|シュリンプスクワット',
+  '西西深蹲|Sissy squat|シシースクワット',
+  '台阶下落|Step-down|ステップダウン',
+  '胫骨前肌提脚|Tibialis raise|ティビアリスレイズ'
+ ]],
+ ['legs','bodyweight','band',[
+  '弹力带髋外展|Banded hip abduction|バンドヒップアブダクション|髋外展',
+  '弹力带侧步|Lateral band walk|バンドサイドウォーク|侧向走',
+  '弹力带怪兽走|Monster walk|モンスターウォーク',
+  '弹力带蚌式开合|Banded clamshell|バンドクラムシェル',
+  '弹力带臀推|Banded hip thrust|バンドヒップスラスト|臀推'
+ ]],
+ ['chest','gym','machine',[
+  '蝴蝶机夹胸|Pec deck fly|ペックデックフライ',
+  '器械上斜推胸|Incline machine chest press|マシンインクラインチェストプレス',
+  '器械下斜推胸|Decline machine chest press|マシンデクラインチェストプレス',
+  '低位绳索夹胸|Low cable fly|ローケーブルフライ',
+  '高位绳索夹胸|High cable fly|ハイケーブルフライ',
+  '单臂绳索推胸|Single-arm cable chest press|片腕ケーブルチェストプレス'
+ ]],
+ ['chest','gym','total',[
+  '窄握杠铃卧推|Close-grip barbell bench press|ナローベンチプレス',
+  '杠铃地板卧推|Barbell floor press|バーベルフロアプレス',
+  '暂停卧推|Paused bench press|ポーズベンチプレス',
+  '斯波托卧推|Spoto press|スポトプレス'
+ ]],
+ ['back','gym','machine',[
+  '器械胸托划船|Chest-supported machine row|胸当てマシンロー',
+  '单臂高位下拉|Single-arm lat pulldown|片腕ラットプルダウン',
+  '窄握高位下拉|Close-grip lat pulldown|ナローラットプルダウン',
+  '宽握高位下拉|Wide-grip lat pulldown|ワイドラットプルダウン',
+  '直臂下压|Straight-arm cable pulldown|ストレートアームプルダウン',
+  '绳索面拉|Rope face pull|ロープフェイスプル'
+ ]],
+ ['back','gym','total',[
+  '潘德雷划船|Pendlay row|ペンドレイロー',
+  '耶茨划船|Yates row|イエーツロー',
+  'T 杠划船|T-bar row|Tバーロー',
+  '地雷杆单臂划船|Meadows row|メドウズロー',
+  '杠铃耸肩|Barbell shrug|バーベルシュラッグ'
+ ]],
+ ['shoulders','dumbbell','pair',[
+  '阿诺德推举|Arnold press|アーノルドプレス',
+  '俯身哑铃飞鸟|Bent-over dumbbell reverse fly|ベントオーバーリアレイズ',
+  '哑铃 Y 字上举|Dumbbell Y raise|ダンベルYレイズ',
+  '哑铃前平举|Dumbbell front raise|ダンベルフロントレイズ'
+ ]],
+ ['shoulders','gym','machine',[
+  '反向蝴蝶机飞鸟|Reverse pec deck fly|リバースペックデック',
+  '器械侧平举|Machine lateral raise|マシンサイドレイズ',
+  '贝叶斯侧平举|Behind-body cable lateral raise|ビハインドボディケーブルサイドレイズ'
+ ]],
+ ['arms','gym','machine',[
+  '绳索锤式弯举|Cable rope hammer curl|ケーブルロープハンマーカール',
+  '贝叶斯弯举|Bayesian cable curl|ベイジアンカール',
+  '器械牧师凳弯举|Machine preacher curl|マシンプリーチャーカール',
+  '绳索反握臂屈伸|Reverse-grip cable pushdown|逆手ケーブルプッシュダウン',
+  '单臂绳索过顶臂屈伸|Single-arm overhead cable extension|片腕オーバーヘッドケーブルエクステンション'
+ ]],
+ ['arms','dumbbell','single',[
+  '哑铃集中弯举|Dumbbell concentration curl|コンセントレーションカール',
+  '上斜哑铃弯举|Incline dumbbell curl|インクラインダンベルカール',
+  '佐特曼弯举|Zottman curl|ゾットマンカール',
+  '哑铃臂屈伸后踢|Dumbbell kickback|ダンベルキックバック',
+  '哑铃反向腕弯举|Dumbbell reverse wrist curl|リバースダンベルリストカール'
+ ]],
+ ['core','bodyweight','body',[
+  '死虫式|Dead bug|デッドバグ',
+  '鸟狗式|Bird dog|バードドッグ',
+  '反向卷腹|Reverse crunch|リバースクランチ',
+  '自行车卷腹|Bicycle crunch|バイシクルクランチ',
+  '仰卧举腿|Lying leg raise|ライイングレッグレイズ',
+  '剪刀腿|Scissor kicks|シザーキック',
+  'V 字两头起|V-up|Vアップ',
+  '哥本哈根侧桥抬髋|Copenhagen side plank lift|コペンハーゲンサイドプランクリフト',
+  '健腹轮滚动|Ab wheel rollout|腹筋ローラー'
+ ]],
+ ['core','gym','machine',[
+  '绳索帕洛夫推|Cable Pallof press|ケーブルパロフプレス',
+  '绳索跪姿卷腹|Kneeling cable crunch|ニーリングケーブルクランチ',
+  '绳索提拉转体|Cable lift|ケーブルリフト'
+ ]],
+ ['core','bodyweight','body',[
+  '空心支撑|Hollow body hold|ホローボディホールド',
+  'L 字支撑|L-sit|Lシット',
+  '哥本哈根侧桥|Copenhagen plank|コペンハーゲンプランク',
+  '反向平板支撑|Reverse plank|リバースプランク'
+ ],'seconds'],
+ ['fullbody','gym','total',[
+  '高翻|Power clean|パワークリーン',
+  '高抓|Power snatch|パワースナッチ',
+  '悬垂高翻|Hang power clean|ハングパワークリーン',
+  '悬垂高抓|Hang power snatch|ハングパワースナッチ',
+  '杠铃借力推举|Barbell push press|バーベルプッシュプレス',
+  '分腿上挺|Split jerk|スプリットジャーク',
+  '抓举平衡|Snatch balance|スナッチバランス',
+  '过顶深蹲|Overhead squat|オーバーヘッドスクワット',
+  '杠铃深蹲推举|Barbell thruster|バーベルスラスター',
+  '壶铃摆动|Kettlebell swing|ケトルベルスイング',
+  '壶铃土耳其起立|Kettlebell Turkish get-up|ケトルベルターキッシュゲットアップ',
+  '壶铃高翻推举|Kettlebell clean and press|ケトルベルクリーン＆プレス',
+  '杠铃站姿提拉|Barbell upright row|バーベルアップライトロー'
+ ]],
+ ['fullbody','bodyweight','body',[
+  '倒立俯卧撑|Handstand push-up|逆立ち腕立て伏せ',
+  '靠墙走成倒立|Wall walk|ウォールウォーク',
+  '腹贴地波比|Chest-to-floor burpee|チェストトゥフロアバーピー',
+  '跳箱|Box jump|ボックスジャンプ',
+  '侧向滑冰跳|Skater jump|スケータージャンプ',
+  '抱膝跳|Tuck jump|タックジャンプ',
+  '立定跳远|Standing broad jump|立ち幅跳び'
+ ]],
+ ['cardio_mobility','bodyweight','body',[
+  '九十度髋旋转|90/90 hip switch|90/90ヒップスイッチ',
+  '猫牛式|Cat cow|キャットカウ',
+  '开书式胸椎旋转|Open book rotation|オープンブック',
+  '世界最佳拉伸|Worlds greatest stretch|ワールドグレイテストストレッチ',
+  '踝关节触墙|Knee to wall ankle mobility|膝壁タッチ',
+  '深蹲位髋部活动|Deep squat hip rocks|ディープスクワットロック',
+  '墙面天使|Wall angel|ウォールエンジェル',
+  '肩胛俯卧撑|Scapular push-up|肩甲骨プッシュアップ'
+ ]]
+];
+for(const [part,equipment,loadMode,names,unit='reps'] of catalogueMoveGroups){
+  for(const line of names){
+    const [zh,en,ja,aliases='']=line.split('|');
+    const id=en.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    if(fitnessMoves.some(move=>move.id===id))continue;
+    fitnessMoves.push({id,part,equipment,loadMode,label:[zh,en,ja],aliases:aliases.split(' ').filter(Boolean),
+      unit,count:unit==='seconds'?20:10,cue:fitnessMoveCues.general,pattern:fitnessMovementPattern(en,'general')});
+  }
 }
 const movementById=new Map(fitnessMoves.map(m=>[m.id,m]));
 const fitnessAliases={'引体':'yinti yt pull-up pullup','悬垂':'xuanchui xc hang 懸垂','卧推':'wotui wt chest press','下拉':'xiala xl pull down','深蹲':'shendun sd squat','划船':'huachuan hc rowing','硬拉':'yingla yl deadlift','俯卧撑':'fuwocheng fwc pushup','侧平举':'cepingju cpj','跑步':'paobu pb','步行':'buxing bx','游泳':'youyong yy','羽毛球':'yumaoqiu ymq'};
+const fitnessActivityAliases = {"square_dance":["广场健身舞","健身舞"],"aerobics":["有氧操","跳操","有氧健身操"],"step_aerobics":["踏板操"],"jog":["小跑","跑步慢跑"],"dog_walk":["遛弯","溜狗","遛狗散步"],"water_aerobics":["水中有氧","水中运动"],"ballroom":["交际舞","交谊舞","华尔兹"],"frisbee":["飞盘","掷飞盘"],"ultimate":["团队飞盘","比赛飞盘"],"golf":["高尔夫球","打高尔夫"],"squash":["打壁球"],"bowling":["保龄","打保龄球"],"billiards":["桌球","斯诺克","中式八球"],"cricket":["打板球"],"run":["跑步","晨跑","夜跑"],"hiking":["徒步","爬山","登山"],"outdoor_bike":["骑车","公路车","山地车","自行车"],"bike":["室内单车","固定自行车"],"row":["划船器"],"stairs":["爬楼","爬楼梯"],"hiit":["HIIT","间歇有氧"],"bodyweight":["俯卧撑","深蹲","引体向上"],"core":["平板支撑","卷腹"],"boxing":["搏击","拳击操"],"tai_chi":["太极拳"],"other":["自定义","自由训练"]};
 const catalogFitness=typeof module!=='undefined'?require('./fitness.js'):Fitness;
 const catalogFood=typeof module!=='undefined'?require('./food-diary.js'):FoodDiary;
-const catalogue=fitnessMoves.map(m=>({...m,type:'move'})).concat(Object.entries(catalogFitness.kinds).map(([id,k])=>({id,type:'activity',label:k.label,equipment:'',part:''})));
+function moveActivityKind(move){
+  if(move.activityType)return move.activityType;
+  if(move.loadMode==='band')return 'band';
+  if(/cable/i.test(move.label[1]))return 'cable';
+  if(/barbell|smith/i.test(move.label[1]))return 'barbell';
+  if(/kettlebell/i.test(move.label[1]))return 'kettlebell';
+  return move.equipment==='gym'?'weights':move.equipment;
+}
+const catalogue=Object.entries(catalogFitness.kinds).map(([id,k])=>({id,kind:id,category:k.category,type:'activity',label:k.label}))
+ .concat(fitnessMoves.map(m=>{
+   const kind=moveActivityKind(m);
+   return {...m,kind,category:catalogFitness.kinds[kind].category,type:'move'};
+ }));
 for(const item of catalogue){
-  item.terms=[...item.label,...Object.entries(fitnessAliases).filter(([zh])=>item.label[0].includes(zh)).flatMap(([,a])=>a.split(' '))].map(catalogFood.normalize);
+  const activityAliases=fitnessActivityAliases[item.id]||[];
+  item.terms=[item.id,...item.label,...(item.aliases||[]),...activityAliases,
+    ...Object.entries(fitnessAliases).filter(([zh])=>item.label[0].includes(zh)).flatMap(([,a])=>a.split(' '))].map(catalogFood.normalize);
+}
+const fitnessCatalogueById=new Map(catalogue.map(item=>[item.id,item]));
+function searchFitnessCatalogue(query,{category='',equipment='',favorites=[],favoritesOnly=false,onlyMoves=false}={}){
+  const text=catalogFood.normalize(query.trim()),fav=new Set(favorites);
+  return catalogue.flatMap(item=>{
+    if(onlyMoves&&item.type!=='move'||category&&item.category!==category||
+      equipment&&item.equipment!==equipment||favoritesOnly&&!fav.has(item.id))return [];
+    const rank=!text?3:item.terms.includes(text)?0:item.terms.some(term=>term.startsWith(text))?1:
+      item.terms.some(term=>term.includes(text))?2:4;
+    return rank===4?[]:[{item,rank}];
+  }).sort((a,b)=>a.rank-b.rank||Number(fav.has(b.item.id))-Number(fav.has(a.item.id))).map(result=>result.item);
+}
+function exactFitnessMovement(name){
+  const query=catalogFood.normalize(name);
+  if(!query)return null;
+  const matches=searchFitnessCatalogue(name,{onlyMoves:true});
+  const exact=matches.find(item=>[item.id,...item.label].some(label=>catalogFood.normalize(label)===query));
+  if(exact)return exact;
+  const aliases=matches.filter(item=>item.terms.includes(query));
+  return aliases.length===1?aliases[0]:null;
+}
+function fitnessCatalogueLabel(item){
+  if(!item.part)return fl(Fitness.categories[item.category]);
+  const equipment=item.loadMode==='band'?fl(loadLabels.band):fl(fitnessEquipment[item.equipment]);
+  return fl(Fitness.parts[item.part])+' · '+equipment;
 }
 const fitnessFavorites=()=>state.foodDiary.favoriteMoves||[];
-function showFitnessCatalog(query='',equipment='',favoritesOnly=false,adding=false){
+function showFitnessCatalog(query='',equipment='',favoritesOnly=false,adding=false,onChoose=null){
   const title=fl(['搜运动或动作','Search activities and movements','運動・種目を検索']);
   dialog(`<h2>${title}</h2><div class="fitness-library"><input type="search" id="move-query" aria-label="${title}" placeholder="${esc(fl(['名称、拼音或英文','Name, pinyin or English','名前・英語で検索']))}" value="${esc(query)}">
     <div class="fitness-library-tools">${fselect('equipment',fl(['可用器材','Equipment','器具']),[['',fl(['全部','All','すべて'])],...byLabel(fitnessEquipment)],equipment)}
-    <button type="button" class="fitness-chip" id="move-favorites" aria-pressed="${favoritesOnly}">${fl(['我的收藏','Favourites','お気に入り'])}</button></div><div class="fitness-search-results"></div></div>`);
+    <button type="button" class="fitness-chip" id="move-favorites" aria-pressed="${favoritesOnly}">${fl(['我的收藏','Favourites','お気に入り'])}</button>${onChoose?'<button type="button" class="btn ghost" id="move-return">'+fl(['返回编辑','Back to edit','編集に戻る'])+'</button>':''}</div><div class="fitness-search-results"></div></div>`);
   const field=$('#move-query'),filter=$('#modal [name=equipment]'),results=$('#modal .fitness-search-results');
   let limit=12;
   function render(){
-    const text=FoodDiary.normalize(field.value.trim()),fav=fitnessFavorites();
-    const ranked=catalogue.flatMap(item=>{
-      if(adding&&item.type!=='move')return [];
-      if(filter.value&&item.equipment!==filter.value||favoritesOnly&&!fav.includes(item.id))return [];
-      const rank=!text?3:item.terms.includes(text)?0:item.terms.some(s=>s.startsWith(text))?1:item.terms.some(s=>s.includes(text))?2:4;
-      return rank===4?[]:[{item,rank}];
-    }).sort((a,b)=>a.rank-b.rank||Number(fav.includes(b.item.id))-Number(fav.includes(a.item.id)));
-    results.innerHTML=ranked.slice(0,limit).map(({item})=>`<div class="fitness-result"><button type="button" data-choose="${item.id}"><strong>${esc(fl(item.label))}</strong><small>${item.part?fl(Fitness.parts[item.part])+' · '+fl(fitnessEquipment[item.equipment]):fl(Fitness.categories[Fitness.kinds[item.id].category])}</small></button><button type="button" class="fitness-chip" data-star="${item.id}" aria-pressed="${fav.includes(item.id)}" aria-label="${esc(fl(['收藏','Favourite','お気に入り'])+' '+fl(item.label))}">${fav.includes(item.id)?'★':'☆'}</button></div>`).join('')||
+    const fav=fitnessFavorites();
+    const ranked=searchFitnessCatalogue(field.value,{equipment:filter.value,favorites:fav,favoritesOnly,onlyMoves:adding});
+    results.innerHTML=ranked.slice(0,limit).map(item=>`<div class="fitness-result"><button type="button" data-choose="${item.id}"><strong>${esc(fl(item.label))}</strong><small>${esc(fitnessCatalogueLabel(item))}</small></button><button type="button" class="fitness-chip" data-star="${item.id}" aria-pressed="${fav.includes(item.id)}" aria-label="${esc(fl(['收藏','Favourite','お気に入り'])+' '+fl(item.label))}">${fav.includes(item.id)?'★':'☆'}</button></div>`).join('')||
       `<p>${fl(['没有匹配项','No matches','該当なし'])}</p><button class="btn secondary" data-custom>${(adding?fl(['清空筛选','Clear filters','絞り込みを解除']):fl(['自定义运动','Log a custom activity','自由入力で記録']))}</button>`;
     if(ranked.length>limit)results.insertAdjacentHTML('beforeend',`<button class="btn ghost" data-more>${fl(['更多结果','More results','さらに表示'])}</button>`);
   }
   field.oninput=filter.onchange=()=>{limit=12;render();};
+  if(onChoose)$('#move-return').onclick=()=>onChoose(null);
   $('#move-favorites').onclick=e=>{favoritesOnly=!favoritesOnly;e.currentTarget.setAttribute('aria-pressed',favoritesOnly);render();};
   results.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-more')){limit+=24;render();return;}
     if(b.dataset.star){const fav=fitnessFavorites(),id=b.dataset.star;updateFoodDiary({...state.foodDiary,favoriteMoves:fav.includes(id)?fav.filter(x=>x!==id):[...fav,id]});render();return;}
-    const item=catalogue.find(x=>x.id===b.dataset.choose);
+    const item=fitnessCatalogueById.get(b.dataset.choose);
+    if(onChoose&&item)return onChoose(item);
     if(item?.type==='move'){showFitnessPlan('',item);return;}
     if(adding&&!item){field.value='';filter.value='';favoritesOnly=false;render();return;}
     showFitnessWorkout({kind:item?.id||'other',movement:item?'':field.value,effort:'moderate'});
@@ -366,4 +596,4 @@ function showFitnessCatalog(query='',equipment='',favoritesOnly=false,adding=fal
 }
 
 
-if(typeof module!=='undefined')module.exports={buildFitnessPlan,fitnessMoveLibrary,fitnessMoves};
+if(typeof module!=='undefined')module.exports={buildFitnessPlan,fitnessMoveLibrary,fitnessMoves,searchFitnessCatalogue};

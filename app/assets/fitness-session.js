@@ -302,9 +302,10 @@ function showFitnessPlan(area,item,supplied){
   display();
 }
 
-function showFitnessRecord(record){
-  const rows=record.setLog.map(r=>({...r,done:true}));
-  const label=record.setLog.every(r=>r.moveId===record.setLog[0].moveId)?moveName({id:record.setLog[0].moveId,name:record.setLog[0].name}):workoutLabel(record),profile=Fitness.effective(state.foodDiary.profiles,record.day);
+function showFitnessRecord(record,draft={}){
+  const rows=draft.rows||record.setLog.map(r=>({...r,done:true}));
+  const moveKey=row=>row.moveId||row.name;
+  const label=rows.every(r=>moveKey(r)===moveKey(rows[0]))?moveName({id:rows[0].moveId,name:rows[0].name}):workoutLabel(record),profile=Fitness.effective(state.foodDiary.profiles,record.day);
   dialog(`<h2>${esc(label)}</h2><p class="sub">${esc(record.day)}</p><form class="fitness-form" id="fitness-history">
     <div class="fitness-fields">${fnumber('minutes',tFit('实际分钟','Session minutes','運動時間（分）'),record.minutes,0.1,720,0.1,true)}
     ${fnumber('weight',tFit('运动时体重 kg','Body weight (kg)','運動時体重 kg'),record.weight,30,400,0.1)}
@@ -315,8 +316,15 @@ function showFitnessRecord(record){
     <div class="fitness-actions"><button class="btn" type="submit">${tFit('保存修改','Save changes','変更を保存')}</button>
     ${fbutton('fitness-remove',tFit('删除记录','Delete workout','記録を削除'),record.id)}</div></form>`);
   const form=$('#fitness-history'),container=form.querySelector('[data-history-rows]'),status=form.querySelector('output');
+  for(const [key,value] of Object.entries(draft.fields||{}))form.elements[key].value=value;
+  form.elements.includeWarm.checked=!!draft.includeWarm;
   function show(){
-    container.innerHTML=rows.map((r,j)=>`<div class="fitness-history-set"><strong>${esc(movementById.has(r.moveId)?fl(movementById.get(r.moveId).label):r.name)}</strong>${setEditor(r,0,j)}</div>`).join('');
+    const seen=new Set();
+    container.innerHTML=rows.map((r,j)=>{
+      const key=moveKey(r),first=!seen.has(key);
+      seen.add(key);
+      return `<div class="fitness-history-set"><strong>${esc(moveName({id:r.moveId,name:r.name}))}</strong>${first?`<button type="button" class="small-link" data-history-move="${j}">${tFit('更换动作','Change movement','種目を変更')}</button>`:''}${setEditor(r,0,j)}</div>`;
+    }).join('');
     container.querySelectorAll('[data-set],[data-copy]').forEach(b=>b.disabled=true);
   }
   function values(){
@@ -356,6 +364,17 @@ function showFitnessRecord(record){
       if(['mode','unit'].includes(field.name))show();
     }
     preview();
+  };
+  container.onclick=event=>{
+    const button=event.target.closest('[data-history-move]');
+    if(!button)return;
+    const original=moveKey(rows[Number(button.dataset.historyMove)]);
+    const fields=Object.fromEntries(['minutes','weight','effort','templateName'].map(key=>[key,form.elements[key].value]));
+    const includeWarm=form.elements.includeWarm.checked;
+    showFitnessCatalog('','',false,true,item=>{
+      const selected=item?rows.map(row=>moveKey(row)===original?{...row,moveId:item.id,name:item.label[0]}:row):rows;
+      showFitnessRecord(record,{rows:selected,fields,includeWarm});
+    });
   };
   form.querySelector('[data-template-save]').onclick=()=>{
     const name=form.elements.templateName.value.trim(),data=values();
