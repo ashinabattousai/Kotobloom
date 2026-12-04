@@ -63,4 +63,3 @@ for i, shard in enumerate(shards):
     (args.output / f"{i:02x}.gz").write_bytes(gzip.compress(data.encode("utf-8"), mtime=0))
 (args.output / "LICENSE.txt").write_bytes(args.license.read_bytes())
 print(sum(map(len, shards)), "entries")
-

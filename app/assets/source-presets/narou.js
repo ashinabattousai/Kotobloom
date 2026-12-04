@@ -54,4 +54,3 @@ module.exports={id:'narou',name:'小説を読もう！· 日文原作',site,vers
   return body.html();
  }
 };
-

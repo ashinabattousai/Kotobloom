@@ -28,4 +28,3 @@ test('offline shards include the modern single-character sense and the full comp
   assert.ok(entries[word][1].includes(part));
  }
 });
-
