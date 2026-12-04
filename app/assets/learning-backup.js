@@ -128,14 +128,52 @@ function previewLearningBackup(raw,archive=null) {
  const timestamp=Number.isFinite(data.exportedAt)?new Date(data.exportedAt):null;
  const date=timestamp&&!isNaN(timestamp)?timestamp.toLocaleString():'旧版备份（未记录导出时间）';
  const summary=date+'。学习记录 '+Object.keys(imported.studyLog).length+' 天，自建词卡 '+imported.custom.length+
-  ' 张，饮食 '+imported.foodDiary.entries.length+' 项，听力 '+materials.length+' 份。学习和饮食将被替换，原数据可撤回。已有听力材料会保留。'+
+  ' 张，饮食 '+imported.foodDiary.entries.length+' 项，听力 '+materials.length+' 份。整份恢复会替换学习和饮食记录，原数据可撤回。已有听力材料会保留。'+
   (imported.localBooks.length?'换设备时，打开本地读物可重新关联原本地读物文件。':'');
  let confirmed=false;
  confirmDialog('恢复这份备份？',summary+(archive?' 原声 '+archive.media.length+' 段。':''),()=>{
   confirmed=true;
   applyLearningBackup(imported,materials,archive);
  });
+ if(imported.foodDiary.entries.length){
+  $('#confirm-action').textContent='整份恢复';
+  const merge=document.createElement('button');
+  merge.type='button';
+  merge.className='btn secondary';
+  merge.id='merge-backup-food';
+  merge.textContent='只合并饮食记录';
+  merge.onclick=()=>{
+   closeDialog();
+   const days=[...new Set(imported.foodDiary.entries.map(entry=>entry.day))].sort();
+   const period=days.length===1?days[0]:days[0]+' 至 '+days.at(-1);
+   confirmDialog('合并饮食记录？',period+'，备份中有 '+imported.foodDiary.entries.length+' 条。已存在的记录会跳过。',
+    ()=>mergeFoodBackup(imported.foodDiary.entries));
+  };
+  $('#confirm-action').before(merge);
+ }
  if(archive)$('#modal').addEventListener('close',()=>{if(!confirmed)discard();},{once:true});
+}
+
+async function mergeFoodBackup(imported){
+ if(backupBusy||learningReadFailed)return toast('当前无法合并饮食记录，请稍后再试。');
+ const diary=state.foodDiary;
+ const existing=new Set(diary.entries.map(entry=>entry.id));
+ const added=imported.filter(entry=>!existing.has(entry.id));
+ if(!added.length)return toast('这份备份的饮食记录已存在。');
+ backupBusy=true;
+ try{
+  const current=localStorage.getItem(learningKey);
+  await saveLearningRecovery(current);
+  if(localStorage.getItem(learningKey)!==current)return toast('本机记录已更新，请重新合并。');
+  if(!updateLearning({foodDiary:{...diary,entries:diary.entries.concat(added)}}))return;
+  if(route==='settings')renderSettings();
+  if(route==='food-diary')renderFoodDiary();
+  toast('已合并 '+added.length+' 条饮食记录。');
+ }catch{
+  toast('无法保存恢复点，饮食记录未变更。');
+ }finally{
+  backupBusy=false;
+ }
 }
 
 async function applyLearningBackup(imported,materials=[],archive=null,slot=learningRecoverySlot) {
