@@ -146,7 +146,7 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   });
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>nav('books'));
-  await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
+  await page.getByRole('button',{name:'在线小说书源',exact:true}).click();
   await page.getByText('添加公开书源',{exact:true}).click();
   await page.getByRole('button',{name:'添加 维基文库 · 英语'}).click();
   await page.locator('[data-novel=opds]').filter({hasText:'维基文库 · 英语'}).waitFor();
