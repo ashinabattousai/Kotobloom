@@ -54,13 +54,50 @@ final class LnReaderBridge {
         opds=new OpdsCatalog(books);
     }
 
+    private final android.util.LruCache<Integer,JSONObject> chineseGlossShards=new android.util.LruCache<>(4);
+
+    private synchronized JSONObject offlineChineseGloss(String word) throws Exception {
+        int shard=word.codePointAt(0)%256;
+        JSONObject entries=chineseGlossShards.get(shard);
+        if(entries==null){
+            String name=String.format(Locale.ROOT,"chinese-gloss/%02x.gz",shard);
+            try(InputStream input=context.getAssets().open(name);
+                InputStream gzip=new java.util.zip.GZIPInputStream(input)){
+                entries=new JSONObject(new String(MusicSource.bytes(gzip,4*1024*1024),StandardCharsets.UTF_8));
+            }
+            chineseGlossShards.put(shard,entries);
+        }
+        JSONArray entry=entries.optJSONArray(word);
+        return entry==null?null:new JSONObject().put("reading",entry.getString(0)).put("meaning",entry.getString(1));
+    }
+
     JSONObject command(String action,JSONObject input) throws Exception{
         switch(action){
             case "sources":return sources();
+            case "segmentChinese":{
+                String text=input.getString("text");
+                android.icu.text.BreakIterator words=android.icu.text.BreakIterator.getWordInstance(Locale.SIMPLIFIED_CHINESE);
+                words.setText(text);
+                JSONArray lengths=new JSONArray();
+                for(int start=words.first(),end=words.next();end!=android.icu.text.BreakIterator.DONE;start=end,end=words.next()){
+                    lengths.put(end-start);
+                }
+                return new JSONObject().put("lengths",lengths);
+            }
+            case "chineseGloss":{
+                String word=input.optString("word");
+                if(!word.matches("[\\p{IsHan}]{1,24}"))throw new IOException("仅支持中文词条。");
+                JSONObject local=offlineChineseGloss(word);
+                if(local!=null)return local;
+                String url="https://www.zdic.net/hans/"+android.net.Uri.encode(word);
+                return new JSONObject().put("html",MusicSource.readText(new java.net.URL(url),900000));
+            }
             case "inspectPreset":{
                 String id=input.getString("id");
-                if(!id.equals("kakuyomu")&&!id.equals("wanderinginn")&&!id.equals("cite")&&!id.equals("sf"))throw new IOException("找不到这个公开书源。");
-                return inspect(MusicSource.bytes(context.getAssets().open("source-presets/"+id+".js"),SCRIPT_LIMIT));
+                if(!id.equals("narou")&&!id.equals("kakuyomu")&&!id.equals("wanderinginn")&&!id.equals("cite")&&!id.equals("sf"))throw new IOException("找不到这个公开书源。");
+                JSONObject preset=inspect(MusicSource.bytes(context.getAssets().open("source-presets/"+id+".js"),SCRIPT_LIMIT));
+                if(id.equals("narou"))preset.put("searchHost","yomou.syosetu.com");
+                return preset;
             }
             case "inspectRemote":return inspect(downloadPlugin(input.getString("url")));
             case "approve":return approve(input.getString("ticket"),input.optString("hosts"));

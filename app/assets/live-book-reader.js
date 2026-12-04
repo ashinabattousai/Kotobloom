@@ -195,16 +195,60 @@ function pageDictionary(rows,paragraphs) {
   });
 }
 
+async function chineseBookRows(paragraphs){
+  const segmenter=window.Intl?.Segmenter?new Intl.Segmenter('zh',{granularity:'word'}):null;
+  const fallback=text=>segmenter?Array.from(segmenter.segment(text),part=>part.segment):Array.from(text);
+  const encode=word=>[word,word,'','',/[\p{L}\p{N}]/u.test(word)?'中文':'标点',''];
+  const rows=[];
+  for(let first=0;first<paragraphs.length;){
+    let end=first+1,total=paragraphs[first].length;
+    while(end<paragraphs.length&&total+1+paragraphs[end].length<8000)total+=1+paragraphs[end++].length;
+    const group=paragraphs.slice(first,end);
+    first=end;
+    const text=group.join('\n');
+    let offset=0,words;
+    try{
+      if(!window.Android||JSON.stringify({text}).length>19500)throw Error();
+      const reply=await novelRequest('segmentChinese',{text},3500);
+      words=reply.lengths.map(len=>text.slice(offset,(offset+=len)));
+      if(offset!==text.length)throw Error();
+    }catch{words=fallback(text);}
+    // Distribute UTF-16 boundaries back to the source paragraphs, including empty ones.
+    let i=0,position=0;
+    for(const paragraph of group){
+      let rest=paragraph.length;
+      const row=[];
+      while(rest>0&&i<words.length){
+        const word=words[i].slice(position,position+rest);
+        row.push(encode(word));rest-=word.length;position+=word.length;
+        if(position===words[i].length){i++;position=0;}
+      }
+      rows.push(row);
+      if(i<words.length&&words[i][position]==='\n'){
+        if(++position===words[i].length){i++;position=0;}
+      }
+    }
+  }
+  return rows;
+}
+
 function prepareLiveBookPage(book,pageNumber) {
   const leaf=book.pages[pageNumber];
   if (leaf.preparation || leaf.tokenRows) return leaf.preparation;
   leaf.preparationError = '';
   leaf.preparation = Promise.resolve().then(async()=>{
       if(book.online.novel)await loadNovelLeaf(book,pageNumber);
-      return workerBookRows(leaf.paragraphs.map(item=>item.text));
+      const paragraphs=leaf.paragraphs.map(item=>item.text);
+      const sample=paragraphs.join('').slice(0,5000);
+      const han=(sample.match(/\p{Script=Han}/gu)||[]).length;
+      const kana=(sample.match(/[ぁ-ゖァ-ヺ]/gu)||[]).length;
+      leaf.chinese=han>=8 && kana<=Math.floor(han/60)
+        && /[的了这那们着过说麼這們著過說]/u.test(sample);
+      if(leaf.chinese)return chineseBookRows(paragraphs);
+      return workerBookRows(paragraphs);
     })
     .then(async rows=>{
-      leaf.dictionary=await pageDictionary(rows,leaf.paragraphs);
+      leaf.dictionary=leaf.chinese?{}:await pageDictionary(rows,leaf.paragraphs);
       leaf.tokenRows=rows;
       const keep=book.online.recentPages||[];
       keep.push(pageNumber);

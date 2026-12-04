@@ -3,6 +3,7 @@
 const lnreaderCommunityIndex='https://raw.githubusercontent.com/LNReader/lnreader-plugins/plugins/v3.0.0/.dist/plugins.min.json';
 const publicNovelPresets=[
  ['sf','m.sfacg.com','菠萝包轻小说'],
+ ['narou','ncode.syosetu.com','小説を読もう！· 日文原作'],
  ['cite','www.cite.com.tw','城邦讀書花園 · 小說試閱'],
  ['kakuyomu','kakuyomu.jp','カクヨム Kakuyomu'],
  ['wanderinginn','wanderinginn.com','The Wandering Inn']
@@ -176,7 +177,7 @@ function showNovelTrust(info){
   <strong data-user-copy>${esc(info.host)}</strong>
   <form id="novel-trust" class="source-form">
    ${info.suggestedHosts?.length?`<fieldset><legend>从脚本发现的地址（由你勾选）</legend>${info.suggestedHosts.map(host=>
-   `<label class="row"><input type="checkbox" name="suggested" value="${esc(host)}"> <span>${esc(host)}</span></label>`).join('')}</fieldset>`:''}
+   `<label class="row"><input type="checkbox" name="suggested" ${info.searchHost===host?'checked':''} value="${esc(host)}"> <span>${esc(host)}</span></label>`).join('')}</fieldset>`:''}
    <label>额外授权主机名（可选）<input name="hosts" placeholder="api.example.com" maxlength="400"></label>
    <details><summary>文件 SHA-256</summary><code class="source-fingerprint">${esc(info.fingerprint)}</code></details>
    <button type="submit" class="btn">信任并启用</button>
