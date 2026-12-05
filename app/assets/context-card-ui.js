@@ -91,6 +91,8 @@ async function captureTapeAudio(material,range){
 }
 
 function releaseTapeMedia(candidates){
+ // The preview APK shares attachment files across its local account records.
+ if(accountPreview)return tapePrune;
  if(!candidates.length)return tapePrune;
  tapePrune=tapePrune.then(()=>pruneTapeMedia(candidates));
  return tapePrune;

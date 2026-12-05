@@ -10,7 +10,7 @@ const paths={
  calendar:'M5 6h14v14H5z M5 10h14 M8 3v5 M16 3v5 M8 14h2 M14 14h2 M8 17h2',lines:'M4 6h16 M4 12h16 M4 18h11',wave:'M3 13h3l3-6 4 11 4-8 2 3h2',star:'M12 3l2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2L3 9.6l6.2-.9z',search:'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',book:'M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1z M12 5v15',chat:'M4 3h16v14H9l-5 4z M8 8h8 M8 12h5',headphones:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v9H3z M17 12h4v9h-4z',settings:'M10 3h4l.4 2.3 1.7 1 2.2-.8 2 3.5-1.8 1.6v2l1.8 1.7-2 3.4-2.2-.7-1.7 1-.4 2.5h-4l-.4-2.5-1.7-1-2.2.7-2-3.4 1.8-1.7v-2L3.7 9l2-3.5 2.2.8 1.7-1L10 3z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',arrow:'M5 12h14 M13 6l6 6-6 6',back:'M19 12H5 M11 6l-6 6 6 6',play:'M7 4l14 8-14 8z',sound:'M4 9v6h4l5 4V5L8 9z M17 8q5 4 0 8 M20 5q7 7 0 14',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M8 22h8',plus:'M12 5v14 M5 12h14',check:'M4 12l5 5L20 6',spark:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',leaf:'M12 21V10 M12 15C4 15 3 9 4 4c7 0 10 5 8 11z M12 11C11 4 16 2 21 3c0 6-4 10-9 8z',close:'M6 6l12 12 M6 18L18 6',download:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',stop:'M6 6h12v12H6z'};
 const icon=(name,size=22)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.spark}"/></svg>`;
 const native=typeof Android!=='undefined';
-const learningKey='kotobloom.learning';
+const learningKey=activePreviewAccount?previewStorageKey(activePreviewAccount):guestLearningKey;
 const damagedLearningMessage='学习记录无法读取。导入有效备份后才能保存新记录。';
 let state, learningReadFailed=false, storageWarning='';
 let unreadableLearning=null, pendingMigration=null;
@@ -98,6 +98,7 @@ function save(next=state) {
  }
  if(!writeLearning(next))return false;
  state=next;
+ schedulePreviewBackup();
  return true;
 }
 function updateLearning(fields) {

@@ -9,6 +9,12 @@
 
 元数据以 `kotobloom-state.json.gz` 保存。媒体按内容哈希增量传输。GitHub 的媒体保存在 `card-media` 按哈希分目录，WebDAV 使用同目录下的 `kotobloom-clip-*` 和 `kotobloom-snap-*`。本机凭据加密存储。原始歌曲、原片、小说正文、模型服务密钥和对话留在各自的设备，轻量元数据和词卡媒体参与同步。
 
+### 本地账号测试
+
+用 `app/build.ps1 -AccountTest` 打包，Android 测试包名为 `com.kotobloom.app.accounttest`，可以与正式版并存。打开「设置 → 账号」，在两个测试账号之间切换。登录时可选择合并测试版访客的学习、饮食和运动记录。可在「学习数据」导入一份测试备份，作为访客迁移样本。
+
+测试版用 App 私有文件模拟按账号保存和恢复记录。两个测试账号无需 Google 授权，卸载测试版会移除它的测试数据。Google 认证和异地恢复需要后续接入实际服务。
+
 ## 局域网一起听
 
 两台 Android 设备连到同一个有私有 IPv4 地址的 Wi-Fi。在「影音 → 唱片室 → 一起听」建房。把加入码交给另一台设备，后者搜索房间后输入加入码。播放、暂停、切歌和进度由房主控制。连接使用加密的局域网通道，接收端根据最小往返时延估算两台设备的时间差。房主可共享本机可读取的原始音频、支持范围读取的在线音源、已有封面和歌词。听完从「一起听」离开或结束房间。[Android 局域网权限说明](https://developer.android.com/privacy-and-security/local-network-permission)

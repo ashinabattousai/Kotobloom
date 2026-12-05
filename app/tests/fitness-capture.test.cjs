@@ -83,6 +83,7 @@ const {chromium}=require('playwright');
     await launch.click();
     await page.locator('[data-fit-review]').click();
     await submit.click();
+    await page.waitForFunction(()=>typeof window.sentNote==='string');
     const response=await page.evaluate(()=>{
       const [ride,move]=window.sentNote.split('\n');
       return {foods:[],workouts:[
@@ -93,7 +94,9 @@ const {chromium}=require('playwright');
     await page.evaluate(value=>window.deliver({text:JSON.stringify(value)}),{...response,workouts:[{...response.workouts[0],distance:8},response.workouts[1]]});
     assert.match(await page.locator('.fit-capture-status').innerText(),/不一致/);
     assert.equal(await page.evaluate(()=>state.foodDiary.workouts[0].snapshot),undefined);
+    await page.evaluate(()=>{window.sentNote=undefined;});
     await submit.click();
+    await page.waitForFunction(()=>typeof window.sentNote==='string');
     await page.evaluate(value=>window.deliver({text:JSON.stringify(value)}),response);
     await page.getByRole('heading',{name:'已复核 2 项运动'}).waitFor();
     const result=await page.evaluate(()=>state.foodDiary.workouts);

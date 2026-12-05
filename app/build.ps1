@@ -5,9 +5,11 @@ param(
   [string]$Work,
   [string]$Output,
   [string]$SigningDirectory,
-  [switch]$NovelTest
+  [switch]$NovelTest,
+  [switch]$AccountTest
 )
 $ErrorActionPreference = 'Stop'
+if ($NovelTest -and $AccountTest) { throw 'Choose one test APK flavor.' }
 if (!$Sdk) { $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT } }
 if (!$Sdk) { throw 'Set ANDROID_HOME or pass -Sdk with the Android SDK path.' }
 if (!$Jdk) { throw 'Set JAVA_HOME or pass -Jdk with the JDK path.' }
@@ -36,10 +38,12 @@ if ($application.GetAttribute('debuggable','http://schemas.android.com/apk/res/a
   throw 'The source manifest must disable debugging for normal builds.'
 }
 $version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
-$buildName = if ($NovelTest) { "kotobloom-$version-noveltest" } else { "kotobloom-$version" }
+$testSuffix = if ($AccountTest) { 'accounttest' } elseif ($NovelTest) { 'noveltest' } else { '' }
+$testLabel = if ($AccountTest) { '账号本地测试' } else { '洛雪音源测试' }
+$buildName = if ($testSuffix) { "kotobloom-$version-$testSuffix" } else { "kotobloom-$version" }
 if (!$Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ($buildName + '/build') }
 if (!$Output) {
-  $apkName = if ($NovelTest) { "Kotobloom-$version-洛雪音源测试.apk" } else { "放課後テープ-$version.apk" }
+  $apkName = if ($testSuffix) { "Kotobloom-$version-$testLabel.apk" } else { "放課後テープ-$version.apk" }
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
 }
 if ($SigningDirectory) {
@@ -68,13 +72,13 @@ New-Item -ItemType Directory -Force -Path $Work,(Join-Path $Work 'gen'),(Join-Pa
 Run $aapt2 @('compile','--dir',(Join-Path $PSScriptRoot 'res'),'-o',(Join-Path $Work 'resources.zip'))
 $manifest = Join-Path $PSScriptRoot 'AndroidManifest.xml'
 $resourcePackage = @()
-if ($NovelTest) {
-  Write-Warning 'NovelTest is a debuggable, local-test-only APK.'
-  $testPackage = Join-Path $Work 'AndroidManifest.noveltest.xml'
-  $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"','package="com.kotobloom.app.noveltest"')
+if ($testSuffix) {
+  Write-Warning "Building a separate local test APK ($testSuffix)."
+  $testPackage = Join-Path $Work "AndroidManifest.$testSuffix.xml"
+  $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"',"package=`"com.kotobloom.app.$testSuffix`"")
   $xml = $xml.Replace('android:name=".MainActivity"','android:name="com.kotobloom.app.MainActivity"')
-  $xml = $xml.Replace('android:authorities="com.kotobloom.app.anki-media"','android:authorities="com.kotobloom.app.noveltest.anki-media"')
-  $xml = $xml.Replace('android:label="@string/app_name"','android:label="放課後テープ · 洛雪音源测试"')
+  $xml = $xml.Replace('android:authorities="com.kotobloom.app.anki-media"',"android:authorities=`"com.kotobloom.app.$testSuffix.anki-media`"")
+  $xml = $xml.Replace('android:label="@string/app_name"',"android:label=`"放課後テープ · $testLabel`"")
   $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
   [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))
   $manifest = $testPackage
@@ -89,7 +93,7 @@ Run $jar @('cf',(Join-Path $Work 'classes.jar'),'-C',(Join-Path $Work 'classes')
 Run $java @('-cp',$d8Jar,'com.android.tools.r8.D8','--release','--min-api','26','--lib',$androidJar,'--output',(Join-Path $Work 'dex'),(Join-Path $Work 'classes.jar'),$xzJar)
 Run $java @('-cp',$xzJar,(Join-Path $PSScriptRoot 'scripts/PackageApk.java'),(Join-Path $Work 'base.apk'),(Join-Path $Work 'dex/classes.dex'),(Join-Path $Work 'packaged.apk'))
 Run $zipalign @('-f','-p','4',(Join-Path $Work 'packaged.apk'),(Join-Path $Work 'aligned.apk'))
-$signing = if ($SigningDirectory) { $SigningDirectory } elseif ($NovelTest) { Join-Path $Work 'signing' } else { Join-Path $PSScriptRoot 'signing' }
+$signing = if ($SigningDirectory) { $SigningDirectory } elseif ($testSuffix) { Join-Path $Work 'signing' } else { Join-Path $PSScriptRoot 'signing' }
 New-Item -ItemType Directory -Force -Path $signing | Out-Null
 $keyFile=Join-Path $signing 'kotobloom.p12'
 $passFile=Join-Path $signing 'keystore-password.txt'

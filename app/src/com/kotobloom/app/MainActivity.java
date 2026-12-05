@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
     private final ExecutorService syncNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService ankiNetwork=Executors.newSingleThreadExecutor();
     private CloudSync cloudSync;
+    private AccountPreviewStore accountPreviewStore;
     private AnkiOptionalExport ankiExport;
     private LanListenTogether listeningRoom;
     private String pendingAnkiToken;
@@ -157,6 +158,7 @@ public class MainActivity extends Activity {
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
         cloudSync=new CloudSync(new CloudSync.Vault(){
             public String read() throws Exception{return readSecret("cloud-sync","{}");}
             public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
@@ -285,6 +287,8 @@ public class MainActivity extends Activity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public boolean accountPreviewAvailable(){return accountPreviewStore!=null;}
+
         @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
             if(destroyed||domain==null||action==null||raw==null||raw.length()>4*1024*1024
                     ||token==null||!token.matches("phase6-[0-9]{1,10}"))return;
@@ -292,6 +296,10 @@ public class MainActivity extends Activity {
                 JSONObject input=new JSONObject(raw);
                 if(domain.equals("room"))runOnUiThread(()->phase6(token,()->listeningRoom.command(action,input)));
                 else if(domain.equals("anki")&&action.equals("export"))runOnUiThread(()->startAnkiExport(input,token));
+                else if(domain.equals("account-preview")&&accountPreviewStore!=null){
+                    if(!submitNetwork(syncNetwork,()->phase6(token,()->accountPreviewStore.execute(action,input))))
+                        replyPhase6(token,null,"测试备份暂不可用。");
+                }
                 else if(domain.equals("cloud")&&!submitNetwork(syncNetwork,()->phase6(token,()->cloudSync.execute(action,input))))
                     replyPhase6(token,null,"同步暂不可用。");
             }catch(Exception failure){replyPhase6(token,null,"无法读取这项请求。");}
