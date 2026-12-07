@@ -85,6 +85,14 @@
   for(const field of ['entries','foods','templates','workouts','workoutTemplates','cyclePlans'])
    if(foodA[field]||foodB[field])combined.foodDiary[field]=array(foodA[field],foodB[field],entry=>entry.id,
     (left,right)=>prefer(left,right,['updatedAt','createdAt']));
+  const diaryDeleted={};
+  for(const field of ['entries','workouts']){
+   const removed=map(foodA.deleted?.[field],foodB.deleted?.[field],Math.max);
+   if(!Object.keys(removed).length)continue;
+   diaryDeleted[field]=removed;
+   combined.foodDiary[field]=combined.foodDiary[field].filter(row=>!Object.hasOwn(removed,row.id)||stamp(row,'updatedAt')>removed[row.id]);
+  }
+  if(Object.keys(diaryDeleted).length)combined.foodDiary.deleted=diaryDeleted;
   for(const field of ['goals','macroGoals','profiles'])combined.foodDiary[field]=map(foodA[field],foodB[field]);
   if(foodA.favoriteMoves||foodB.favoriteMoves)
    combined.foodDiary.favoriteMoves=[...new Set([...(foodA.favoriteMoves||[]),...(foodB.favoriteMoves||[])])].sort();

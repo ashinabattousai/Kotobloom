@@ -3,6 +3,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const Core=require('../assets/core.js');
+const FoodDiary=require('../assets/food-diary.js');
 const sync=require('../assets/sync-merge.js');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -18,6 +19,24 @@ function card(id,withMedia=false){
 function device(cards,progress={}){
  return {...Core.emptyLearning(),custom:cards,progress};
 }
+
+test('a newer diary edit and an offline deletion survive a stale device',()=>{
+ const day='2026-12-07', original=Core.emptyLearning();
+ const meal={id:'entry-tablet',day,meal:'lunch',amount:110,
+  food:{id:'custom-food-rice',source:'manual',basis:'100g',unit:'g',zh:'米饭',kcal:130}};
+ const workout={id:'workout-tablet',day,kind:'outdoor_bike',minutes:30,effort:'moderate',weight:68,version:2};
+ original.foodDiary=FoodDiary.trackChanges(original.foodDiary,{...original.foodDiary,entries:[meal],workouts:[workout]},100);
+ const tablet={...original,foodDiary:FoodDiary.trackChanges(original.foodDiary,{...original.foodDiary,
+  entries:[{...original.foodDiary.entries[0],amount:80}],workouts:[]},200)};
+ const other=sync.merge(original,sync.manifest(tablet));
+ assert.equal(other.foodDiary.entries[0].amount,80);
+ assert.equal(other.foodDiary.entries[0].updatedAt,200);
+ assert.deepEqual(other.foodDiary.workouts,[]);
+ assert.deepEqual(other.foodDiary.deleted.workouts,{'workout-tablet':200});
+ assert.deepEqual(sync.manifest(sync.merge(other,sync.manifest(original))),sync.manifest(other));
+ const restored={...other,foodDiary:FoodDiary.trackChanges(other.foodDiary,{...other.foodDiary,workouts:[workout]},200)};
+ assert.equal(sync.merge(other,sync.manifest(restored)).foodDiary.workouts[0].updatedAt,201);
+});
 
 test('offline additions and highest-review FSRS records merge with media and book positions intact',()=>{
  const first=device([card('tablet',true)],{'custom-tablet':{due:10000,step:2,reviews:7,s:2,d:5,lastReview:5000,lapses:1}});

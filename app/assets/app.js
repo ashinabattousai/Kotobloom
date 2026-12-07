@@ -10,7 +10,7 @@ const paths={
  calendar:'M5 6h14v14H5z M5 10h14 M8 3v5 M16 3v5 M8 14h2 M14 14h2 M8 17h2',lines:'M4 6h16 M4 12h16 M4 18h11',wave:'M3 13h3l3-6 4 11 4-8 2 3h2',star:'M12 3l2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2L3 9.6l6.2-.9z',search:'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0',home:'M3 10l9-7 9 7v10H3z M9 20v-7h6v7',book:'M12 5C8 2 4 3 2 4v15c4-2 7-1 10 1 3-2 6-3 10-1V4c-4-2-7-1-10 1z M12 5v15',chat:'M4 3h16v14H9l-5 4z M8 8h8 M8 12h5',headphones:'M3 14v-3a9 9 0 0 1 18 0v3 M3 12h4v9H3z M17 12h4v9h-4z',settings:'M10 3h4l.4 2.3 1.7 1 2.2-.8 2 3.5-1.8 1.6v2l1.8 1.7-2 3.4-2.2-.7-1.7 1-.4 2.5h-4l-.4-2.5-1.7-1-2.2.7-2-3.4 1.8-1.7v-2L3.7 9l2-3.5 2.2.8 1.7-1L10 3z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',arrow:'M5 12h14 M13 6l6 6-6 6',back:'M19 12H5 M11 6l-6 6 6 6',play:'M7 4l14 8-14 8z',sound:'M4 9v6h4l5 4V5L8 9z M17 8q5 4 0 8 M20 5q7 7 0 14',mic:'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M8 22h8',plus:'M12 5v14 M5 12h14',check:'M4 12l5 5L20 6',spark:'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z',leaf:'M12 21V10 M12 15C4 15 3 9 4 4c7 0 10 5 8 11z M12 11C11 4 16 2 21 3c0 6-4 10-9 8z',close:'M6 6l12 12 M6 18L18 6',download:'M12 3v12 M7 10l5 5 5-5 M4 16v5h16v-5',stop:'M6 6h12v12H6z'};
 const icon=(name,size=22)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]||paths.spark}"/></svg>`;
 const native=typeof Android!=='undefined';
-const learningKey='kotobloom.learning';
+const learningKey=activeCloudUid?cloudLearningKey(activeCloudUid):activePreviewAccount?previewStorageKey(activePreviewAccount):guestLearningKey;
 const damagedLearningMessage='学习记录无法读取。导入有效备份后才能保存新记录。';
 let state, learningReadFailed=false, storageWarning='';
 let unreadableLearning=null, pendingMigration=null;
@@ -98,6 +98,8 @@ function save(next=state) {
  }
  if(!writeLearning(next))return false;
  state=next;
+ schedulePreviewBackup();
+ scheduleCloudAccountSync();
  return true;
 }
 function updateLearning(fields) {
@@ -231,7 +233,16 @@ function renderReview(){
  $('#main').innerHTML=`<div class="row between"><button class="small-link" data-action="end-review">${icon('back',16)} 结束本轮</button><span class="pill">${review.index+1} / ${review.ids.length}</span></div><div class="progress"><i style="width:${review.index/review.ids.length*100}%"></i></div><section class="card review"><span class="word-language">${w.lang==='en'?'英语':'日语'}</span><h1 class="word" lang="${w.lang}" style="margin-top:22px">${esc(w.word)}</h1><div class="reading" lang="${w.lang}">${esc(w.reading)}</div><button class="icon-btn" data-action="speak-word" data-value="${esc(w.id)}" aria-label="朗读单词">${icon('sound')}</button>${review.revealed?`${wordAccent(w)}${wordKnowledgeHTML(w)}`:''}</section>${review.revealed?`<div class="ratings">${labels.map(([v,n,t])=>`<button data-action="rate" data-value="${v}">${n}<small>${t}</small></button>`).join('')}</div>`:'<button class="btn full" data-action="reveal">查看释义与例句</button>'}`;
  if(review.revealed){hydrateWordKnowledge($('#main'),w);hydrateWordAccent($('#main'),w);}
 }
-function dialog(html){$('#modal').innerHTML=`<div class="dialog-audio"><span data-audio-status></span><button class="small-link" data-action="stop">停止</button></div><button class="modal-close" data-action="close" aria-label="关闭弹窗">${icon('close',20)}</button>`+html;const title=$('#modal').querySelector('h2,h1');if(title){title.id='modal-title';$('#modal').setAttribute('aria-labelledby',title.id);}else $('#modal').removeAttribute('aria-labelledby');$('#modal').showModal();document.body.classList.add('modal-open');}
+function dialog(html){
+ const modal=$('#modal');
+ modal.dataset.route=route;
+ modal.innerHTML=`<div class="dialog-audio"><span data-audio-status></span><button class="small-link" data-action="stop">停止</button></div><button class="modal-close" data-action="close" aria-label="关闭弹窗">${icon('close',20)}</button>`+html;
+ const title=modal.querySelector('h2,h1');
+ if(title){title.id='modal-title';modal.setAttribute('aria-labelledby',title.id);}
+ else modal.removeAttribute('aria-labelledby');
+ modal.showModal();
+ document.body.classList.add('modal-open');
+}
 function closeDialog(){if(!lessonPlayback)stopAudio();$('#modal').close();document.body.classList.remove('modal-open');syncRecordMini();}
 function wordDialog(id){const w=findReviewCard(id);if(!w)return;if(w.sourceRef)return showTapeCard(w);dialog(`<span class="word-language">${w.lang==='en'?'英语':'日语'}</span><h2 lang="${w.lang}" style="font-size:30px;margin-top:10px">${esc(w.word)}</h2><p class="sub" lang="${w.lang}">${esc(w.reading)}</p>${wordAccent(w)}${wordKnowledgeHTML(w)}<div class="actions"><button class="btn secondary" data-action="speak-word" data-value="${esc(w.id)}">${icon('sound',18)} 听表达</button>${w.example?`<button class="btn ghost" data-action="speak-example" data-value="${esc(w.id)}">听例句</button>`:''}${savedButton(w.id)}<button class="btn" data-action="word-practice" data-value="${esc(w.id)}">练这个词</button><button class="btn ghost" data-action="close">关闭</button></div>${id.startsWith('custom-')?`<button class="small-link" data-action="delete-word" data-value="${esc(id)}" style="margin-top:16px;color:var(--red)">删除自建词条</button>`:''}`);hydrateWordKnowledge($('#modal'),w);hydrateWordAccent($('#modal'),w);}
 function addWordDialog(){dialog(`<h2>添加词卡</h2><p class="sub">${localeText('添加到'+langName()+'词库，并加入待学队列。','Add to your '+(state.lang==='ja'?'Japanese':'English')+' word list and study queue.','単語帳と学習待ちリストに追加します。')}</p><form id="word-form"><label for="new-word">单词 / 表达 *</label><input id="new-word" required maxlength="120"><label for="new-reading">读音 / 假名</label><input id="new-reading" maxlength="200"><label for="new-meaning">中文释义 *</label><input id="new-meaning" required maxlength="500"><label for="new-example">例句 *</label><textarea id="new-example" required maxlength="2000"></textarea><label for="new-translation">例句翻译 *</label><textarea id="new-translation" required maxlength="2000"></textarea><div class="actions"><button type="button" class="btn ghost" data-action="close">取消</button><button type="submit" class="btn">保存词条</button></div></form>`);$('#word-form').onsubmit=e=>{e.preventDefault();const get=id=>$(id).value.trim();if(!['#new-word','#new-meaning','#new-example','#new-translation'].every(id=>get(id)))return toast('请填写必填内容。');const card={id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),lang:state.lang,word:get('#new-word'),reading:get('#new-reading'),meaning:get('#new-meaning'),example:get('#new-example'),translation:get('#new-translation')};if(!updateLearning({library:{...state.library,tab:'words',book:'custom'},custom:[...state.custom,card]}))return;closeDialog();if(route==='words')openCatalogBook('custom');else render();toast('新表达已加入词库。');};}
@@ -356,6 +367,8 @@ window.NativeEvent=(name,value)=>{
  if(name==='personalPlayback')receivePersonalPlayback(value);
  if(name==='gameResult')return window.receiveGameResult?.(value);
  if(name==='foodOnline')return window.receiveFoodOnline?.(value);
+ if(name==='appUpdate')return receiveAppUpdate(value);
+ if(name==='activityReference')return window.receiveActivityReference?.(value);
  if(name==='localBookImported')return receiveLocalBook(value);
  if(name==='onlineBook')return receiveOnlineBook(value);
  if(name==='onlineBookCatalog')return receiveOnlineBookCatalog(value);
@@ -374,7 +387,7 @@ window.NativeEvent=(name,value)=>{
 };
 window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='play')return recordMode('play');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
-render();initStudyLog();
+render();initStudyLog();startCloudAccountSync();startAppUpdates();
 window.addEventListener('resize',syncLessonPlayer);
 window.addEventListener('resize',layoutTheater);
 if(pendingMigration){

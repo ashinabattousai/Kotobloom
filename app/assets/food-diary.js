@@ -9,6 +9,10 @@
   const nutrients = Object.keys(limits);
   const validNumber = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
+  const validTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  const validCaptureKey = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+  const validStamp = value => Number.isSafeInteger(value) && value>0;
+  const syncRows = ['entries','workouts'];
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
   const optionalNumber = value => value === '' || value == null ? null : Number(value);
   const energyKcal = (value, unit='kcal') => value == null ? null : unit === 'kJ' ? value / 4.184 : value;
@@ -138,6 +142,23 @@
   const goalOn = (diary, day) => goalOnDate(diary.goals,day);
   const macroGoalOn = (diary, day) => goalOnDate(diary.macroGoals,day);
 
+  function trackChanges(previous, next, now=Date.now()) {
+    if(syncRows.every(key=>previous[key]===next[key]))return next;
+    const changed={...next},deleted={...previous.deleted};
+    for(const key of syncRows){
+      if(previous[key]===next[key])continue;
+      const before=new Map(previous[key].map(row=>[row.id,row]));
+      const remaining=new Set(next[key].map(row=>row.id));
+      const removed={...deleted[key]};
+      const stamp=id=>Math.max(now,(before.get(id)?.updatedAt||0)+1,(Object.hasOwn(removed,id)?removed[id]:0)+1);
+      changed[key]=next[key].map(row=>before.get(row.id)===row?row:{...row,updatedAt:stamp(row.id)});
+      for(const id of before.keys())if(!remaining.has(id))removed[id]=stamp(id);
+      if(Object.keys(removed).length)deleted[key]=removed;
+    }
+    if(Object.keys(deleted).length)changed.deleted=deleted;
+    return changed;
+  }
+
   function validate(value, today) {
     const result = empty();
     if (!value || typeof value !== 'object') return result;
@@ -160,7 +181,10 @@
     result.entries = uniqueList(value.entries, entry=>{
       if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;
       const portion = cleanPortion(entry);
-      return portion ? {id:entry.id,day:entry.day,meal:entry.meal,...portion} : null;
+      return portion ? {id:entry.id,day:entry.day,meal:entry.meal,...portion,
+        ...(validTime(entry.time)?{time:entry.time}:{}),
+        ...(validCaptureKey(entry.captureKey)?{captureKey:entry.captureKey}:{}),
+        ...(validStamp(entry.updatedAt)?{updatedAt:entry.updatedAt}:{})} : null;
     });
     result.templates = uniqueList(value.templates, template=>{
       if (!template || !validId(template.id) || !Object.hasOwn(meals,template.meal) || !Array.isArray(template.items)) return null;
@@ -184,8 +208,20 @@
     result.workouts = uniqueList(value.workouts, item=>{
       if (!item || !validDate(item.day) || !validId(item.id)) return null;
       const workout=fitness.exercise(item,{historical:true});
-      return workout ? {id:item.id,day:item.day,...workout} : null;
+      return workout ? {id:item.id,day:item.day,...workout,
+        ...(validTime(item.time)?{time:item.time}:{}),
+        ...(validCaptureKey(item.captureKey)?{captureKey:item.captureKey}:{}),
+        ...(validStamp(item.updatedAt)?{updatedAt:item.updatedAt}:{})} : null;
     });
+    for(const key of syncRows){
+      const removed=value.deleted?.[key];
+      if(!removed||typeof removed!=='object'||Array.isArray(removed))continue;
+      const deletions=Object.fromEntries(Object.entries(removed).filter(([id,stamp])=>validId(id)&&validStamp(stamp)));
+      if(Object.keys(deletions).length){
+        result.deleted??={};
+        result.deleted[key]=deletions;
+      }
+    }
     return result;
   }
 
@@ -216,7 +252,7 @@
     return cleanFood({id,zh:name,basis:'100g',unit:'g',source:'recipe',...estimated});
   }
 
-  const api = {estimateRecipe,meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,validate,nutrition,totals};
+  const api = {estimateRecipe,meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,trackChanges,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

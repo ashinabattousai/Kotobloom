@@ -144,7 +144,7 @@ function workoutDetails(e){
     .map(key=>(key==='load'?workoutLoadLabel(e.loadMode):key==='reps'?workoutRepsLabel(e.sets):fl(fitnessFields[key]))+' '+formatFood(e[key]));
   const format=Fitness.formats[e.kind]?.[e.movement];
   const movements=e.planItems?localeText(e.planItems+' 个动作',e.planItems+' movements',e.planItems+' 種目'):format?fl(format):e.movementId?'':e.movement;
-  return [movements,workoutDurationLabel(e),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
+  return [e.time,movements,workoutDurationLabel(e),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
 }
 function displayPace(pace){
   if(!pace)return '';
@@ -312,7 +312,9 @@ function showFitnessWorkout(seed,editing=false){
     const loadMode=fitnessCatalogueById.get(selectedMove)?.loadMode||
       (data.kind===current.kind&&data.movement===current.movement?current.loadMode:null);
     if(['assisted','added'].includes(loadMode))data.loadMode=loadMode;
-    const sameDetails=Fitness.kinds[kind].fields.every(k=>(data[k]||null)===(current[k]||null));
+    const sameDetails=Fitness.kinds[kind].fields.every(k=>(data[k]??null)===(current[k]??null));
+    if(current.activityReference&&current.kind===kind&&data.movement===current.movement&&data.effort===current.effort)
+      data.activityReference=current.activityReference;
     if(editing&&current.kind===kind&&current.planMet!=null&&data.effort===current.effort&&sameDetails){
       data.planMet=current.planMet;
       data.planItems=current.planItems;
@@ -350,7 +352,8 @@ function showFitnessWorkout(seed,editing=false){
     // Preserve the historical calculation and frozen estimate on a no-op save.
     const comparable=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['id','day','version','snapshot'].includes(k)));
     const before=comparable(e),after=comparable(data);
-    return Object.keys({...before,...after}).every(k=>before[k]===after[k])?e:data;
+    return Object.keys({...before,...after}).every(k=>k==='activityReference'
+      ?JSON.stringify(before[k])===JSON.stringify(after[k]):before[k]===after[k])?e:data;
   }
   function preview(){
     const values=workoutValues(),issue=Fitness.inputIssue(values),check=Fitness.validity(values);
@@ -384,6 +387,7 @@ function showFitnessWorkout(seed,editing=false){
     if(data.weight==null&&profile?.kg!=null&&method!=='missing'&&data.manual==null)
       notes.push(fl(['采用当天身体档案体重','Uses body weight from your profile for that date','当日の身体情報の体重を使用']));
     if(method==='speed-interp')notes.push('2024 Compendium · 01010–01060');
+    if(data.activityReference)notes.push('2024 Compendium · '+data.activityReference.code+' · '+data.activityReference.title);
     if(['speed','speed-interp','power','device','total','fixed','form','count','level'].includes(method))
       notes.push(localeText('强度仅记录体感','Effort records how it felt','強度は体感の記録'));
     if(Fitness.referenceActivities[kind]&&method!=='missing'&&data.manual==null)notes.push('2024 Compendium · '+Fitness.referenceActivities[kind][0]);
@@ -496,8 +500,10 @@ function saveFitnessWorkout(day,data,id){
   if(data.version===2&&!data.snapshot&&!data.durationUnknown){
     data={...data,snapshot:Fitness.snapshot(data,Fitness.effective(state.foodDiary.profiles,day))};
   }
-  const workout={id:id||newFoodId('workout'),day,...data};
   const existing=state.foodDiary.workouts;
+  const previous=id&&existing.find(item=>item.id===id);
+  const workout={id:id||newFoodId('workout'),day,...data,
+    ...(previous?.time?{time:previous.time}:{}),...(previous?.captureKey?{captureKey:previous.captureKey}:{})};
   const workouts=id&&existing.some(item=>item.id===id)?existing.map(item=>item.id===id?workout:item):[...existing,workout];
   fitnessLogOpen=true;
   if(!updateFoodDiary({...state.foodDiary,workouts}))return false;

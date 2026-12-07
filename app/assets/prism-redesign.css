@@ -1437,6 +1437,21 @@ body.reduce-transparency #choice-sheet {
   -webkit-backdrop-filter: none;
 }
 
+body[data-theme] #choice-sheet[data-route="settings"] {
+  background:var(--panel-raised);
+}
+
+body[data-theme] #modal[data-route="settings"] :is(input:not([type=checkbox]):not([type=radio]),textarea,.choice-trigger) {
+  background:var(--field);
+  color:var(--ink);
+  border-color:var(--line);
+}
+
+#modal[data-route="settings"] :is(input,textarea,.choice-trigger):focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
 body[data-theme] #toast {
   z-index:90;
   bottom:var(--toast-bottom,calc(92px + var(--safe-bottom,0px)));

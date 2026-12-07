@@ -33,6 +33,7 @@
 @import url("theater.css") layer(components);
 @import url("book-sources.css") layer(components);
 @import url("sync-ui.css") layer(components);
+@import url("app-update.css") layer(components);
 @import url("tokens.css") layer(tokens);
 @layer base {
  body{background:var(--floor);isolation:isolate;font-variant-numeric:tabular-nums}

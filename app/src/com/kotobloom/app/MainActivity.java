@@ -48,6 +48,9 @@ public class MainActivity extends Activity {
     private final ExecutorService syncNetwork=Executors.newSingleThreadExecutor();
     private final ExecutorService ankiNetwork=Executors.newSingleThreadExecutor();
     private CloudSync cloudSync;
+    private AccountPreviewStore accountPreviewStore;
+    private AccountBackend accountBackend;
+    private AppUpdater appUpdater;
     private AnkiOptionalExport ankiExport;
     private LanListenTogether listeningRoom;
     private String pendingAnkiToken;
@@ -157,6 +160,12 @@ public class MainActivity extends Activity {
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
+        if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
+        accountBackend=AccountBackend.open(this);
+        if (AppUpdateRelease.PACKAGE_NAME.equals(getPackageName())) {
+            try { appUpdater=new AppUpdater(this, status->event("appUpdate",status)); }
+            catch(PackageManager.NameNotFoundException ignored){}
+        }
         cloudSync=new CloudSync(new CloudSync.Vault(){
             public String read() throws Exception{return readSecret("cloud-sync","{}");}
             public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
@@ -182,7 +191,11 @@ public class MainActivity extends Activity {
         viewportInsets = new WebViewInsets(root, web);
         applyWindowTheme(startupDark());
         setContentView(root);
-        WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
+        WebSettings ws=web.getSettings();
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+        ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
         ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient(){
@@ -285,6 +298,17 @@ public class MainActivity extends Activity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public boolean accountPreviewAvailable(){return accountPreviewStore!=null;}
+        @JavascriptInterface public String accountProfile(){
+            return accountBackend==null ? "" : accountBackend.profile().toString();
+        }
+        @JavascriptInterface public String appUpdateState(){
+            return appUpdater==null ? "" : appUpdater.state().toString();
+        }
+        @JavascriptInterface public void appUpdateCommand(String action){
+            if(!destroyed&&appUpdater!=null&&action!=null)appUpdater.request(action);
+        }
+
         @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
             if(destroyed||domain==null||action==null||raw==null||raw.length()>4*1024*1024
                     ||token==null||!token.matches("phase6-[0-9]{1,10}"))return;
@@ -292,6 +316,22 @@ public class MainActivity extends Activity {
                 JSONObject input=new JSONObject(raw);
                 if(domain.equals("room"))runOnUiThread(()->phase6(token,()->listeningRoom.command(action,input)));
                 else if(domain.equals("anki")&&action.equals("export"))runOnUiThread(()->startAnkiExport(input,token));
+                else if(domain.equals("account-preview")&&accountPreviewStore!=null){
+                    if(!submitNetwork(syncNetwork,()->phase6(token,()->accountPreviewStore.execute(action,input))))
+                        replyPhase6(token,null,"测试备份暂不可用。");
+                }
+                else if(domain.equals("account")&&accountBackend!=null){
+                    if(action.equals("login"))runOnUiThread(()->{
+                        try{accountBackend.signIn((profile,error)->replyPhase6(token,profile,error));}
+                        catch(RuntimeException unavailable){replyPhase6(token,null,"无法打开 Google 登录，请检查 Google Play 服务。");}
+                    });
+                    else if(action.equals("logout"))runOnUiThread(()->phase6(token,()->{
+                        accountBackend.signOut();
+                        return new JSONObject();
+                    }));
+                    else if(!submitNetwork(syncNetwork,()->phase6(token,()->accountBackend.execute(action,input))))
+                        replyPhase6(token,null,"账号同步暂不可用。");
+                }
                 else if(domain.equals("cloud")&&!submitNetwork(syncNetwork,()->phase6(token,()->cloudSync.execute(action,input))))
                     replyPhase6(token,null,"同步暂不可用。");
             }catch(Exception failure){replyPhase6(token,null,"无法读取这项请求。");}
@@ -587,6 +627,23 @@ public class MainActivity extends Activity {
                 event("foodOnline",OnlineFood.request(token,address,version,key));
             });
             if(!accepted)event("foodOnline",obj("token",token,"kind","busy"));
+        }
+        @JavascriptInterface public void searchActivityReference(String token, String group) {
+            if(destroyed||token==null||!token.matches("activity-search-[a-z0-9-]{1,64}")||group==null
+                    ||!group.matches("bicycling|conditioning-exercise|dancing|running|sports|walking|water-activities|winter-activities|home-activities|lawn-garden|transportation|video-games"))return;
+            if(!submitNetwork(foodNetwork,()->{
+                java.net.HttpURLConnection connection=null;
+                try{
+                    connection=(java.net.HttpURLConnection)new URL("https://pacompendium.com/"+group+"/").openConnection();
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setConnectTimeout(6000);
+                    connection.setReadTimeout(6000);
+                    connection.setRequestProperty("User-Agent","Kotobloom (Android; https://github.com/ashinabattousai/Kotobloom)");
+                    if(connection.getResponseCode()!=200)throw new IOException("Activity reference unavailable");
+                    event("activityReference",obj("token",token,"html",readLimited(connection.getInputStream(),512*1024)));
+                }catch(IOException failure){event("activityReference",obj("token",token));}
+                finally{if(connection!=null)connection.disconnect();}
+            }))event("activityReference",obj("token",token));
         }
         @JavascriptInterface public void chat(String payload) {
             final JSONObject request;
@@ -1155,5 +1212,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

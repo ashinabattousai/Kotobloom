@@ -254,6 +254,7 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
     await page.evaluate(()=>{foodDay='';renderFoodDiary();});
     await page.locator('.quick-tools summary').click();
     await page.locator('label.header-chinese-switch').click();
+    await page.waitForFunction(()=>document.documentElement.lang==='en');
     assert.equal(await page.locator('html').getAttribute('lang'),'en');
     assert.equal(await page.locator('#toast.show').count(),0);
     assert.equal(await page.locator('h1').innerText(),'Food diary');

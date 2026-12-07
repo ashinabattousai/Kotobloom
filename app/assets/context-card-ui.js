@@ -91,6 +91,8 @@ async function captureTapeAudio(material,range){
 }
 
 function releaseTapeMedia(candidates){
+ // The preview APK shares attachment files across its local account records.
+ if(accountPreview)return tapePrune;
  if(!candidates.length)return tapePrune;
  tapePrune=tapePrune.then(()=>pruneTapeMedia(candidates));
  return tapePrune;
@@ -100,7 +102,16 @@ async function pruneTapeMedia(candidates){
  if(!candidates.length)return;
  try{
   const recoveries=await Promise.all([readLearningRecovery(),readLearningRecovery(syncRecoverySlot)]);
-  const keep=TapeCards.mediaRefs(state,...recoveries.filter(Boolean).map(recovery=>JSON.parse(recovery.raw)));
+  const accountRecords=[];
+  if(cloudAccount){
+   for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index);
+    if(key!==learningKey&&(key===guestLearningKey||key?.startsWith(cloudLearningKey('')))){
+     accountRecords.push(JSON.parse(localStorage.getItem(key)));
+    }
+   }
+  }
+  const keep=TapeCards.mediaRefs(state,...accountRecords,...recoveries.filter(Boolean).map(recovery=>JSON.parse(recovery.raw)));
   const names=[...new Set(candidates)].filter(name=>TapeCards.mediaPattern.test(name)&&!keep.includes(name));
   if(!names.length)return;
   if(hasNativeTapeMedia())await requestTapeMedia('removeCardMedia',JSON.stringify(names),JSON.stringify(keep));
