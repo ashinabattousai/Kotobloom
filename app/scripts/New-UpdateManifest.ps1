@@ -27,11 +27,15 @@ if($versionCode -lt 1 -or $versionCode -gt 2100000000){throw 'Invalid Android ve
 if($apkFile.Name -cne "Kotobloom-v$versionName-$versionCode.apk"){
   throw "Name the APK Kotobloom-v$versionName-$versionCode.apk."
 }
-$notes=(Get-Content -LiteralPath $NotesFile -Raw).Trim()
+$notes=(Get-Content -LiteralPath $NotesFile -Raw -Encoding utf8).Trim()
 if($notes.Length -gt 4000){throw 'Release notes exceed 4000 characters.'}
 $metadata=[ordered]@{schema=1;packageName='com.kotobloom.app';versionCode=$versionCode;versionName=$versionName
   size=$apkFile.Length;sha256=(Get-FileHash -LiteralPath $apkFile.FullName).Hash.ToLowerInvariant();notes=$notes}
 $path=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
-if(Test-Path -LiteralPath $path){throw 'Choose a new manifest output path.'}
-[IO.File]::WriteAllText($path,(ConvertTo-Json -InputObject $metadata),[Text.UTF8Encoding]::new($false))
+$json=ConvertTo-Json -InputObject $metadata
+if(Test-Path -LiteralPath $path){
+  if([IO.File]::ReadAllText($path) -cne $json){throw 'Existing update.json belongs to different release data. Use a separate release folder.'}
+}else{
+  [IO.File]::WriteAllText($path,$json,[Text.UTF8Encoding]::new($false))
+}
 "Update manifest: $path"

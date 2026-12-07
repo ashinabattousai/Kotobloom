@@ -4,7 +4,13 @@
 
 从支持应用内更新的 APK 开始，可在「设置 → 应用更新」检查新版。App 在启动和回到前台时按间隔检查。开启自动下载时，只在 Android 判定为非计费的网络下载。下载完成后点击安装，在 Android 安装器确认覆盖更新。
 
-安装包从独立的 `ashinabattousai/Kotobloom-downloads` GitHub Releases 分发。提高 Gradle 的 `versionCode`，用原签名打包，文件命名为 `Kotobloom-v<versionName>-<versionCode>.apk`。用 `app/scripts/New-UpdateManifest.ps1` 根据签名 APK 和发行说明生成 `update.json`，将它与 APK 一起附到公开的 `v<versionName>` 正式 Release。App 会读取最新正式 Release 的版本文件，校验包名、版本、哈希和签名。两个资产均附齐后再发布。
+安装包从独立的 `ashinabattousai/Kotobloom-downloads` GitHub Releases 分发。提高 Gradle 的 `versionCode`，用原签名打包，文件命名为 `Kotobloom-v<versionName>-<versionCode>.apk`。每个版本放在单独目录。签名后运行：
+
+```powershell
+pwsh -File app/scripts/Publish-Update.ps1 -Apk <签名APK路径> -NotesFile <发行说明路径> -Sdk <Android SDK路径> -Publish
+```
+
+省略 `-Publish` 时只生成并校验同目录下的 `update.json`。正式发布需要已认证的 GitHub CLI 和下载仓库写权限。脚本先上传到草稿，核对两份资产的大小和 SHA-256，再将版本公开为最新正式版。App 读取该清单，校验包名、版本、哈希和签名。
 
 ## Google 账号
 
