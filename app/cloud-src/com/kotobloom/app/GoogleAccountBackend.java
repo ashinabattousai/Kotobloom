@@ -15,6 +15,7 @@ import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.gms.tasks.Tasks;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import com.google.firebase.FirebaseNetworkException;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.auth.GoogleAuthProvider;
@@ -87,7 +88,9 @@ final class GoogleAccountBackend implements AccountBackend {
                         String token = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
                         auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
                             .addOnSuccessListener(activity, result -> reply.accept(profile(), null))
-                            .addOnFailureListener(activity, error -> reply.accept(null, "Google 账号验证失败，请重试。"));
+                            .addOnFailureListener(activity, error -> reply.accept(null, error instanceof FirebaseNetworkException
+                                ? "无法连接 Google 账号验证服务，请检查平板网络后重试。"
+                                : "Google 账号验证失败，请重试。"));
                     } catch (RuntimeException error) {
                         reply.accept(null, "无法读取 Google 登录凭据。");
                     }
@@ -95,7 +98,8 @@ final class GoogleAccountBackend implements AccountBackend {
 
                 @Override public void onError(GetCredentialException error) {
                     reply.accept(null, error instanceof GetCredentialCancellationException
-                        ? "已取消 Google 登录。" : "无法打开 Google 登录，请检查网络和 Google Play 服务。");
+                        ? "Google 登录未完成。若是在选中账号后出现此提示，请确认平板网络可以访问 Google，再重试。"
+                        : "无法打开 Google 登录，请检查网络和 Google Play 服务。");
                 }
             });
     }
