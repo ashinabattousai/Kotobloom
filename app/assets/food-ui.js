@@ -7,11 +7,7 @@ const currentFoodEntries = () => state.foodDiary.entries.filter(entry=>entry.day
 const newFoodId = prefix => prefix+'-'+(crypto.randomUUID?.() || (Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)));
 const unitOfFood = food => food.basis === '100g' ? 'g' : food.basis === '100ml' ? 'mL' : food.unit;
 function updateFoodDiary(next) {
-  const previous = state.foodDiary;
-  state.foodDiary = next;
-  if (save()) return true;
-  state.foodDiary = previous;
-  return false;
+  return updateLearning({foodDiary:FoodDiary.trackChanges(state.foodDiary,next)});
 }
 
 function foodNames(food) {
