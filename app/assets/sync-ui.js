@@ -9,7 +9,7 @@ function phase6(domain,action,data={}){
  const token='phase6-'+(++phase6Serial);
  return new Promise((resolve,reject)=>{
   if(!phase6Available()){reject(Error('此功能可在 Android 应用中使用。'));return;}
-  const max=domain==='anki'?900000:action==='media'?300000:60000;
+ const max=domain==='anki'?900000:action==='media'?300000:domain==='account'&&action==='login'?180000:60000;
   const timeout=setTimeout(()=>receivePhase6({token,error:'请求超时。可稍后重试。'}),max);
   phase6Calls.set(token,{resolve,reject,timeout});
   try{Android.phase6Command(domain,action,JSON.stringify(data),token);}
@@ -25,6 +25,7 @@ function receivePhase6(data){
 }
 
 function openCloudSync(){
+ if(activeCloudUid)return openCloudAccount();
  dialog(`<h2>多端同步</h2><div id="cloud-sync-panel"><p class="sub" role="status">正在读取同步设置…</p></div>`);
  const panel=$('#cloud-sync-panel');
  phase6('cloud','profile').then(profile=>renderCloudSync(panel,profile)).catch(error=>{panel.textContent=error.message;});

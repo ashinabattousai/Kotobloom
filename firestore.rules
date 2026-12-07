@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/sync/{record} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validRecord() {
+        return record == 'state' || record.matches('part-[0-4]');
+      }
+
+      allow get, delete: if isOwner() && validRecord();
+      allow create, update: if isOwner() && validRecord()
+        && (record == 'state'
+          ? request.resource.data.keys().hasOnly(['revision', 'count'])
+            && request.resource.data.revision is string
+            && request.resource.data.revision.matches('[a-f0-9-]{36}')
+            && request.resource.data.count is int
+            && request.resource.data.count >= 1 && request.resource.data.count <= 5
+          : request.resource.data.keys().hasOnly(['bytes'])
+            && request.resource.data.bytes is bytes
+            && request.resource.data.bytes.size() > 0
+            && request.resource.data.bytes.size() <= 786432);
+    }
+  }
+}

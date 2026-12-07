@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private final ExecutorService ankiNetwork=Executors.newSingleThreadExecutor();
     private CloudSync cloudSync;
     private AccountPreviewStore accountPreviewStore;
+    private AccountBackend accountBackend;
     private AnkiOptionalExport ankiExport;
     private LanListenTogether listeningRoom;
     private String pendingAnkiToken;
@@ -159,6 +160,7 @@ public class MainActivity extends Activity {
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
+        accountBackend=AccountBackend.open(this);
         cloudSync=new CloudSync(new CloudSync.Vault(){
             public String read() throws Exception{return readSecret("cloud-sync","{}");}
             public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
@@ -288,6 +290,9 @@ public class MainActivity extends Activity {
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
         @JavascriptInterface public boolean accountPreviewAvailable(){return accountPreviewStore!=null;}
+        @JavascriptInterface public String accountProfile(){
+            return accountBackend==null ? "" : accountBackend.profile().toString();
+        }
 
         @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
             if(destroyed||domain==null||action==null||raw==null||raw.length()>4*1024*1024
@@ -299,6 +304,18 @@ public class MainActivity extends Activity {
                 else if(domain.equals("account-preview")&&accountPreviewStore!=null){
                     if(!submitNetwork(syncNetwork,()->phase6(token,()->accountPreviewStore.execute(action,input))))
                         replyPhase6(token,null,"测试备份暂不可用。");
+                }
+                else if(domain.equals("account")&&accountBackend!=null){
+                    if(action.equals("login"))runOnUiThread(()->{
+                        try{accountBackend.signIn((profile,error)->replyPhase6(token,profile,error));}
+                        catch(RuntimeException unavailable){replyPhase6(token,null,"无法打开 Google 登录，请检查 Google Play 服务。");}
+                    });
+                    else if(action.equals("logout"))runOnUiThread(()->phase6(token,()->{
+                        accountBackend.signOut();
+                        return new JSONObject();
+                    }));
+                    else if(!submitNetwork(syncNetwork,()->phase6(token,()->accountBackend.execute(action,input))))
+                        replyPhase6(token,null,"账号同步暂不可用。");
                 }
                 else if(domain.equals("cloud")&&!submitNetwork(syncNetwork,()->phase6(token,()->cloudSync.execute(action,input))))
                     replyPhase6(token,null,"同步暂不可用。");

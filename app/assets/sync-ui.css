@@ -4,8 +4,8 @@
 .phase6-form label {display:grid;gap:4px;min-width:0}
 .phase6-form input,.phase6-form select {width:100%;min-width:0}
 .phase6-form button {justify-self:start}
-#account-preview-panel label[for="account-preview-import"] {display:flex;align-items:center;gap:8px}
-#account-preview-import {width:auto;flex:none}
+#account-preview-panel label[for="account-preview-import"],.phase6-form .account-import {display:flex;align-items:center;gap:8px}
+#account-preview-import,#cloud-account-import {width:auto;flex:none}
 .phase6-address {overflow-wrap:anywhere}
 .lan-code {display:block;margin:10px 0 16px;font:600 clamp(14px,4vw,20px)/1.4 ui-monospace,monospace;letter-spacing:.045em;overflow-wrap:anywhere;user-select:all}
 .tape-export-menu {margin:10px 0}

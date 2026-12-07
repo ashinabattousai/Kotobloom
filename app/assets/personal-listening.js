@@ -7,7 +7,8 @@ const usesAndroidPersonal=()=>typeof Android!=='undefined'&&typeof Android.pickP
 
 function personalDatabase(){
  if(!personalDb)personalDb=new Promise((resolve,reject)=>{
-   const name='kotobloom.personal-listening'+(activePreviewAccount?'.account-preview.'+activePreviewAccount:'');
+   const scope=activeCloudUid?'.cloud.'+activeCloudUid:activePreviewAccount?'.account-preview.'+activePreviewAccount:'';
+   const name='kotobloom.personal-listening'+scope;
    const request=indexedDB.open(name,2);
    request.onupgradeneeded=event=>{
      if(event.oldVersion<1)request.result.createObjectStore('materials',{keyPath:'id'});
