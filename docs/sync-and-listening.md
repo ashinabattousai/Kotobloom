@@ -1,5 +1,11 @@
 # 多端同步、局域网一起听和 Anki
 
+## 应用更新
+
+从支持应用内更新的 APK 开始，可在「设置 → 应用更新」检查新版。App 在启动和回到前台时按间隔检查。开启自动下载时，只在 Android 判定为非计费的网络下载。下载完成后点击安装，在 Android 安装器确认覆盖更新。
+
+安装包从独立的 `ashinabattousai/Kotobloom-downloads` GitHub Releases 分发。提高 Gradle 的 `versionCode`，用原签名打包，文件命名为 `Kotobloom-v<versionName>-<versionCode>.apk`。用 `app/scripts/New-UpdateManifest.ps1` 根据签名 APK 和发行说明生成 `update.json`，将它与 APK 一起附到公开的 `v<versionName>` 正式 Release。App 会读取最新正式 Release 的版本文件，校验包名、版本、哈希和签名。两个资产均附齐后再发布。
+
 ## Google 账号
 
 在「设置 → 账号」使用自己的 Google 账号登录。第一次在旧设备登录时，可勾选「合并此设备的访客记录」。访客记录保留在原设备。另一台设备使用同一账号即可恢复，App 在联网时同步词卡文字、复习进度、书签和饮食运动记录。词卡原声、剧照和个人媒体仍可用本地备份转移。退出后可继续使用本机的访客记录。

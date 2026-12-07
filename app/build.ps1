@@ -78,6 +78,7 @@ if ($testSuffix) {
   $xml = [IO.File]::ReadAllText($manifest).Replace('package="com.kotobloom.app"',"package=`"com.kotobloom.app.$testSuffix`"")
   $xml = $xml.Replace('android:name=".MainActivity"','android:name="com.kotobloom.app.MainActivity"')
   $xml = $xml.Replace('android:authorities="com.kotobloom.app.anki-media"',"android:authorities=`"com.kotobloom.app.$testSuffix.anki-media`"")
+  $xml = $xml.Replace('android:authorities="com.kotobloom.app.updates"',"android:authorities=`"com.kotobloom.app.$testSuffix.updates`"")
   $xml = $xml.Replace('android:label="@string/app_name"',"android:label=`"放課後テープ · $testLabel`"")
   $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
   [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))

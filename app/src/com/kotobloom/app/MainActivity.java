@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private CloudSync cloudSync;
     private AccountPreviewStore accountPreviewStore;
     private AccountBackend accountBackend;
+    private AppUpdater appUpdater;
     private AnkiOptionalExport ankiExport;
     private LanListenTogether listeningRoom;
     private String pendingAnkiToken;
@@ -161,6 +162,10 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
         accountBackend=AccountBackend.open(this);
+        if (AppUpdateRelease.PACKAGE_NAME.equals(getPackageName())) {
+            try { appUpdater=new AppUpdater(this, status->event("appUpdate",status)); }
+            catch(PackageManager.NameNotFoundException ignored){}
+        }
         cloudSync=new CloudSync(new CloudSync.Vault(){
             public String read() throws Exception{return readSecret("cloud-sync","{}");}
             public void write(String value) throws Exception{writeSecret("cloud-sync",value);}
@@ -292,6 +297,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean accountPreviewAvailable(){return accountPreviewStore!=null;}
         @JavascriptInterface public String accountProfile(){
             return accountBackend==null ? "" : accountBackend.profile().toString();
+        }
+        @JavascriptInterface public String appUpdateState(){
+            return appUpdater==null ? "" : appUpdater.state().toString();
+        }
+        @JavascriptInterface public void appUpdateCommand(String action){
+            if(!destroyed&&appUpdater!=null&&action!=null)appUpdater.request(action);
         }
 
         @JavascriptInterface public void phase6Command(String domain,String action,String raw,String token){
@@ -1197,5 +1208,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }
