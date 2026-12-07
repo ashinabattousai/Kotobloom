@@ -43,7 +43,9 @@
 .food-form-pair input { min-width:0; }
 #food-manual-form > .sub,#food-goal-form > .sub { margin-block:8px; }
 @media(min-width:740px) {
-  .food-layout { grid-template-columns:minmax(0,.92fr) minmax(0,1.2fr); gap:32px; }
+  .food-layout { gap:24px; }
+  .food-meal-entries { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
+  .food-meal-entries > li { min-width:0; }
 }
 @media(max-width:370px) {
   .food-heading { gap:6px 12px; }

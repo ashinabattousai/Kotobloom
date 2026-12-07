@@ -41,10 +41,12 @@ function renderFoodDiary() {
   const day = foodDate(), entries = currentFoodEntries(), {values,missing} = FoodDiary.totals(entries);
   const workouts=dateWorkouts(day), energy=fitnessForDay(day,workouts);
   const estimated=entries.some(entry=>entry.food.kcal!=null&&foodEnergyEstimated(entry.food));
-  const goal=FoodDiary.goalOn(state.foodDiary,day)??(energy.target==null?null:Math.round(energy.target));
+  const goal=FoodDiary.goalOn(state.foodDiary,day)??energy.target??null;
   const known=new Set(FoodDiary.nutrients.filter(key=>entries.some(entry=>entry.food[key]!=null)));
   const profile=Fitness.effective(state.foodDiary.profiles,day);
   const targets=FoodDiary.macroGoalOn(state.foodDiary,day)??(profile&&goal!=null?Fitness.macros(goal,profile.split):null);
+  const byMeal=new Map(Object.keys(FoodDiary.meals).map(meal=>[meal,[]]));
+  for(const entry of entries)byMeal.get(entry.meal)?.push(entry);
   $('#main').innerHTML = '<div class="food-page">'+
     '<div class="food-heading"><div class="title-with-caption"><h1 class="page-title">'+icon("utensils",22)+'饮食记录</h1><span class="kana" lang="ja" aria-hidden="true">食事記録</span></div>'+
     '<button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="'+esc(localeText('记录日期','Diary date','記録日')+' '+day)+'">'+
@@ -55,7 +57,7 @@ function renderFoodDiary() {
     (entries.some(captureMissingEnergy)?'<button class="small-link" type="button" data-action="food-fill-capture-energy">补算本日速记热量</button>':'')+
     '<div class="food-summary-actions"><button class="btn" data-action="food-add">'+icon('plus',18)+' 记食物</button>'+
     '<button class="btn secondary" data-action="food-templates">常用餐</button><button class="btn secondary" data-action="food-cycle">'+localeText('周期计划','Cycle plans','期間プラン')+'</button></div></div>'+
-    '<div class="food-ledger">'+Object.entries(FoodDiary.meals).filter(([meal])=>meal!=='unspecified'||entries.some(e=>e.meal===meal)).map(([meal,label])=>renderFoodMeal(meal,label,entries.filter(entry=>entry.meal===meal))).join('')+'</div></div>'+
+    '<div class="food-ledger">'+Object.entries(FoodDiary.meals).filter(([meal])=>meal!=='unspecified'||byMeal.get(meal).length).map(([meal,label])=>renderFoodMeal(meal,label,byMeal.get(meal))).join('')+'</div></div>'+
     '<button class="small-link food-credit" data-action="food-credit">食物成分表来源</button></div>';
   const workoutLog=$('.fitness-log');
   if(workoutLog)workoutLog.ontoggle=()=>{if(workoutLog.isConnected)fitnessLogOpen=workoutLog.open;};
@@ -67,7 +69,7 @@ function renderFoodMeal(meal,label,entries) {
     '<button class="small-link" data-action="food-add" data-value="'+meal+'" aria-label="添加'+label+'">'+icon('plus',17)+' 添加</button></div>'+
     (entries.length?'<ul class="food-meal-entries">'+entries.map(entry=>'<li><button class="food-row" data-action="food-edit" data-value="'+entry.id+'">'+
       '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+foodEnergyLabel(FoodDiary.nutrition(entry).kcal,foodEnergyEstimated(entry.food))+'</strong>'+
-      '<small>'+formatFood(entry.amount)+' '+esc(unitOfFood(entry.food))+'</small></span></button></li>').join('')+'</ul>'+
+      '<small>'+formatFoodAmount(entry.amount)+' '+esc(unitOfFood(entry.food))+'</small></span></button></li>').join('')+'</ul>'+
       '<button class="small-link food-save-template" data-action="food-save-template" data-value="'+meal+'">存为常用餐</button>'
       :'')+'</section>';
 }

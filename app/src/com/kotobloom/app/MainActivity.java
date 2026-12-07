@@ -596,6 +596,23 @@ public class MainActivity extends Activity {
             });
             if(!accepted)event("foodOnline",obj("token",token,"kind","busy"));
         }
+        @JavascriptInterface public void searchActivityReference(String token, String group) {
+            if(destroyed||token==null||!token.matches("activity-search-[a-z0-9-]{1,64}")||group==null
+                    ||!group.matches("bicycling|conditioning-exercise|dancing|running|sports|walking|water-activities|winter-activities"))return;
+            if(!submitNetwork(foodNetwork,()->{
+                java.net.HttpURLConnection connection=null;
+                try{
+                    connection=(java.net.HttpURLConnection)new URL("https://pacompendium.com/"+group+"/").openConnection();
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setConnectTimeout(6000);
+                    connection.setReadTimeout(6000);
+                    connection.setRequestProperty("User-Agent","Kotobloom (Android; https://github.com/ashinabattousai/Kotobloom)");
+                    if(connection.getResponseCode()!=200)throw new IOException("Activity reference unavailable");
+                    event("activityReference",obj("token",token,"html",readLimited(connection.getInputStream(),512*1024)));
+                }catch(IOException failure){event("activityReference",obj("token",token));}
+                finally{if(connection!=null)connection.disconnect();}
+            }))event("activityReference",obj("token",token));
+        }
         @JavascriptInterface public void chat(String payload) {
             final JSONObject request;
             try { request=new JSONObject(payload); }

@@ -30,10 +30,10 @@
     basketball:{shooting:4.5,half:6.5,full:8}};
   const strength=['targetPart','movement','load','sets','reps','rest'];
   const kinds=Object.freeze(Object.fromEntries([
-    ['run','cardio',['跑步','Running','ランニング'],['distance','pace','elevation']],
-    ['treadmill','cardio',['跑步机','Treadmill','トレッドミル'],['distance','pace','grade']],
-    ['walk','cardio',['步行','Walking','ウォーキング'],['distance','pace','grade']],
-    ['hiking','cardio',['徒步登山','Hiking','ハイキング'],['distance','elevation','load']],
+    ['run','cardio',['跑步','Running','ランニング'],['distance','pace','elevation','activeMinutes']],
+    ['treadmill','cardio',['跑步机','Treadmill','トレッドミル'],['distance','pace','grade','activeMinutes']],
+    ['walk','cardio',['步行','Walking','ウォーキング'],['distance','pace','grade','activeMinutes']],
+    ['hiking','cardio',['徒步登山','Hiking','ハイキング'],['distance','elevation','load','activeMinutes']],
     ['outdoor_bike','cardio',['户外骑行','Outdoor cycling','サイクリング'],['distance','elevation','watts','activeMinutes']],
     ['bike','cardio',['动感单车','Stationary cycling','エアロバイク'],['distance','watts','level']],
     ['stairs','cardio',['爬楼机','Stair climber','ステアクライマー'],['floors','steps','level']],
@@ -186,7 +186,7 @@
       ['race_walk','cardio','竞走','Race walking','競歩'],
       ['stair_running','cardio','跑楼梯','Stair running','階段ランニング']
     ].map(([id,category,...label])=>[id,category,label,category==='strength'?strength:['movement'],null,true]),
-    ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement'],[2.5,4,7]]
+    ['other','mobility',['其他运动','Other exercise','その他の運動'],['movement','activeMinutes'],[2.5,4,7]]
   ].map(([id,category,label,fields,levels,unrated=false])=>[id,{category,label,fields:category==='sports'?[...fields,'activeMinutes']:fields,levels,unrated}])));
   const ranges={activeMinutes:[0,720],distance:[0.01,300],pace:[2,60],elevation:[0,20000],grade:[-25,30],
     floors:[0,3000],steps:[0,100000],level:[0,100],load:[0,1000],sets:[1,1000],
@@ -262,11 +262,12 @@
   const speedLimits = {outdoor_bike:[3,80],commute:[3,60],run:[3,35],treadmill:[1,30],walk:[0.5,10]};
   const modelSpeedLimits = {outdoor_bike:[8,45],run:[6.4,23],walk:[2,8]};
   const wattLimits = {bike:1500,outdoor_bike:1500,row:1200};
+  const movingMinutes=e=>e.version===2&&e.activeMinutes>0?e.activeMinutes:e.minutes;
 
   function validity(e){
     if(!e||!number(e.minutes,0.1,720)||!Object.hasOwn(kinds,e.kind))return {status:'incomplete'};
     const speedField=Number.isFinite(e.distance)?'distance':Number.isFinite(e.pace)?'pace':null;
-    const speed=speedField==='distance'?e.distance/e.minutes*60:speedField==='pace'?60/e.pace:null;
+    const speed=speedField==='distance'?e.distance/movingMinutes(e)*60:speedField==='pace'?60/e.pace:null;
     const limit=speedLimits[e.kind];
     if(limit&&speed!=null&&!number(speed,...limit))return {status:'implausible',field:speedField,value:speed,limit};
     if(wattLimits[e.kind]&&e.watts!=null&&!number(e.watts,0,wattLimits[e.kind]))
@@ -291,7 +292,7 @@
       if(e[key]!=null&&!Number.isInteger(e[key]))return key;
     }
     if(e.activeMinutes!=null&&(e.activeMinutes>e.minutes||
-      (e.kind==='outdoor_bike'&&e.distance&&e.activeMinutes===0)))return 'activeMinutes';
+      (e.activeMinutes===0&&(e.distance||e.pace))))return 'activeMinutes';
     if(e.minutes!=null&&e.sets>1&&e.rest*(e.sets-1)>60*e.minutes)return 'rest';
     if(historical)return '';
     const check=validity(e);
@@ -299,8 +300,16 @@
   }
 
   const estimateStates=['ok','out-of-model','implausible','incomplete'];
-  const exerciseModel='fitness-2026.12';
-  const cyclingModel='bike-interp-2024.2';
+  const exerciseModel='fitness-2026.12.1';
+  const cyclingModel='bike-interp-2024.3';
+  const activityGroups={bicycling:'01','conditioning-exercise':'02',dancing:'03',running:'12',
+    sports:'15',walking:'17','water-activities':'18','winter-activities':'19'};
+  function activityReference(row){
+    if(!row||!Object.hasOwn(activityGroups,row.group)||typeof row.code!=='string'||
+       !/^\d{5}$/.test(row.code)||!row.code.startsWith(activityGroups[row.group])||
+       !number(row.met,1,25)||typeof row.title!=='string'||!row.title.trim()||row.title.length>220)return null;
+    return {group:row.group,code:row.code,met:row.met,title:row.title.trim()};
+  }
   const snapshotFields = ['minutes','weight','distance','pace','watts','elevation','grade','activeMinutes',
     'planMet','manual','avgHr','steps','floors','jumpCount','swimMetres','sets','reps','rest','level'];
   function snapshotInputs(data) {
@@ -365,6 +374,10 @@
     if(number(e.avgHr,...ranges.avgHr))result.avgHr=e.avgHr;
     if(Object.hasOwn(parts,e.targetPart))result.targetPart=e.targetPart;
     if(result.load!=null&&['assisted','added'].includes(e.loadMode))result.loadMode=e.loadMode;
+    if(result.version===2&&result.kind==='other'){
+      const reference=activityReference(e.activityReference);
+      if(reference)result.activityReference=reference;
+    }
     if(result.targetPart&&number(e.planMet,1.2,15)){
       result.planMet=e.planMet;
       if(Number.isInteger(e.planItems)&&number(e.planItems,1,e.version===2?30:6))result.planItems=e.planItems;
@@ -373,9 +386,9 @@
       if(!number(e.manual,0,6000)||!['active','total'].includes(e.manualType))return null;
       result.manual=e.manual;result.manualType=e.manualType;
     }
-    if(result.distance&&result.pace&&Math.abs(result.minutes/result.distance-result.pace)>0.05)return null;
-    if(result.minutes!=null&&result.distance&&(result.kind==='run'||result.kind==='treadmill'||result.kind==='walk')&&result.distance/result.minutes*60>35)return null;
-    if(result.pace&&!result.distance&&result.minutes/result.pace>300)return null;
+    if(result.distance&&result.pace&&Math.abs(movingMinutes(result)/result.distance-result.pace)>0.05)return null;
+    if(result.minutes!=null&&result.distance&&(result.kind==='run'||result.kind==='treadmill'||result.kind==='walk')&&result.distance/movingMinutes(result)*60>35)return null;
+    if(result.pace&&!result.distance&&movingMinutes(result)/result.pace>300)return null;
     if(!historical&&validity(result).status==='implausible')return null;
     return result;
   }
@@ -399,8 +412,8 @@
     const clock=text.match(/^(\d{1,2}):([0-5]\d)$/);
     return clock?Number(clock[1])+Number(clock[2])/60:/^\d+(?:[.,]\d+)?$/.test(text)?Number(text.replace(',','.')):NaN;
   }
-  const paceOf=e=>e.distance&&e.minutes?e.minutes/e.distance:(e.pace??null);
-  const distanceOf=e=>e.distance??(e.pace?e.minutes/e.pace:null);
+  const paceOf=e=>e.distance&&e.minutes?movingMinutes(e)/e.distance:(e.pace??null);
+  const distanceOf=e=>e.distance??(e.pace?movingMinutes(e)/e.pace:null);
   const step=(value,bands)=>bands.find(([limit])=>value<limit)?.[1]??bands.at(-1)[1];
 
   const runningBands=[[6.4,4.8],[7.5,6.5],[8.85,8.5],[9.65,9],[10.78,9.3],[11.26,10.5],
@@ -445,7 +458,7 @@
   function activityMet(e,index){
     const format=formatLevels[e.kind];
     if(format&&Object.hasOwn(format,e.movement))return format[e.movement];
-    const speed=e.distance!=null?60*e.distance/e.minutes:e.pace?60/e.pace:0;
+    const speed=e.distance!=null?60*e.distance/movingMinutes(e):e.pace?60/e.pace:0;
     const metresPerMinute=speed*1000/60;
     if(referenceActivities[e.kind])return referenceActivities[e.kind][1];
     // Downhill active time (19150 / 19160 / 19170); circuit (02034 / 02035 / 02040).
@@ -453,7 +466,7 @@
     if(e.kind==='circuit')return [3.5,5,7.5][index];
     switch(e.kind){
       case 'run':
-        return (speed?step(speed,runningBands):[6.5,7.5,10.5][index])+climbingMet(e,speed);
+        return (speed?step(speed,runningBands):[6.5,7.5,10.5][index])+climbingMet({...e,minutes:movingMinutes(e)},speed);
       case 'treadmill':
         if(speed>=8.05&&speed<=20&&number(e.grade,0,20))return (3.5+metresPerMinute*(0.2+0.9*e.grade/100))/3.5;
         if(speed&&speed<8.05&&e.grade!=null)return walkingMet(metresPerMinute,e.grade);
@@ -467,13 +480,11 @@
         return e.level>0?5+(clamp(e.level,1,20)-1)/19*6.5:[5.5,9.3,11][index];
       }
       case 'hiking':
-        return clamp([5.3,6,7.5][index]+Math.min(2,climbingMet(e,speed))+(e.load||0)/e.weight*2,5.3,9.2);
+        return clamp([5.3,6,7.5][index]+Math.min(2,climbingMet({...e,minutes:movingMinutes(e)},speed))+(e.load||0)/e.weight*2,5.3,9.2);
       case 'outdoor_bike': {
         if(e.watts!=null)return step(e.watts,cyclingWatts);
-        const ride=e.activeMinutes>0?{...e,minutes:e.activeMinutes}:e;
-        const movingSpeed=e.distance&&ride.minutes?60*e.distance/ride.minutes:0;
-        return clamp((movingSpeed?cyclingSpeedMet(movingSpeed):[4,6.8,10][index])
-          +Math.min(2,climbingMet(ride,movingSpeed)),4,16.8);
+        return clamp((speed?cyclingSpeedMet(speed):[4,6.8,10][index])
+          +Math.min(2,climbingMet({...e,minutes:movingMinutes(e)},speed)),4,16.8);
       }
       case 'elliptical': return e.level>0?clamp(4+e.level/5,4,9):[4,5,9][index];
       case 'row': return e.watts!=null?step(e.watts,[[100,5],[150,7.5],[200,11],[Infinity,14]]):[3.5,5,7.3][index];
@@ -496,7 +507,7 @@
   function met(e,p){
     if(e.planMet!=null)return e.planMet;
     const index=effortIndex[e.effort]??1;
-    const estimate=activityMet(e,index);
+    const estimate=e.activityReference?.met??activityMet(e,index);
     if(e.version===2&&e.activeMinutes!=null&&e.minutes)return (estimate*e.activeMinutes+(e.minutes-e.activeMinutes)*1.3)/e.minutes;
     if(e.version===2||!p||!e.avgHr||e.distance||e.pace||e.watts!=null||e.swimMetres||e.steps||e.floors||e.jumpCount||
       kinds[e.kind]?.category==='strength'||kinds[e.kind]?.category==='mobility')return estimate;
@@ -516,7 +527,9 @@
     form:['按运动形式','Activity format','種目の形式'],effort:['按项目与主观强度粗估','Activity and perceived effort','種目と主観的強度'],
     count:['按动作频率','Movement rate','運動の頻度'],level:['按器械档位粗估','Machine level estimate','機器レベルから推定'],
     density:['按强度及组间密度粗估','Effort and set density','強度とセット密度'],fixed:['按项目平均值粗估','Typical activity estimate','種目の平均値'],
-    intervals:['按实打时间和休息粗估','Active play and breaks','実働と休憩から推定'],missing:['暂缺估算依据','Insufficient data','推定データ不足']
+    intervals:['按实打时间和休息粗估','Active play and breaks','実働と休憩から推定'],
+    missing:['暂缺估算依据','Insufficient data','推定データ不足'],
+    compendium:['按在线运动手册估算','Online activity reference estimate','運動資料に基づく推定']
   };
   // Adult Compendium 2024, 19–59 years. Fixed entries describe a reference activity.
   const referenceActivities={
@@ -541,6 +554,7 @@
     if(e.manual!=null)return e.manualType==='active'?'device':'total';
     if(e.weight==null)return 'missing';
     if(e.planMet!=null)return e.setLog?'plan':'legacy';
+    if(e.activityReference)return 'compendium';
     if(e.version===2&&e.activeMinutes!=null&&(referenceActivities[e.kind]||kinds[e.kind].levels||formatLevels[e.kind]?.[e.movement]))return 'intervals';
     if((e.version===2&&e.kind==='other')||kinds[e.kind].unrated)return 'missing';
     if(Object.hasOwn(formats[e.kind]||{},e.movement))return 'form';
@@ -563,7 +577,7 @@
   function estimate(e,p,restingRate=p?base(p).resting/1440:null){
     if(e.snapshot)return e.snapshot;
     e=withReferenceWeight(e,p);
-    const adultReference=referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
+    const adultReference=e.activityReference||referenceActivities[e.kind]||['ski','circuit'].includes(e.kind);
     const check=validity(e);
     const method=check.status!=='ok'||(adultReference&&p?.age>=60&&e.manual==null)?'missing':estimateMethod(e);
     if(method==='missing'||(e.weight==null&&restingRate==null&&method==='total')){
@@ -580,7 +594,7 @@
     return {intensity,gross,net,resting,method,status:'ok',
       modelVersion:method==='speed-interp'?cyclingModel:exerciseModel,
       restingBasis:restingRate!=null?(p?.bodyFat!=null?'profile-katch':'profile-mifflin'):rate==null?null:'standard-1met',
-      compendiumCodes:method==='speed-interp'?[...cyclingCodes]:referenceActivities[e.kind]?[referenceActivities[e.kind][0]]:[]};
+      compendiumCodes:method==='compendium'?[e.activityReference.code]:method==='speed-interp'?[...cyclingCodes]:referenceActivities[e.kind]?[referenceActivities[e.kind][0]]:[]};
   }
 
   function snapshot(e,profile){
@@ -608,7 +622,7 @@
     return Object.fromEntries(['protein','fat','carbs'].map((key,i)=>[key,kcal*split[i]/100/(i===1?9:4)]));
   }
 
-  const api={referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,withDefaultDuration,effective,base,burn,met,estimate,snapshot,summary,macros,parsePace,paceOf,distanceOf};
+  const api={activityGroups,activityReference,referenceActivities,methods,volume,cleanSets,inputIssue,validity,kinds,ranges,parts,categories,goals,strokes,formats,profile,exercise,withDefaultDuration,effective,base,burn,met,estimate,snapshot,summary,macros,parsePace,paceOf,distanceOf};
   root.Fitness=api;
   if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

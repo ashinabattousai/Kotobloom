@@ -22,7 +22,7 @@ function intakeCards(values, goal, targets, known, missing) {
           <span class="intake-title">当日摄入 ${icon('arrow',18)}</span>
           <span class="intake-amounts"><b id="food-kcal">${energyIncomplete&&!known.has('kcal')?'—':formatFood(values.kcal)}</b><span> / ${formatFood(target)} kcal</span></span>
           <span class="intake-meter" aria-hidden="true"><i style="width:${progress}%"></i></span>
-          <span class="intake-note">${energyIncomplete?(known.has('kcal')?'已知热量，部分记录缺项':'当天记录未提供热量'):goal==null?'标签参考量':delta===0?'已达到目标':delta>0?'距目标 '+formatFood(delta)+' kcal':'超出目标 '+formatFood(-delta)+' kcal'}</span>
+          <span class="intake-note">${energyIncomplete?(known.has('kcal')?'已知热量，部分记录缺项':'当天记录未提供热量'):goal==null?'标签参考量':Math.abs(delta)<0.05?'已达到目标':delta>0?'距目标 '+formatFood(delta)+' kcal':'超出目标 '+formatFood(-delta)+' kcal'}</span>
         </span>
         <span class="intake-face intake-detail" aria-hidden="true">
           <span class="intake-title">三大营养素 ${icon('arrow',18)}</span>

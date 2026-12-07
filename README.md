@@ -2,7 +2,7 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-当前开发基线为 **v0.14.9**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [多端同步、一起听和 Anki](docs/sync-and-listening.md) · [轻小说与 OPDS 书源](docs/novel-sources.md) · [放映室使用与视频插件](docs/theater.md) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
+当前开发基线为 **v0.14.10**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [多端同步、一起听和 Anki](docs/sync-and-listening.md) · [轻小说与 OPDS 书源](docs/novel-sources.md) · [放映室使用与视频插件](docs/theater.md) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
@@ -56,6 +56,7 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 ## 运动记录与训练计划
 
 - **饮食 → 能量与训练**显示当日摄入目标、预计消耗和运动记录。填写身体档案后可选择能量目标。已设置的手动摄入目标优先。
+- **AI 速记**优先用本机食物表和运动目录。缺项时查询 USDA FoodData Central、Open Food Facts 或 2024 Adult Compendium，匹配到名称和可换算份量时附上数据来源。查询失败或结果不明确时先保存原记录，将热量留待补充。
 - **记运动**支持按分类选择 42 个运动项目、复用最近记录和使用设备热量读数。户外骑行按速度插值估算，超出适用范围时仍可记录合理的运动数据。
 - **训练计划**可选择 8 个训练部位、推／拉组合、器械和时长。每完成一组可打卡并启动休息计时，结算时计入已完成部分。动作目录含 132 个训练动作，包括 12 个引体向上和悬垂变式。
 - **周期计划**支持按星期设摄入、蛋白质和训练目标，也可覆盖单日。对照图会区分已记录的实际值和计划，暂停日与热量缺失日排除在累计之外。

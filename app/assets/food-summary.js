@@ -2,6 +2,8 @@
 
 const foodNumber = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1});
 const formatFood = value => foodNumber.format(value);
+const foodAmountNumber = new Intl.NumberFormat('zh-CN',{maximumFractionDigits:3});
+const formatFoodAmount = value => foodAmountNumber.format(value);
 const foodEnergyLabel = (value,estimated=false) => value == null ? '热量未提供' : (estimated?'约 ':'')+formatFood(value)+' kcal';
 const foodEnergyEstimated = food => food.estimatedNutrients?.includes('kcal')||food.source==='recipe';
 function foodEnergyTotal(entries) {

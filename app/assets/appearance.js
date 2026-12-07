@@ -49,6 +49,7 @@
  sheet.addEventListener('cancel',e=>{e.preventDefault();close();});let outsideDown=false;const outside=e=>{const r=sheet.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};sheet.addEventListener('pointerdown',e=>outsideDown=e.target===sheet&&outside(e));sheet.addEventListener('click',e=>{if(outsideDown&&e.target===sheet&&outside(e))close();outsideDown=false;});
  function open(select,button){
   owner=button;ownerId=select.id;button.setAttribute('aria-expanded','true');
+  sheet.dataset.route=select.closest('#modal')?.dataset.route||route;
   const label=select.getAttribute('aria-label')||select.labels?.[0]?.textContent||'选择选项';
   const option=(o,disabled=false)=>`<button type="button" data-choice="${o.index}" aria-pressed="${o.selected}" ${o.disabled||disabled?'disabled':''}><span>${esc(o.text)}</span>${o.selected?icon('check'):''}</button>`;
   const options=[...select.children].map((node,i)=>node.tagName==='OPTGROUP'?`<div class="choice-group" role="group" aria-labelledby="choice-group-${i}"><h3 id="choice-group-${i}">${esc(node.label)}</h3>${[...node.children].map(o=>option(o,node.disabled)).join('')}</div>`:option(node)).join('');

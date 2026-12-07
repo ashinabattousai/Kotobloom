@@ -312,7 +312,9 @@ function showFitnessWorkout(seed,editing=false){
     const loadMode=fitnessCatalogueById.get(selectedMove)?.loadMode||
       (data.kind===current.kind&&data.movement===current.movement?current.loadMode:null);
     if(['assisted','added'].includes(loadMode))data.loadMode=loadMode;
-    const sameDetails=Fitness.kinds[kind].fields.every(k=>(data[k]||null)===(current[k]||null));
+    const sameDetails=Fitness.kinds[kind].fields.every(k=>(data[k]??null)===(current[k]??null));
+    if(current.activityReference&&current.kind===kind&&data.movement===current.movement&&data.effort===current.effort)
+      data.activityReference=current.activityReference;
     if(editing&&current.kind===kind&&current.planMet!=null&&data.effort===current.effort&&sameDetails){
       data.planMet=current.planMet;
       data.planItems=current.planItems;
@@ -350,7 +352,8 @@ function showFitnessWorkout(seed,editing=false){
     // Preserve the historical calculation and frozen estimate on a no-op save.
     const comparable=r=>Object.fromEntries(Object.entries(r).filter(([k])=>!['id','day','version','snapshot'].includes(k)));
     const before=comparable(e),after=comparable(data);
-    return Object.keys({...before,...after}).every(k=>before[k]===after[k])?e:data;
+    return Object.keys({...before,...after}).every(k=>k==='activityReference'
+      ?JSON.stringify(before[k])===JSON.stringify(after[k]):before[k]===after[k])?e:data;
   }
   function preview(){
     const values=workoutValues(),issue=Fitness.inputIssue(values),check=Fitness.validity(values);
@@ -384,6 +387,7 @@ function showFitnessWorkout(seed,editing=false){
     if(data.weight==null&&profile?.kg!=null&&method!=='missing'&&data.manual==null)
       notes.push(fl(['采用当天身体档案体重','Uses body weight from your profile for that date','当日の身体情報の体重を使用']));
     if(method==='speed-interp')notes.push('2024 Compendium · 01010–01060');
+    if(data.activityReference)notes.push('2024 Compendium · '+data.activityReference.code+' · '+data.activityReference.title);
     if(['speed','speed-interp','power','device','total','fixed','form','count','level'].includes(method))
       notes.push(localeText('强度仅记录体感','Effort records how it felt','強度は体感の記録'));
     if(Fitness.referenceActivities[kind]&&method!=='missing'&&data.manual==null)notes.push('2024 Compendium · '+Fitness.referenceActivities[kind][0]);
