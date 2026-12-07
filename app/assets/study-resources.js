@@ -105,7 +105,7 @@ function prepareStudyRoute(){
  if(route==='games'&&typeof renderGames==='undefined')
   return {load:()=>loadAssetScript('games'),message:'正在读取游戏库…'};
  if(route==='food-diary'&&!foodDiaryReady){
-  const scripts=['fitness-ui','fitness-capture','fitness-capture-sources','food-ui','food-online','food-online-ui','food-calendar','intake-cards'];
+  const scripts=['fitness-ui','fitness-capture','fitness-capture-dedup','fitness-capture-timing','fitness-capture-sources','food-ui','food-online','food-online-ui','food-calendar','intake-cards'];
   return {load:()=>Promise.all(scripts.map(loadAssetScript)).then(()=>{foodDiaryReady=true;}),message:'正在读取饮食与运动记录…'};
  }
  if(route==='training'&&typeof TRAINING==='undefined')return {load:()=>loadAssetScript('training-data'),message:'正在读取培训资料…'};

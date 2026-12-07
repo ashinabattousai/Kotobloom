@@ -110,3 +110,143 @@ test('quick capture looks up unknown records, preserves unmatched entries and fi
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('capture follows the calendar, retains clock times and tries other sources when needed',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:820},isMobile:true,hasTouch:true});
+  const calls=[];
+  await page.exposeFunction('dateLookupFixture',(kind,request)=>{
+   calls.push([kind,request]);
+   if(kind==='activity'){
+    if(request==='sports')return {html:'<table><tr><td>15200</td><td>6.0</td><td>Fencing, general</td></tr></table>'};
+    return {html:'<table><tr><td>02010</td><td>3</td><td>Exercise</td></tr></table>'};
+   }
+   if(request.includes('api.nal.usda.gov'))return {status:429};
+   if(request.includes(encodeURIComponent('测试鲜莓饮')))return {data:{hits:[{code:'9900012345678',
+    product_name_zh:'测试鲜莓饮',product_quantity_unit:'ml',nutriments:{'energy-kcal_100g':52}}]}};
+   return {data:{hits:[]}};
+  });
+  await page.addInitScript(()=>{
+   window.Android={loadSettings:()=>'{ "providers": [] }',stopSpeech(){},setTheme(){},musicCommand(){},
+    searchFood(token,url){dateLookupFixture('food',url).then(value=>NativeEvent('foodOnline',{token,...value}));},
+    searchActivityReference(token,group){dateLookupFixture('activity',group).then(value=>NativeEvent('activityReference',{token,...value}));}
+   };
+  });
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+  await page.evaluate(async()=>{
+   await nav('food-diary');
+   settings.providers=[{id:'fixture'}];
+   settings.active='fixture';
+   api=(messages,callback)=>{window.capturePrompt=messages[0].content;window.deliver=callback;return true;};
+  });
+  const devtools=await page.context().newCDPSession(page);
+  await devtools.send('Input.synthesizePinchGesture',{x:195,y:410,scaleFactor:1.6,gestureSourceType:'touch'});
+  assert.equal(await page.evaluate(()=>visualViewport.scale),1);
+  const [today,selected,yesterday]=await page.evaluate(()=>{
+   const date=calendarDate(Core.day());
+   date.setDate(date.getDate()-1);
+   const previous=Core.day(date);
+   date.setDate(date.getDate()-1);
+   return [Core.day(),Core.day(date),previous];
+  });
+  await page.locator('#food-date').click();
+  if(!await page.locator('[data-calendar-day="'+selected+'"]').count()){
+   await page.locator('[data-calendar-month="-1"]').click();
+  }
+  await page.locator('[data-calendar-day="'+selected+'"]').click();
+  const note='早上7点半吃两个鸡蛋，喝250毫升测试鲜莓饮。昨天晚上七点半击剑40分钟体重68kg。2026年12月2日 12:40吃了180克自制番茄蛋拌饭，吃了豆角。';
+  await page.getByRole('button',{name:'AI 速记',exact:true}).click();
+  assert.match(await page.locator('#fit-capture-form').innerText(),new RegExp(selected));
+  await page.locator('#fit-capture-note').fill(note);
+  await page.locator('#fit-capture-form [data-fit-preview]').click();
+  await page.waitForFunction(()=>typeof window.deliver==='function');
+  assert.match(await page.evaluate(()=>window.capturePrompt),new RegExp(today+'.*'+selected));
+  await page.evaluate(data=>window.deliver({text:JSON.stringify(data)}),{
+   foods:[
+    {name:'鸡蛋',meal:'breakfast',amount:2,unit:'个',evidence:'两个鸡蛋'},
+    {name:'测试鲜莓饮',meal:'breakfast',amount:250,unit:'mL',foodLookup:'Test berry beverage',evidence:'250毫升测试鲜莓饮'},
+    {name:'自制番茄蛋拌饭',meal:'lunch',amount:180,unit:'g',foodLookup:'Homemade tomato and egg rice',
+     recipe:{ingredients:[{name:'米饭',grams:80},{name:'鸡蛋',grams:15},{name:'食用油',grams:5}]},evidence:'180克自制番茄蛋拌饭'},
+    {name:'豆角',amount:null,unit:null,evidence:'吃了豆角'}
+   ],
+   workouts:[{kind:'other',movement:'击剑',bodyWeight:68,activityGroup:'conditioning-exercise',
+    activeMinutes:32,evidence:'击剑40分钟体重68kg'}]
+  });
+  await page.getByRole('heading',{name:'AI 速记预览'}).waitFor();
+  assert.equal(await page.evaluate(()=>state.foodDiary.entries.length+state.foodDiary.workouts.length),0);
+  await page.getByRole('button',{name:'确认记入'}).click();
+  await page.waitForFunction(()=>state.foodDiary.entries.length===4);
+  const [entries,workouts]=await page.evaluate(()=>[state.foodDiary.entries,state.foodDiary.workouts]);
+  assert.deepEqual(entries.map(e=>e.day),[selected,selected,'2026-12-02','2026-12-02']);
+  assert.deepEqual(entries.map(e=>e.time),['07:30','07:30','12:40','12:40']);
+  assert.deepEqual(entries.map(e=>e.food.source),['mext','off','recipe','manual']);
+  assert.equal(entries[1].food.kcal,52);
+  assert.ok(entries[2].food.kcal>0);
+  assert.ok(entries[2].food.estimatedNutrients.includes('kcal'));
+  assert.equal(workouts[0].day,yesterday);
+  assert.equal(workouts[0].time,'19:30');
+  assert.equal(workouts[0].minutes,40);
+  assert.equal(workouts[0].activityReference.code,'15200');
+  assert.ok(calls.some(([kind,value])=>kind==='activity'&&value==='sports'));
+  assert.ok(calls.some(([kind,value])=>kind==='food'&&value.includes('api.nal.usda.gov')));
+  assert.ok(calls.some(([kind,value])=>kind==='food'&&value.includes('search.openfoodfacts.org')));
+  await page.reload();
+  await page.evaluate(async()=>{await nav('food-diary');foodDay='2026-12-02';renderFoodDiary();});
+  assert.equal(await page.evaluate(()=>state.foodDiary.workouts[0].time),'19:30');
+  assert.equal(await page.getByText('待补份量',{exact:true}).count(),1);
+  await page.locator('.food-row').filter({hasText:'豆角'}).click();
+  await page.locator('#food-correct-capture').click();
+  await page.locator('#food-amount').fill('200');
+  await page.getByRole('button',{name:'更新原记录'}).click();
+  await page.waitForFunction(id=>state.foodDiary.entries.find(e=>e.id===id)?.amount===200,entries[3].id);
+  const corrected=await page.evaluate(id=>state.foodDiary.entries.find(e=>e.id===id),entries[3].id);
+  assert.equal(corrected.time,'12:40');
+  assert.equal(corrected.amount,200);
+  assert.equal(corrected.food.source,'cncdc');
+  assert.ok(await page.evaluate(id=>FoodDiary.nutrition(state.foodDiary.entries.find(e=>e.id===id)).kcal,corrected.id)>65);
+ }finally{await browser.close();}
+});
+
+test('capture keeps approximate counts out of calculations and resolves spoken gym shorthand',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+ try{
+  const page=await browser.newPage();
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+  const {workouts:results,entries}=await page.evaluate(async()=>{
+   await nav('food-diary');
+   await loadAssetScript('fitness-plans');
+   await loadCaptureFoodCatalog();
+   const gym={
+    foods:[
+     {name:'牛奶',meal:'breakfast',amount:1,unit:'袋',evidence:'牛奶一袋儿200ml'},
+     {name:'煎豆腐',meal:'dinner',amount:80,unit:'g',evidence:'80g煎豆腐'},
+     {name:'油',meal:'dinner',amount:12,unit:'g',evidence:'油12g'}
+    ],
+    workouts:[
+     {kind:'stairs',movement:'爬楼机',minutes:12,level:3,steps:800,evidence:'爬楼机12分钟3档0.5速，爬了不到800节，忘了多少节'},
+     {kind:'other',movement:'罗马椅负重拉',evidence:'罗马椅负重拉十五公斤'},
+     {kind:'other',movement:'宽外宽外展',evidence:'宽外宽外展15个×30kg×4组'},
+     {kind:'bike',movement:'骑行',distance:6,evidence:'骑行6公里'}
+    ]
+   };
+   const note='3月8号，牛奶一袋儿200ml，牛奶再一袋儿200ml，晚餐80g煎豆腐、油12g。'+gym.workouts.map(item=>item.evidence).join('。');
+   return captureBatch(JSON.stringify(gym),note,'2030-03-09',captureFoodCatalog(state.foodDiary),null,[],'2030-03-10');
+  });
+  assert.deepEqual(entries.map(row=>row.amount),[200,200,80,12]);
+  assert.deepEqual(entries.map(row=>row.food.basis),['100ml','100ml','100g','100g']);
+  assert.ok(entries.every(row=>row.food.kcal!=null));
+  assert.ok(entries[2].food.estimatedNutrients.includes('kcal'));
+  assert.deepEqual(results.map(row=>row.day),Array(4).fill('2030-03-08'));
+  assert.deepEqual(results.map(row=>row.kind),['stairs','weights','weights','outdoor_bike']);
+  assert.equal(results[0].steps,undefined);
+  assert.equal(results[0].level,3);
+  assert.equal(results[1].movementId,'roman-chair-back-extension');
+  assert.equal(results[1].loadMode,'added');
+  assert.equal(results[1].load,15);
+  assert.equal(results[2].movementId,'machine-hip-abduction');
+  assert.deepEqual([results[2].reps,results[2].load,results[2].sets],[15,30,4]);
+  assert.equal(results[3].minutes,24);
+  assert.equal(results[3].durationEstimate,'distance');
+ }finally{await browser.close();}
+});

@@ -31,6 +31,15 @@ const {chromium}=require('playwright');
     await submit.click();
     await page.evaluate(value=>window.deliver({text:JSON.stringify(value)}),batch);
     await page.waitForSelector('#modal:not([open])',{state:'attached'});
+    await launch.click();
+    await page.locator('#fit-capture-note').fill(note);
+    const previousCalls=await page.evaluate(()=>window.calls);
+    await submit.click();
+    await page.waitForFunction(count=>window.calls>count,previousCalls);
+    await page.evaluate(value=>window.deliver({text:JSON.stringify(value)}),batch);
+    await page.getByRole('heading',{name:'可能已记过'}).waitFor({timeout:4000});
+    assert.deepEqual(await page.evaluate(()=>[state.foodDiary.entries.length,state.foodDiary.workouts.length]),[1,2]);
+    await page.getByRole('button',{name:'保留原记录'}).click();
     await page.reload();
     const saved=await page.evaluate(()=>state.foodDiary);
     assert.equal(saved.workouts.length,2);
@@ -43,6 +52,28 @@ const {chromium}=require('playwright');
     assert.equal(saved.entries[0].food.unit,'个');
     assert.equal(saved.entries[0].food.kcal,67);
     assert.ok(saved.entries[0].food.estimatedNutrients.includes('kcal'));
+    assert.match(saved.entries[0].captureKey,/^[a-f0-9]{64}$/);
+    const duplicateCases=await page.evaluate(async note=>{
+      await nav('food-diary');
+      const diary=state.foodDiary;
+      const entry=diary.entries[0];
+      const clean=({captureKey,...row})=>row;
+      const legacy={entries:[clean(entry)],workouts:diary.workouts.map(clean)};
+      const same={entries:[{...entry}],workouts:diary.workouts.map(row=>({...row}))};
+      const twoServings={entries:[{...entry},{...entry}],workouts:[]};
+      const date=calendarDate(entry.day);
+      date.setDate(date.getDate()-1);
+      const anotherDay={entries:[{...entry,day:Core.day(date)}],workouts:[]};
+      await assignCaptureKeys(anotherDay,note);
+      const reversed={entries:[{...entry}],workouts:[...same.workouts].reverse()};
+      return [
+        captureAlreadyLogged(same,legacy),
+        captureAlreadyLogged(twoServings,legacy),
+        captureAlreadyLogged(anotherDay,diary),
+        captureStableIds(same).workouts[0].id===captureStableIds(reversed).workouts[1].id
+      ];
+    },note);
+    assert.deepEqual(duplicateCases,[true,false,false,true]);
     const portions=await page.evaluate(async()=>{
       await nav('food-diary');
       await loadCaptureFoodCatalog();

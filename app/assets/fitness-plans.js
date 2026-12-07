@@ -326,6 +326,9 @@ for(const [id,zh,en,ja,loadMode,unit,count,cue] of pullupMovements){
 }
 // Additional movements are available for explicit selection. Automatic programmes keep their original exercise pools.
 const catalogueMoveGroups=[
+ ['back','gym','added',[
+  '罗马椅背伸|Roman chair back extension|ローマンチェア・バックエクステンション|罗马椅挺身 罗马椅背屈伸 山羊挺身 罗马椅负重拉'
+ ]],
  ['legs','gym','machine',[
   '器械髋外展|Machine hip abduction|マシンヒップアブダクション|髋外展 宽外展 坐姿髋外展 外展机 臀外展 kuanwaizhan kwz hip abduction abductor',
   '器械髋内收|Machine hip adduction|マシンヒップアダクション|髋内收 内收机 kuanneishou hip adduction adductor',

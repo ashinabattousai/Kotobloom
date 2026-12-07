@@ -191,7 +191,11 @@ public class MainActivity extends Activity {
         viewportInsets = new WebViewInsets(root, web);
         applyWindowTheme(startupDark());
         setContentView(root);
-        WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
+        WebSettings ws=web.getSettings();
+        ws.setSupportZoom(false);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+        ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setMediaPlaybackRequiresUserGesture(true);
         ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient(){
@@ -626,7 +630,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void searchActivityReference(String token, String group) {
             if(destroyed||token==null||!token.matches("activity-search-[a-z0-9-]{1,64}")||group==null
-                    ||!group.matches("bicycling|conditioning-exercise|dancing|running|sports|walking|water-activities|winter-activities"))return;
+                    ||!group.matches("bicycling|conditioning-exercise|dancing|running|sports|walking|water-activities|winter-activities|home-activities|lawn-garden|transportation|video-games"))return;
             if(!submitNetwork(foodNetwork,()->{
                 java.net.HttpURLConnection connection=null;
                 try{

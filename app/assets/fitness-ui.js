@@ -144,7 +144,7 @@ function workoutDetails(e){
     .map(key=>(key==='load'?workoutLoadLabel(e.loadMode):key==='reps'?workoutRepsLabel(e.sets):fl(fitnessFields[key]))+' '+formatFood(e[key]));
   const format=Fitness.formats[e.kind]?.[e.movement];
   const movements=e.planItems?localeText(e.planItems+' 个动作',e.planItems+' movements',e.planItems+' 種目'):format?fl(format):e.movementId?'':e.movement;
-  return [movements,workoutDurationLabel(e),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
+  return [e.time,movements,workoutDurationLabel(e),distance?formatFood(distance)+' km':'',paceText,fl(fitnessEffort[e.effort]),fl(Fitness.methods[Fitness.estimate(e,null).method]),...extra].filter(Boolean).join(' · ');
 }
 function displayPace(pace){
   if(!pace)return '';
@@ -500,8 +500,10 @@ function saveFitnessWorkout(day,data,id){
   if(data.version===2&&!data.snapshot&&!data.durationUnknown){
     data={...data,snapshot:Fitness.snapshot(data,Fitness.effective(state.foodDiary.profiles,day))};
   }
-  const workout={id:id||newFoodId('workout'),day,...data};
   const existing=state.foodDiary.workouts;
+  const previous=id&&existing.find(item=>item.id===id);
+  const workout={id:id||newFoodId('workout'),day,...data,
+    ...(previous?.time?{time:previous.time}:{}),...(previous?.captureKey?{captureKey:previous.captureKey}:{})};
   const workouts=id&&existing.some(item=>item.id===id)?existing.map(item=>item.id===id?workout:item):[...existing,workout];
   fitnessLogOpen=true;
   if(!updateFoodDiary({...state.foodDiary,workouts}))return false;

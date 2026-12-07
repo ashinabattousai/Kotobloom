@@ -9,6 +9,8 @@
   const nutrients = Object.keys(limits);
   const validNumber = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
   const validId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,79}$/.test(value);
+  const validTime = value => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  const validCaptureKey = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
   const validStamp = value => Number.isSafeInteger(value) && value>0;
   const syncRows = ['entries','workouts'];
   const textField = (value, max=100) => typeof value === 'string' ? value.trim().slice(0,max) : '';
@@ -180,6 +182,8 @@
       if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;
       const portion = cleanPortion(entry);
       return portion ? {id:entry.id,day:entry.day,meal:entry.meal,...portion,
+        ...(validTime(entry.time)?{time:entry.time}:{}),
+        ...(validCaptureKey(entry.captureKey)?{captureKey:entry.captureKey}:{}),
         ...(validStamp(entry.updatedAt)?{updatedAt:entry.updatedAt}:{})} : null;
     });
     result.templates = uniqueList(value.templates, template=>{
@@ -205,6 +209,8 @@
       if (!item || !validDate(item.day) || !validId(item.id)) return null;
       const workout=fitness.exercise(item,{historical:true});
       return workout ? {id:item.id,day:item.day,...workout,
+        ...(validTime(item.time)?{time:item.time}:{}),
+        ...(validCaptureKey(item.captureKey)?{captureKey:item.captureKey}:{}),
         ...(validStamp(item.updatedAt)?{updatedAt:item.updatedAt}:{})} : null;
     });
     for(const key of syncRows){

@@ -303,7 +303,8 @@
   const exerciseModel='fitness-2026.12.1';
   const cyclingModel='bike-interp-2024.3';
   const activityGroups={bicycling:'01','conditioning-exercise':'02',dancing:'03',running:'12',
-    sports:'15',walking:'17','water-activities':'18','winter-activities':'19'};
+    sports:'15',walking:'17','water-activities':'18','winter-activities':'19',
+    'home-activities':'05','lawn-garden':'08',transportation:'16','video-games':'22'};
   function activityReference(row){
     if(!row||!Object.hasOwn(activityGroups,row.group)||typeof row.code!=='string'||
        !/^\d{5}$/.test(row.code)||!row.code.startsWith(activityGroups[row.group])||
