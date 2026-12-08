@@ -250,3 +250,66 @@ test('capture keeps approximate counts out of calculations and resolves spoken g
   assert.equal(results[3].durationEstimate,'distance');
  }finally{await browser.close();}
 });
+
+
+test('quick capture reuses historical nutrition and corrects an unknown piece weight in place',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:740}});
+  await page.addInitScript(()=>{
+   window.Android={loadSettings:()=>'{"providers":[]}',stopSpeech(){},setTheme(){},
+    searchFood(token){NativeEvent('foodOnline',{token,status:503});}};
+  });
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+  await page.evaluate(()=>nav('food-diary'));
+  await page.getByRole('button',{name:'AI 速记',exact:true}).waitFor();
+  await page.evaluate(()=>{
+   const historical=FoodDiary.cleanFood({id:'custom-food-history-nutrition',source:'label',
+     zh:'小素丸子',basis:'100g',kcal:300});
+   const shell=FoodDiary.cleanFood({id:'custom-food-shell',source:'manual',zh:'小素丸子',basis:'100g'});
+   updateFoodDiary({...state.foodDiary,foods:[shell],entries:[{id:'food-entry-history',day:'2026-01-03',
+     meal:'lunch',amount:25,food:historical}]});
+   settings.providers=[{id:'fixture'}];settings.active='fixture';
+   api=(messages,callback)=>{window.deliverCapture=callback;return true;};
+  });
+  const note='午餐两个小素丸子。';
+  const reply={workouts:[],foods:[{name:'小素丸子',meal:'lunch',amount:2,unit:'个',evidence:'两个小素丸子'}]};
+  async function capture(text,data){
+   await page.getByRole('button',{name:'AI 速记',exact:true}).click();
+   await page.locator('#fit-capture-note').fill(text);
+   await page.evaluate(()=>{window.deliverCapture=null;});
+   await page.locator('#fit-capture-form [data-fit-preview]').click();
+   await page.waitForFunction(()=>typeof window.deliverCapture==='function');
+   await page.evaluate(data=>window.deliverCapture({text:JSON.stringify(data)}),data);
+  }
+  await capture(note,reply);
+  await page.getByText('待补重量或容量',{exact:false}).first().waitFor();
+  await page.locator('#fit-preview-save').click();
+  await page.waitForFunction(()=>state.foodDiary.entries.length===2);
+  const before=await page.evaluate(()=>state.foodDiary.entries.at(-1));
+  assert.equal(before.food.kcal,null);
+  assert.equal(before.foodStatus,'weight');
+  await page.locator('[data-action=food-edit][data-value="'+before.id+'"]').click();
+  await page.locator('#food-correct-capture').click();
+  assert.equal(await page.locator('#food-amount').inputValue(),'');
+  await page.locator('#food-amount').fill('50');
+  await page.locator('#capture-portion-form [type=submit]').click();
+  await page.waitForFunction(()=>state.foodDiary.entries.at(-1).food.kcal===300);
+  const after=await page.evaluate(()=>({
+   entry:state.foodDiary.entries.at(-1),count:state.foodDiary.entries.length,
+   kcal:FoodDiary.nutrition(state.foodDiary.entries.at(-1)).kcal
+  }));
+  assert.equal(after.count,2);
+  assert.equal(after.entry.id,before.id);
+  assert.equal(after.entry.day,before.day);
+  assert.equal(after.entry.foodEvidence,'两个小素丸子');
+  assert.equal(after.kcal,150);
+  await capture(note,reply);
+  await page.getByRole('heading',{name:'可能已记过'}).waitFor();
+  await page.locator('#fit-preview-back').click();
+  assert.equal(await page.evaluate(()=>state.foodDiary.entries.length),2);
+  await capture('晚餐50克小素丸子。',{workouts:[],foods:[{name:'小素丸子',meal:'dinner',amount:50,unit:'g',evidence:'50克小素丸子'}]});
+  await page.locator('#fit-preview-save').waitFor();
+  assert.match(await page.locator('#modal').innerText(),/150 kcal/);
+ }finally{await browser.close();}
+});

@@ -11,8 +11,8 @@ android {
         applicationId 'com.kotobloom.app'
         minSdk 26
         targetSdk 36
-        versionCode 116
-        versionName '0.14.16'
+        versionCode 121
+        versionName '0.14.21'
     }
 
     sourceSets.main {

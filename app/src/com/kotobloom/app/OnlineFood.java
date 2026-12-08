@@ -39,8 +39,8 @@ final class OnlineFood {
             connection = (HttpURLConnection) url.toURL().openConnection();
             connection.setRequestMethod("GET");
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(8000);
-            connection.setReadTimeout(10000);
+            connection.setConnectTimeout(4000);
+            connection.setReadTimeout(5000);
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("User-Agent", "Kotobloom/" + version
                     + " (Android; https://github.com/ashinabattousai/Kotobloom/issues)");

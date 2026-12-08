@@ -73,6 +73,11 @@ public class MainActivity extends Activity {
     private final ExecutorService gameScans=networkPool();
     private final ExecutorService gameCovers=new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(4));
     private final ExecutorService foodNetwork=networkPool();
+    private static final int FOOD_PACK_PICKER=49;
+    private final ExecutorService foodPackFiles=Executors.newSingleThreadExecutor();
+    private final ExecutorService foodPackQueries=networkPool();
+    private OfflineFoodPack offlineFoodPack;
+    private volatile FoodPackRelease publishedFoodPack;
     private final ExecutorService bookNetwork=networkPool();
     private final OnlineBooks onlineBooks=new OnlineBooks(this);
     private final LocalBooks localBooks=new LocalBooks(this);
@@ -158,6 +163,7 @@ public class MainActivity extends Activity {
             event("coverPickResult", obj("token", token, "image", image, "error", error)));
         personalListening = new PersonalListening(this, this::event);
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
+        offlineFoodPack = new OfflineFoodPack(getFilesDir());
         music = new MusicLibraryBridge(this, this::event);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
@@ -612,6 +618,89 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean hasFoodKey() {
             try { return !destroyed && !readSecret("food-usda-key","").isEmpty(); }
             catch (Exception error) { return false; }
+        }
+        @JavascriptInterface public boolean hasOfflineFoodPack() {
+            return !destroyed && offlineFoodPack.hasPack();
+        }
+        @JavascriptInterface public boolean isInstallingFoodPack() {
+            return !destroyed && offlineFoodPack.isInstalling();
+        }
+        @JavascriptInterface public void chooseFoodPack() {
+            runOnUiThread(()->{
+                if (destroyed || offlineFoodPack.isInstalling()) return;
+                Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*");
+                try { startActivityForResult(intent,FOOD_PACK_PICKER); }
+                catch (android.content.ActivityNotFoundException error) {
+                    event("foodPack",obj("error","这台设备无法打开文件选择器。"));
+                }
+            });
+        }
+        @JavascriptInterface public void checkPublishedFoodPack() {
+            submitNetwork(foodPackFiles,()->{
+                try {
+                    publishedFoodPack=FoodPackRelease.check();
+                    FoodPackRelease release=publishedFoodPack;
+                    event("foodPack",release==null?obj("releaseStatus","unpublished"):
+                        obj("releaseStatus","ready").put("size",release.bytes).put("installedSize",release.installedBytes)
+                            .put("records",release.records));
+                } catch (Exception error) {
+                    publishedFoodPack=null;
+                    event("foodPack",obj("releaseStatus","unavailable"));
+                }
+            });
+        }
+        @JavascriptInterface public void downloadPublishedFoodPack() {
+            FoodPackRelease release=publishedFoodPack;
+            if (release==null || offlineFoodPack.isInstalling()) {
+                event("foodPack",obj("error","请先检查可用的离线食物库。"));
+                return;
+            }
+            submitNetwork(foodPackFiles,()->{
+                foodPackDownloadProgress(0);
+                try {
+                    long count=offlineFoodPack.downloadPublished(release,MainActivity.this::foodPackDownloadProgress,
+                            MainActivity.this::foodPackProgress);
+                    event("foodPack",new JSONObject(Collections.singletonMap("total",count)));
+                } catch (IOException error) {
+                    String detail=error.getMessage();
+                    if(detail==null || !detail.matches("[\\p{IsHan}\\s，。]+")) detail="下载失败，请检查网络或剩余空间后重试。";
+                    event("foodPack",obj("error",detail));
+                } catch (Exception error) {
+                    event("foodPack",obj("error","下载或安装失败，请重试。现有食物库仍可使用。"));
+                }
+            });
+        }
+        @JavascriptInterface public void downloadFoodPack(String address) {
+            if (address==null || address.length()>4096 || offlineFoodPack.isInstalling()) return;
+            submitNetwork(foodPackFiles,()->{
+                foodPackProgress(0);
+                try {
+                    long count=offlineFoodPack.download(address,MainActivity.this::foodPackProgress);
+                    event("foodPack",new JSONObject(Collections.singletonMap("total",count)));
+                } catch (Exception error) {
+                    event("foodPack",obj("error","下载或安装失败。请检查 HTTPS 下载链接、网络和剩余空间。"));
+                }
+            });
+        }
+        @JavascriptInterface public void removeFoodPack() {
+            if (offlineFoodPack.isInstalling()) return;
+            submitNetwork(foodPackFiles,()->{
+                if (offlineFoodPack.remove()) event("foodPack",new JSONObject(Collections.singletonMap("removed",true)));
+                else event("foodPack",obj("error","暂时无法移除，请稍后重试。"));
+            });
+        }
+        @JavascriptInterface public void searchOfflineFood(String token, String query, int page) {
+            if (destroyed || token==null || !token.matches("food-search-[a-z0-9-]{1,64}")
+                    || query==null || query.length()>100 || page<1 || page>20) return;
+            boolean accepted=submitNetwork(foodPackQueries,()->{
+                try {
+                    event("foodOnline",obj("token",token).put("data",offlineFoodPack.search(query,page)));
+                } catch (Exception error) {
+                    event("foodOnline",obj("token",token,"kind","invalid-pack"));
+                }
+            });
+            if (!accepted) event("foodOnline",obj("token",token,"kind","busy"));
         }
         @JavascriptInterface public void searchFood(String token, String address) {
             if (destroyed || token == null || address == null || !token.matches("food-search-[a-z0-9-]{1,64}")) return;
@@ -1155,8 +1244,38 @@ public class MainActivity extends Activity {
         })) event("userDictionaryChanged",obj("error","暂时无法导入词典，请重试。"));
     }
 
+    private void foodPackDownloadProgress(long bytes) {
+        event("foodPack",new JSONObject(Collections.singletonMap("downloaded",bytes)));
+    }
+
+    private void foodPackProgress(long bytes) {
+        event("foodPack",new JSONObject(Collections.singletonMap("bytes",bytes)));
+    }
+
     @Override protected void onActivityResult(int req,int result,Intent data) {
         super.onActivityResult(req,result,data);
+        if(req==FOOD_PACK_PICKER){
+            Uri uri=result==RESULT_OK&&data!=null ? data.getData() : null;
+            if (uri==null) { event("foodPack",new JSONObject(Collections.singletonMap("cancelled",true))); return; }
+            if (!"content".equals(uri.getScheme())) {
+                event("foodPack",obj("error","请通过系统文件选择器重新选择数据包。"));
+                return;
+            }
+            submitNetwork(foodPackFiles,()->{
+                foodPackProgress(0);
+                try {
+                    long count=offlineFoodPack.install(getContentResolver().openInputStream(uri),this::foodPackProgress);
+                    event("foodPack",new JSONObject(Collections.singletonMap("total",count)));
+                } catch (java.util.zip.ZipException error) {
+                    event("foodPack",obj("error","数据包文件格式不对或下载不完整。"));
+                } catch (IOException error) {
+                    event("foodPack",obj("error","数据包无法安装，请检查下载是否完整和设备剩余空间。"));
+                } catch (Exception error) {
+                    event("foodPack",obj("error","安装校验未通过，原有食物库仍可使用。"));
+                }
+            });
+            return;
+        }
         if(req==THEATER_PICKER){theaterPicked(result,data);return;}
         if(req==NOVEL_PICKER){novelPicked(result,data);return;}
         if (req==DICTIONARY_PICKER) { dictionaryPicked(result,data); return; }
@@ -1212,5 +1331,5 @@ public class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

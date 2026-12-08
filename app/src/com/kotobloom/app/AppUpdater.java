@@ -96,7 +96,7 @@ final class AppUpdater {
     private void check(boolean automatic) throws Exception {
         emit("checking", "", 0);
         preferences.edit().putLong("lastCheck", System.currentTimeMillis()).apply();
-        HttpURLConnection connection = open(AppUpdateRelease.ROOT + "latest/download/update.json");
+        HttpURLConnection connection = openReleaseAsset(AppUpdateRelease.ROOT + "latest/download/update.json");
         try {
             if (connection.getResponseCode() == 404) {
                 emit(release == null ? "unpublished" : readyStatus(), "", 0);
@@ -144,7 +144,7 @@ final class AppUpdater {
         File partial = new File(directory, "download-part.apk");
         emit("downloading", "", 0);
         MessageDigest hash = MessageDigest.getInstance("SHA-256");
-        HttpURLConnection connection = open(release.downloadUrl());
+        HttpURLConnection connection = openReleaseAsset(release.downloadUrl());
         try {
             requireSuccess(connection);
             try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(partial)) {
@@ -239,7 +239,7 @@ final class AppUpdater {
         return value.toString();
     }
 
-    private static HttpURLConnection open(String address) throws IOException {
+    static HttpURLConnection openReleaseAsset(String address) throws IOException {
         URL url = new URL(address);
         for (int hop = 0; hop < 4; hop++) {
             if (!AppUpdateRelease.acceptsDownloadHost(url)) throw new IOException("更新地址无效。");
@@ -247,7 +247,8 @@ final class AppUpdater {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(6500);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", "Kotobloom Android updater");
+            connection.setRequestProperty("User-Agent", "Kotobloom Android releases");
+            connection.setRequestProperty("Accept-Encoding","identity");
             int code;
             try { code = connection.getResponseCode(); }
             catch (IOException network) { connection.disconnect(); throw new IOException("连接更新服务失败，请稍后重试。"); }

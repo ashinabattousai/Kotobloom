@@ -40,134 +40,128 @@ assert.equal(Online.results('usda',{foods:[{...usda,fdcId:123456,dataType:'Found
   {nutrientId:2047,unitName:'KCAL',value:240}]}],totalPages:1}).matches[0].food.kcal,240);
 
 (async()=>{
-  const browser = await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
-  try {
-    const page = await browser.newPage({viewport:{width:390,height:820}});
-    const errors = [];
-    page.on('pageerror',e=>errors.push(e.message));
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:820}});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
     await page.addInitScript(()=>{
       window.requests=[];
       window.Android={
-        loadSettings:()=>JSON.stringify({providers:[],active:''}),
-        stopSpeech(){},
+        loadSettings:()=>JSON.stringify({providers:[],active:''}),stopSpeech(){},
         searchFood:(token,url)=>requests.push({token,url}),
         openExternal:url=>{window.lastOpen=url;}
       };
     });
     await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
-    const click = (action,value)=>page.locator('[data-action="'+action+'"]'+(value?'[data-value="'+value+'"]':'')).first().click();
-    const scope = name=>page.locator('[data-food-scope="'+name+'"]').click();
-    const fill = q=>page.locator('#food-find').fill(q);
-    const search = ()=>page.locator('#food-query-submit').click();
-    const requestList = ()=>page.evaluate(()=>requests);
-    const latest = async()=>(await requestList()).at(-1);
-    const respond = (token,payload)=>page.evaluate(([token,payload])=>NativeEvent('foodOnline',{token,...payload}),[token,payload]);
-    const snapshot = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.learning'))?.foodDiary || FoodDiary.empty());
-
+    const click=(action,value)=>page.locator('[data-action="'+action+'"]'+(value?'[data-value="'+value+'"]':'')).first().click();
+    const picker=()=>click('food-add','lunch');
+    const input=page.locator('#food-find');
+    const respond=(token,payload)=>page.evaluate(([token,payload])=>NativeEvent('foodOnline',{token,...payload}),[token,payload]);
+    const findRequest=async pattern=>{
+      await page.waitForFunction(pattern=>requests.some(req=>decodeURIComponent(req.url).includes(pattern)),pattern);
+      return page.evaluate(pattern=>requests.find(req=>decodeURIComponent(req.url).includes(pattern)),pattern);
+    };
+    const snapshot=()=>page.evaluate(()=>state.foodDiary);
     await click('nav','food-diary');
-    await click('food-add','lunch');
-    await fill('馒头');
-    await page.locator('[data-action=food-select][data-value=tfda-r2400201]').waitFor();
-    assert.equal(await page.locator('[data-action=food-select][data-value=tfda-r2400201]').count(),1);
-    await click('food-select','tfda-r2400201');
-    assert.match(await page.locator('#modal').innerText(),/248 kcal/);
+    await page.waitForFunction(()=>typeof updateFoodDiary==='function');
+    await page.evaluate(()=>{
+      const customized=FoodDiary.cleanFood({id:'custom-food-test-nutrition',source:'label',zh:'小素丸子',basis:'100g',kcal:300});
+      const empty=FoodDiary.cleanFood({id:'custom-food-test-empty',source:'manual',zh:'小素丸子',basis:'100g'});
+      updateFoodDiary({...state.foodDiary,foods:[empty],entries:[{id:'food-entry-history',day:'2026-01-03',
+        meal:'lunch',food:customized,amount:40}]});
+    });
+    await picker();
+    await input.fill('小素丸子');
+    const balls=page.locator('#food-results .food-row').filter({hasText:'小素丸子'});
+    await balls.first().waitFor();
+    assert.equal(await balls.count(),1);
+    assert.match(await balls.first().innerText(),/300 kcal/);
+    await balls.first().click();
+    await page.locator('#food-amount').fill('50');
+    assert.match(await page.locator('#food-estimate').innerText(),/150 kcal/);
+    assert.match(await page.locator('#modal').innerText(),/包装营养标签/);
     await page.locator('#food-back-to-search').click();
-    await fill('奶香馒头');
-    await page.locator('#food-more-off').click();
-    assert.equal(new URL((await latest()).url).searchParams.get('q'),'奶香馒头');
-    await scope('local');
-    await fill('鸡蛋');
-    assert.equal((await requestList()).length,1);
-    assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),'mext-12005');
+    assert.equal(await page.locator('[data-food-scope]').count(),0);
 
-    await scope('off');
-    await fill('おにぎり');
-    assert.equal((await requestList()).length,1);
-    await search();
-    const stale = await latest();
-    assert.equal(new URL(stale.url).searchParams.get('q'),'おにぎり');
-    await fill('無糖茶');
-    await search();
-    const active = await latest();
-    await respond(stale.token,{data:{hits:[{code:'90000000',product_name_ja:'过期结果'}],page_count:1}});
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),0);
-    await respond(active.token,{data:{hits:[{code:product.code,product_name_zh:'无糖茶'},
-      {code:'9876543210',product_name:'Unknown food'}],page_count:2}});
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
-    assert.equal((await snapshot()).entries.length,0);
-    assert.equal((await snapshot()).foods.length,0);
-    await scope('usda');
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),0);
-    await scope('off');
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
-    assert.equal((await requestList()).at(-1).token,active.token);
-
-    await click('food-online-item','off-9876543210');
-    await respond((await latest()).token,{status:404});
-    assert.match(await page.locator('#modal').innerText(),/核对原始资料后可手填/);
-    await page.locator('#food-back-to-search').click();
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),2);
-
-    await click('food-online-item','off-'+product.code);
-    const details = await latest();
-    assert.equal(new URL(details.url).pathname,'/api/v2/product/'+product.code+'.json');
-    await respond(details.token,{data:{product}});
+    await input.dispatchEvent('compositionstart');
+    await input.fill('测试组字');
+    await page.waitForTimeout(320);
+    assert.equal(await page.evaluate(()=>requests.some(row=>decodeURIComponent(row.url).includes('测试组字'))),false);
+    await input.dispatchEvent('compositionend');
+    const stale=await findRequest('测试组字');
+    await input.fill('０３４０ ００４７-０６９３');
+    const active=await findRequest('/product/034000470693.json');
+    await respond(stale.token,{data:{hits:[{code:'90000000',product_name_ja:'过期结果'}]}});
+    await respond(active.token,{data:{product:{...product,code:'0034000470693'}}});
+    const tea=page.locator('#food-results [data-value=off-0034000470693]');
+    await tea.waitFor();
+    assert.equal(await page.getByText('过期结果').count(),0);
+    assert.equal((await snapshot()).entries.length,1);
+    await tea.click();
     assert.match(await page.locator('#modal').innerText(),/每 100 mL/);
     await page.locator('#food-amount').fill('250');
     assert.match(await page.locator('#food-estimate').innerText(),/20 kcal/);
     await page.locator('#food-portion-original').click();
-    assert.equal(await page.evaluate(()=>lastOpen),Online.sourceUrl('off-'+product.code));
+    assert.match(await page.evaluate(()=>window.lastOpen),/product\/0034000470693/);
     await page.getByRole('button',{name:'保存记录',exact:true}).click();
-    let saved = await snapshot();
-    assert.equal(saved.entries[0].food.source,'off');
-    assert.equal(saved.entries[0].food.basis,'100ml');
+    const saved=await snapshot();
+    assert.equal(saved.entries.at(-1).food.basis,'100ml');
     assert.deepEqual(Core.validateImport({version:1,lang:'ja',custom:[],progress:{},foodDiary:saved}).foodDiary,saved);
-    assert.equal(saved.foods.length,0);
 
-    await click('food-add','lunch');
-    await fill('无糖茶');
-    assert.equal(await page.locator('[data-action=food-select][data-value=off-'+product.code+']').count(),1);
-    await scope('usda');
-    await fill('鸡蛋');
-    await search();
-    const base = await latest();
-    assert.equal(new URL(base.url).searchParams.get('query'),'Boiled egg');
-    await respond(base.token,{data:{foods:[usda],totalPages:2}});
-    await page.locator('#food-next-page').click();
-    const next = await latest();
-    assert.equal(new URL(next.url).searchParams.get('pageNumber'),'2');
-    await respond(next.token,{status:429});
-    assert.match(await page.locator('#food-result-count').innerText(),/上限/);
-    assert.equal((await snapshot()).entries.length,1);
-    await search();
-    await respond((await latest()).token,{data:{foods:[usda],totalPages:1}});
-    await click('food-online-item','usda-173424');
-    assert.match(await page.locator('#modal').innerText(),/155 kcal/);
-    await page.locator('#food-back-to-search').click();
-    assert.equal(await page.locator('[data-food-scope=usda]').getAttribute('aria-pressed'),'true');
-    assert.equal(await page.locator('[data-action=food-online-item]').count(),1);
-
-    await scope('off');
-    await fill('００００ ００００');
-    await search();
-    assert.equal(new URL((await latest()).url).pathname,'/api/v2/product/00000000.json');
-    await respond((await latest()).token,{status:404});
-    assert.match(await page.locator('#food-result-count').innerText(),/条码没有查到商品/);
-    await fill('０３４０ ００４７-０６９３');
-    await search();
-    assert.equal(new URL((await latest()).url).pathname,'/api/v2/product/034000470693.json');
-    await respond((await latest()).token,{data:{product:{...product,code:'0034000470693'}}});
-    assert.match(await page.locator('#modal').innerText(),/每 100 mL/);
-    await page.locator('#food-back-to-search').click();
-    assert.equal(await page.locator('[data-action=food-online-item][data-value=off-0034000470693]').count(),1);
-    assert.equal((await snapshot()).entries.length,1);
-    await page.setViewportSize({width:320,height:600});
-    assert.ok(await page.locator('#modal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    if(process.env.KOTOBLOOM_QA_OUT){
-      await page.setViewportSize({width:390,height:820});
-      await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'food-online.png'),animations:'disabled'});
+    await picker();
+    await input.fill('爆米花');
+    assert.match(await page.locator('#food-results').innerText(),/空气爆制/);
+    assert.match(await page.locator('#food-results').innerText(),/油爆/);
+    const air=await findRequest('popcorn+air+popped'),packaged=await findRequest('q=popcorn');
+    await respond(packaged.token,{data:{hits:[],page_count:1}});
+    const oil=await findRequest('popcorn+oil+popped');
+    await respond(air.token,{data:{foods:[{...usda,fdcId:167959,description:'Snacks, popcorn, air-popped',
+      foodNutrients:[{nutrientId:1008,unitName:'KCAL',value:387}]}],totalPages:1}});
+    await respond(oil.token,{status:429});
+    await page.getByText('更多方式',{exact:true}).click();
+    await page.getByRole('button',{name:'手填食物或包装标签'}).click();
+    await page.locator('#food-manual-kcal').fill('300');
+    await page.locator('[data-energy-unit=kJ]').click();
+    assert.equal(await page.locator('#food-manual-kcal').inputValue(),'1255.2');
+    await page.locator('[data-energy-unit=kcal]').click();
+    assert.equal(await page.locator('#food-manual-kcal').inputValue(),'300');
+    for(const [width,height] of [[320,540],[390,820],[820,1120],[1120,760]]){
+      await page.setViewportSize({width,height});
+      for(const theme of ['light','dark']){
+        const checked=await page.evaluate(theme=>{
+          document.body.dataset.theme=theme;
+          document.documentElement.style.fontSize='20px';
+          const modal=document.querySelector('#modal');
+          const title=modal.querySelector('#modal-title').getBoundingClientRect();
+          const close=modal.querySelector('.modal-close').getBoundingClientRect();
+          return modal.scrollWidth<=modal.clientWidth+1&&title.right<=close.left;
+        },theme);
+        assert.ok(checked,theme+' '+width);
+      }
     }
+    await page.evaluate(()=>{window.appBack();state.showChinese=false;});
+    await page.context().setOffline(true);
+    await picker();
+    for(const term of ['爆米花','爆穀']){
+      await input.fill(term);
+      assert.match(await page.locator('#food-results').innerText(),/空气爆制爆米花/);
+      assert.match(await page.locator('#food-results').innerText(),/油爆爆米花/);
+      assert.doesNotMatch(await page.locator('#food-results').innerText(),/Snacks, popcorn/);
+    }
+    for(const term of ['黑椒鸡块','上校鸡块']){
+      await input.fill(term);
+      assert.match(await page.locator('#food-result-count').innerText(),/参考/);
+      assert.match(await page.locator('#food-results').innerText(),/鸡块/);
+    }
+    const branded=await page.evaluate(async()=>{
+      await loadCaptureFoodCatalog();
+      const reply={foods:[{name:'上校鸡块',foodLookup:'chicken nuggets',amount:50,unit:'g',meal:'lunch',evidence:'50克上校鸡块'}],workouts:[]};
+      return captureBatch(JSON.stringify(reply),'午餐50克上校鸡块。',Core.day(),captureFoodCatalog(state.foodDiary)).entries[0];
+    });
+    assert.equal(branded.food.kcal,null);
+    assert.equal(branded.foodStatus,'missing');
     assert.deepEqual(errors,[]);
-    console.log('PASS online sources: explicit search, native bridge callbacks, stale results, pagination, volume, item links, selected-only persistence and backup.');
+    console.log('PASS unified search, personal nutrition, IME, stale network responses, barcode, volume, source links, energy units and responsive dialogs.');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

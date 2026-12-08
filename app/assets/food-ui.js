@@ -10,20 +10,36 @@ function updateFoodDiary(next) {
   return updateLearning({foodDiary:FoodDiary.trackChanges(state.foodDiary,next)});
 }
 
+function foodDialog(content) {
+  dialog(content);
+  const modal=$('#modal'), title=modal.querySelector('#modal-title');
+  if(!title)return;
+  const header=document.createElement('header');
+  header.className='food-dialog-head';
+  header.append(title,modal.querySelector('.modal-close'));
+  modal.prepend(header);
+}
+
+const foodEntryStates={amount:'待补份量',weight:'待补重量或容量',preparation:'待选做法或同款',missing:'营养资料缺失',failed:'查询失败'};
+const foodEntryEnergy=entry=>foodEntryStates[entry.foodStatus]||
+  (capturePortionUnspecified(entry.food)?'待补份量':foodEnergyLabel(FoodDiary.nutrition(entry).kcal,foodEnergyEstimated(entry.food)));
+
 function foodNames(food) {
-  if(!state.showChinese&&(food.ja||food.en)){
-    const language=state.lang==='ja'?'ja':'en', alternate=language==='ja'?'en':'ja';
-    return '<strong lang="'+(food[language]?language:alternate)+'">'+esc(food[language]||food[alternate]||localeText('未提供译名','Name unavailable in this language','この言語での食品名なし'))+'</strong>';
-  }
-  const lead = food.zh || food.ja || food.en;
-  return '<strong lang="'+(food.zh?'zh-CN':food.ja?'ja':'en')+'">'+esc(lead)+'</strong>'+
-    ((food.zh && (food.ja || food.en)) || (!food.zh && food.ja && food.en)
-      ? '<small class="food-names">'+(food.zh && food.ja ? '<span lang="ja">'+esc(food.ja)+'</span>' : '')+
-        (food.en && (food.zh || food.ja) ? '<span lang="en">'+esc(food.en)+'</span>' : '')+'</small>' : '');
+  const name=FoodOnline.localize(food);
+  const chinese=name.zh||name.zhHant;
+  const lead=chinese||name.ja||name.en;
+  return '<strong lang="'+(chinese?'zh':name.ja?'ja':'en')+'">'+esc(lead)+'</strong>';
+}
+
+function foodOriginalNames(food) {
+  if(!(food.zh||food.zhHant)||!(food.en||food.ja))return '';
+  return '<details class="food-search-more"><summary>原文品名</summary><p class="sub">'+
+    [food.ja,food.en].filter(Boolean).map(esc).join(' · ')+'</p></details>';
 }
 
 function foodSourceLabel(food) {
   return food.source === 'mext' ? '日本食品成分表 · 可食部 · '+food.id.slice(5)
+    : food.source === 'pc-china' ? '中国食物成分 · OCR 整理资料'
     : food.source === 'cncdc' ? '中国食物成分表'
     : food.source === 'nhc' ? '中国卫健委'
     : food.source === 'tfda' ? '台湾食品营养资料库 · 每 100 g'
@@ -66,7 +82,7 @@ function renderFoodMeal(meal,label,entries) {
     '<h2 id="food-meal-'+meal+'">'+label+'</h2><span class="food-meal-total">'+foodEnergyTotal(entries)+'</span>'+
     '<button class="small-link" data-action="food-add" data-value="'+meal+'" aria-label="添加'+label+'">'+icon('plus',17)+' 添加</button></div>'+
     (entries.length?'<ul class="food-meal-entries">'+entries.map(entry=>'<li><button class="food-row" data-action="food-edit" data-value="'+entry.id+'">'+
-      '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+(capturePortionUnspecified(entry.food)?'待补份量':foodEnergyLabel(FoodDiary.nutrition(entry).kcal,foodEnergyEstimated(entry.food)))+'</strong>'+
+      '<span>'+foodNames(entry.food)+'</span><span class="food-row-values"><strong>'+foodEntryEnergy(entry)+'</strong>'+
       '<small>'+(entry.time?esc(entry.time)+' · ':'')+(capturePortionUnspecified(entry.food)?'':formatFoodAmount(entry.amount)+' '+esc(unitOfFood(entry.food)))+'</small></span></button></li>').join('')+'</ul>'+
       '<button class="small-link food-save-template" data-action="food-save-template" data-value="'+meal+'">存为常用餐</button>'
       :'')+'</section>';
@@ -103,17 +119,21 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   if ($('#modal').open) closeDialog();
   const previous = [...state.foodDiary.entries].reverse().find(item=>item.food.id === food.id && item.food.basis === food.basis);
   const amount = entry?.amount ?? previous?.amount ?? (food.basis === 'serving' ? 1 : 100);
-  const missingCapture=entry?.id.startsWith('entry-')&&food.source==='manual'&&food.kcal==null;
+  const missingCapture=!!entry&&(!!entry.foodStatus||entry.id.startsWith('entry-')&&food.source==='manual'&&food.kcal==null);
   const sourceUrl = food.source==='mext'?foodSourcePage:FoodOnline.sourceUrl(food.id)||FoodDiary.cleanFood(food)?.provenance?.url;
   const nutritionAtBase = [['protein','蛋白质','g'],['fat','脂肪','g'],['carbs','碳水','g'],['fiber','膳食纤维','g'],
     ['sugars','糖','g'],['sodiumMg','钠','mg'],['saltG','盐','g']].filter(([key])=>food[key]!=null).map(([key,label,unit])=>
     label+' '+(food.traceNutrients?.includes(key)?'微量':(food.estimatedNutrients?.includes(key)?'约 ':'')+formatFood(food[key])+' '+unit)).join(' · ');
-  dialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
+  foodDialog('<h2>'+ (entry?'编辑记录':'确认份量')+'</h2><p class="food-form-names">'+foodNames(food)+'</p>'+
     '<p class="sub">'+esc(foodSourceLabel(food))+' · '+foodReference(food)+' · '+foodEnergyLabel(food.kcal,foodEnergyEstimated(food))+'</p>'+
-    (nutritionAtBase?'<p class="sub">'+nutritionAtBase+'</p>':'')+(sourceUrl?'<button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
+    (nutritionAtBase?'<p class="sub">'+nutritionAtBase+'</p>':'')+foodOriginalNames(FoodOnline.localize(food))+
+    (origin?.query&&FoodOnline.relatedFoods(origin.query).some(row=>row.id===food.id)?'<p class="sub">这是同类食物的参考数据。所搜商品的实际热量请以包装或品牌资料为准。</p>':'')+
+    (food.source==='recipe'&&food.serving?'<p class="sub">'+esc(food.serving)+'</p>':'')+
+    (food.recipe&&origin?'<button type="button" class="small-link" id="food-adjust-selected-recipe">调整配方</button>':'')+(sourceUrl?'<button class="small-link" id="food-portion-original">查看原始资料</button>':'')+
     '<form id="food-portion-form"><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(entry?.meal||selectedMeal)+'</select>'+
-    foodAmountInput(amount)+(missingCapture?'<button type="button" class="small-link" id="food-correct-capture">补实际份量</button>':'')+
+    foodAmountInput(amount)+(missingCapture?'<button type="button" class="small-link" id="food-correct-capture">'+(entry.foodStatus==='preparation'?'选择食物或做法':'补实际份量')+'</button>':'')+
     (entry?.time?'<p class="sub">记录时间 '+esc(entry.time)+'</p>':'')+
+    (entry?.foodEvidence?'<details class="food-search-more"><summary>速记原文</summary><p class="sub">'+esc(entry.foodEvidence)+'</p></details>':'')+
     '<p class="food-form-estimate" id="food-estimate" aria-live="polite"></p>'+
     '<div class="actions"><button type="submit" class="btn">保存记录</button>'+
     (entry?'<button type="button" class="btn ghost" data-action="food-delete" data-value="'+entry.id+'">删除记录</button>'
@@ -121,12 +141,14 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
   $('#food-unit').textContent = '（'+unitOfFood(food)+'）';
   const update = () => {
     const amount = $('#food-amount').valueAsNumber;
-    const result = Number.isFinite(amount) && amount > 0 ? foodEnergyLabel(FoodDiary.nutrition({food,amount}).kcal,foodEnergyEstimated(food)) : '—';
+    const result = entry?.foodStatus ? foodEntryEnergy(entry) : Number.isFinite(amount) && amount > 0 ? foodEnergyLabel(FoodDiary.nutrition({food,amount}).kcal,foodEnergyEstimated(food)) : '—';
     $('#food-estimate').textContent = '本次热量 '+result;
   };
   $('#food-amount').addEventListener('input',update);
   update();
-  if (missingCapture) $('#food-correct-capture').onclick=()=>showCapturePortion(entry,origin);
+  if (missingCapture) $('#food-correct-capture').onclick=()=>entry.foodStatus==='preparation'?
+    drawFoodPicker(entry.meal,entry.food.zh,{correction:entry}):showCapturePortion(entry,origin);
+  $('#food-adjust-selected-recipe')?.addEventListener('click',()=>showRecipeBuilder([...foodPicker.local.values()],origin,food));
   if (sourceUrl) $('#food-portion-original').onclick = ()=>openFoodDatabase(sourceUrl);
   if (!entry) $('#food-back-to-search').onclick = ()=>drawFoodPicker($('#food-meal-select').value,origin?.query,origin);
   $('#food-portion-form').onsubmit = event=>{
@@ -134,7 +156,7 @@ function showFoodPortion(food, entry=null, origin=currentFoodPickerState()) {
     const meal = $('#food-meal-select').value;
     const portion = FoodDiary.cleanPortion({food,amount:$('#food-amount').valueAsNumber});
     if (!portion || !Object.hasOwn(FoodDiary.meals,meal)) return;
-    const record = { id:entry?.id ?? newFoodId('food-entry'),day:entry?.day ?? foodDate(),meal,...portion,...(entry?.time?{time:entry.time}:{}),...(entry?.captureKey?{captureKey:entry.captureKey}:{}) };
+    const record = { ...(entry||{}),id:entry?.id ?? newFoodId('food-entry'),day:entry?.day ?? foodDate(),meal,...portion,...(entry?.time?{time:entry.time}:{}),...(entry?.captureKey?{captureKey:entry.captureKey}:{}) };
     const entries = entry ? state.foodDiary.entries.map(item=>item.id === entry.id ? record : item)
       : [...state.foodDiary.entries,record];
     const foods=food.source==='recipe'&&!state.foodDiary.foods.some(item=>item.id===food.id)
@@ -162,7 +184,12 @@ function showRecipeBuilder(catalog,origin,preset=null) {
   const name=$('#recipe-name'),search=$('#recipe-search'),selector=$('#recipe-ingredient'),grams=$('#recipe-grams'),weight=$('#recipe-yield');
   if(preset)weight.value=preset.recipe.weight;
   const id=newFoodId('custom-food');
-  const estimate=()=>FoodDiary.estimateRecipe({id,name:name.value,ingredients,weight:weight.valueAsNumber});
+  const estimate=()=>{
+    const food=FoodDiary.estimateRecipe({id,name:name.value,ingredients,weight:weight.valueAsNumber});
+    if(!food)return null;
+    const detail=ingredients.map(part=>(part.food.zh||part.food.ja||part.food.en)+' '+formatFood(part.amount)+' g').join('、');
+    return {...food,serving:'成品 '+formatFood(weight.valueAsNumber)+' g · '+detail,estimatedNutrients:FoodDiary.nutrients};
+  };
   function preview() {
     const food=estimate();
     $('#recipe-preview').textContent=food?'每 100 g · '+foodEnergyLabel(food.kcal):'填写原料和成品重量后可查看估算。';
@@ -207,11 +234,12 @@ function showRecipeBuilder(catalog,origin,preset=null) {
 
 function showCapturePortion(entry,origin){
   closeDialog();
-  const currentUnit=capturePortionUnspecified(entry.food)?'g':unitOfFood(entry.food);
+  const needsAmount=capturePortionUnspecified(entry.food)||entry.foodStatus==='amount'||entry.foodStatus==='weight';
+  const currentUnit=needsAmount?(entry.food.piece?.basis==='100ml'?'mL':'g'):unitOfFood(entry.food);
   const units=[...new Set(['g','mL','个','份','碗','杯','片','袋','盒','块',currentUnit])];
-  dialog('<h2>补实际份量</h2><p class="food-form-names">'+foodNames(entry.food)+'</p>'+
+  foodDialog('<h2>补实际份量</h2><p class="food-form-names">'+foodNames(entry.food)+'</p>'+
     '<form id="capture-portion-form"><div class="food-form-pair"><div>'+
-    foodAmountInput(capturePortionUnspecified(entry.food)?'':entry.amount)+'</div>'+
+    foodAmountInput(needsAmount?'':entry.amount)+'</div>'+
     '<div><label for="capture-portion-unit">单位</label><select id="capture-portion-unit">'+
     units.map(unit=>'<option value="'+esc(unit)+'"'+(unit===currentUnit?' selected':'')+'>'+esc(unit)+'</option>').join('')+
     '</select></div></div><p class="sub" id="capture-portion-status" role="status"></p>'+
@@ -249,8 +277,12 @@ function showCapturePortion(entry,origin){
         status.textContent='这条记录已更新，请重新打开。';
         return;
       }
-      const updated=match?{...entry,...match}:added;
-      finishFoodSave({...diary,entries:diary.entries.map(row=>row.id===entry.id?updated:row)},match?
+      if(match?.foodStatus==='preparation'){
+        drawFoodPicker(entry.meal,entry.food.zh,{correction:{...added,foodStatus:'preparation'}});
+        return;
+      }
+      const updated={...added,...match,foodStatus:match?.food?.kcal!=null?undefined:match?.foodStatus||'missing'};
+      finishFoodSave({...diary,entries:diary.entries.map(row=>row.id===entry.id?updated:row)},updated.food.kcal!=null?
         '份量已更新，热量 '+foodEnergyLabel(FoodDiary.nutrition(updated).kcal,foodEnergyEstimated(updated.food))+'。':
         '份量已更新。还缺可靠的热量资料，可填写营养标签。');
     }catch{
@@ -268,17 +300,24 @@ function showManualFood(item=null, origin=currentFoodPickerState(), entry=null) 
   const numberField = (key,label,required=false) =>
     '<label for="food-manual-'+key+'">'+label+'</label><input id="food-manual-'+key+'" type="number" min="0" max="'+(key==='kcal'?9000:1000)+
     '" step="any" inputmode="decimal" '+(required?'required':'')+'>';
-  dialog('<h2>'+(entry?'补全速记食物':'手填食物')+'</h2><form id="food-manual-form">'+
+  foodDialog('<h2>'+(entry?'补全速记食物':'手填食物')+'</h2><form id="food-manual-form">'+
     '<label for="food-manual-zh">常用名称</label><input id="food-manual-zh" maxlength="100" required value="'+esc(title)+'">'+
     '<div class="food-form-pair"><div><label for="food-manual-ja">日文名（可留空）</label><input id="food-manual-ja" maxlength="100" value="'+esc(item?.ja)+'"></div>'+
     '<div><label for="food-manual-en">英文名（可留空）</label><input id="food-manual-en" maxlength="100" value="'+esc(item?.en)+'"></div></div>'+
     '<div class="food-form-pair"><div><label for="food-manual-basis">营养表基准</label><select id="food-manual-basis"><option value="serving">每份</option><option value="100g">每 100 g</option><option value="100ml">每 100 mL</option></select></div>'+
     '<div id="food-unit-group"><label for="food-manual-unit">每份怎么计</label><input id="food-manual-unit" value="份" maxlength="16" placeholder="例如 个、瓶"></div></div>'+
     '<p class="sub">按上面选择的基准填写。包装上没有的营养项可以留空。</p>'+
-    '<div class="food-form-pair"><div><label for="food-manual-energy-unit">热量单位</label><select id="food-manual-energy-unit"><option value="kcal">千卡 kcal</option><option value="kJ">千焦 kJ</option></select></div>'+
-    '<div>'+numberField('kcal','热量 kcal')+'</div></div>'+
+    '<div class="food-energy-field">'+numberField('kcal','热量')+
+    '<select id="food-manual-energy-unit" data-inline-choice hidden aria-label="热量单位"><option value="kcal">kcal</option><option value="kJ">kJ</option></select>'+
+    '<div class="food-energy-units" role="group" aria-label="热量单位"><button type="button" data-energy-unit="kcal" aria-pressed="true">kcal</button>'+
+    '<button type="button" data-energy-unit="kJ" aria-pressed="false">kJ</button></div></div>'+
     '<div class="food-form-pair"><div>'+numberField('protein','蛋白质 g')+'</div>'+
     '<div>'+numberField('fat','脂肪 g')+'</div><div>'+numberField('carbs','碳水 g')+'</div></div>'+
+    '<details class="food-search-more"><summary>品牌、条码与单份重量</summary>'+
+    '<div class="food-form-pair"><div><label for="food-manual-brand">品牌</label><input id="food-manual-brand" maxlength="100" value="'+esc(item?.brand)+'"></div>'+
+    '<div><label for="food-manual-barcode">条码</label><input id="food-manual-barcode" inputmode="numeric" maxlength="25" value="'+esc(item?.barcode)+'"></div></div>'+
+    '<div class="food-form-pair"><div><label for="food-manual-piece-unit">计数单位</label><input id="food-manual-piece-unit" maxlength="16" placeholder="例如 个、袋" value="'+esc(item?.piece?.unit)+'"></div>'+
+    '<div><label for="food-manual-piece-amount">每个或每袋的 g／mL</label><input id="food-manual-piece-amount" type="number" min="0.001" step="any" value="'+esc(item?.piece?.amount)+'"></div></div></details>'+
     '<label for="food-manual-source">数据来源</label><select id="food-manual-source"><option value="label">包装营养标签</option><option value="manual">个人录入</option></select>'+
     '<div class="food-form-pair"><div><label for="food-meal-select">餐次</label><select id="food-meal-select">'+mealOptions(entry?.meal||selectedMeal)+'</select></div>'+
     '<div>'+foodAmountInput(entry?.amount??1)+'</div></div>'+
@@ -305,7 +344,14 @@ function showManualFood(item=null, origin=currentFoodPickerState(), entry=null) 
       ? formatFood(servingEnergy)+' '+energyUnit.value+(energyUnit.value==='kJ'?'（'+formatFood(FoodDiary.energyKcal(servingEnergy,'kJ'))+' kcal）':'') : '—');
   }
   $('#food-manual-form').addEventListener('input',update);
+  const energyButtons=[...document.querySelectorAll('#modal [data-energy-unit]')];
+  for(const button of energyButtons)button.onclick=()=>{
+    if(energyUnit.value===button.dataset.energyUnit)return;
+    energyUnit.value=button.dataset.energyUnit;
+    energyUnit.dispatchEvent(new Event('change',{bubbles:true}));
+  };
   energyUnit.addEventListener('change',()=>{
+    for(const button of energyButtons)button.setAttribute('aria-pressed',String(button.dataset.energyUnit===energyUnit.value));
     if (energyInput.value !== '' && Number.isFinite(energyInput.valueAsNumber)) {
       const next = energyUnit.value==='kJ' ? energyInput.valueAsNumber*4.184 : energyInput.valueAsNumber/4.184;
       energyInput.value = String(Number(next.toFixed(4)));
@@ -320,7 +366,8 @@ function showManualFood(item=null, origin=currentFoodPickerState(), entry=null) 
   $('#food-manual-form').onsubmit = event=>{
     event.preventDefault();
     const food = FoodDiary.cleanFood({id:newFoodId('custom-food'),zh:get('zh'),ja:get('ja'),en:get('en'),
-      source:get('source'),basis:basis.value,unit:get('unit'),
+      source:get('source'),basis:basis.value,unit:get('unit'),brand:get('brand'),barcode:get('barcode'),
+      piece:{basis:basis.value,unit:get('piece-unit'),amount:FoodDiary.optionalNumber(get('piece-amount'))},
       ...Object.fromEntries(['kcal','protein','fat','carbs'].map(key=>[key,key==='kcal'
         ? FoodDiary.energyKcal(FoodDiary.optionalNumber(get(key)),energyUnit.value)
         : FoodDiary.optionalNumber(get(key))]))});
@@ -328,7 +375,7 @@ function showManualFood(item=null, origin=currentFoodPickerState(), entry=null) 
     if (!portion || !food.zh) return toast('请检查名称、份量和已填写的营养数值。');
     const meal = $('#food-meal-select').value;
     const diary=state.foodDiary;
-    const record = entry?{...entry,meal,...portion}:{id:newFoodId('food-entry'),day:foodDate(),meal,...portion};
+    const record = entry?{...entry,meal,...portion,foodStatus:food.kcal==null?'missing':undefined}:{id:newFoodId('food-entry'),day:foodDate(),meal,...portion};
     const entries=entry?diary.entries.map(item=>item.id===entry.id?record:item):[...diary.entries,record];
     const foods=food.kcal!=null||!entry?[...diary.foods,food]:diary.foods;
     finishFoodSave({...diary,foods,entries},entry?'原食物记录已更新。':'食物已保存并记入'+FoodDiary.meals[meal]+'。');
@@ -339,7 +386,7 @@ function showFoodGoal() {
   const effectiveDay=foodDate();
   const goal=FoodDiary.goalOn(state.foodDiary,effectiveDay);
   const targets=FoodDiary.macroGoalOn(state.foodDiary,effectiveDay);
-  dialog('<h2>每日营养目标</h2><form id="food-goal-form"><label for="food-goal">热量（kcal）</label>'+
+  foodDialog('<h2>每日营养目标</h2><form id="food-goal-form"><label for="food-goal">热量（kcal）</label>'+
     '<input id="food-goal" value="'+(goal??'')+'" type="number" min="1" max="20000" step="any" inputmode="numeric">'+
     '<div class="food-goal-macros">'+Object.entries(foodMacroLabels).map(([key,label])=>`<div><label for="food-goal-${key}">${label}（g）</label><input id="food-goal-${key}" type="number" min="0" max="2000" step="any" inputmode="decimal" value="${targets?.[key]??''}"></div>`).join('')+'</div>'+
     '<p class="sub">'+localeText('从 '+effectiveDay+' 起生效。手动目标优先于自动维持目标。','Applies from '+effectiveDay+'. Manual targets take priority over automatic maintenance targets.',effectiveDay+'から適用されます。手動の目標を優先します。')+'</p><button class="btn" type="submit">保存</button></form>');
@@ -355,7 +402,7 @@ function showFoodGoal() {
 function saveFoodTemplate(meal) {
   const entries = currentFoodEntries().filter(entry=>entry.meal===meal);
   if (!entries.length) return;
-  dialog('<h2>存为常用餐</h2><form id="food-template-form"><label for="food-template-name">这餐叫什么？</label>'+
+  foodDialog('<h2>存为常用餐</h2><form id="food-template-form"><label for="food-template-name">这餐叫什么？</label>'+
     '<input id="food-template-name" required maxlength="50" value="'+FoodDiary.meals[meal]+'">'+
     '<p class="sub">'+entries.length+' 项，合计 '+foodEnergyTotal(entries)+'</p><button class="btn" type="submit">保存常用餐</button></form>');
   $('#food-template-form').onsubmit = event=>{
@@ -368,7 +415,7 @@ function saveFoodTemplate(meal) {
 }
 
 function showFoodTemplates() {
-  dialog('<h2>常用餐</h2>'+(state.foodDiary.templates.length
+  foodDialog('<h2>常用餐</h2>'+(state.foodDiary.templates.length
     ? '<ul class="food-template-list">'+state.foodDiary.templates.map(template=>'<li><div><strong>'+esc(template.name)+'</strong><p class="sub">'+
       FoodDiary.meals[template.meal]+' · '+template.items.length+' 项 · '+foodEnergyTotal(template.items)+'</p></div>'+
       '<div class="food-template-actions"><button class="btn secondary" data-action="food-repeat" data-value="'+template.id+'">记到当天</button>'+
@@ -402,7 +449,13 @@ document.addEventListener('click',event=>{
     case 'food-manual': return showManualFood();
     case 'food-select': {
       const food = foodPicker?.local.get(value);
-      if (food) return showFoodPortion(food);
+      if (food) {
+        const correction=foodPicker?.correction;
+        if(!correction)return showFoodPortion(food);
+        const portion=FoodDiary.portionOf(food,correction.amount,unitOfFood(correction.food));
+        return showFoodPortion(portion?.food||food,{...correction,foodStatus:undefined,
+          amount:portion?.amount??'',food:portion?.food||food});
+      }
       break;
     }
     case 'food-adjust-recipe': {
