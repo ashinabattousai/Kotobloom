@@ -73,7 +73,8 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
       assert.equal(await page.locator('#food-results [data-action=food-select]').first().getAttribute('data-value'),id);
     }
     await fill('food-find','土豆丝');
-    await click('food-adjust-recipe','recipe-cn-sour-potato');
+    await click('food-select','recipe-cn-sour-potato');
+    await page.locator('#food-adjust-selected-recipe').click();
     assert.equal(await page.locator('#recipe-yield').inputValue(),'305');
     const estimate=await page.locator('#recipe-preview').innerText();
     const oil=page.getByRole('spinbutton',{name:'食用油（克）'});
@@ -98,7 +99,9 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
 
     await click('food-add','breakfast');
     await fill('food-find','鲑鱼饭团');
-    assert.match(await page.locator('#food-results').innerText(),/没有搜到/);
+    await page.getByText(/当前离线，已显示本机资料|没有匹配资料/).waitFor();
+    assert.equal(await page.locator('#food-results .food-row').count(),0);
+    await page.locator('.food-search-more > summary').first().click();
     await click('food-manual');
     await fill('food-manual-ja','鮭おにぎり');
     await fill('food-manual-en','Salmon rice ball');
@@ -175,16 +178,18 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
         await page.evaluate(theme=>{state.theme=theme;render();},skin);
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         await click('food-add','lunch');
+        await page.locator('.food-search-more > summary').first().click();
         await click('food-manual');
         assert.ok(await page.locator('#modal').evaluate(modal=>modal.scrollWidth<=modal.clientWidth+1));
         await page.evaluate(()=>window.appBack());
       }
     }
     await click('food-add','snack');
+    await page.locator('.food-search-more > summary').first().click();
     await click('food-manual');
     await fill('food-manual-zh','包装米饼');
     await fill('food-manual-kcal','100');
-    await page.locator('#food-manual-energy-unit').selectOption('kJ');
+    await page.locator('[data-energy-unit=kJ]').click();
     assert.equal(await page.locator('#food-manual-kcal').inputValue(),'418.4');
     await fill('food-manual-kcal','1046');
     assert.match(await page.locator('#food-estimate').innerText(),/1,046 kJ（250 kcal）/);
@@ -194,6 +199,7 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(kjSaved.food.source,'label');
     assert.equal(kjSaved.food.zh,'包装米饼');
     await click('food-add','snack');
+    await page.locator('.food-search-more > summary').first().click();
     await page.locator('#food-recipe').click();
     await fill('recipe-name','鸡蛋配方夹具');
     await fill('recipe-search','水煮鸡蛋');
@@ -208,20 +214,17 @@ assert.deepEqual(Core.validateImport({...legacy,foodDiary:{entries:[{id:'broken'
     assert.equal(recipe.food.source,'recipe');
     assert.equal(recipe.food.kcal,67);
     await click('food-add','snack');
-    await page.locator('[data-food-type=ingredients]').click();
-    const group=page.locator('#food-pantry-group');
-    assert.match(await page.locator('#food-result-count').innerText(),/387 项/);
-    await group.selectOption('水果');
+    await fill('food-find','牛');
     const first=page.locator('#food-results [data-action=food-select]').first();
     const firstId=await first.getAttribute('data-value');
-    await submit('下一页');
-    assert.notEqual(await first.getAttribute('data-value'),firstId);
-    await submit('上一页');
+    const beforeCount=await page.locator('#food-results .food-row').count();
+    await page.locator('#food-more-results').click();
+    assert.ok(await page.locator('#food-results .food-row').count()>beforeCount);
     assert.equal(await first.getAttribute('data-value'),firstId);
     await fill('food-find','柚子');
     await click('food-select','cncdc-711');
     await page.locator('#food-back-to-search').click();
-    assert.equal(await group.inputValue(),'水果');
+    assert.equal(await page.locator('#food-find').inputValue(),'柚子');
     await click('food-select','cncdc-711');
     await fill('food-amount','150');
     await submit('保存记录');

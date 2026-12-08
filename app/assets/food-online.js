@@ -7,6 +7,31 @@
     mext:'https://fooddb.mext.go.jp/',
     tfda:'https://data.gov.tw/dataset/8543'
   };
+  // Verified rows from the supplied FoodData Central and Open Food Facts snapshots.
+  const popcornAliases=['爆米花','爆谷','爆穀','爆玉米花'];
+  const reference = (food, aliases=[])=>({source:'usda',basis:'100g',unit:'g',datasetType:'SR Legacy',...food,aliases});
+  const references=[
+    reference({id:'usda-167959',zh:'空气爆制爆米花',en:'Snacks, popcorn, air-popped',kcal:387,protein:12.94,fat:4.54,carbs:77.78,fiber:14.5,sugars:0.87,sodiumMg:8},popcornAliases),
+    reference({id:'usda-169861',zh:'油爆爆米花（无盐）',en:'Snacks, popcorn, home-prepared, oil-popped, unsalted',kcal:500,protein:9,fat:28.1,carbs:58.1,fiber:10,sugars:0.54,sodiumMg:3},[...popcornAliases,'油爆爆米花']),
+    reference({id:'usda-2706093',zh:'快餐鸡块（通用）',en:'Chicken nuggets, from fast food',datasetType:'Survey (FNDDS)',kcal:307,protein:15.92,fat:20.36,carbs:14.93,fiber:0.9,sugars:0.08,sodiumMg:594},['鸡块','雞塊','鸡肉块','裹粉鸡块']),
+    reference({id:'usda-2706096',zh:'冷冻鸡块（通用）',en:'Chicken nuggets, from frozen',datasetType:'Survey (FNDDS)',kcal:298,protein:13.36,fat:19.23,carbs:17.88,fiber:1.8,sugars:0.8,sodiumMg:600},['鸡块','雞塊','鸡肉块','裹粉鸡块']),
+    reference({id:'off-4061463815675',zh:'椒盐鸡块',en:'Salt & Pepper Chicken Nuggets',brand:'Roosters',source:'off',kcal:268.38235294117646,protein:12.426470588235292,fat:17.13235294117647,carbs:14.705882352941176,fiber:1.5441176470588236,sugars:1.7647058823529411,sodiumMg:480.1470588235294},['鸡块','雞塊','雞肉塊'])
+  ];
+  const localizedById=new Map(references.map(food=>[food.id,food]));
+  const simpleNames=new Map([['popcorn','爆米花'],['chicken nuggets','鸡块'],['salt & pepper chicken nuggets','椒盐鸡块']]);
+  function localize(food) {
+    if(food.zh||food.zhHant)return food;
+    const translation=localizedById.get(food.id);
+    const zh=translation?.zh||simpleNames.get(food.en?.trim().toLowerCase());
+    return zh?{...food,zh,aliases:[...new Set([...(food.aliases||[]),...(translation?.aliases||[])])]}:food;
+  }
+  const popcornQuery=query=>/^(?:爆米花|爆谷|爆穀|爆玉米花|popcorn)$/i.test(query.trim());
+  function relatedFoods(query) {
+    const term=root.FoodDiary.normalize(query);
+    if(/^(?:(?:肯德基|kfc)?上校[鸡雞][块塊])$/.test(term))return references.filter(food=>food.id==='usda-2706093');
+    if(/^黑(?:胡)?椒[鸡雞][块塊]$/.test(term))return references.filter(food=>['off-4061463815675','usda-2706096'].includes(food.id));
+    return [];
+  }
   const barcode = /^\d{4,24}$/;
   const fdcId = /^\d{1,12}$/;
   const offFields = ['code','lang','product_name','product_name_zh','product_name_ja','product_name_en','brands'];
@@ -81,7 +106,8 @@
     const basis = byServing ? 'serving' : packageBasis && servingBasis && packageBasis !== servingBasis ? '' : packageBasis || servingBasis;
     const suffix = byServing ? '_serving' : '_100g';
     const kcal = offEnergy(nutrients,suffix);
-    const food = {id,...names,source:'off',basis,unit:byServing?'份':basis==='100ml'?'mL':'g',kcal,
+    const brand=safeText(Array.isArray(product.brands)?product.brands.join(' / '):product.brands);
+    const food = {id,...names,brand,source:'off',basis,unit:byServing?'份':basis==='100ml'?'mL':'g',kcal,
       protein:value(nutrients['proteins'+suffix],1000),
       fat:value(nutrients['fat'+suffix],1000),carbs:value(nutrients['carbohydrates'+suffix],1000),
       fiber:value(nutrients['fiber'+suffix],1000),sugars:value(nutrients['sugars'+suffix],1000),
@@ -89,7 +115,7 @@
     if (food.sodiumMg != null) food.sodiumMg *= 1000;
     if (byServing) food.serving = serving;
     const hasNutrition = ['kcal','protein','fat','carbs','fiber','sugars','sodiumMg','saltG'].some(key=>food[key]!=null);
-    return {id,...names,food:basis && hasNutrition ? food : null};
+    return {id,...names,brand,food:basis && hasNutrition ? food : null};
   }
 
   function usdaFood(item) {
@@ -98,25 +124,27 @@
     if (!en) return null;
     const id = 'usda-'+item.fdcId;
     const brand=safeText(item.brandName||item.brandOwner);
+    const localized=localizedById.get(id);
+    const names=localized?{zh:localized.zh,en,aliases:localized.aliases}:{en};
     const datasetType=item.dataType;
     const servings=item.labelNutrients;
     if(datasetType==='Branded'&&servings&&Number.isFinite(item.servingSize)&&item.servingSize>0){
       const measure=safeText(item.servingSizeUnit);
       const label=(name,limit)=>value(servings[name]?.value,limit);
-      const food={id,en,brand,datasetType,source:'usda',basis:'serving',unit:'份',serving:safeText(item.householdServingFullText)||item.servingSize+' '+measure,
+      const food={id,...names,brand,barcode:barcodeQuery(String(item.gtinUpc||'')),datasetType,source:'usda',basis:'serving',unit:'份',serving:safeText(item.householdServingFullText)||item.servingSize+' '+measure,
         kcal:label('calories',9000),protein:label('protein',1000),fat:label('fat',1000),carbs:label('carbohydrates',1000),
         fiber:label('fiber',1000),sugars:label('sugars',1000),sodiumMg:label('sodium',1000000)};
-      return {id,en,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
+      return {id,...names,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
     }
     const nutrients = Array.isArray(item.foodNutrients) ? item.foodNutrients : [];
     const lookup = (number,unit,max) => value(nutrients.find(n=>n?.nutrientId===number && n.unitName?.toUpperCase()===unit)?.value,max);
     const kj=lookup(1062,'KJ',37656);
     const kcal = lookup(1008,'KCAL',9000) ?? lookup(2047,'KCAL',9000) ?? lookup(2048,'KCAL',9000)
       ?? (kj==null?null:kj/4.184);
-    const food={id,en,basis:'100g',unit:'g',source:'usda',datasetType,brand,kcal,protein:lookup(1003,'G',1000),
+    const food={id,...names,barcode:barcodeQuery(String(item.gtinUpc||'')),basis:'100g',unit:'g',source:'usda',datasetType,brand,kcal,protein:lookup(1003,'G',1000),
       fat:lookup(1004,'G',1000),carbs:lookup(1005,'G',1000),fiber:lookup(1079,'G',1000),
       sugars:lookup(2000,'G',1000)??lookup(1063,'G',1000),sodiumMg:lookup(1093,'MG',1000000)};
-    return {id,en,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
+    return {id,...names,brand,food:root.FoodDiary.nutrients.some(key=>food[key]!=null)?food:null};
   }
 
   function results(kind, payload) {
@@ -147,10 +175,10 @@
     const term = root.FoodDiary.normalize(query);
     const searchable=localCatalog.filter(food=>food.en);
     const exact=searchable.find(food=>[food.zh,food.zhHant,food.ja,...(food.aliases||[])].filter(Boolean).some(name=>root.FoodDiary.normalize(name)===term));
-    return exact?.en||'';
+    return exact?.en || (popcornQuery(query)?'popcorn':'');
   }
 
-  const api = {links,requestUrl,sourceUrl,barcodeQuery,offProduct,results,usdaQuery};
+  const api = {links,references,popcornQuery,localize,relatedFoods,requestUrl,sourceUrl,barcodeQuery,offProduct,results,usdaQuery};
   root.FoodOnline = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

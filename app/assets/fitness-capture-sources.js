@@ -74,25 +74,6 @@ async function findActivityReference(item,lookups){
   return matchActivityReference(tables.flat(),query,item.effort);
 }
 
-function captureOnlineFoodRows(kind,query){
-  return new Promise(resolve=>{
-    const timeout=setTimeout(()=>resolve([]),9500);
-    const finish=rows=>{clearTimeout(timeout);resolve(rows);};
-    try{
-      requestFoodOnline(kind,query,1,response=>{
-        try{
-          if(!response.data){finish([]);return;}
-          if(kind==='off-detail'){
-            const detail=FoodOnline.offProduct(response.data.product,query);
-            finish(detail?[detail]:[]);
-          }else finish(FoodOnline.results(kind,response.data).matches);
-        }
-        catch{finish([]);}
-      });
-    }catch{finish([]);}
-  });
-}
-
 function captureFoodKeywordMatch(query,name,unordered=false){
   if(!name)return false;
   if(FoodDiary.normalize(query)===FoodDiary.normalize(name))return true;
@@ -105,47 +86,55 @@ function captureFoodKeywordMatch(query,name,unordered=false){
   return strictWords(query)===strictWords(comparable);
 }
 
-function portionFromOnlineFood(food,entry){
-  if(food?.kcal==null)return null;
-  const expected=entry.food.basis;
-  if(food.basis===expected&&(expected!=='serving'||food.unit===entry.food.unit||/^(?:份|servings?)$/i.test(entry.food.unit)))
-    return FoodDiary.cleanPortion({food,amount:entry.amount});
-  if(food.basis!=='serving'||expected==='serving')return null;
-  const size=food.serving?.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*(g|ml)$/i);
-  if(!size||!(Number(size[1])>0)||(size[2].toLowerCase()==='g'?'100g':'100ml')!==expected)return null;
-  const values=FoodDiary.nutrition({food,amount:100/Number(size[1])});
-  return FoodDiary.cleanPortion({food:{...food,...values,basis:expected,unit:entry.food.unit,serving:''},amount:entry.amount});
-}
-
 function captureFoodQueries(item,entry){
   const name=entry.food.zh;
   const lookup=typeof item.foodLookup==='string'?item.foodLookup.trim():'';
   const barcode=typeof item.barcode==='string'?FoodOnline.barcodeQuery(item.barcode):'';
   if(barcode&&item.evidence?.normalize('NFKC').replace(/[\s-]/g,'').includes(barcode))return [['off-detail',barcode]];
+  if(FoodOnline.relatedFoods(name).length)return [['off',name]];
   if(item.packaged===true)return [['off',name],['usda',name]];
   const primary=lookup||entry.food.en||name;
   return /^[\x00-\x7f]+$/.test(primary)?[['usda',primary],['off',name]]:[['off',name],['usda',primary]];
 }
 
 async function findCaptureFood(item,entry,lookups){
-  for(const [kind,query] of captureFoodQueries(item,entry)){
-    if(!query||query.length>120)continue;
-    const rows=await lookups(kind+':'+FoodDiary.normalize(query),()=>captureOnlineFoodRows(kind,query),[]);
-    const candidates=rows.flatMap(row=>{
-      const name=row.zh||row.ja||row.en;
-      if(kind!=='off-detail'&&![row.zh,row.ja,row.en,row.brand&&row.brand+' '+name].some(label=>
-        captureFoodKeywordMatch(query,label,kind==='usda')))return [];
-      if(kind==='usda'&&(row.food?.datasetType==='Branded')!==(item.packaged===true))return [];
-      const portion=portionFromOnlineFood(row.food,entry);
-      return portion?[portion]:[];
+  const publicQueries=captureFoodQueries(item,entry);
+  const barcode=publicQueries[0]?.[0]==='off-detail';
+  const lookupName=captureFoodQuery(entry.food.zh,item);
+  const names=barcode?[publicQueries[0][1]]:FoodOnline.relatedFoods(entry.food.zh).length?
+    [lookupName]:[lookupName,item.foodLookup,entry.food.en];
+  const packQueries=hasOfflineFoodPack()?[...new Set(names.filter(value=>typeof value==='string'&&value.trim()))].map(query=>['pack',query]):[];
+  let failed=false,weight=false,ambiguous=false;
+  for(const [kind,query] of [...packQueries,...publicQueries]){
+    if(!query||query.length>100)continue;
+    if(navigator.onLine===false&&kind!=='pack'){failed=true;continue;}
+    const found=await lookups(kind+':'+FoodDiary.normalize(query),()=>lookupFoodSource(kind,query),{rows:[],kind:'timeout'});
+    failed||=!!found.kind;
+    const matches=found.rows.flatMap(row=>{
+      if(!row.food)return [];
+      const food=FoodDiary.cleanFood(row.food);
+      if(!food||food.kcal==null)return [];
+      const matchBarcode=barcode&&FoodDiary.sameBarcode(query,row.lookupBarcode||food.barcode);
+      if(!matchBarcode&&kind!=='off-detail'&&!FoodDiary.exactFood(food,query)&&
+        ![row.zh,row.ja,row.en].some(label=>captureFoodKeywordMatch(query,label,food.source==='usda')))return [];
+      if(!matchBarcode&&food.source==='usda'&&(food.datasetType==='Branded')!==(item.packaged===true))return [];
+      if(!matchBarcode&&kind==='pack'&&food.source==='off'&&item.packaged!==true)return [];
+      return [food];
     });
-    if(!candidates.length||((kind!=='usda'||item.packaged===true)&&candidates.length!==1))continue;
-    const rank={Foundation:0,'SR Legacy':1,'Survey (FNDDS)':2};
-    candidates.sort((a,b)=>(rank[a.food.datasetType]??3)-(rank[b.food.datasetType]??3));
-    const first=candidates[0];
-    return {...first,food:FoodDiary.cleanFood({...first.food,zh:entry.food.zh,retrievedAt:Core.day()})};
+    const ranked=FoodDiary.rankFoods(matches,'');
+    if(ranked.length>1&&(kind!=='usda'||item.packaged===true)){ambiguous=true;continue;}
+    const preferences={Foundation:0,'SR Legacy':1,'Survey (FNDDS)':2};
+    ranked.sort((a,b)=>(preferences[a.datasetType]??3)-(preferences[b.datasetType]??3));
+    const food=ranked[0];
+    if(!food)continue;
+    const portion=FoodDiary.portionOf(food,entry.amount,unitOfFood(entry.food));
+    if(portion){
+      return {...portion,foodStatus:undefined,food:FoodDiary.cleanFood({...portion.food,zh:entry.food.zh,
+        aliases:[...portion.food.aliases,portion.food.zh].filter(Boolean),retrievedAt:Core.day()})};
+    }
+    if(entry.food.basis==='serving'&&food.basis!=='serving')weight=true;
   }
-  return null;
+  return ambiguous?{foodStatus:'preparation'}:weight?{foodStatus:'weight'}:failed?{foodStatus:'failed'}:null;
 }
 
 function captureRecipePortion(item,entry,catalog){
@@ -194,7 +183,7 @@ async function enrichCaptureBatch(batch,pending,catalog,profiles){
   await Promise.allSettled(pending.map(async ({item,entry,workout,index})=>{
     if(entry){
       const portion=await resolveCapturedFood(entry,catalog,lookups,item);
-      if(portion)batch.entries[index]={...entry,...portion};
+      if(portion)batch.entries[index]={...entry,...portion,foodStatus:portion.food?.kcal!=null?undefined:portion.foodStatus};
       return;
     }
     const activityReference=await findActivityReference(item,lookups);

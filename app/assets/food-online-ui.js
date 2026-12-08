@@ -1,7 +1,6 @@
 'use strict';
 
-const foodOnlineRequests=requestQueue(22000);
-const foodScopes = {local:'家常菜与食材',off:'包装食品',usda:'基础食材'};
+const foodOnlineRequests=requestQueue(9500);
 let foodPicker = null;
 const offSearchTimes=[];
 
@@ -30,7 +29,29 @@ function receiveFoodOnline(response) {
   foodOnlineRequests.receive(response?.token,response);
 }
 
+function canInstallFoodPack() {
+  return native && typeof Android.searchOfflineFood==='function' && typeof Android.chooseFoodPack==='function'
+    && typeof Android.hasOfflineFoodPack==='function';
+}
+
+function hasOfflineFoodPack() {
+  return canInstallFoodPack() && Android.hasOfflineFoodPack();
+}
+
+function offlineFoodRows(response) {
+  const rows=response?.data?.foods;
+  if(!Array.isArray(rows))return [];
+  return rows.flatMap(raw=>{
+    const food=FoodDiary.cleanFood(FoodOnline.localize(raw));
+    return food?[{...food,lookupBarcode:raw.lookupBarcode,food}]:[];
+  });
+}
+
 function requestFoodOnline(kind,query,page,finish) {
+  if(kind==='pack'&&!hasOfflineFoodPack()){
+    finish({kind:'not-configured'});
+    return;
+  }
   if(kind==='off'){
     const now=Date.now();
     while(offSearchTimes.length&&now-offSearchTimes[0]>=60000)offSearchTimes.shift();
@@ -41,16 +62,77 @@ function requestFoodOnline(kind,query,page,finish) {
     offSearchTimes.push(now);
   }
   const android= native && typeof Android.searchFood === 'function';
-  const url = FoodOnline.requestUrl(kind,query,page,{demoKey:!android||typeof Android.saveFoodKey!=='function'});
+  const url = kind==='pack' ? null : FoodOnline.requestUrl(kind,query,page,{demoKey:!android||typeof Android.saveFoodKey!=='function'});
   const token = newFoodId('food-search');
   const failure = {token,status:0,kind:'timeout'};
   const sent = foodOnlineRequests.send(token,finish,failure,()=>{
-    if (android) Android.searchFood(token,url);
-    else fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout?.(22000)})
+    if (kind==='pack') Android.searchOfflineFood(token,query,page);
+    else if (android) Android.searchFood(token,url);
+    else fetch(url,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout?.(8000)})
       .then(async response=>response.ok?{token,data:await response.json()}:{token,status:response.status})
       .catch(error=>({...failure,kind:error?.name==='TimeoutError'?'timeout':'network'})).then(receiveFoodOnline);
   });
   if(!sent)finish(failure);
+}
+
+// Share in-flight work between search, quick capture and correction. Cache only successful public responses.
+const foodLookups=new Map(), foodLookupWait=[];
+let activeFoodLookups=0;
+function drainFoodLookups(){
+  while(activeFoodLookups<2&&foodLookupWait.length){
+    const job=foodLookupWait.shift();
+    if(Date.now()-job.created>8000){job.finish({rows:[],kind:'timeout'});continue;}
+    activeFoodLookups++;
+    job.send(result=>{
+      activeFoodLookups--;
+      job.finish(result);
+      drainFoodLookups();
+    });
+  }
+}
+
+function lookupFoodSource(kind,query,page=1){
+  if(!query)return Promise.resolve({rows:[]});
+  const key=JSON.stringify([kind,query.normalize('NFKC').toLowerCase().trim(),page]);
+  const existing=foodLookups.get(key);
+  if(existing?.expires>Date.now())return existing.promise;
+  if(foodLookupWait.length>=8)return Promise.resolve({rows:[],kind:'busy'});
+  for(const [stale,job] of foodLookups)if(job.expires<=Date.now())foodLookups.delete(stale);
+  const job={created:Date.now(),expires:Infinity};
+  job.promise=new Promise(resolve=>{
+    job.finish=result=>{
+      if(kind==='pack'||result.kind) foodLookups.delete(key);
+      else job.expires=Date.now()+120000;
+      resolve(result);
+    };
+  });
+  job.send=finish=>{
+    try{
+      requestFoodOnline(kind,query,page,response=>{
+        try{
+          if(!response.data)return finish({rows:[],kind:response.status===404?'':response.kind||'network',...response});
+          if(kind==='pack')return finish({rows:offlineFoodRows(response),more:response.data.more});
+          if(kind==='off-detail'){
+            const row=FoodOnline.offProduct(response.data.product,query);
+            return finish({rows:row?[row]:[]});
+          }
+          const result=FoodOnline.results(kind,response.data);
+          finish({rows:result.matches,more:result.pageCount>page});
+        }catch{finish({rows:[],kind:'parse'});}
+      });
+    }catch{finish({rows:[],kind:'network'});}
+  };
+  foodLookups.set(key,job);
+  foodLookupWait.push(job);
+  drainFoodLookups();
+  return job.promise;
+}
+
+function foodLibraryCandidates(diary,foods,historyOnly=false){
+  const history=diary.entries.filter(entry=>!entry.foodStatus&&entry.food.kcal!=null)
+    .slice().reverse().map(entry=>entry.food);
+  if(historyOnly)return FoodDiary.rankFoods(history,'');
+  return [...history,...diary.foods,...foods];
 }
 
 function foodOnlineError({status,kind,retryAfter}) {
@@ -83,7 +165,7 @@ function foodSearchRow(food, action, detail, label='') {
 
 function showFoodKeySettings(origin) {
   const configured=Android.hasFoodKey();
-  dialog('<h2>USDA API 密钥</h2><p class="sub">'+(configured?'已在此设备配置私人密钥。':'当前使用有请求限额的公开试用额度。')+
+  foodDialog('<h2>USDA API 密钥</h2><p class="sub">'+(configured?'已在此设备配置私人密钥。':'当前使用有请求限额的公开试用额度。')+
     '</p><form id="food-key-form"><label for="food-key">API 密钥</label><input type="password" id="food-key" maxlength="128" autocomplete="new-password" required>'+
     '<p class="sub">密钥加密保存在这台设备，由 Android 发送到 USDA。</p><output role="status"></output><div class="actions"><button class="btn" type="submit">保存密钥</button>'+
     (configured?'<button class="btn secondary" type="button" id="food-key-clear">使用公开额度</button>':'')+
@@ -100,242 +182,267 @@ function showFoodKeySettings(origin) {
   $('#food-key-back').onclick=back;
 }
 
+function receiveFoodPack(result) {
+  const panel=$('#food-pack-panel');
+  if(!panel){
+    if(result.total) toast('离线食物库已安装。');
+    if(result.error) toast(result.error);
+    return;
+  }
+  const published=panel.querySelector('#food-pack-published'), info=panel.querySelector('#food-pack-published-info');
+  if(result.releaseStatus&&published){
+    const available=result.releaseStatus==='ready';
+    const checking=result.releaseStatus==='checking';
+    published.dataset.available=checking?'checking':String(available);
+    info.textContent=available?'下载约 '+Math.round(result.size/1e6).toLocaleString()+' MB · 安装后约 '+
+      (result.installedSize/1e9).toLocaleString(undefined,{maximumFractionDigits:2})+' GB':
+      checking?'正在检查下载渠道…':result.releaseStatus==='unpublished'?'公开数据包暂未提供。':'暂时无法检查公开数据包。';
+    published.textContent=available?(hasOfflineFoodPack()?'下载并更新':'一键下载并安装'):'重新检查';
+    published.disabled=checking||Android.isInstallingFoodPack();
+    return;
+  }
+  const status=panel.querySelector('[role=status]');
+  const install=panel.querySelector('#food-pack-install');
+  const remove=panel.querySelector('#food-pack-remove');
+  const downloading=Number.isFinite(result.downloaded);
+  const working=downloading||Number.isFinite(result.bytes);
+  install.disabled=working;
+  const download=panel.querySelector('#food-pack-download');
+  if(download)download.disabled=working;
+  if(published)published.disabled=working||published.dataset.available==='checking';
+  remove.disabled=working||!hasOfflineFoodPack();
+  if(downloading){
+    status.textContent='正在下载，已接收 '+Math.floor(result.downloaded/1e6).toLocaleString()+' MB';
+  }else if(working){
+    status.textContent=result.bytes<0?'正在校验索引…':result.bytes===0?'正在安装…':
+      '正在安装，已写入 '+Math.round(result.bytes/1048576).toLocaleString()+' MB';
+  }else if(result.total){
+    status.textContent='已安装 · '+result.total.toLocaleString()+' 条食物记录';
+  }else if(result.error){
+    status.textContent=result.error;
+  }else{
+    status.textContent=hasOfflineFoodPack()?'已安装，可离线搜索。':'尚未安装。';
+  }
+  install.textContent=hasOfflineFoodPack()?'选择数据包更新':'选择已下载的数据包';
+  if(published?.dataset.available==='true')published.textContent=hasOfflineFoodPack()?'下载并更新':'一键下载并安装';
+}
+
+function showFoodPackSettings(origin) {
+  const publicDownload=typeof Android.checkPublishedFoodPack==='function'&&typeof Android.downloadPublishedFoodPack==='function';
+  foodDialog('<h2>离线食物库</h2><div id="food-pack-panel">'+
+    '<p class="sub">装好后，手动搜索和 AI 速记可以离线查食物。</p>'+
+    (publicDownload?'<button class="btn" type="button" id="food-pack-published" disabled>正在检查</button>'+
+      '<p class="sub" id="food-pack-published-info" aria-live="polite"></p>':'')+
+    (typeof Android.downloadFoodPack==='function'?'<details class="food-search-more"><summary>使用自己的下载链接</summary><form id="food-pack-download-form"><label for="food-pack-url">数据包下载链接</label>'+
+      '<input type="url" id="food-pack-url" placeholder="https://…" maxlength="4096" required>'+
+      '<button class="btn" type="submit" id="food-pack-download">下载并安装</button></form></details>':'')+
+    '<p class="sub" role="status"></p><div class="actions"><button class="btn" type="button" id="food-pack-install"></button>'+
+    '<button class="btn secondary" type="button" id="food-pack-remove">移除数据包</button>'+
+    '<button class="small-link" type="button" id="food-pack-back">返回搜索</button></div></div>');
+  const choose=$('#food-pack-install'), remove=$('#food-pack-remove');
+  choose.onclick=()=>{
+    choose.disabled=true;
+    remove.disabled=true;
+    Android.chooseFoodPack();
+  };
+  const form=$('#food-pack-download-form');
+  if(form)form.onsubmit=event=>{
+    event.preventDefault();
+    const input=$('#food-pack-url');
+    let address;
+    try { address=new URL(input.value.trim()); }catch{}
+    if(address?.protocol!=='https:'||address.username||address.password||address.hash){
+      $('#food-pack-panel [role=status]').textContent='请输入完整的 HTTPS 数据包下载链接。';
+      return;
+    }
+    receiveFoodPack({bytes:0});
+    Android.downloadFoodPack(address.href);
+  };
+  remove.onclick=()=>{if(confirm('移除下载的离线食物库？已经保存的饮食记录会保留。'))Android.removeFoodPack();};
+  $('#food-pack-back').onclick=()=>drawFoodPicker(selectedMeal,origin.query,origin);
+  receiveFoodPack(Android.isInstallingFoodPack()?{bytes:0}:{});
+  if(publicDownload){
+    const published=$('#food-pack-published');
+    const check=()=>{receiveFoodPack({releaseStatus:'checking'});Android.checkPublishedFoodPack();};
+    published.onclick=()=>{
+      if(published.dataset.available!=='true')return check();
+      receiveFoodPack({downloaded:0});
+      Android.downloadPublishedFoodPack();
+    };
+    check();
+  }
+}
+
 function mountFoodPicker(query='', initial=null) {
-  const recentById = new Map();
-  for (const entry of [...state.foodDiary.entries].reverse()) {
-    if (!recentById.has(entry.food.id)) recentById.set(entry.food.id,entry.food);
-  }
-  const recent = [...recentById.values()];
-  const withCatalog=foods=>[...new Map([...recent,...CHINA_FOOD_CATALOG,...PANTRY_FOODS,...FOOD_CATALOG,...foods,...state.foodDiary.foods].map(food=>[food.id,food])).values()];
-  let available = withCatalog([]);
-  const local = new Map(available.map(food=>[food.id,food]));
-  const picker = {scope:'local',resultsByScope:new Map(),...initial,local,
-    localType:initial?.localType||'all',group:initial?.group||'',localPage:initial?.localPage||1,request:0,loading:false,error:'',query};
-  foodPicker = picker;
-  dialog('<h2>记食物</h2><div class="food-scopes" role="group" aria-label="食物库">'+
-    Object.entries(foodScopes).map(([key,label])=>'<button type="button" class="btn secondary" data-food-scope="'+key+'" aria-pressed="false">'+label+'</button>').join('')+
-    '</div><form id="food-find-form"><label for="food-find">搜菜名或食材</label><div class="food-find-row">'+
-    '<input type="search" id="food-find" maxlength="100" autocomplete="off" enterkeyhint="search" aria-describedby="food-query-source">'+
-    '<button type="submit" class="btn" id="food-query-submit" hidden>搜索</button></div></form>'+
-    '<div class="food-local-filters" role="group" aria-label="食物分类">'+
-    [['all','全部'],['dishes','家常菜'],['ingredients','食材原料']].map(([id,name])=>'<button type="button" class="small-link" data-food-type="'+id+'">'+name+'</button>').join('')+
-    '</div><div id="food-pantry-filter" hidden><label for="food-pantry-group">原料分类</label><select id="food-pantry-group"><option value="">全部原料</option>'+
-    Object.keys(pantryGroups).map(group=>'<option>'+esc(group)+'</option>').join('')+'</select></div><p class="sub" id="food-query-source"></p><p id="food-result-count" class="sub" role="status"></p>'+
-    '<div id="food-results" class="food-search-results"></div><div id="food-page-controls" class="food-search-page"></div>'+
-    '<div class="food-find-actions"><button class="btn secondary" data-action="food-manual">'+icon('plus',18)+' 手填食物或包装标签</button>'+
-    '<button type="button" class="btn secondary" id="food-recipe">按配方估算</button>'+
-    '<div class="food-source-links"><button class="small-link" id="food-open-database" hidden>打开数据源</button>'+
+  const builtIn=[...FoodOnline.references,...CHINA_FOOD_CATALOG,...PANTRY_FOODS,...FOOD_CATALOG];
+  const recent=foodLibraryCandidates(state.foodDiary,[],true);
+  let available=foodLibraryCandidates(state.foodDiary,builtIn);
+  const picker={query,local:new Map(),...initial};
+  foodPicker=picker;
+  foodDialog('<h2>记食物</h2><form id="food-find-form"><label for="food-find">搜索食物</label>'+
+    '<input type="search" id="food-find" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="菜名、品牌或条码"></form>'+
+    '<details class="food-search-more"><summary>更多方式</summary>'+
+    '<div class="food-source-links"><button class="small-link" data-action="food-manual">手填食物或包装标签</button>'+
+    '<button class="small-link" id="food-recipe">按配方估算</button>'+
+    '<button class="small-link" id="food-pack-settings" hidden>管理离线食物库</button>'+
     '<button class="small-link" id="food-key-settings" hidden>设置 USDA 密钥</button>'+
+    '<button class="small-link" id="food-open-off">Open Food Facts</button>'+
+    '<button class="small-link" id="food-open-usda">USDA 食品资料</button>'+
     '<button class="small-link" id="food-open-tfda">台湾食品营养资料</button>'+
-    '<button class="small-link" id="food-open-japan">日本食品成分库</button></div></div>');
-  const input = $('#food-find'), box = $('#food-results'), status = $('#food-result-count'), submit = $('#food-query-submit');
-  const source = $('#food-query-source'), controls = $('#food-page-controls'), official = $('#food-open-database');
-  const isCurrent = version=>foodPicker===picker && box.isConnected && $('#modal').open && version===picker.request;
-  const offAvailable = native && typeof Android.searchFood === 'function';
-  const foodKeyAvailable=offAvailable&&typeof Android.saveFoodKey==='function'&&typeof Android.hasFoodKey==='function';
-  input.value = query;
-
-  function draw() {
-    const scope = picker.scope, isLocal = scope==='local';
-    const result = picker.resultsByScope.get(scope);
-    for (const button of document.querySelectorAll('[data-food-scope]')) {
-      const active = button.dataset.foodScope===scope;
-      button.setAttribute('aria-pressed', String(active));
-      button.classList.toggle('secondary',!active);
-    }
-    input.placeholder = isLocal?'土豆、胡萝卜、柚子、土豆丝':scope==='off'?'商品名、品牌或条码':'鸡蛋 / boiled egg / ゆで卵';
-    submit.hidden = isLocal;
-    submit.disabled = !picker.query.trim() || picker.loading || (scope==='off'&&!offAvailable);
-    official.hidden = isLocal;
-    $('#food-key-settings').hidden=scope!=='usda'||!foodKeyAvailable;
-    controls.innerHTML = '';
-    source.textContent = isLocal?(picker.offlineIncomplete?'部分离线资料暂不可用':'中国食材与家常配方 · 其他成分表也可离线查找'):scope==='off'?'Open Food Facts · 支持粘贴包装上的数字条码'
-      :'USDA FoodData Central · '+(foodKeyAvailable&&Android.hasFoodKey()?'私人密钥':'公开试用额度')+' · 支持英文与已收录的中日文别名';
-    $('.food-local-filters').hidden=!isLocal;
-    for(const button of document.querySelectorAll('[data-food-type]'))
-      button.setAttribute('aria-pressed',String(button.dataset.foodType===picker.localType));
-    $('#food-pantry-filter').hidden=!isLocal || picker.localType!=='ingredients';
-    $('#food-pantry-group').value=picker.group;
-    if (isLocal) {
-      const q = picker.query.trim();
-      const filtered=picker.localType==='dishes'?available.filter(food=>food.source==='recipe')
-        :picker.localType==='ingredients'?available.filter(food=>food.group && (!picker.group || food.group===picker.group)):available;
-      const matches = q ? FoodDiary.search(filtered,q) : filtered;
-      const pages = Math.max(1, Math.ceil(matches.length/20));
-      picker.localPage = Math.min(picker.localPage,pages);
-      const start = (picker.localPage-1)*20;
-      const shown = matches.slice(start,start+20);
-      status.textContent = (q?'匹配结果':picker.localType==='ingredients'?(picker.group||'全部原料'):picker.localType==='dishes'?'家常菜':recent.length?'最近吃过与常见食物':'常见食物')+
-        ' · '+matches.length+' 项'+(pages>1?' · 第 '+picker.localPage+' / '+pages+' 页':'');
-      if (pages>1) {
-        for (const [step,label] of [[-1,'上一页'],[1,'下一页']]) {
-          const button=document.createElement('button');
-          button.type='button';
-          button.className='small-link';
-          button.textContent=label;
-          button.disabled=picker.localPage+step<1 || picker.localPage+step>pages;
-          button.onclick=()=>{picker.localPage+=step;draw();box.scrollTop=0;};
-          controls.append(button);
-        }
-      }
-      box.innerHTML = (shown.length?shown.map(food=>{
-          const sourceLabel=food.recipe?'参考配方 · ':food.group?'中国 · '+esc(food.group)+' · ':'';
-          const row=foodSearchRow(food,'food-select',sourceLabel+foodReference(food),foodEnergyLabel(food.kcal));
-          return food.recipe?'<div class="food-recipe-result">'+row+
-            '<button type="button" class="small-link" data-action="food-adjust-recipe" data-value="'+esc(food.id)+'">调整配方</button></div>':row;
-        }).join('')
-        : '<p class="sub">本机没有搜到。可以在线查找，或手填包装营养表。</p>')+
-        (q?'<div class="food-find-actions"><button type="button" class="btn secondary" id="food-more-off">在线查更多包装食品</button>'+
-          '<button type="button" class="btn secondary" id="food-more-usda">在线查更多基础食材</button></div>':'');
-      if (q) {
-        $('#food-more-off').onclick = ()=>{picker.scope='off';resetRequest();draw();searchPage(1);};
-        $('#food-more-usda').onclick = ()=>{picker.scope='usda';resetRequest();draw();searchPage(1);};
-      }
-      return;
-    }
-
-    status.textContent = picker.loading?'正在查询…':picker.error || (result
-      ? (result.pageCount>1?'第 '+result.page+' 页 · ':'')+result.matches.length+' 条结果'
-        +(scope==='usda'&&result.sourceQuery!==picker.query.trim()?' · '+result.sourceQuery:'')
-      : scope==='off'&&!offAvailable?'包装食品的在线检索可在 Android 应用内使用。':'');
-    if (!result) {box.innerHTML='';return;}
-    box.innerHTML = result.matches.length ? result.matches.map(item=>foodSearchRow(item,'food-online-item',
-      item.food?foodReference(item.food):'查看资料',item.food?foodEnergyLabel(item.food.kcal):'')).join('')
-      : '<p class="sub">这一页没有匹配。可换关键词、语言或数据源。</p>';
-    if (!picker.loading && result.pageCount>1) {
-      controls.innerHTML = '<button type="button" class="small-link" id="food-prev-page" '+(result.page<=1?'disabled':'')+'>上一页</button>'+
-        '<button type="button" class="small-link" id="food-next-page" '+(result.page>=result.pageCount?'disabled':'')+'>下一页</button>';
-      $('#food-prev-page').onclick = ()=>searchPage(result.page-1);
-      $('#food-next-page').onclick = ()=>searchPage(result.page+1);
-    }
+    '<button class="small-link" id="food-open-japan">日本食品成分库</button></div></details>'+
+    '<p id="food-result-count" class="sub food-search-status" role="status"></p>'+
+    '<div id="food-results" class="food-search-results"></div>'+
+    '<button type="button" class="small-link" id="food-more-results" hidden>显示更多结果</button>'+
+    '<button type="button" class="small-link" id="food-original-results" hidden>显示原文结果</button>');
+  const input=$('#food-find'),box=$('#food-results'),status=$('#food-result-count');
+  const more=$('#food-more-results'), original=$('#food-original-results');
+  let showOriginals=false;
+  let generation=0,timer,typing=false,loading=false,trouble='',offlineIncomplete=false;
+  let remote=[],pack=[],visible=16,packPage=1,packMore=false;
+  let remotePage=1,remoteSources=[];
+  input.value=picker.query;
+  const current=version=>version===generation&&foodPicker===picker&&box.isConnected&&$('#modal').open;
+  const matches=()=>FoodDiary.rankFoods(available,picker.query.trim());
+  function hasUsable(local,term){
+    return local.some(food=>food.kcal!=null&&(FoodDiary.sameBarcode(term,food.barcode)||FoodDiary.exactFood(food,term)));
   }
-
-  function resetRequest() {
-    ++picker.request;
-    picker.error = '';
-    picker.loading = false;
+  function draw(){
+    const term=picker.query.trim();
+    const local=term?matches():recent;
+    const usable=local.some(food=>food.kcal!=null)||pack.some(food=>food.kcal!=null)||remote.some(row=>row.food?.kcal!=null);
+    const remoteFoods=remote.map(row=>row.food&&FoodOnline.localize(row.food)).filter(Boolean);
+    const byId=new Map();
+    const detailsKey=food=>JSON.stringify([food.id,food.basis,food.unit,food.serving,food.kcal]);
+    for(const food of [...local,...pack,...remoteFoods])if(!byId.has(detailsKey(food)))byId.set(detailsKey(food),food);
+    const ranked=term?FoodDiary.rankFoods([...byId.values()],term):local;
+    const searchable=term?new Set(FoodDiary.search([...byId.values()],term)):new Set(local);
+    const direct=[...ranked,...[...byId.values()].filter(food=>!searchable.has(food))];
+    const related=hasUsable(direct,term)?[]:FoodOnline.relatedFoods(term);
+    const foreign=food=>!(food.zh||food.zhHant);
+    const preferChinese=/\p{Script=Han}/u.test(term)&&(related.length>0||direct.some(food=>!foreign(food)&&food.kcal!=null));
+    const all=[...direct,...related.filter(food=>!direct.some(row=>row.id===food.id))];
+    const filtered=preferChinese&&!showOriginals?all.filter(food=>!foreign(food)):all;
+    const used=new Set();
+    picker.local=new Map(available.map(food=>[food.id,food]));
+    const descriptions=[...new Map(remote.filter(row=>!row.food&&!all.some(food=>food.id===row.id)).map(row=>[row.id,row])).values()];
+    picker.external=new Map(descriptions.map(row=>[row.id,row]));
+    const visibleDescriptions=preferChinese&&!showOriginals?descriptions.filter(row=>!foreign(FoodOnline.localize(row))):descriptions;
+    const rows=filtered.slice(0,visible).map((food,index)=>{
+      const key=used.has(food.id)?'food-result-'+index:food.id;
+      used.add(food.id);
+      picker.local.set(key,food);
+      return foodSearchRow({...food,id:key},'food-select',foodReference(food)+(related.some(row=>row.id===food.id)?' · 参考':''),foodEnergyLabel(food.kcal,foodEnergyEstimated(food)));
+    }).concat(visibleDescriptions.slice(0,Math.max(0,visible-filtered.length)).map(row=>foodSearchRow(row,'food-online-item','查看原始资料','资料缺失')));
+    box.innerHTML=rows.join('');
+    more.hidden=filtered.length+visibleDescriptions.length<=visible&&!packMore&&!remoteSources.length;
+    original.hidden=!preferChinese||(!all.some(foreign)&&!descriptions.some(row=>foreign(FoodOnline.localize(row))));
+    original.textContent=showOriginals?'收起仅有原文的结果':'显示仅有原文的结果';
+    more.disabled=loading;
+    status.textContent=!term?(rows.length?'最近使用':'输入食物名称、品牌或条码开始搜索。')
+      : loading?(rows.length?'正在补查食物资料…':'正在搜索…')
+      : related.length?'暂无同款营养资料，以下是鸡块参考。'
+      : trouble?trouble
+      : !rows.length?(offlineIncomplete?'部分内置资料未能读取。':'没有匹配资料。')
+      : !usable?'找到同名条目，热量资料待补。':'';
   }
-
-  function searchPage(page) {
-    const original = picker.query.trim();
-    if (!original || picker.loading) return;
-    const scope = picker.scope;
-    if (scope==='local' || (scope==='off' && !offAvailable)) return;
-    const code = scope==='off'?FoodOnline.barcodeQuery(original):'';
-    if (code) return lookupOffProduct(code);
-    const query = scope==='usda'?FoodOnline.usdaQuery(original,available):original;
-    if (!query) {
-      picker.error = '这项食物没有内置英文别名。请试试英文，或打开日本食品成分库。';
-      draw();
-      return;
-    }
-    const version = ++picker.request;
-    picker.loading = true;
-    picker.error = '';
+  function onlineSources(term){
+    const barcode=FoodOnline.barcodeQuery(term);
+    if(barcode)return [['off-detail',barcode]];
+    const english=FoodOnline.usdaQuery(term,available);
+    if(FoodOnline.popcornQuery(term))return [['off','popcorn'],['usda','popcorn air popped'],['usda','popcorn oil popped']];
+    const sources=english?[['usda',english]]:[];
+    if(native&&typeof Android.searchFood==='function')sources.push(['off',term]);
+    return sources;
+  }
+  async function search(version,append=false){
+    const term=picker.query.trim();
+    if(!term||!current(version))return;
+    const local=matches();
+    const online=navigator.onLine!==false;
+    loading=true;
+    trouble='';
     draw();
-    requestFoodOnline(scope,query,page,response=>{
-      if (!isCurrent(version)) return;
-      picker.loading = false;
-      if (!response.data) {picker.error=foodOnlineError(response);draw();return;}
-      try {
-        const found = FoodOnline.results(scope,response.data);
-        picker.resultsByScope.set(scope,{...found,page,sourceQuery:query});
-      } catch {
-        picker.error = '数据源返回暂不可读的结果，请重试。';
-      }
+    const morePack=hasOfflineFoodPack()&&(!append||packMore);
+    const packResult=morePack?await lookupFoodSource('pack',term,append?packPage+1:1):null;
+    if(!current(version))return;
+    if(packResult){
+      if(append)packPage++;
+      packMore=!!packResult.more&&packPage<20;
+      pack.push(...packResult.rows.map(row=>row.food));
       draw();
-    });
-  }
-
-  function lookupOffProduct(code,item=null) {
-    if (picker.loading) return;
-    const version = ++picker.request;
-    picker.loading = true;
-    picker.error = '';
+    }
+    const sources=append?remoteSources:!hasUsable([...local,...pack],term)||FoodOnline.popcornQuery(term)?onlineSources(term):[];
+    if(!online&&sources.length)trouble='当前离线，已显示本机资料。';
+    else if(sources.length){
+      const page=append?++remotePage:1;
+      const results=await Promise.all(sources.map(([kind,word])=>lookupFoodSource(kind,word,page)));
+      if(!current(version))return;
+      remoteSources=sources.filter((_,index)=>results[index].more&&page<20);
+      for(const result of results)remote.push(...result.rows);
+      if(results.every(result=>result.kind)&&!hasUsable([...local,...pack],term)){
+        trouble=results.some(result=>result.status===429)?'在线查询达到限额。已保留本机资料。':
+          '在线查询失败。已保留本机资料，可重新搜索。';
+      }
+    }
+    if(packResult?.kind&&!trouble&&!remote.length)trouble='离线数据包读取失败。可在「更多方式」重新安装。';
+    loading=false;
     draw();
-    requestFoodOnline('off-detail',code,1,response=>{
-      if (!isCurrent(version)) return;
-      picker.loading = false;
-      const detail = FoodOnline.offProduct(response.data?.product,code);
-      if (detail) {
-        const names = {zh:detail.zh||item?.zh||'',ja:detail.ja||item?.ja||'',en:detail.en||item?.en||''};
-        const result = {...detail,...names,brand:item?.brand,food:detail.food?{...detail.food,...names}:null};
-        if (!item) picker.resultsByScope.set('off',{matches:[result],page:1,pageCount:1});
-        return showOnlineFood(result);
-      }
-      if (response.status===404 || response.data?.status===0) {
-        if (item) return showOnlineFood(item);
-        picker.error = '这个条码没有查到商品。可试试商品名，或手填包装营养表。';
-      } else {
-        picker.error = response.data?'数据源返回暂不可读的结果，请重试。':foodOnlineError(response);
-      }
-      draw();
-    });
   }
-
-  picker.openItem = id=>{
-    if (picker.loading) return;
-    const item = picker.resultsByScope.get(picker.scope)?.matches.find(result=>result.id===id);
-    if (!item) return;
-    if (item.id.startsWith('off-') && !item.food) return lookupOffProduct(item.id.slice(4),item);
+  function update(){
+    clearTimeout(timer);
+    const version=++generation;
+    picker.query=input.value;
+    remote=[];pack=[];trouble='';visible=16;showOriginals=false;packPage=1;packMore=false;remotePage=1;remoteSources=[];
+    loading=false;
+    draw();
+    if(picker.query.trim())timer=setTimeout(()=>void search(version),245);
+  }
+  picker.openItem=async id=>{
+    let item=picker.external?.get(id);
+    if(!item)return;
+    if(id.startsWith('off-')){
+      const version=generation;
+      const found=await lookupFoodSource('off-detail',id.slice(4));
+      if(!current(version))return;
+      item=found.rows[0]?.food?found.rows[0]:item;
+    }
     showOnlineFood(item);
   };
-
-  $('#food-find-form').onsubmit = event=>{event.preventDefault();searchPage(1);};
-  function updateQuery() {
-    if (picker.query.trim()!==input.value.trim()) {
-      picker.localPage=1;
-      picker.resultsByScope.clear();
-      resetRequest();
-    }
-    picker.query = input.value;
+  input.addEventListener('compositionstart',()=>{typing=true;clearTimeout(timer);generation++;});
+  input.addEventListener('compositionend',()=>{typing=false;update();});
+  input.addEventListener('input',event=>{if(!typing&&!event.isComposing)update();});
+  $('#food-find-form').onsubmit=event=>{
+    event.preventDefault();
+    if(typing)return;
+    clearTimeout(timer);
+    if(!loading)void search(generation);
+  };
+  original.onclick=()=>{showOriginals=!showOriginals;draw();};
+  more.onclick=()=>{
+    visible+=16;
     draw();
-  }
-  input.addEventListener('input',event=>{
-    if (!event.isComposing) updateQuery();
-  });
-  input.addEventListener('compositionend',updateQuery);
-  for (const button of document.querySelectorAll('[data-food-scope]')) {
-    button.onclick = ()=>{
-      if (picker.scope===button.dataset.foodScope) return;
-      picker.scope = button.dataset.foodScope;
-      resetRequest();
-      draw();
-    };
-  }
-  for(const button of document.querySelectorAll('[data-food-type]'))button.onclick=()=>{picker.localType=button.dataset.foodType;picker.localPage=1;draw();};
-  $('#food-pantry-group').onchange=event=>{picker.group=event.target.value;picker.localPage=1;draw();};
-  official.onclick = ()=>{
-    if (picker.scope==='local') return;
-    const query = picker.query.trim();
-    if (picker.scope==='off' && query) {
-      const code = FoodOnline.barcodeQuery(query);
-      if (code) return openFoodDatabase(FoodOnline.sourceUrl('off-'+code));
-      const params = new URLSearchParams({action:'process',search_terms:query});
-      openFoodDatabase(FoodOnline.links.off+'cgi/search.pl?'+params);
-    } else {
-      openFoodDatabase(FoodOnline.links[picker.scope]);
-    }
+    if(box.childElementCount<visible&&(packMore||remoteSources.length))void search(generation,true);
   };
   $('#food-recipe').onclick=()=>showRecipeBuilder(available,currentFoodPickerState());
-  $('#food-key-settings').onclick=()=>showFoodKeySettings(currentFoodPickerState());
-  $('#food-open-japan').onclick = ()=>openFoodDatabase(FoodOnline.links.mext);
-  $('#food-open-tfda').onclick = ()=>openFoodDatabase(FoodOnline.links.tfda);
-  draw();
+  const key=$('#food-key-settings'),packageButton=$('#food-pack-settings');
+  key.hidden=!native||typeof Android.saveFoodKey!=='function'||typeof Android.hasFoodKey!=='function';
+  key.onclick=()=>showFoodKeySettings(currentFoodPickerState());
+  packageButton.hidden=!canInstallFoodPack();
+  if(!packageButton.hidden)packageButton.textContent='管理离线食物库 · '+(hasOfflineFoodPack()?'已安装':'未安装');
+  packageButton.onclick=()=>showFoodPackSettings(currentFoodPickerState());
+  for(const [id,kind] of [['off','off'],['usda','usda'],['tfda','tfda'],['japan','mext']])
+    $('#food-open-'+id).onclick=()=>openFoodDatabase(FoodOnline.links[kind]);
+  update();
   loadOfflineFoods().then(({foods,unavailable})=>{
-    if (foodPicker!==picker||!box.isConnected) return;
-    available=withCatalog(foods);
-    picker.local=new Map(available.map(food=>[food.id,food]));
-    picker.offlineIncomplete=unavailable;
+    if(foodPicker!==picker||!box.isConnected)return;
+    available=foodLibraryCandidates(state.foodDiary,[...builtIn,...foods]);
+    offlineIncomplete=unavailable;
     draw();
   });
-  if (query && !initial) input.focus();
 }
 
 function currentFoodPickerState() {
-  if (!$('#food-find') || !foodPicker) return null;
-  const {scope,resultsByScope,query,localType,group,localPage} = foodPicker;
-  return {scope,resultsByScope,query,localType,group,localPage};
+  return $('#food-find')&&foodPicker?{query:foodPicker.query,correction:foodPicker.correction}:null;
 }
 
 function showOnlineFood(item) {
@@ -345,7 +452,7 @@ function showOnlineFood(item) {
   }
   const origin = currentFoodPickerState();
   closeDialog();
-  dialog('<h2>商品与食物资料</h2><p class="food-form-names">'+foodNames(item)+'</p>'+
+  foodDialog('<h2>商品与食物资料</h2><p class="food-form-names">'+foodNames(item)+'</p>'+
     '<p class="sub">数据源缺少可换算的热量或明确的份量单位。核对原始资料后可手填。</p>'+
     '<div class="actions"><button class="btn secondary" id="food-view-original">查看原始资料</button>'+
     '<button class="btn ghost" id="food-manual-from-source">手填并记餐</button>'+

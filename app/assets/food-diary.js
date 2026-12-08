@@ -48,7 +48,7 @@
       const states=food.state&&Object.hasOwn(stateWords,food.state)?[food.state]
         :Object.keys(stateSignals).filter(key=>stateSignals[key].test(description));
       const modifiers=states.flatMap(key=>stateWords[key]).map(normalize);
-      searchIndex.set(food,{names,aliases,terms:[...names,...aliases,...modifiers]});
+      searchIndex.set(food,{names,aliases,terms:[...names,...aliases,...modifiers,...(food.brand?[normalize(food.brand),...names.map(name=>normalize(food.brand)+name)]:[])]});
     }
     return searchIndex.get(food);
   }
@@ -62,8 +62,7 @@
     const words = separated.split(/\s+/).map(normalize).filter(Boolean);
     return foods.flatMap(food=>{
       const {names,aliases,terms} = foodTerms(food);
-      const exactCode = /^\d{8}(?:\d{4,6})?$/.test(barcode) &&
-        barcode === (food.barcode||(/^off-/.test(food.id) ? food.id.slice(4) : ''));
+      const exactCode = sameBarcode(barcode,food.barcode);
       const rank = exactCode ? 0 : names.includes(full) || aliases.includes(full) ? 1
         : terms.some(term=>term.startsWith(full)) ? 2
         : terms.some(term=>term.includes(full)) || words.every(word=>terms.some(term=>term.includes(word))) ? 3 : -1;
@@ -73,7 +72,78 @@
     }).sort((a,b)=>a.rank-b.rank).map(result=>result.food);
   }
 
+
+  const barcodeValue = value => typeof value==='string' ? value.normalize('NFKC').replace(/[\s-]/g,'') : '';
+  const validBarcode = value => /^(?:\d{8}|\d{12,14})$/.test(value);
+  function sameBarcode(first,second) {
+    const a=barcodeValue(first),b=barcodeValue(second);
+    return validBarcode(a)&&validBarcode(b)&&a.padStart(14,'0')===b.padStart(14,'0');
+  }
+
+  function exactFood(food,query) {
+    const key=normalize(query);
+    const {names,aliases}=foodTerms(food);
+    return !!key&&(names.includes(key)||aliases.includes(key)||
+      (!!food.brand&&names.some(name=>normalize(food.brand)+name===key)));
+  }
+
+  function rankFoods(foods,query) {
+    const candidates=query?search(foods,query):foods;
+    const byIdentity=new Map();
+    const energy=food=>food.kcal!=null;
+    const matchScore=food=>sameBarcode(query,food.barcode)?0:
+      exactFood(food,query)?(energy(food)?1:5):energy(food)?2:6;
+    const personal=food=>food.source==='label'?0:food.source==='manual'?1:2;
+    for(const food of candidates){
+      const name=normalize(food.zh||food.ja||food.en||'');
+      const key=JSON.stringify([
+        validBarcode(food.barcode)?food.barcode.padStart(14,'0'):name,
+        normalize(food.brand||''),food.state||'',food.basis,food.basis==='serving'?food.unit:'',
+        food.serving||''
+      ]);
+      const same=byIdentity.get(key)||[];
+      const equivalent=same.findIndex(other=>!energy(other)||!energy(food)||
+        nutrients.every(field=>food[field]===other[field]));
+      if(equivalent===-1)same.push(food);
+      else if(!energy(same[equivalent])&&energy(food)||energy(food)===energy(same[equivalent])&&
+          (personal(food)<personal(same[equivalent])||same[equivalent].id===food.id&&!same[equivalent].brand&&food.brand))
+        same[equivalent]=food;
+      byIdentity.set(key,same);
+    }
+    return [...byIdentity.values()].flat().sort((a,b)=>query?
+      matchScore(a)-matchScore(b)||personal(a)-personal(b):Number(energy(b))-Number(energy(a)));
+  }
+
+  function portionUnit(amount,unit) {
+    unit=(typeof unit==='string'?unit:'').normalize('NFKC').trim();
+    const counts={'個':'个','隻':'只','塊':'块','碗裝':'碗','枚':'个','serving':'份','servings':'份'};
+    const weight=/^(mg|毫克|g|克|公克|kg|千克|公斤)$/i.test(unit);
+    const volume=/^(ml|毫升|l|升|dl|分升|cl|厘升)$/i.test(unit);
+    const scale=/^(kg|千克|公斤|l|升)$/i.test(unit)?1000:/^(dl|分升)$/i.test(unit)?100:
+      /^(cl|厘升)$/i.test(unit)?10:/^(mg|毫克)$/i.test(unit)?0.001:1;
+    return {basis:weight?'100g':volume?'100ml':'serving',unit:weight?'g':volume?'mL':counts[unit]||unit,
+      amount:typeof amount==='number'?amount*scale:amount};
+  }
+
+  function portionOf(food,amount,unit) {
+    if(food?.kcal==null)return null;
+    const request=portionUnit(amount,unit);
+    if(food.basis===request.basis&&(request.basis!=='serving'||
+        portionUnit(1,food.unit).unit===request.unit||request.unit==='份'))return cleanPortion({food,amount:request.amount});
+    const piece=food.piece;
+    if(piece&&request.basis==='serving'&&food.basis===piece.basis&&request.unit===piece.unit)
+      return cleanPortion({food,amount:request.amount*piece.amount});
+    if(food.basis!=='serving'||request.basis==='serving')return null;
+    const serving=food.serving?.normalize('NFKC').match(/(?:^|\()([0-9]+(?:\.[0-9]+)?)\s*(g|ml)\)?$/i);
+    if(!serving)return null;
+    const size=portionUnit(Number(serving[1]),serving[2]);
+    if(!size.amount||size.basis!==request.basis)return null;
+    const values=nutrition({food,amount:100/size.amount});
+    return cleanPortion({food:{...food,...values,basis:request.basis,unit:request.unit,serving:''},amount:request.amount});
+  }
+
   const sources = {
+    'pc-china':{pattern:/^pc-china-[a-z0-9-]{1,24}$/,url:'',dataset:'中国食物成分 OCR',license:'用户提供',evidence:'transcribed'},
     cncdc:{pattern:/^cncdc-[1-9]\d{0,5}$/,url:'https://nlc.chinanutri.cn/fq/',dataset:'中国食物成分表 · 营养与健康所',license:'公开查询营养数值',evidence:'official-table'},
     nhc:{pattern:/^nhc-[a-z][a-z0-9-]{1,29}$/,url:'https://www.nhc.gov.cn/ewebeditor/uploadfile/2018/03/20180312095210298.pdf#page=12',dataset:'国家卫生健康委 WS/T 557—2017 表 E.1',license:'卫生行业标准营养数据',version:'2017',evidence:'official-table'},
     mext:{pattern:/^mext-\d{5}$/,url:'https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html',dataset:'日本食品標準成分表（八訂）増補2023年',license:'MEXT attribution terms',version:'2026-03-27',evidence:'official-table'},
@@ -105,11 +175,15 @@
     const provenance=record?{url:source==='cncdc'?record.url+'foodinfo/'+providerId+'.html':record.url,dataset:record.dataset,license:record.license,
       version:record.version||textField(value.provenance?.version??value.sourceVersion,40),
       ...(validDate(value.provenance?.retrievedAt??value.retrievedAt)?{retrievedAt:value.provenance?.retrievedAt??value.retrievedAt}:{})}:null;
+    const barcode=barcodeValue(value.barcode||value.lookupBarcode);
+    const piece=value.piece;
     const food={id:value.id,foodId:provider+':'+providerId,provider,providerId,zh,ja,en,aliases,
       names:{...(zh?{zhHans:zh}:{}),...(zhHant?{zhHant}:{}),...(ja?{ja}:{}),...(en?{en}:{})},
       ...(zhHant?{zhHant}:{}),basis:value.basis,unit:textField(value.unit,16)||'份',source,
       evidence:source==='recipe'?'recipe-estimate':source==='label'||provider==='usda-branded'?'label':record?.evidence||'user',
-      serving:textField(value.serving),brand:textField(value.brand),barcode:source==='off'?providerId:'',
+      serving:textField(value.serving),brand:textField(value.brand),barcode:source==='off'?providerId:validBarcode(barcode)?barcode:'',
+      ...(piece&&['100g','100ml'].includes(piece.basis)&&textField(piece.unit,16)&&validNumber(piece.amount,0.001,10000)?
+        {piece:{basis:piece.basis,unit:portionUnit(1,piece.unit).unit,amount:piece.amount}}:{}),
       state:foodStates.includes(value.state)?value.state:null,provenance,
       ...(source==='usda'&&Object.hasOwn(usdaProviders,value.datasetType)?{datasetType:value.datasetType}:{}),
       ...(value.nameReviewed===false?{nameReviewed:false}:{}),
@@ -178,12 +252,15 @@
     }
     if (Array.isArray(value.cyclePlans)) result.cyclePlans=uniqueList(value.cyclePlans,cycles.clean);
     result.foods = uniqueList(value.foods, candidate=>candidate?.id?.startsWith?.('custom-food-') ? cleanFood(candidate) : null);
+    const captureStates=['amount','weight','preparation','missing','failed'];
     result.entries = uniqueList(value.entries, entry=>{
       if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;
       const portion = cleanPortion(entry);
       return portion ? {id:entry.id,day:entry.day,meal:entry.meal,...portion,
         ...(validTime(entry.time)?{time:entry.time}:{}),
         ...(validCaptureKey(entry.captureKey)?{captureKey:entry.captureKey}:{}),
+        ...(captureStates.includes(entry.foodStatus)?{foodStatus:entry.foodStatus}:{}),
+        ...(textField(entry.foodEvidence,400)?{foodEvidence:textField(entry.foodEvidence,400)}:{}),
         ...(validStamp(entry.updatedAt)?{updatedAt:entry.updatedAt}:{})} : null;
     });
     result.templates = uniqueList(value.templates, template=>{
@@ -252,7 +329,7 @@
     return cleanFood({id,zh:name,basis:'100g',unit:'g',source:'recipe',...estimated});
   }
 
-  const api = {estimateRecipe,meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,cleanFood,cleanPortion,goalOn,macroGoalOn,trackChanges,validate,nutrition,totals};
+  const api = {estimateRecipe,meals,nutrients,optionalNumber,energyKcal,empty,validDate,normalize,search,rankFoods,exactFood,sameBarcode,portionUnit,portionOf,cleanFood,cleanPortion,goalOn,macroGoalOn,trackChanges,validate,nutrition,totals};
   root.FoodDiary = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

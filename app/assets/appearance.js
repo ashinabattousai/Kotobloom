@@ -60,7 +60,7 @@
  }
  sheet.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;const choices=[...sheet.querySelectorAll('[data-choice]:not(:disabled)')];if(!choices.length)return;e.preventDefault();let i=choices.indexOf(document.activeElement);i=e.key==='Home'?0:e.key==='End'?choices.length-1:(i+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length;choices[i].focus();});
  function enhance(){document.querySelectorAll('#main select,#modal select').forEach(select=>{
-  if(select.multiple)return;
+  if(select.multiple||select.hasAttribute('data-inline-choice'))return;
   let button=select.nextElementSibling;
   if(!button?.classList.contains('choice-trigger')){
    button=document.createElement('button');button.type='button';button.className='choice-trigger';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');

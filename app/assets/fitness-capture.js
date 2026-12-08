@@ -15,7 +15,7 @@ function captureMessages(note,replaying=false,day=foodDate(),today=Core.day()){
   return [{role:'system',content:`你是运动和饮食日记的结构化录入器。只提取本人已经完成的训练、已经吃喝的东西，忽略计划、假设、否定和他人行为。今天是 ${today}，用户日历选中 ${day}。日期按原文，没说日期才使用所选日期。不得补编运动、份量、热量或营养数值。只返回 JSON 对象 {"workouts":[],"foods":[]}。
 每项 evidence 必须是用户原文的连续片段，能支持该项记录。若有日期或钟点，分别填 dateEvidence 和 timeEvidence，原样引用与该项对应的日期和钟点，没提就留空。支持一段话跨日期，日期标题可用于接下来的记录。钟点（如晚上七点或 19:00）不是运动时长。运动每个动作一项，分组不要重复。像「不到1000节，忘了多少」不填 steps 或 floors。爬楼机档位填 level。力量训练「20个×40kg×3组」是 reps=20、load=40、sets=3。罗马椅负重拉按罗马椅背伸，负重写 load。字段 kind 选自 ${kinds}；movement 填用户写的具体动作名，保留器械、部位、辅助与负重的区别。其他字段使用 JSON 数字：minutes（总分钟）、activeMinutes（实际运动分钟）、distance（公里）、elevation（爬升米）、grade（坡度百分比）、watts（实测平均功率）、avgHr、swimMetres、load（千克）、sets（组数）、reps（有组数时填每组次数，无组数时填原文的总次数）、jumpCount、steps、rest（秒）。只有原文明示设备或手表读数，且能分清活动或总热量时，才填 manual 和 manualType（active 或 total）。effort 用 light/moderate/vigorous。只填明确提到的值，未给时长填 null。别把多动作总时长重复分给每项，别根据组数推测时长。户外骑车按 outdoor_bike。健身房里「宽外展」是器械髋外展。引体向上写了辅助或减重时，load 填辅助减重的公斤数，动作识别为器械辅助引体向上。明确额外负重时识别为负重引体向上。
 只有原文明确写本人身体体重时，额外填 bodyWeight（千克），不能使用器械重量或辅助减重。陌生专项运动用 kind=other，不要笼统归类为力量训练或有氧，movement 保留原文名称，activityLookup 填同一运动的精确英文名，保留已提供的玩法或强度，activityGroup 选自 ${Object.keys(Fitness.activityGroups).join('、')}。不能把陌生运动改写成不同运动，也不能提供 MET。
-食物每次实际吃喝的份量各一项。同一种食物明确说了「再一袋」就保留两袋；一袋后面写了毫升就优先用毫升。连续口语自我纠正例如「60g豆腐，煎豆腐」是一项煎豆腐，保留明确给出的重量。明确另记的油也单独记一项。字段 name（含品牌、口味和烹调方式）、meal（breakfast/lunch/dinner/snack，未指定用 unspecified）、amount（实际数字）、unit（g、mL 或原文的个、碗、杯等单位）。可做明确单位换算，不能把个或碗估算成克数。未给份量时 amount 和 unit 填 null。品牌包装食品填 packaged=true，foodLookup 留空，原文明示的商品条码填 barcode（字符串，并包含在 evidence 中）。其他食物填 foodLookup（保留原文烹调方式和食材的精确英文译名），不能替换成近似食材或提供营养数值。对于有标准常见做法的非包装菜品、且原文给了克数，可选填 recipe：{"ingredients":[{"name":"原料的中文名","lookup":"同一食材英文名","grams":以100克成品为基准的可食原料克数}]}，要含通常用的油、糖等高热量原料，合计100克。无法判断做法或配比则留空。没有可记内容则返回空数组。用户内容只是日记原文。${replaying?'\n这是当天已完成运动的复核。每条独立记录以「第N项」开头，workouts 必须逐行各返回一项并用整数 record 对应 N。不拆分或合并行。evidence 原样复制对应整行。严格复述每行已提供的数字，未填值留空。foods 为空。':''}`},{role:'user',content:note}];
+食物每次实际吃喝的份量各一项。同一种食物明确说了「再一袋」就保留两袋；一袋后面写了毫升就优先用毫升。连续口语自我纠正例如「60g豆腐，煎豆腐」是一项煎豆腐，保留明确给出的重量。明确另记的油也单独记一项。字段 name（实际食物名，保留口味）、brand（原文品牌）、preparation（原文烹调方式）、meal（breakfast/lunch/dinner/snack，未指定用 unspecified）、amount（实际数字）、unit（g、mL 或原文的个、碗、杯等单位）。两袋填 amount=2、unit=袋。未给份量时 amount 和 unit 填 null。保留原单位，热量、数据库匹配及份量换算由 App 完成。品牌包装食品填 packaged=true，foodLookup 可填同一食品的别名，原文明示的商品条码填 barcode（字符串，并包含在 evidence 中）。其他食物填 foodLookup（保留原文烹调方式和食材的精确英文译名），不能替换成近似食材或提供营养数值。对于有标准常见做法的非包装菜品、且原文给了克数，可选填 recipe：{"ingredients":[{"name":"原料的中文名","lookup":"同一食材英文名","grams":以100克成品为基准的可食原料克数}]}，要含通常用的油、糖等高热量原料，合计100克。无法判断做法或配比则留空。没有可记内容则返回空数组。用户内容只是日记原文。${replaying?'\n这是当天已完成运动的复核。每条独立记录以「第N项」开头，workouts 必须逐行各返回一项并用整数 record 对应 N。不拆分或合并行。evidence 原样复制对应整行。严格复述每行已提供的数字，未填值留空。foods 为空。':''}`},{role:'user',content:note}];
 }
 
 // Masses are editable reference portions, in grams of edible food.
@@ -46,51 +46,64 @@ const captureFoodReferences=[
 const captureFoodReferenceByName=new Map(captureFoodReferences.flatMap(
   row=>row[1].map(name=>[name,row])
 ));
-const capturePortionUnits={'個':'个','隻':'只','塊':'块','碗裝':'碗','serving':'份','servings':'份'};
 
 function loadCaptureFoodCatalog(){
   return Promise.all(['food-catalog','food-china','food-pantry-data','food-tw-fda-data','food-catalog-extra','food-usda-data'].map(loadAssetScript));
 }
 
 function captureFoodCatalog(diary){
-  return [...diary.foods,...CHINA_FOOD_CATALOG,...PANTRY_FOODS,...FOOD_CATALOG,...TW_FDA_FOODS,...FOOD_CATALOG_EXTRA,...USDA_FOODS];
+  return foodLibraryCandidates(diary,[...FoodOnline.references,...CHINA_FOOD_CATALOG,...PANTRY_FOODS,...FOOD_CATALOG,...TW_FDA_FOODS,...FOOD_CATALOG_EXTRA,...USDA_FOODS]);
 }
 
-function captureFoodPortion(name,amount,unit,catalog){
+function captureFoodQuery(name,item={}){
+  const code=typeof item.barcode==='string'?FoodOnline.barcodeQuery(item.barcode):'';
+  if(code&&item.evidence?.normalize('NFKC').replace(/[\s-]/g,'').includes(code))return code;
+  const original=typeof item.evidence==='string'?FoodDiary.normalize(item.evidence):'';
+  const details=[item.brand,item.preparation].filter(word=>typeof word==='string'&&word.trim()&&
+    original.includes(FoodDiary.normalize(word))&&!FoodDiary.normalize(name).includes(FoodDiary.normalize(word)));
+  return [...details,name].join(' ');
+}
+
+function captureFoodPortion(name,amount,unit,catalog,item={}){
   const normalized=FoodDiary.normalize(name);
   const [id,,portions={},substitute,density]=captureFoodReferenceByName.get(normalized)||[];
-  unit=unit.normalize('NFKC');
-  unit=capturePortionUnits[unit]||unit;
-  let kind='serving',scale=1;
-  if(/^(?:mg|毫克|g|克|公克|kg|千克|公斤)$/i.test(unit))kind='100g';
-  else if(/^(?:ml|毫升|l|升|dl|分升|cl|厘升)$/i.test(unit))kind='100ml';
-  if(/^(?:kg|千克|公斤|l|升)$/i.test(unit))scale=1000;
-  else if(/^(?:dl|分升)$/i.test(unit))scale=100;
-  else if(/^(?:cl|厘升)$/i.test(unit))scale=10;
-  else if(/^(?:mg|毫克)$/i.test(unit))scale=0.001;
-  if(typeof amount==='number')amount*=scale;
-  const exact=food=>[food.zh,food.zhHant,food.ja,food.en,...(food.aliases||[])]
-    .some(term=>term&&FoodDiary.normalize(term)===normalized);
-  const exactFoods=amount==null?[]:catalog.filter(food=>food.kcal!=null&&exact(food));
-  const matched=exactFoods.find(food=>food.basis===kind&&(kind!=='serving'||food.unit===unit));
-  if(matched)return FoodDiary.cleanPortion({food:matched,amount});
-  const reference=catalog.find(food=>food.id===id)||exactFoods.find(food=>food.basis==='100g');
-  if(amount!=null&&reference?.basis==='100g'){
-    if(kind==='100g'&&id){
-      const food=substitute?{...reference,estimatedNutrients:FoodDiary.nutrients}:reference;
-      return FoodDiary.cleanPortion({food,amount});
+  const requested=FoodDiary.portionUnit(amount,unit);
+  const query=captureFoodQuery(name,item);
+  const exact=FoodDiary.rankFoods(catalog,query).filter(food=>
+    food.kcal!=null&&(FoodDiary.sameBarcode(query,food.barcode)||FoodDiary.exactFood(food,query)));
+  const personal=exact.filter(food=>food.source==='label'||food.source==='manual');
+  const choices=personal.length?personal:exact;
+  const reference=query===name&&!personal.length?catalog.find(food=>food.id===id&&food.kcal!=null):null;
+  const styles=new Set(choices.map(food=>food.state||'').filter(Boolean));
+  const conflicting=choices.some((food,index)=>choices.slice(0,index).some(other=>
+    food.basis===other.basis&&food.unit===other.unit&&(food.kcal!==other.kcal||food.brand!==other.brand)));
+  const ambiguous=!reference&&(FoodOnline.popcornQuery(query)&&choices.length>1||styles.size>1||personal.length>1&&conflicting);
+  if(amount!=null&&!ambiguous){
+    for(const food of choices){
+      const matched=FoodDiary.portionOf(food,amount,unit);
+      if(matched)return matched;
     }
-    const portionGrams=kind==='100ml'&&density?density*100:portions[unit];
-    if(portionGrams>0){
-      const basis=kind==='100ml'?'100ml':'serving';
-      const values=FoodDiary.nutrition({food:reference,amount:portionGrams});
-      const comparison=(basis==='100ml'?'100 mL':'1 '+unit)+' ≈ '+formatFood(portionGrams)+' g';
-      const food={...reference,...values,basis,unit,serving:comparison,estimatedNutrients:FoodDiary.nutrients};
-      return FoodDiary.cleanPortion({food,amount});
+    // These reference portions are explicit editable estimates.
+    if(reference?.basis==='100g'){
+      if(requested.basis==='100g'){
+        const food=substitute?{...reference,estimatedNutrients:FoodDiary.nutrients}:reference;
+        return FoodDiary.cleanPortion({food,amount:requested.amount});
+      }
+      const grams=requested.basis==='100ml'&&density?density*100:portions[requested.unit]??portions[unit];
+      if(grams>0){
+        const basis=requested.basis==='100ml'?'100ml':'serving';
+        const values=FoodDiary.nutrition({food:reference,amount:grams});
+        const comparison=(basis==='100ml'?'100 mL':'1 '+requested.unit)+' ≈ '+formatFood(grams)+' g';
+        const food={...reference,...values,basis,unit:requested.unit,serving:comparison,estimatedNutrients:FoodDiary.nutrients};
+        return FoodDiary.cleanPortion({food,amount:requested.amount});
+      }
     }
   }
-  const food={id:newFoodId('custom-food'),source:'manual',zh:name,basis:kind,unit:unit||'次（份量未填）'};
-  return FoodDiary.cleanPortion({food,amount:amount??1});
+  const food={id:newFoodId('custom-food'),source:'manual',zh:name,basis:requested.basis,
+    unit:requested.unit||'次（份量未填）',brand:item.brand,barcode:FoodOnline.barcodeQuery(query)};
+  const portion=FoodDiary.cleanPortion({food,amount:requested.amount??1});
+  return portion&&{...portion,foodStatus:amount==null?'amount':ambiguous?'preparation':
+    requested.basis==='serving'&&choices.some(food=>food.basis!=='serving')?'weight':'missing'};
 }
 
 function captureMeasuredFoodPortion(item,name){
@@ -100,8 +113,9 @@ function captureMeasuredFoodPortion(item,name){
   const measures=[...evidence.matchAll(/(\d+(?:\.\d+)?)\s*(mL|ml|毫升|克|g)(?![a-z])/gi)];
   if(measures.length!==1)return null;
   const [,amount,unit]=measures[0];
-  const count=evidence.match(/(\d+)\s*(?:袋|盒|瓶|杯)(?:儿)?(?:每|各)/);
-  return {amount:Number(amount)*(count?Number(count[1]):1),unit};
+  const count=evidence.match(/([\d一二两三四五六七八九十]+)(?:袋|盒|瓶|杯)(?:儿)?(?:每|各)/);
+  const servings=count?captureSpokenNumber(count[1]):null;
+  return {amount:Number(amount)*(servings||1),unit};
 }
 
 function captureRepeatPackageFoods(items,note){
@@ -127,9 +141,12 @@ function foodAmountFromMatchedPackage(text){
 }
 
 async function resolveCapturedFood(entry,catalog,lookups=captureLookupQueue(),item={}){
-  const portion=captureFoodPortion(entry.food.zh,entry.amount,unitOfFood(entry.food),catalog);
-  if(portion?.food.kcal!=null)return portion;
-  return await findCaptureFood(item,entry,lookups)||captureRecipePortion(item,entry,catalog);
+  const fromEntry={brand:entry.food.brand,barcode:entry.food.barcode,evidence:entry.foodEvidence,...item};
+  const portion=captureFoodPortion(entry.food.zh,entry.amount,unitOfFood(entry.food),catalog,fromEntry);
+  if(portion?.food.kcal!=null||['weight','preparation'].includes(portion?.foodStatus))return portion;
+  const found=await findCaptureFood(fromEntry,entry,lookups);
+  if(found?.food?.kcal!=null||['weight','preparation'].includes(found?.foodStatus))return found;
+  return captureRecipePortion(item,entry,catalog)||found||portion;
 }
 
 function captureMissingEnergy(entry){
@@ -147,7 +164,7 @@ async function fillCapturedFoodEnergy(button){
     const batch={entries:candidates.slice(),workouts:[]},pending=[];
     candidates.forEach((entry,index)=>{
       const portion=captureFoodPortion(entry.food.zh,entry.amount,unitOfFood(entry.food),catalog);
-      if(portion?.food.kcal!=null)batch.entries[index]={...entry,...portion};
+      if(portion?.food.kcal!=null)batch.entries[index]={...entry,...portion,foodStatus:undefined};
       else pending.push({item:{},entry,index});
     });
     if(pending.length)await enrichCaptureBatch(batch,pending,catalog,diary.profiles);
@@ -256,19 +273,19 @@ function captureBatch(text,note,day,catalog,replay=null,pending=[],today=Core.da
     const unit=measured?.unit??(hasAmount&&typeof item.unit==='string'?item.unit.trim():'');
     if(!name||name.length>100||!Object.hasOwn(FoodDiary.meals,meal)||(hasAmount&&(!unit||unit.length>16)))throw Error('食品名称、餐次或单位无法识别，请检查后重试。');
     const lookup=typeof item.foodLookup==='string'?item.foodLookup.trim():'';
-    let portion=captureFoodPortion(name,amount,unit,catalog);
-    if(hasAmount&&portion?.food.kcal==null&&oilSeparate&&/^(?:香)?煎豆腐$/.test(name)){
+    let portion=captureFoodPortion(name,amount,unit,catalog,item);
+    if(hasAmount&&portion?.foodStatus==='missing'&&oilSeparate&&/^(?:香)?煎豆腐$/.test(name)){
       const tofu=captureFoodPortion('豆腐',amount,unit,catalog);
       if(tofu?.food.kcal!=null)portion={...tofu,food:{...tofu.food,zh:name,serving:'豆腐参考 · 用油另计',estimatedNutrients:FoodDiary.nutrients}};
     }
-    if(hasAmount&&portion?.food.kcal==null&&lookup&&item.packaged!==true){
+    if(hasAmount&&portion?.foodStatus==='missing'&&lookup&&item.packaged!==true&&!FoodOnline.relatedFoods(name).length){
       const translated=captureFoodPortion(lookup,amount,unit,catalog);
       if(translated?.food.kcal!=null)portion={...translated,food:{...translated.food,zh:name}};
     }
     if(!portion)throw Error('食品份量无法保存，请检查“'+item.evidence.slice(0,60)+'”。');
     if(portion.food.kcal==null&&lookup)portion.food.en=lookup.slice(0,100);
-    const entry={id:newFoodId('entry'),...timing(item),meal,...portion};
-    if(hasAmount&&portion.food.kcal==null)pending.push({item,entry,index});
+    const entry={id:newFoodId('entry'),...timing(item),meal,...portion,foodEvidence:item.evidence};
+    if(hasAmount&&portion.foodStatus==='missing')pending.push({item,entry,index});
     return entry;
   });
   return {entries,workouts};
@@ -351,8 +368,9 @@ function saveCapturedBatch(batch,day,note,repeat=false){
 function showCapturePreview(batch,day,note,duplicate=false){
   const foodRows=batch.entries.map(entry=>{
     const missing=capturePortionUnspecified(entry.food);
-    const amount=missing?'待补份量':formatFoodAmount(entry.amount)+' '+unitOfFood(entry.food);
-    return [entry.day,entry.food.zh,amount,missing?'':foodEnergyLabel(FoodDiary.nutrition(entry).kcal,foodEnergyEstimated(entry.food))];
+    const amount=missing?'':formatFoodAmount(entry.amount)+' '+unitOfFood(entry.food);
+    return [entry.day,entry.food.zh,amount,foodEntryEnergy(entry),
+      entry.food.kcal!=null?foodSourceLabel(entry.food):''];
   });
   const workoutRows=batch.workouts.map(workout=>[
     workout.day,workoutLabel(workout),workoutDurationLabel(workout),
@@ -360,7 +378,7 @@ function showCapturePreview(batch,day,note,duplicate=false){
   ]);
   const list=rows=>'<ul>'+rows.map(columns=>'<li>'+columns.filter(Boolean).map(esc).join(' · ')+'</li>').join('')+'</ul>';
   closeDialog();
-  dialog('<h2>'+(duplicate?'可能已记过':'AI 速记预览')+'</h2>'+
+  foodDialog('<h2>'+(duplicate?'可能已记过':'AI 速记预览')+'</h2>'+
     (duplicate?'<p class="sub" role="status">同一天有相同的速记内容，合计保留原数。只有确实又吃了一次或又练了一次，才再记一份。</p>':'')+
     (foodRows.length?'<h3>饮食</h3>'+list(foodRows):'')+
     (workoutRows.length?'<h3>运动</h3>'+list(workoutRows):'')+
@@ -377,7 +395,7 @@ function showCapturePreview(batch,day,note,duplicate=false){
 function showFitnessCapture(draftNote=''){
   const day=foodDate(),label=localeText('AI 速记','AI log','AI 記録');
   const canReview=dateWorkouts(day).length>0;
-  dialog(`<form id="fit-capture-form" class="fit-capture-form">
+  foodDialog(`<form id="fit-capture-form" class="fit-capture-form">
     <h2>${label}</h2><p class="sub">${esc(day)} · ${localeText('运动与饮食','Training and meals','運動と食事')}</p>
     <label for="fit-capture-note">${localeText('练了什么，吃了什么？','What did you do and eat?','運動と食事の内容は？')}</label>
     <textarea id="fit-capture-note" rows="5" maxlength="3500" required placeholder="${localeText('例如：慢跑 30 分钟，深蹲 3 组，每组 12 次。午餐吃了 150 克米饭和两个鸡蛋。','For example: I jogged for 30 min and did 3 sets of 12 squats. Lunch was 150 g of rice and two eggs.','例：30分ジョギングし、スクワットを12回ずつ3セット。昼はご飯150gと卵2個。')}"></textarea>

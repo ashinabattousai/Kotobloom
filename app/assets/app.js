@@ -366,6 +366,7 @@ window.NativeEvent=(name,value)=>{
  if(name==='musicTakeInfo')receiveMusicTakeInfo(value);
  if(name==='personalPlayback')receivePersonalPlayback(value);
  if(name==='gameResult')return window.receiveGameResult?.(value);
+ if(name==='foodPack')return receiveFoodPack(value);
  if(name==='foodOnline')return window.receiveFoodOnline?.(value);
  if(name==='appUpdate')return receiveAppUpdate(value);
  if(name==='activityReference')return window.receiveActivityReference?.(value);
