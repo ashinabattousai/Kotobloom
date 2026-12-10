@@ -121,9 +121,11 @@ function closePracticeDetail(){
  nav(back);
  requestAnimationFrame(()=>window.scrollTo(0,position));
 }
-function nav(to, restoring=false){
+function nav(to, restoring=false, studyTrack=false){
  const from=route;
  if(from==='training'&&to!==from&&!saveTrainingNote())return;
+ if(to==='music'&&!studyTrack&&native&&Android.hasEmbeddedRhine?.())to='rhine';
+ if(from==='rhine'&&to!==from)Android.setRhinePanel(-1,false);
  const quickTools=$('.quick-tools');if(quickTools&&from!==to)quickTools.open=false;
  if(from==='games'&&to!==from)window.maskGameAccounts?.();
  if(from!=='book'&&to!==from&&openingBook)cancelBookSelection();
@@ -132,7 +134,7 @@ function nav(to, restoring=false){
   settingsScroll=scrollY;
  }
  if(from==='theater'&&to!=='theater')leaveTheater();
- if(to==='music'||to==='theater')try{localStorage.setItem('kotobloom.media.stage',to);}catch{}
+ if(to==='music'||to==='rhine'||to==='theater')try{localStorage.setItem('kotobloom.media.stage',to==='rhine'?'music':to);}catch{}
  if(to==='music-practice'||to==='music'&&!recordsAvailable()){
   audioFromMusic=true;
   to='personal-listening';
@@ -175,7 +177,7 @@ const routeViews = {
  home:renderStudyHome, words:renderCatalog, listen:renderListen, chat:renderChat,
  lookup:renderLookup, settings:renderSettings, reader:renderReader, typing:renderTyping,
  work:renderWork, training:renderTraining, books:renderBooks, book:renderBook,
- cover:renderCoverEditor, music:renderRecordRoom, theater:renderTheater, 'personal-listening':renderPersonalListening, 'skill-review':renderSkillReview,
+ cover:renderCoverEditor, music:renderRecordRoom, rhine:renderRhineRoom, theater:renderTheater, 'personal-listening':renderPersonalListening, 'skill-review':renderSkillReview,
  accent:renderAccentSearch, 'food-diary':()=>renderFoodDiary(), games:()=>renderGames()
 };
 function render(){
@@ -351,6 +353,11 @@ function useRestoredLearning(imported) {
  else render();
 }
 window.NativeEvent=(name,value)=>{
+ if(name==='rhineUnavailable'&&route==='rhine'){
+  nav('music',false,true);
+  toast('唱片室暂未就绪，已打开本地播放器。');
+  return;
+ }
  if(['audioStarted','audioEnded','audioError'].includes(name)){handleAudioEvent(name,value);syncStudyClock();}
  if(name==='musicOnline')return recordOnlineEvent(value);
  if(name==='phase6Result')return receivePhase6(value);

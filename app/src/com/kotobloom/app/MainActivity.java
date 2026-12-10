@@ -30,7 +30,7 @@ import java.security.KeyStore;
 import java.util.*;
 import java.util.concurrent.*;
 
-public class MainActivity extends Activity {
+public class MainActivity extends PageActivity {
     private WebView web;
     private StudySpeech studySpeech;
     private MediaPlayer player;
@@ -264,10 +264,15 @@ public class MainActivity extends Activity {
             event(name,error==null?token:obj("token",token,"error",error)));
         onlineSpeech=new OnlineSpeech(this,(name,value)->event(name,value));
         web.loadUrl(ORIGIN+"index.html");
-        if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->web.evaluateJavascript("window.appBack&&window.appBack()",null));
+        if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::onBackPressed);
     }
 
-    private void event(String name,Object value){String json=value instanceof JSONObject?value.toString():JSONObject.quote(String.valueOf(value));runOnUiThread(()->{if(!destroyed)web.evaluateJavascript("window.NativeEvent&&window.NativeEvent("+JSONObject.quote(name)+","+json+")",null);});}
+    protected FrameLayout pageRoot(){return (FrameLayout)web.getParent();}
+    protected boolean hasEmbeddedRhine(){return false;}
+    protected void setRhinePanel(int top,boolean dark){}
+    protected void prepareRhineAudio(){music.command("pause","",0);prepareAudio(AudioSource.MUSIC);}
+    protected void restorePageTheme(){applyWindowTheme(startupDark());}
+    protected void event(String name,Object value){String json=value instanceof JSONObject?value.toString():JSONObject.quote(String.valueOf(value));runOnUiThread(()->{if(!destroyed)web.evaluateJavascript("window.NativeEvent&&window.NativeEvent("+JSONObject.quote(name)+","+json+")",null);});}
     private JSONObject obj(String... pairs){JSONObject o=new JSONObject();try{for(int i=0;i<pairs.length;i+=2)o.put(pairs[i],pairs[i+1]);}catch(Exception ignored){}return o;}
     private javax.crypto.SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
@@ -304,6 +309,10 @@ public class MainActivity extends Activity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public boolean hasEmbeddedRhine(){return MainActivity.this.hasEmbeddedRhine();}
+        @JavascriptInterface public void setRhinePanel(int top,boolean dark){
+            runOnUiThread(()->{if(!destroyed)MainActivity.this.setRhinePanel(top,dark);});
+        }
         @JavascriptInterface public boolean accountPreviewAvailable(){return accountPreviewStore!=null;}
         @JavascriptInterface public String accountProfile(){
             return accountBackend==null ? "" : accountBackend.profile().toString();
