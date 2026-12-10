@@ -5,11 +5,13 @@ param(
   [string]$Work,
   [string]$Output,
   [string]$SigningDirectory,
+  [switch]$EmbeddedRhine,
   [switch]$NovelTest,
-  [switch]$AccountTest
+  [switch]$AccountTest,
+  [switch]$MusicPreview
 )
 $ErrorActionPreference = 'Stop'
-if ($NovelTest -and $AccountTest) { throw 'Choose one test APK flavor.' }
+if (([int]$NovelTest.IsPresent + [int]$AccountTest.IsPresent + [int]$MusicPreview.IsPresent) -gt 1) { throw 'Choose one test APK flavor.' }
 if (!$Sdk) { $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT } }
 if (!$Sdk) { throw 'Set ANDROID_HOME or pass -Sdk with the Android SDK path.' }
 if (!$Jdk) { throw 'Set JAVA_HOME or pass -Jdk with the JDK path.' }
@@ -38,8 +40,8 @@ if ($application.GetAttribute('debuggable','http://schemas.android.com/apk/res/a
   throw 'The source manifest must disable debugging for normal builds.'
 }
 $version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
-$testSuffix = if ($AccountTest) { 'accounttest' } elseif ($NovelTest) { 'noveltest' } else { '' }
-$testLabel = if ($AccountTest) { '账号本地测试' } else { '洛雪音源测试' }
+$testSuffix = if ($MusicPreview) { 'rhinepreview' } elseif ($AccountTest) { 'accounttest' } elseif ($NovelTest) { 'noveltest' } else { '' }
+$testLabel = if ($MusicPreview) { '影音预览' } elseif ($AccountTest) { '账号本地测试' } else { '洛雪音源测试' }
 $buildName = if ($testSuffix) { "kotobloom-$version-$testSuffix" } else { "kotobloom-$version" }
 if (!$Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ($buildName + '/build') }
 if (!$Output) {
@@ -47,11 +49,11 @@ if (!$Output) {
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
 }
 if ($SigningDirectory) {
-  $SigningDirectory = (Resolve-Path -LiteralPath $SigningDirectory).Path
-  foreach ($file in @('kotobloom.p12', 'keystore-password.txt')) {
-    if (!(Test-Path -LiteralPath (Join-Path $SigningDirectory $file) -PathType Leaf)) {
-      throw "Missing signing input: $file"
-    }
+  $SigningDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SigningDirectory)
+  $hasKey = Test-Path -LiteralPath (Join-Path $SigningDirectory 'kotobloom.p12') -PathType Leaf
+  $hasPassword = Test-Path -LiteralPath (Join-Path $SigningDirectory 'keystore-password.txt') -PathType Leaf
+  if (($hasKey -xor $hasPassword) -or (!$MusicPreview -and !$hasKey)) {
+    throw 'The signing directory must supply both kotobloom.p12 and keystore-password.txt.'
   }
 }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_study_resources_preview.cjs')
@@ -80,13 +82,25 @@ if ($testSuffix) {
   $xml = $xml.Replace('android:authorities="com.kotobloom.app.anki-media"',"android:authorities=`"com.kotobloom.app.$testSuffix.anki-media`"")
   $xml = $xml.Replace('android:authorities="com.kotobloom.app.updates"',"android:authorities=`"com.kotobloom.app.$testSuffix.updates`"")
   $xml = $xml.Replace('android:label="@string/app_name"',"android:label=`"放課後テープ · $testLabel`"")
-  $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
+  if ($MusicPreview) {
+    # Allow an in-place update from the earlier isolated Rhine reference build.
+    $xml = $xml -replace 'android:versionCode="[0-9]+"','android:versionCode="799826"'
+  } else {
+    $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
+  }
   [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))
   $manifest = $testPackage
   $resourcePackage = @('--custom-package','com.kotobloom.app')
 }
 Run $aapt2 (@('link','-0','ogg','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
-$sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src'),(Join-Path $Work 'gen') -Recurse -Filter '*.java' | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' })
+$sourceRoots = @((Join-Path $PSScriptRoot 'src'), (Join-Path $Work 'gen'))
+$sources = @(Get-ChildItem -LiteralPath $sourceRoots -Recurse -Filter '*.java')
+if ($EmbeddedRhine) {
+  if (!$MusicPreview) { throw 'The embedded Rhine host requires the MusicPreview build.' }
+  $sources = @($sources | Where-Object Name -ne 'PageActivity.java')
+  $sources += @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src-rhine') -Recurse -Filter '*.java')
+}
+$sources = @($sources | ForEach-Object { '"' + $_.FullName.Replace('\','/') + '"' })
 $sourceList = Join-Path $Work 'sources.txt'
 [IO.File]::WriteAllLines($sourceList,$sources,[Text.UTF8Encoding]::new($false))
 Run $javac @('-encoding','UTF-8','-source','8','-target','8','-Xlint:-options','-bootclasspath',($lambdaJar+$pathSeparator+$androidJar),'-classpath',$xzJar,'-d',(Join-Path $Work 'classes'),('@'+$sourceList))

@@ -155,6 +155,9 @@
  body.reduce-transparency .room-nav{background:var(--panel-raised);box-shadow:none}
  body.reduce-transparency .room-nav::before{background:var(--accent-soft);box-shadow:none}
  body:is([data-section=music],[data-section=games]) .glass-dock{display:flex}body:is([data-section=music],[data-section=games]) #nav,body:is([data-section=music],[data-section=games]) .dock-search{display:none}
+ html:has(body[data-route=rhine]),body[data-route=rhine] { overflow:hidden; }
+ body[data-route=rhine] #main { padding-bottom:0; }
+ body[data-route=rhine] :is(.glass-dock,#media-mini-slot) { display:none; }
  body:is([data-section=music],[data-section=games]) main{padding-bottom:calc(132px + var(--safe-bottom,0px))}
  @media(min-width:960px) and (orientation:landscape){
  body:not(.in-reader){padding-inline-start:calc(98px + var(--safe-left,0px))}

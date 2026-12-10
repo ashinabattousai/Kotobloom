@@ -32,6 +32,8 @@ body[data-section]:not([data-section=home]) main { padding-bottom:calc(32px + va
 @media(prefers-reduced-motion:reduce){#app-sections *{transition:none}}
 @media(hover:hover){#app-sections label:hover{text-decoration:underline;text-underline-offset:4px}}
 
+#rhine-panel { padding:2rem 0; color:var(--ink); text-align:center; }
+
 @media (max-width:699px) {
   body[data-theme][data-section] #header {
     position:relative; top:auto; margin-block:6px 0;

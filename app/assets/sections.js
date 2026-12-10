@@ -14,7 +14,7 @@ function syncSections() {
     ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
     bar.addEventListener('change', event => nav(event.target.value==='music'?mediaStage():event.target.value));
   }
-  const section = route==='theater'||route==='personal-listening'&&audioFromMusic ? 'music'
+  const section = route==='rhine'||route==='theater'||route==='personal-listening'&&audioFromMusic ? 'music'
     : appSections.some(([id]) => id===route) ? route : 'home';
   document.getElementById('section-'+section).checked=true;
   const previous=document.body.dataset.section;
@@ -28,3 +28,41 @@ function syncSections() {
   }
   document.body.dataset.section=section;
 }
+
+let rhinePanelFrame=0,rhineChromeBottom=0;
+const rhineChromeObserver=new ResizeObserver(()=>layoutRhineRoom());
+function layoutRhineRoom(){
+  if(route!=='rhine'||rhinePanelFrame) return;
+  rhinePanelFrame=requestAnimationFrame(()=>{
+    rhinePanelFrame=0;
+    if(route!=='rhine') return;
+    const covered=document.querySelector('#modal[open], .quick-tools[open]');
+    const tabs=document.getElementById('app-sections').getBoundingClientRect();
+    const stages=document.querySelector('#main .media-stages').getBoundingClientRect();
+    if(tabs.height>0&&stages.height>0)rhineChromeBottom=Math.max(tabs.bottom,stages.bottom)+scrollY;
+    const top=covered?-1:Math.round(rhineChromeBottom*devicePixelRatio);
+    Android.setRhinePanel(top,document.body.dataset.theme==='dark');
+  });
+}
+
+function renderRhineRoom(){
+  const main=document.getElementById('main');
+  if(!main.querySelector('#rhine-panel')){
+    rhineChromeObserver.disconnect();
+    main.innerHTML=renderMediaStages('music')+
+      '<div id="rhine-panel" role="status">正在打开唱片库…</div>';
+    rhineChromeObserver.observe(document.getElementById('app-sections'));
+    rhineChromeObserver.observe(main.querySelector('.media-stages'));
+  }
+  layoutRhineRoom();
+}
+
+window.addEventListener('resize',layoutRhineRoom);
+window.addEventListener('app-insets-change',layoutRhineRoom);
+document.addEventListener('DOMContentLoaded',()=>{
+  const observer=new MutationObserver(layoutRhineRoom);
+  observer.observe(document.body,{attributes:true,attributeFilter:['data-theme']});
+  observer.observe(document.getElementById('modal'),{attributes:true,attributeFilter:['open']});
+  const tools=document.querySelector('.quick-tools');
+  if(tools) observer.observe(tools,{attributes:true,attributeFilter:['open']});
+});
