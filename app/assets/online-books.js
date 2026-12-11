@@ -1,7 +1,7 @@
 'use strict';
 
 let bookShelfTab = 'shelf', bookSearch = '', shelfSearch = '', shelfSort = 'recent', shelfStatus = '', onlineCatalog, catalogRequest, catalogError = false;
-let archiveSearchOpen = false;
+let archiveSearchOpen = false, shelfSearchOpen = false;
 let discoverKana = '';
 let openingBook = '', bookOpenError = '', bookOpenSequence = 0;
 const onlineSourceRequests = new Map();
@@ -149,6 +149,10 @@ function refreshOnlineShelf() {
     const byRead = (a,b) => (state.books?.[b.id]?.updatedAt||0) - (state.books?.[a.id]?.updatedAt||0);
     const query=shelfSearch.trim().toLocaleLowerCase();
     let works=[...readingBooks,...state.localBooks,...added];
+    const total=works.length;
+    const filters=document.querySelector('.shelf-library-filters');
+    filters.hidden=total===0||(total===1&&!shelfSearchOpen&&!query&&!shelfStatus);
+    list.closest('.reading-library').dataset.shelfCount=String(total);
     if(query)works=works.filter(book=>[book.title,book.author].some(value=>value?.toLocaleLowerCase().includes(query)));
     if(shelfSort==='unread')works=works.filter(book=>!state.books?.[book.id]?.updatedAt);
     if(shelfStatus)works=works.filter(book=>{
@@ -162,10 +166,10 @@ function refreshOnlineShelf() {
     const resume=$('#book-shelf-resume');
     if(resume){
       const next=works.filter(item=>state.books[item.id]?.updatedAt).sort(byRead)[0];
-      resume.innerHTML=next?`<button type="button" class="small-link" data-action="${findReadingBook(next.id)?'book-open':'open-online-book'}" data-value="${next.id}">${localeText('继续阅读','Continue reading','読書を続ける')} · <span data-user-copy>${esc(next.title)}</span></button>`:'';
+      resume.innerHTML=total>1&&next?`<button type="button" class="small-link" data-action="${findReadingBook(next.id)?'book-open':'open-online-book'}" data-value="${next.id}">${localeText('继续阅读','Continue reading','読書を続ける')} · <span data-user-copy>${esc(next.title)}</span></button>`:'';
     }
     renderArchiveCollection(list,works,false);
-    if(!works.length)list.innerHTML='<p class="sub">没有符合条件的读物。</p>';
+    if(!works.length)list.innerHTML=total?'<p class="sub">没有符合条件的读物。</p>':`<div class="shelf-empty"><i aria-hidden="true">▯ ▯ ▯</i><h3>书架还是空的</h3><button class="btn" data-action="book-shelf-tab" data-value="discover">发现读物</button>${typeof window.Android?.pickLocalBook==='function'?'<button class="small-link" data-action="import-local-book">从设备导入</button>':''}</div>`;
   }
   const modes = $('.archive-view-controls');
   if (modes) {
@@ -228,7 +232,7 @@ function renderBooks() {
       <h1>小说书库</h1>
       <div class="archive-header-actions">
         ${!discovering&&typeof window.Android?.pickLocalBook==='function'?`<button class="archive-icon" data-action="import-local-book" aria-label="导入 ${localBookFormats()}" title="导入 ${localBookFormats()}">${icon('plus',21)}</button>`:''}
-        <button class="archive-icon" data-action="book-archive-search" aria-label="搜索作品">${icon('search',23)}</button>
+        <button class="archive-icon" data-action="${discovering?'book-archive-search':'shelf-search-toggle'}" aria-label="搜索作品">${icon('search',23)}</button>
       </div>
     </header>
     ${discovering&&archiveSearchOpen?`<div class="discover-book-search">
@@ -487,7 +491,14 @@ document.addEventListener('click', event => {
     refreshOnlineShelf();
   }
   else if (action === 'book-archive-search') toggleArchiveSearch(true);
+  else if(action==='shelf-search-toggle'){
+    shelfSearchOpen=!shelfSearchOpen;
+    if(!shelfSearchOpen)shelfSearch='';
+    renderBooks();
+    if(shelfSearchOpen)$('#book-shelf-search')?.focus();
+  }
   else if(action==='book-discover-author'){
+    if(bookShelfTab!=='discover'){archiveSearchOpen=true;selectBookShelf('discover');}
     bookSearch=value;discoverKana='';
     $('#book-discover-query').value=value;
     $('#book-discover-kana').value='';

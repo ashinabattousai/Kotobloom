@@ -7,3 +7,8 @@ app/assets/lookup-order.js text eol=lf
 app/assets/study-resources-preview.js text eol=lf
 app/assets/word-card-defaults.js text eol=lf
 app/assets/word-knowledge-parts/*.js text eol=lf
+# Data regeneration inputs are retained in Git. Distributable assets live under app/assets.
+/app/resources/upstream export-ignore
+/app/resources/library-derived-cc-by-sa.json export-ignore
+/app/resources/lexicon-derived.json export-ignore
+/sources/food/tw-fda-nutrition.zip export-ignore

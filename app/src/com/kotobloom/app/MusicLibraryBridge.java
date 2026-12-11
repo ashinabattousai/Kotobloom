@@ -32,13 +32,13 @@ final class MusicLibraryBridge {
     private boolean bound, visible, closed, importing;
     private String lyricTarget, lxHosts;
 
-    MusicLibraryBridge(Activity activity, BiConsumer<String, JSONObject> events) {
+    MusicLibraryBridge(Activity activity, BiConsumer<String, JSONObject> events, java.util.function.Consumer<String> rhinePlay) {
         this.activity = activity;
         context = activity.getApplicationContext();
         catalog = new MusicCatalog(context);
         this.events = events;
         online = new MusicOnlineBridge(context, catalog, this::emit,
-                order -> command("playOrdered", order, 0), this::sendCatalog);
+                order -> command("playOrdered", order, 0), rhinePlay, this::sendCatalog);
         files.execute(catalog::removeLegacyBatchLyrics);
     }
 
@@ -79,7 +79,7 @@ final class MusicLibraryBridge {
             case "pause":
                 if (player == null) return;
                 break;
-            case "play": case "playFavorite": case "select": case "queueAdd": case "queueNext": case "queueRemove":
+            case "play": case "playFavorite": case "select": case "queueAdd": case "queueNext": case "queueMove": case "queueRemove":
                 if (!MusicCatalog.validId(value)) return;
                 break;
             case "playOrdered":
@@ -109,6 +109,10 @@ final class MusicLibraryBridge {
         roomObserver=next;
         if(player!=null)player.observeRoom(next);
         else if(next!=null)command("snapshot","",0);
+    }
+
+    java.io.InputStream rhineCover(String id) throws IOException {
+        return online.rhineCover(id);
     }
 
     void roomLyrics(String id,java.util.function.Consumer<String> callback){online.lyrics(id,callback);}

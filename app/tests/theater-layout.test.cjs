@@ -48,7 +48,7 @@ test('theater bridges source browsing, responsive captions and video card creati
   const theater=(action,value)=>page.locator('[data-theater-action="'+action+'"]'+(value?'[data-value="'+value+'"]':'')).first();
   await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
   await page.locator('label[for=section-music]').click();
-  await page.locator('[data-action=nav][data-value=theater]').click();
+  await page.locator('[data-action=nav][data-value=theater]:visible').click();
   assert.equal(await page.locator('label[for=section-music]').textContent(),'影音');
   const sidebar=page.getByRole('navigation',{name:'放映室侧栏'});
   assert.equal(await sidebar.getByRole('button',{name:'在线片源'}).getAttribute('aria-current'),'page');

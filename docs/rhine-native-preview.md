@@ -6,8 +6,7 @@
 
 - Rhine 源码和构建包固定到 `45cd22a14000e791533b07f04ee3ddcf6a9f6ce2`。来源见[源码](https://github.com/Rhine-Music-Database/Rhine-Music-Database-Flutter/tree/45cd22a14000e791533b07f04ee3ddcf6a9f6ce2)和[构建记录](https://github.com/Rhine-Music-Database/Rhine-Music-Database-Flutter/actions/runs/46665100902)。
 - 预览的 `RhineActivity` 通过 Android 的嵌入窗口接口复用上游 Activity 及其原生通道。宿主提供当前明暗状态，播放器在进入时读取。Flutter 的页面底色取 Kotobloom 默认明暗背景 `#EAF5F3` 和 `#0F1F1E`。Qt 场景只替换固定构建中的两处背景色字面量。
-- 首次构建会在 `app/signing/rhine-preview` 生成本地预览签名。更新预览安装时需要复用最初的签名。上游许可和来源说明位于 `app/licenses/rhine`。
-- 竖屏渲染按实际像素分配 Qt 视图尺寸，并为高分辨率屏幕限制 3D 离屏渲染开销。Flutter 的文字层以屏幕分辨率绘制。
+- 预览签名保存在 `app/signing/rhine-preview`，用于更新同一个预览安装。上游许可和来源说明位于 `app/licenses/rhine`。
 
 构建需要 Flutter 3.47.8、Apktool 3.0.3、Python 3.11+、PowerShell、Node、JDK、Android SDK 36 和 Build Tools 35.0.0。将官方 CI 归档放在 `inputs/rhine-android/rhine-45cd22a-android.zip`，Rhine 源码使用上面固定提交的构建副本。在仓库根目录运行以下命令。
 

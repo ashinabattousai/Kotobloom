@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.LocalActivityManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -28,7 +29,9 @@ public final class RhineActivity extends MainActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout panel;
     private FrameLayout loading;
+    private View topFade;
     private View player;
+    private RhineMusicBridge musicBridge;
     private int panelTop = -1;
     private boolean dark;
     private boolean resumed;
@@ -79,9 +82,25 @@ public final class RhineActivity extends MainActivity {
         }
     }
 
+    @Override protected void playRhineSong(String id) {
+        if (musicBridge != null) musicBridge.select(id);
+    }
+
     private void showPlayer() {
         if (panelTop < 0 || !resumed || player != null || failed) return;
         try {
+            if (musicBridge == null) {
+                try {
+                    musicBridge = new RhineMusicBridge(this, musicLibrary());
+                    getSharedPreferences("rhine_basic_settings", MODE_PRIVATE).edit()
+                            .putString("panel/kotobloomLibrary", musicBridge.endpoint()).apply();
+                } catch (java.io.IOException unavailable) {
+                    Log.w("KotobloomRhine", "Could not start the music library", unavailable);
+                }
+            }
+            // Qt renders trusted cached textures; Flutter owns all catalog and stream requests.
+            try { android.system.Os.setenv("RHINE_OFFLINE", "1", true); }
+            catch (android.system.ErrnoException error) { throw new IllegalStateException(error); }
             LocalActivityManager activities = getLocalActivityManager();
             Intent intent = new Intent().setClassName(this, "rhine.music.database.MainActivity");
             Window window = activities.startActivity(PLAYER, intent);
@@ -89,6 +108,10 @@ public final class RhineActivity extends MainActivity {
             player = window.getDecorView();
             panel = new FrameLayout(this);
             panel.addView(player, new FrameLayout.LayoutParams(-1, -1));
+            topFade = new View(this);
+            topFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            int fadeHeight = Math.round(16 * getResources().getDisplayMetrics().density);
+            panel.addView(topFade, new FrameLayout.LayoutParams(-1, fadeHeight, Gravity.TOP));
             loading = new FrameLayout(this);
             loading.setContentDescription("正在打开唱片库");
             loading.setClickable(true);
@@ -122,7 +145,10 @@ public final class RhineActivity extends MainActivity {
             params.bottomMargin = bottom;
             panel.setLayoutParams(params);
         }
-        loading.setBackgroundColor(dark ? 0xff0f1f1e : 0xffeaf5f3);
+        int galleryColor = dark ? 0xff0f1f1e : 0xffeaf5f3;
+        loading.setBackgroundColor(galleryColor);
+        topFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{galleryColor, galleryColor & 0x00ffffff}));
         panel.setVisibility(View.VISIBLE);
     }
 
@@ -244,6 +270,7 @@ public final class RhineActivity extends MainActivity {
     }
 
     @Override protected void onDestroy() {
+        if (musicBridge != null) musicBridge.close();
         ui.removeCallbacksAndMessages(null);
         if (panel != null) pageRoot().removeView(panel);
         panel = null;

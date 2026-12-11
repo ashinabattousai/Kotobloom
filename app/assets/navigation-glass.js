@@ -80,14 +80,15 @@
     function draw() {
       pending = 0;
       if (document.hidden) return;
-      if (transparency.matches || document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
+      if ((host.id==='app-sections' && document.body.dataset.section==='music') ||
+          transparency.matches || document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
         delete host.dataset.optics;
         return;
       }
-      if (!host.getClientRects().length) return;
+      if (!host.getClientRects().length) { delete host.dataset.optics; return; }
       const rect = canvas.getBoundingClientRect();
       const markers = [...host.querySelectorAll(selector)].filter(marker=>marker.getClientRects().length).slice(0,3);
-      if (!rect.width || !rect.height || !markers.length) return;
+      if (!rect.width || !rect.height || !markers.length) { delete host.dataset.optics; return; }
       if (!attempted) {
         attempted = true;
         gl = canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});
@@ -133,6 +134,7 @@
   }
   attach(document.querySelector('#app-sections'),'.section-glider');
   attach(document.querySelector('#nav'),'.liquid-thumb');
-  attach(document.querySelector('#record-mini'),'[data-record-action=toggle],[data-record-action=next]');
-  attach(document.querySelector('#music-mini'),'[data-mini=play],[data-mini=next],[data-mini=close]');
+  attach(document.querySelector('.room-nav'),'.room-lens');
+  attach(document.querySelector('#record-mini'),'[data-record-action=toggle]');
+  attach(document.querySelector('#music-mini'),'[data-mini=play]');
 })();

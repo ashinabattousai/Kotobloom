@@ -76,6 +76,8 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 
 ## 从源码构建
 
+GitHub 的下载 ZIP 包含应用和运行时资源。需要重新生成词典或食品库的数据维护者请使用 Git 克隆，原始输入和中间词库随完整仓库提供。
+
 构建需要 PowerShell 7、Node.js 20 或更新版、JDK 21、Android SDK Platform 36 与 Build Tools 35.0.0。设置 `ANDROID_HOME` 和 `JAVA_HOME` 后可直接运行构建脚本，也可用 `-Sdk` 和 `-Jdk` 指定目录。本轮已在 macOS 构建并校验签名。上传基线有 Windows 构建记录。
 
 ```powershell

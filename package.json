@@ -5,6 +5,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "preview": "node app/scripts/preview/serve.cjs 48732",
     "test": "node app/scripts/test.cjs",
     "test:py": "python app/tests/library.test.py && python app/tests/resources.test.py && python -m unittest discover -s game-service",
     "test:logic": "node app/scripts/test.cjs core.test.cjs deinflect-lookup.test.cjs optimization-contracts.test.cjs"

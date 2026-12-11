@@ -14,6 +14,7 @@ function recordSourceButton(action,label,id=''){
  return `<button type="button" data-online-action="${action}" data-online-id="${esc(id)}">${label}</button>`;
 }
 function renderRecordOnline(){
+ if(renderRhineSources())return;
  const target=recordRoom.view?.online, online=recordOnline;
  const practice=recordRoom.mode==='practice';
  if(!target?.isConnected||!(practice||recordRoom.mode==='online'))return;
@@ -135,6 +136,17 @@ function recordOnlineEvent(data){
  if(receiveRecordPluginEvent(data))return;
  const state=recordOnline;
  switch(data.type){
+  case 'sirenCatalog':
+   sirenShelf.rows=data.items;sirenShelf.loading=false;sirenShelf.error='';
+   if(route==='music'&&recordRoom.mode==='library')renderRecordList();
+   break;
+  case 'sirenReady':
+   if(sirenShelf.pending!==data.cid)break;
+   sirenShelf.pending='';
+   if(route==='music'&&recordRoom.mode==='library'&&recordRoom.filter==='siren'){
+    recordCommand('sirenPlay',data.id);recordMode('play');
+   }
+   break;
   case 'lxSettings':
    state.lx=data;renderRecordOnline();break;
   case 'lxHostsSaved':
@@ -184,7 +196,8 @@ function recordOnlineEvent(data){
   case 'imported':
    if($('#modal').open)closeDialog();
    state.selected=data.id;state.message='';
-   if(route!=='music')nav('music');
+   if(route==='rhine'){toast('歌单已加入唱片室。');break;}
+   if(route!=='music')nav('music',false,true);
    recordMode('practice');toast('歌单已导入歌词练习。');break;
   case 'cache':
    state.limit=data.limit;state.used=data.used;state.caching=data.busy;updateRecordCache();break;
@@ -194,6 +207,10 @@ function recordOnlineEvent(data){
    if(recordRoom.track===data.id&&route==='music'){renderRecordStage();updateRecordControls();}
    syncRecordMini();break;
   case 'error': {
+   if(data.scope==='siren'){
+    sirenShelf.loading=false;sirenShelf.pending='';sirenShelf.error=data.message;
+    if(route==='music'&&recordRoom.mode==='library')renderRecordList();
+   }
    const dialogStatus=$('.record-dialog-status');
    if(dialogStatus&&$('#modal').open)dialogStatus.textContent=data.message;else toast(data.message);
    recordStatus('');
@@ -279,6 +296,7 @@ document.addEventListener('click',event=>{
    closeDialog();recordCommand('pause');recordCommand('lxForget');break;
   case 'pickLxList':recordCommand('lxPickList',id);break;
   case 'lxPlay':
+   if(route==='rhine'){playRhineSource('rhineLxPlay',id);break;}
    if(!recordOnline.lx.name){lxSourceDialog();break;}
    recordMode('play');recordCommand('lxPlay',id);break;
   case 'setup':sourceDialog();break;
@@ -291,12 +309,15 @@ document.addEventListener('click',event=>{
   case 'clearCache': recordCommand('musicCacheClear');break;
   case 'lists':
   case 'browseLists':
+   if(route==='rhine'){recordStatus('正在读取歌单…');recordCommand('onlineLists');break;}
    if(!recordOnline.settings.server){if($('#modal').open)closeDialog();sourceDialog();break;}
    if($('#modal').open)closeDialog();
-   if(route!=='music')nav('music');
+   if(route!=='music')nav('music',false,true);
    recordOnline.source='navidrome';recordMode('online');recordStatus('正在读取歌单…');recordCommand('onlineLists');break;
   case 'previewList': recordStatus('正在读取歌单…');recordCommand('onlinePreview',id);break;
-  case 'playSearch': recordMode('play');recordCommand('onlinePlay',id);break;
+  case 'playSearch':
+   if(route==='rhine'){playRhineSource('rhineOnlinePlay',id);break;}
+   recordMode('play');recordCommand('onlinePlay',id);break;
   case 'file':closeDialog();recordCommand('playlistFile');break;
   case 'import':playlistDialog();break;
   case 'commit': button.disabled=true;recordCommand('playlistCommit',id);break;

@@ -31,6 +31,7 @@ final class MusicOnlineBridge {
     private final SharedPreferences playlists;
     private final BiConsumer<String, JSONObject> send;
     private final Consumer<String> play;
+    private final Consumer<String> rhinePlay;
     private final Runnable refreshCatalog;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService requests = Executors.newSingleThreadExecutor();
@@ -39,16 +40,18 @@ final class MusicOnlineBridge {
     private List<MusicCatalog.Song> search = Collections.emptyList();
     private MusicPlaylistImport.Result preview;
     private String previewId = "";
+    private MusicCatalog.Song sirenChoice;
     private volatile Artwork currentCover;
     private volatile boolean caching;
     private boolean closed;
 
     MusicOnlineBridge(Context context, MusicCatalog catalog, BiConsumer<String, JSONObject> send,
-                      Consumer<String> play, Runnable refreshCatalog) {
+                      Consumer<String> play, Consumer<String> rhinePlay, Runnable refreshCatalog) {
         this.context = context;
         this.catalog = catalog;
         this.send = send;
         this.play = play;
+        this.rhinePlay = rhinePlay;
         this.refreshCatalog = refreshCatalog;
         source = new MusicSource(context);
         lx = new LxMusic(context);
@@ -64,6 +67,23 @@ final class MusicOnlineBridge {
         if (value == null || value.length() > limit) value = "";
         final String input = value;
         switch (action) {
+            case "sirenCatalog": run("siren", () ->
+                event("sirenCatalog", new JSONObject().put("items", SirenMusic.list()))); return true;
+            case "sirenResolve": run("siren", () -> {
+                MusicCatalog.Song song = SirenMusic.resolve(input);
+                main.post(() -> {
+                    if (closed) return;
+                    sirenChoice = song;
+                    JSONObject data = new JSONObject();
+                    MusicCatalog.put(data, "cid", input);
+                    MusicCatalog.put(data, "id", song.id);
+                    event("sirenReady", data);
+                });
+            }); return true;
+            case "sirenPlay":
+                if (sirenChoice != null && sirenChoice.id.equals(input))
+                    playSearch(input, Collections.singletonList(sirenChoice));
+                return true;
             case "onlineStatus":
                 run("settings", () -> {
                     event("settings",sourceSettings());
@@ -108,6 +128,7 @@ final class MusicOnlineBridge {
                 event("pluginResults",browse);
             }); return true;
             case "pluginPlay":playSearch(input,pluginSearch);return true;
+            case "rhinePluginPlay": playSearch(input, pluginSearch, true); return true;
             case "pluginLogin": run("plugin",()->event("pluginLogin",plugins.account(new JSONObject(input)))); return true;
             case "pluginAccount": run("plugin",()->event("pluginAccount",plugins.account(new JSONObject(input)))); return true;
             case "pluginAttachLyric": run("plugin",()->{
@@ -125,6 +146,7 @@ final class MusicOnlineBridge {
             case "lxForget": run("lx", () -> event("lxSettings", lx.remove())); return true;
             case "lxSearch": lxSearch(input); return true;
             case "lxPlay": playSearch(input, lxSearch); return true;
+            case "rhineLxPlay": playSearch(input, lxSearch, true); return true;
             case "lxPickList":
                 MusicPlaylistImport.Result choice = lxChoices.get(input);
                 if (choice != null) {
@@ -142,6 +164,7 @@ final class MusicOnlineBridge {
             case "playlistSave": savePlaylist(input); return true;
             case "playlistPlay": playList(input); return true;
             case "onlinePlay": playSearch(input, search); return true;
+            case "rhineOnlinePlay": playSearch(input, search, true); return true;
             case "onlineArt": if (MusicCatalog.validId(input)) attachments.execute(() -> artwork(input)); return true;
             case "musicCacheLimit": cache.setLimit(at); cacheStatus(); return true;
             case "musicCacheClear": cache.clear();cacheStatus(); return true;
@@ -426,6 +449,10 @@ final class MusicOnlineBridge {
     }
 
     private void playSearch(String id, List<MusicCatalog.Song> results) {
+        playSearch(id, results, false);
+    }
+
+    private void playSearch(String id, List<MusicCatalog.Song> results, boolean inRhine) {
         MusicCatalog.Song target = null;
         for (MusicCatalog.Song song : results) if (song.id.equals(id)) { target = song; break; }
         if (target == null) return;
@@ -438,6 +465,10 @@ final class MusicOnlineBridge {
             all.put(id, target);
             catalog.save(new ArrayList<>(all.values()));
             refreshCatalog.run();
+        }
+        if (inRhine) {
+            rhinePlay.accept(id);
+            return;
         }
         JSONObject args = new JSONObject();
         MusicCatalog.put(args, "tracks", new JSONArray().put(id));
@@ -457,6 +488,10 @@ final class MusicOnlineBridge {
                 String attached = catalog.lyrics(id);
                 if (!attached.isEmpty()) { response.accept(attached); return; }
                 MusicCatalog.Song song = catalogMap().get(id);
+                if (song != null && SirenMusic.owns(song)) {
+                    response.accept(SirenMusic.lyrics(song));
+                    return;
+                }
                 if(song!=null&&song.kind.equals("plugin")){
                     response.accept(plugins.lyrics(song));
                     return;
@@ -497,14 +532,15 @@ final class MusicOnlineBridge {
             MusicCatalog.Song song = catalogMap().get(id);
             if (song == null) return;
             boolean isLx = song.kind.equals("lx");
-            if (!isLx) {
+            if (!isLx && !SirenMusic.owns(song)) {
                 if (!song.kind.equals("navidrome") || song.art.isEmpty()) return;
                 source.forSong(song);
             }
             byte[] bytes;
             try { bytes = MusicSource.bytes(cache.open(id, "cover"), 1024 * 1024); }
             catch (IOException missing) {
-                java.net.URL url = isLx ? lx.artwork(song) : source.artwork(song);
+                java.net.URL url = SirenMusic.owns(song) ? MusicSource.https(song.art, true)
+                        : isLx ? lx.artwork(song) : source.artwork(song);
                 if (url == null) return;
                 HttpsURLConnection connection = MusicSource.connect(url);
                 try {
@@ -518,6 +554,14 @@ final class MusicOnlineBridge {
             currentCover = new Artwork(id, bytes);
             event("art", new JSONObject().put("id", id));
         } catch (Exception ignored) { }
+    }
+
+    InputStream rhineCover(String id) throws IOException {
+        try { return openCover(id); }
+        catch (FileNotFoundException missing) {
+            artwork(id);
+            return openCover(id);
+        }
     }
 
     InputStream openCover(String id) throws IOException {

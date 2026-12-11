@@ -282,6 +282,156 @@ def desktop_archive(text):
     return text
 
 
+def pinned_text(checkout, file):
+    relative = file.relative_to(checkout).as_posix()
+    return subprocess.check_output(["git", "-C", checkout, "show", f"HEAD:{relative}"],
+                                   encoding="utf-8")
+
+
+def apply_kotobloom_catalog(checkout, edited):
+    controller = checkout / "lib/basic/siren_controller.dart"
+    text = pinned_text(checkout, controller)
+    replacements = {
+        "import 'dart:async';": "import 'dart:async';\nimport 'dart:convert';\nimport 'dart:io';",
+        "import 'siren_repository.dart';": (
+            "import 'siren_repository.dart';\n"
+            "import 'basic_settings_store.dart' show MethodChannelBasicSettingsPort;\n\n"
+            "part 'kotobloom_catalog.dart';"
+        ),
+        "  List<SirenSong> _catalogSongs = const <SirenSong>[];": (
+            "  List<SirenSong> _catalogSongs = const <SirenSong>[];\n"
+            "  List<SirenSong> _sirenSongs = const <SirenSong>[];\n"
+            "  List<SirenSong> _kotobloomSongs = const <SirenSong>[];\n"
+            "  Uri? _kotobloomAddress;\n"
+            "  HttpClient? _kotobloomClient;\n"
+            "  Timer? _kotobloomTimer;\n"
+            "  String _kotobloomRaw = '';\n"
+            "  int _kotobloomRevision = 0;\n"
+            "  bool _kotobloomLoading = false;"
+        ),
+        "    unawaited(_ensureLyrics());\n    await _loadCatalog();": (
+            "    unawaited(_ensureLyrics());\n"
+            "    await _loadCatalog();\n"
+            "    unawaited(_startKotobloomCatalog());"
+        ),
+        "    _disposed = true;\n    _ticker?.cancel();": (
+            "    _disposed = true;\n"
+            "    _kotobloomTimer?.cancel();\n"
+            "    _kotobloomClient?.close(force: true);\n"
+            "    _ticker?.cancel();"
+        ),
+        "      _catalogSongs = catalog.songs;\n      _catalogAlbums = catalog.albums;\n"
+        "      _songById = <String, SirenSong>{\n"
+        "        for (final SirenSong song in catalog.songs) song.id: song,\n      };": (
+            "      _sirenSongs = catalog.songs;\n"
+            "      _catalogAlbums = catalog.albums;\n"
+            "      _applyKotobloomSongs();"
+        ),
+        "        final SirenSongDetail detail = await _repository.songDetail(song.id);": (
+            "        final SirenSongDetail detail = _kotobloomDetail(song.id) ??\n"
+            "            await _repository.songDetail(song.id);"
+        ),
+        "      if (sourceUrl.isEmpty) {\n        final ProviderGateway? gateway = _remoteSearch;": (
+            "      final SirenSongDetail? local = _kotobloomDetail(id);\n"
+            "      if (local != null) {\n"
+            "        sourceUrl = local.sourceUrl;\n"
+            "        lyricUrl = local.lyricUrl;\n"
+            "      } else if (sourceUrl.isEmpty) {\n"
+            "        final ProviderGateway? gateway = _remoteSearch;"
+        ),
+    }
+    for anchor, replacement in replacements.items():
+        if replacement in text:
+            continue
+        if text.count(anchor) != 1:
+            raise ValueError(f"Missing Kotobloom catalog edit anchor: {anchor}")
+        text = text.replace(anchor, replacement)
+    edited[controller] = text
+    edited[controller.with_name("kotobloom_catalog.dart")] = (
+        PORTRAIT_ARCHIVE.with_name("kotobloom-catalog.dart.inc").read_text(encoding="utf-8")
+    )
+
+
+def apply_kotobloom_covers(checkout, edited):
+    def replace(name, original, replacement, count=1):
+        file = checkout / f"lib/basic/{name}.dart"
+        if file not in edited:
+            edited[file] = pinned_text(checkout, file)
+        text = edited[file]
+        if text.count(replacement) == count:
+            return
+        if text.count(original) != count:
+            raise ValueError(f"Missing Kotobloom texture edit anchor in {file}: {original}")
+        edited[file] = text.replace(original, replacement)
+    replace("basic_app", "      sceneKey: _sceneKey,",
+            "      sceneKey: _sceneKey,\n      sceneCover: controller.artCache?.localPath,")
+    for indent in (12, 18):
+        txt = " " * indent
+        replace("basic_app", f"\n{txt}key: _sceneKey,\n{txt}state: state,",
+                f"\n{txt}key: _sceneKey,\n{txt}state: state,\n"
+                f"{txt}resolveCover: controller.artCache?.localPath,")
+    replace("basic_hud", "    this.sceneSettings,\n    this.onSceneCreated,",
+            "    this.sceneSettings,\n    this.sceneCover,\n    this.onSceneCreated,")
+    replace("basic_hud", "  final BasicSceneSettings? sceneSettings;",
+            "  final BasicSceneSettings? sceneSettings;\n  final Future<String?> Function(String)? sceneCover;")
+    replace("basic_hud", "        settings: widget.sceneSettings,",
+            "        settings: widget.sceneSettings,\n        resolveCover: widget.sceneCover,")
+    replace("qt_scene_view", "  bool nativeArchiveScrolling = false,",
+            "  bool nativeArchiveScrolling = false,\n"
+            "  Map<String, String>? localTextures,")
+    replace("qt_scene_view", "              'cover': qtSceneCoverOf(state, song),",
+            "              'cover': localTextures == null\n"
+            "                  ? qtSceneCoverOf(state, song)\n"
+            "                  : localTextures[qtSceneCoverOf(state, song)] ?? '',")
+    replace("qt_scene_view", "    'cells': qtSceneCellsOf(state),",
+            "    'cells': qtSceneCellsOf(state, localTextures: localTextures),")
+    replace("qt_scene_view", "List<Map<String, Object?>> qtSceneCellsOf(BasicViewState state) {",
+            "List<Map<String, Object?>> qtSceneCellsOf(BasicViewState state, {\n"
+            "  Map<String, String>? localTextures,\n}) {")
+    replace("qt_scene_view", "      final String cover = qtSceneCellCoverOf(state, item);",
+            "      final String url = qtSceneCellCoverOf(state, item);\n"
+            "      final String cover = localTextures == null ? url : localTextures[url] ?? '';")
+    replace("qt_scene_view", "    this.onScroll,\n    this.settings,",
+            "    this.onScroll,\n    this.settings,\n    this.resolveCover,")
+    replace("qt_scene_view", "  final BasicSceneSettings? settings;\n",
+            "  final BasicSceneSettings? settings;\n"
+            "  final Future<String?> Function(String)? resolveCover;\n")
+    replace("qt_scene_view", "  void _pushSnapshot(int id) {",
+            "  final Map<String, String> _localTextures = {};\n"
+            "  String _coverRequest = '';\n\n"
+            "  void _resolveSelectedTexture(int id) {\n"
+            "    final resolve = widget.resolveCover;\n"
+            "    final song = widget.state.song;\n"
+            "    if (resolve == null || song == null || _nativeArchiveScrolling) return;\n"
+            "    final url = qtSceneCoverOf(widget.state, song);\n"
+            "    if (url.isEmpty || url == _coverRequest || _localTextures.containsKey(url)) return;\n"
+            "    _coverRequest = url;\n"
+            "    resolve(url).then((path) {\n"
+            "      if (!mounted || _viewId != id || _coverRequest != url || path == null) return;\n"
+            "      if (_localTextures.length >= 8) _localTextures.remove(_localTextures.keys.first);\n"
+            "      _localTextures[url] = Uri.file(path).toString();\n"
+            "      if (!_nativeArchiveScrolling) _pushSnapshot(id);\n"
+            "    });\n"
+            "  }\n\n"
+            "  void _pushSnapshot(int id) {\n"
+            "    _resolveSelectedTexture(id);")
+    replace("qt_scene_view", "        nativeArchiveScrolling: _nativeArchiveScrolling,",
+            "        nativeArchiveScrolling: _nativeArchiveScrolling,\n"
+            "        localTextures: widget.resolveCover == null ? null : _localTextures,")
+    replace("qt_scene_view", """    _sender.push(
+      id,
+      qtSceneStateSnapshot(
+        widget.state,
+        settings: widget.settings,
+        viewId: id,
+        contextGeneration: _contextGeneration,
+      ),
+      contextGeneration: _contextGeneration,
+    );
+    widget.onCreated?.call(id);""",
+            "    _pushSnapshot(id);\n    widget.onCreated?.call(id);")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkout", type=Path)
@@ -292,14 +442,15 @@ def main():
     edited = {}
     for name, replacements in EDITS.items():
         file = checkout / name
-        text = file.read_text(encoding="utf-8")
+        text = pinned_text(checkout, file)
         for upstream, localized in replacements.items():
-            if localized in text:
-                continue
-            if upstream not in text:
+            if upstream in text:
+                text = text.replace(upstream, localized)
+            elif localized not in text:
                 raise ValueError(f"Missing upstream edit anchor in {file}")
-            text = text.replace(upstream, localized)
         edited[file] = text
+    apply_kotobloom_catalog(checkout, edited)
+    apply_kotobloom_covers(checkout, edited)
     archive = checkout / "lib/hud/pages/archive_page.dart"
     edited[archive] = desktop_archive(edited[archive])
     portrait = checkout / "lib/hud/portrait/portrait_layout.dart"

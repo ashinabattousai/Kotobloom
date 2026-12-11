@@ -66,7 +66,7 @@ function browseMusicPlugin(action,args={},page=1){
 }
 
 function showPluginTrust(info){
- if(route!=='music'||recordRoom.mode!=='online'){recordCommand('pluginDiscard',info.ticket);return;}
+ if(route!=='rhine'&&(route!=='music'||recordRoom.mode!=='online')){recordCommand('pluginDiscard',info.ticket);return;}
  let approved=false;
  dialog(`<h2>确认音乐插件</h2><p data-user-copy><strong>${esc(info.name)}</strong> ${esc(info.version)}</p>
   <p class="sub">文件 SHA-256 校验通过</p>
@@ -237,7 +237,10 @@ document.addEventListener('click',event=>{
  if(!button||button.disabled||!recordCanPlugins())return;
  const row=musicPlugins.itemsPage[Number(button.dataset.pluginResult)];
  if(!row)return;
- if(row.type==='song'){recordCommand('pluginPlay',row.id);recordMode('play');return;}
+ if(row.type==='song'){
+  if(route==='rhine')return playRhineSource('rhinePluginPlay',row.id);
+  recordCommand('pluginPlay',row.id);recordMode('play');return;
+ }
  if(row.type==='lyrics'){
   if(!recordRoom.track)return toast('请先选择要添加歌词的歌曲。');
   recordCommand('pluginAttachLyric',JSON.stringify({id:musicPlugins.id,ref:row.ref,track:recordRoom.track}));

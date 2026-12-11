@@ -108,6 +108,36 @@ const {chromium} = require('playwright');
     await click('nav','books');
     await click('book-open','work-handoff');
     assert.match(await page.locator('.book-chapter-title').innerText(),/認識を合わせる/);
+    await page.evaluate(()=>{bookShelfTab='shelf';archiveModes.shelf='archive';nav('books');});
+    await page.clock.install();
+    const slide=async(count,start,velocity)=>{
+      const target=await page.evaluate(({count,start,velocity})=>{
+        const books=Array.from({length:count},(_,i)=>({id:'sample-'+i,title:'短編 '+i,author:'Fixture'}));
+        renderArchiveCollection(document.querySelector('#book-shelf-list'),books,false);
+        activeArchive.position=start;
+        glideArchive(activeArchive,velocity);
+        return activeArchive.target;
+      },{count,start,velocity});
+      const samples=[start];
+      for(let i=0;i<22;i++){
+        await page.clock.runFor(32);
+        samples.push(await page.evaluate(()=>activeArchive.position));
+      }
+      return {target,samples};
+    };
+    for(const count of [6,7]){
+      const {target,samples}=await slide(count,2.35,8);
+      assert.equal(target,4);
+      assert.equal(samples.at(-1),4);
+      assert.ok(samples.every((position,i)=>!i||position>=samples[i-1]),'Both shelf sizes coast forward');
+    }
+    const boundary=await slide(6,4,16);
+    assert.equal(boundary.samples.at(-1),5);
+    assert.ok(Math.max(...boundary.samples)>5&&Math.max(...boundary.samples)<=5.3);
+    const still=await slide(6,2.6,0);
+    assert.equal(still.samples.at(-1),3);
+    const slow=await slide(6,2.35,3);
+    assert.equal(slow.samples.at(-1),3);
     assert.deepEqual(errors,[]);
     console.log('PASS: original reader, old save preservation, per-book bookmark after reload, distinct contextual saves, review round trip and wide/narrow reading layout');
   } finally {

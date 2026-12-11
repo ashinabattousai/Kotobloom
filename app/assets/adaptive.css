@@ -16,8 +16,8 @@ body{transition:none;padding-right:var(--safe-right,0px)}
 .choice-trigger>span{min-width:0;overflow-wrap:anywhere;white-space:normal}
 .choice-trigger>svg,.btn>svg,.entry>svg{flex-shrink:0}
 .btn{white-space:normal;line-height:1.5}
-html{scroll-padding-block:32px calc(112px + var(--safe-bottom,0px))}
-#main :is(button,input,textarea,a[href],summary){scroll-margin-block:72px calc(112px + var(--safe-bottom,0px))}
+html{scroll-padding-block-start:32px}
+#main :is(button,input,textarea,a[href],summary){scroll-margin-block:72px var(--bottom-reserve,0px)}
 body.keyboard-open #main :is(button,input,textarea){scroll-margin-block:32px}
 body[data-theme] dialog{inset-inline:var(--safe-left,0px) var(--safe-right,0px);inset-block:var(--safe-top,0px) var(--safe-bottom,0px);max-width:calc(100vw - 24px - var(--safe-left,0px) - var(--safe-right,0px));max-height:calc(100dvh - 24px - var(--safe-top,0px) - var(--safe-bottom,0px));overflow:auto;overscroll-behavior:contain;scroll-padding-block:64px 24px}
 #modal>h2{padding-right:32px;overflow-wrap:anywhere}

@@ -1,8 +1,7 @@
 
-.media-stages { display:flex; width:fit-content; max-width:100%; flex-wrap:wrap; gap:4px; padding:4px; border-radius:999px; background:#161422; color:#ebe4f5; }
-.media-stages button { min-height:42px; padding:0 18px; color:inherit; background:none; border:0; border-radius:999px; font:inherit; cursor:pointer; }
-.media-stages button[aria-pressed=true] { background:#e8d7ff; color:#231730; font-weight:700; }
-.record-room .media-stages button[aria-pressed=true] { background:#e8d7ff; color:#231730; }
+.theater-room .media-stages { display:flex; width:fit-content; max-width:100%; flex-wrap:wrap; gap:4px; padding:4px; border-radius:999px; background:#161422; color:#ebe4f5; }
+.theater-room .media-stages button { min-height:42px; padding:0 18px; color:inherit; background:none; border:0; border-radius:999px; font:inherit; cursor:pointer; }
+.theater-room .media-stages button[aria-pressed=true] { background:#e8d7ff; color:#231730; font-weight:700; }
 .theater-underlay, body.theater-native, body.theater-native .app, body.theater-native #main { background:transparent!important; }
 body.theater-native .ambient-scene, body.theater-native::before, body.theater-native::after { display:none!important; }
 .theater-room { --theater-fg:#f6effb; --theater-muted:#d4c9e1; --theater-panel:#251e34; color:var(--theater-fg); background:#1b1727; padding:clamp(12px,2vw,28px); border-radius:24px; }
