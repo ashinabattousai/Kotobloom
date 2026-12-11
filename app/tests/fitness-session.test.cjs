@@ -44,7 +44,12 @@ assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn
     const row=n=>form.locator('[data-row="'+n+'"]').first();
     await p.clock.install({time:new Date(2026,10,29,12)});
     await p.goto(pathToFileURL(process.env.KOTOBLOOM_TEST_INDEX||path.resolve(__dirname,'../assets/index.html')).href);
-    await enter();await action('fitness-catalog');
+    const expandTraining=async()=>{
+      await p.locator('.food-training-entry').evaluate(fold=>{
+        if(!fold.open)fold.querySelector('summary').click();
+      });
+    };
+    await enter();await expandTraining();await action('fitness-catalog');
     await p.locator('#move-query').fill('引体');
     assert.equal(await p.locator('[data-choose="pull-up"]').count(),1);
     await p.locator('#move-query').fill('chin-up');
@@ -69,9 +74,8 @@ assert.ok(Fitness.burn({...base,kind:'badminton',activeMinutes:20})<Fitness.burn
     assert.match(await form.locator('output').innerText(),/实测分段已经超过总时长/);
     assert.equal(await form.locator('[type=submit]').isDisabled(),true);
     await form.locator('[name=actualMinutes]').fill('');
-    await p.keyboard.press('Escape');await p.reload();await enter();
-    assert.match(await p.locator('[data-action=fitness-plan]').first().innerText(),/继续/);
-    await action('fitness-plan');
+    await p.keyboard.press('Escape');await p.reload();await enter();await expandTraining();
+    await p.getByRole('button',{name:'继续训练'}).click();
     await form.waitFor();
     assert.equal(await form.locator('[data-set][aria-pressed=true]').count(),3);
     assert.match(await form.locator('[data-session=clock]').innerText(),/继续计时/);

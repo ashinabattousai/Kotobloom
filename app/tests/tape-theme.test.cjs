@@ -57,7 +57,7 @@ function contrast(a,b){
     };
     await choice('#tape-theme','部室练习本');
     await choice('#theme-mode','浅色');
-    await choice('#appearance-mode','通透玻璃');
+    await choice('#appearance-mode','轻');
     await page.waitForFunction(()=>document.body.dataset.tapeTheme==='clubroom');
     await page.reload();
     assert.equal(await page.locator('body').getAttribute('data-tape-theme'),'clubroom');
