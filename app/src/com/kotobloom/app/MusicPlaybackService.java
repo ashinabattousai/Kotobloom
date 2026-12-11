@@ -136,6 +136,7 @@ public final class MusicPlaybackService extends Service {
             case "queueNext": editQueue(value, true); break;
             case "queueAdd": editQueue(value, false); break;
             case "queueRemove": remove(value); break;
+            case "queueMove": moveQueuedSong(value, time); break;
             case "queueClear": clearQueue(); break;
             case "rate": setRate(time); break;
             case "loopA": loopA = bounded(time); loopB = -1; publish(false); schedule(); break;
@@ -250,6 +251,26 @@ public final class MusicPlaybackService extends Service {
         orderedQueue.add(next ? orderedQueue.indexOf(currentSong) + 1 : orderedQueue.size(), target);
         save();
         publish(true);
+    }
+
+    private void moveQueuedSong(String id, int destination) {
+        MusicCatalog.Song playingSong = current();
+        if (playingSong == null || destination < 0 || destination >= queue.size()) return;
+        MusicCatalog.Song neighbor = queue.get(destination);
+        if (playingSong == neighbor || playingSong.id.equals(id) || neighbor.id.equals(id)) return;
+        for (int i = 0; i < queue.size(); i++) {
+            MusicCatalog.Song item = queue.get(i);
+            if (!item.id.equals(id)) continue;
+            queue.remove(i);
+            queue.add(destination, item);
+            orderedQueue.remove(item);
+            int near = orderedQueue.indexOf(neighbor);
+            orderedQueue.add(near < 0 ? orderedQueue.size() : near + (i < destination ? 1 : 0), item);
+            index = queue.indexOf(playingSong);
+            save();
+            publish(true);
+            return;
+        }
     }
 
     private void clearQueue() {

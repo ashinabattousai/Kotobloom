@@ -188,7 +188,7 @@ def main():
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799838,
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799842,
             "--version-name", "0.799.825", "-I", args.sdk / "platforms/android-36/android.jar",
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
@@ -201,7 +201,6 @@ def main():
             "--ks-key-alias", "kotobloom", "--v1-signing-enabled", "false", "--out", signed, aligned)
         run("java", "-jar", signer, "verify", signed)
         run(align, "-c", "-P", 16, 4, signed)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(signed, args.output)
 
 

@@ -56,7 +56,7 @@ const server=createServer(async(request,response)=>{
    {id:'b',title:'B track',artist:'Fixture',album:'Two',kind:'local'},
    {id:'c',title:'C track',artist:'Other',album:'Two',kind:'local'}
   ]}));
-  await page.locator('.record-top-actions [data-record-action=library]').click();
+  await page.locator('.room-nav [data-record-action=library]').click();
   await page.locator('.record-filters input').fill('Fixture');
   await page.locator('[data-record-action=select][data-record-id=b]').click();
   const request=await page.evaluate(()=>musicCommands.find(item=>item.action==='playOrdered'));
@@ -71,15 +71,19 @@ const server=createServer(async(request,response)=>{
    return [center(controls),center(play)];
   });
   assert.ok(Math.abs(centers[1]-centers[0])<2,'Desktop playback stays centered');
+  const trackMenu=page.getByLabel('歌曲选项',{exact:true});
+  await trackMenu.click();
   await page.locator('[data-record-action=shuffle]').click();
+  await trackMenu.click();
   await page.locator('[data-record-action=sleepMenu]').click();
   await page.locator('[data-record-action=sleepSet][data-record-id="30"]').click();
   assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===30)));
 
+  await trackMenu.click();
   await page.locator('[data-record-action=sleepMenu]').click();
   await page.locator('[data-record-action=sleepSet][data-record-id="-1"]').click();
   assert.ok(await page.evaluate(()=>musicCommands.some(item=>item.action==='sleep'&&item.position===-1)));
-  await page.locator('.record-top-actions [data-record-action=library]').click();
+  await page.locator('.room-nav [data-record-action=library]').click();
   await page.locator('[data-record-action=filter][data-record-id=queue]').click();
   const clearQueue=page.locator('[data-record-action=queueClear]');
   await clearQueue.click();
@@ -90,6 +94,36 @@ const server=createServer(async(request,response)=>{
   await page.locator('[data-record-action=word][data-record-id=abandon]').click();
   await page.locator('.record-word-result strong').getByText('abandon',{exact:true}).waitFor();
   await page.locator('#modal .modal-close').click();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.room-nav [data-record-action=player]').click();
+  await page.evaluate(()=>receiveRecordEvent('musicLyrics',{
+   id:'b',text:Array.from({length:20},(_,i)=>`[00:${String(i).padStart(2,'0')}.00] 夕暮れの歌 ${i}`).join('\n')
+  }));
+  const playbackBottom=async()=>{
+   const play=await page.locator('.record-play').boundingBox();
+   return play.y+play.height;
+  };
+  const initialBottom=await playbackBottom();
+  assert.ok(initialBottom<=754,'The main play button fits above the phone dock');
+  await page.locator('.record-show-lyrics').click();
+  const lyrics=page.locator('.record-lyric-scroll');
+  assert.ok((await lyrics.boundingBox()).height>=330,'Lyrics have their own visible viewport');
+  assert.ok(Math.abs(await playbackBottom()-initialBottom)<=1,'Switching views keeps the transport in place');
+  await lyrics.dispatchEvent('wheel',{deltaY:120});
+  const follow=page.getByRole('button',{name:'回到当前句'});
+  await follow.waitFor();
+  await page.evaluate(()=>{recordRoom.at=1000;paintRecordFrame();});
+  assert.equal(await follow.isVisible(),true);
+  await follow.click();
+  assert.equal(await follow.isVisible(),false);
+  await trackMenu.click();
+  await page.getByRole('button',{name:'播放队列',exact:true}).click();
+  await page.locator('.record-queue-sheet [data-record-id=b][data-record-action=queuePlay]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.room-nav [data-record-action=library]').click();
+  await page.locator('#record-mini').waitFor();
 
   await page.locator('label[for=section-home]').click();
   await page.setViewportSize({width:360,height:640});

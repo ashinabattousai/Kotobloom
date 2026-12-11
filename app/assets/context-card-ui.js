@@ -403,7 +403,7 @@ async function jumpTapeSource(card){
  if(source.kind==='video')return openTheaterSource(card);
  if(source.kind==='music'){
   if(!recordsAvailable())return toast('请在 Android 唱片室打开歌曲。');
-  nav('music');
+  nav('music',false,true);
   recordMode('play');
   if(recordRoom.track===source.mediaId&&!recordRoom.loading&&recordRoom.duration>0)
    recordCommand('seek','',source.startMs);

@@ -270,7 +270,7 @@
     }
     clean.visualStyle=['mineradio','liquid-apple'].includes(s.visualStyle)?s.visualStyle:'';
     clean.theme=['light','dark','system'].includes(s.theme)?s.theme:'system';
-    clean.appearance=s.appearance==='solid'?'solid':'glass';
+    clean.appearance=['solid','medium'].includes(s.appearance)?s.appearance:'glass';
     const fontPreference=value=>['system','sans','serif'].includes(value)?value:'system';
     clean.studyFonts={ja:fontPreference(s.studyFonts?.ja),en:fontPreference(s.studyFonts?.en)};
     const prefs=s.readerPrefs;

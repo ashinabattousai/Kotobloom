@@ -15,7 +15,7 @@
       "license": "MEXT attribution terms",
       "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html",
       "version": "2026-03-27",
-      "sha256": "8d72326990e56eaf967eb45e07bb21e6a0fb2d59a73cd9728856540ecc021862"
+      "sha256": "2ecc7a2095d5761ad2b84dc3312cabb86c8074c17ce810b1834a8e645dbb6630"
     },
     {
       "path": "food-catalog.js",
@@ -23,7 +23,7 @@
       "license": "MEXT attribution terms",
       "url": "https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html",
       "version": "2026-03-27",
-      "sha256": "9be051955143f854b5892af10495d115c624673f0b345d61d41309b0d9cf656e"
+      "sha256": "5c8b7172aa87662ff232241d72780d9858cae818247e78188fc684462034b02f"
     },
     {
       "path": "food-china.js",
@@ -44,7 +44,7 @@
       "provider": "Taiwan FDA",
       "license": "Taiwan Open Government Data License 1.0",
       "url": "https://data.gov.tw/dataset/8543",
-      "sha256": "ba9ecfc2ae6c35d5c7377ff00270f95515553cc452d11891a56803bb5c016b7e"
+      "sha256": "34d23955cd4ccd3662adfb3a3a45aeb655381d306d4ee4194f6e2f482876669a"
     },
     {
       "path": "food-usda-data.js",
@@ -52,7 +52,7 @@
       "license": "CC0-1.0",
       "url": "https://fdc.nal.usda.gov/download-datasets/",
       "version": "SR Legacy 2018-04 and Foundation 2026-10-29",
-      "sha256": "e41cc299b32e8050e37121572803e536b5e9c241e5b037d9d201e2aa2697c140"
+      "sha256": "2b158f5f7ed71b8c301f1778fffd82410ce11a6b0b7fcf6646be7e27595eaf20"
     },
     {
       "path": "grammar-data.js",

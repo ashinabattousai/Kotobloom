@@ -164,7 +164,7 @@ public class MainActivity extends PageActivity {
         personalListening = new PersonalListening(this, this::event);
         cardMedia = new CardMediaStore(getFilesDir(),getCacheDir());
         offlineFoodPack = new OfflineFoodPack(getFilesDir());
-        music = new MusicLibraryBridge(this, this::event);
+        music = new MusicLibraryBridge(this, this::event, this::playRhineSong);
         prefs=getSharedPreferences("kotobloom",MODE_PRIVATE);
         if(getPackageName().equals(AccountPreviewStore.PACKAGE))accountPreviewStore=new AccountPreviewStore(getFilesDir());
         accountBackend=AccountBackend.open(this);
@@ -253,7 +253,7 @@ public class MainActivity extends PageActivity {
                         body.setResponseHeaders(Collections.singletonMap("X-Content-Type-Options","nosniff"));
                         return body;
                     }
-                    String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".json")?"application/json":path.endsWith(".gz")?"application/octet-stream":path.endsWith(".css")?"text/css":path.endsWith(".ttf")?"font/ttf":path.endsWith(".woff2")?"font/woff2":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":(path.endsWith(".jpg")||path.endsWith(".jpeg"))?"image/jpeg":path.endsWith(".ogg")?"audio/ogg":"text/html";
+                    String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".json")?"application/json":(path.endsWith(".gz")||path.endsWith(".glb"))?"application/octet-stream":path.endsWith(".css")?"text/css":path.endsWith(".ttf")?"font/ttf":path.endsWith(".woff2")?"font/woff2":path.endsWith(".svg")?"image/svg+xml":path.endsWith(".webp")?"image/webp":path.endsWith(".png")?"image/png":(path.endsWith(".jpg")||path.endsWith(".jpeg"))?"image/jpeg":path.endsWith(".ogg")?"audio/ogg":"text/html";
                     return new WebResourceResponse(mime,"UTF-8",getAssets().open(path.substring(1)));
                 }
                 catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
@@ -268,6 +268,8 @@ public class MainActivity extends PageActivity {
     }
 
     protected FrameLayout pageRoot(){return (FrameLayout)web.getParent();}
+    protected MusicLibraryBridge musicLibrary(){return music;}
+    protected void playRhineSong(String id){}
     protected boolean hasEmbeddedRhine(){return false;}
     protected void setRhinePanel(int top,boolean dark){}
     protected void prepareRhineAudio(){music.command("pause","",0);prepareAudio(AudioSource.MUSIC);}
@@ -378,7 +380,7 @@ public class MainActivity extends PageActivity {
                 }catch(Exception error){replyNovel(token,null,"该书源未安装。");}
             }))replyNovel(token,null,"书源正在处理其他操作。");
         }
-        @JavascriptInterface public int musicOnlineVersion() { return 3; }
+        @JavascriptInterface public int musicOnlineVersion() { return 4; }
         @JavascriptInterface public boolean theaterAvailable(){return true;}
         @JavascriptInterface public void theaterCommand(String action,String raw,String token) {
             if(destroyed||action==null||raw==null||raw.length()>100000||token==null||!token.matches("video-[0-9]{1,12}"))return;

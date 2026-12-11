@@ -1,5 +1,7 @@
 'use strict';
 let bookPage=0,bookSegments=[],bookPeek=null,bookSaveTimer=null,bookRestore=false,bookOnlineSerial=0;
+let bookChromeScroll=0;
+const bookAutoHide=matchMedia('(max-width:839px) and (pointer:coarse)');
 const bookSegmentCache=new Map();
 let currentBook = null;
 let bookSourceVisit = null;
@@ -46,7 +48,7 @@ const bookGrammarRules=[
 const bookParticles={は:'提示话题，也可表示对比。读作「わ」。',が:'标记主语，也可用于突出新信息；作为接续助词时可表示转折。',を:'标记动作对象；也用于经过的地点或离开的场所。读作「お」。',に:'标记时间、到达点、存在地点、对象或目的等。具体含义需结合谓语。',で:'表示动作发生的地点、手段、材料或原因。',と:'可表示并列、共同参与者、引用，或条件。',へ:'表示移动方向，读作「え」。',も:'表示「也」，有时用于强调数量或程度。',や:'列举具有代表性的项目，暗示还有其他项目。',の:'连接名词，表示所属、性质等；也可把前面的内容名词化。',か:'表示疑问、选择或不确定。',から:'表示起点，或表示原因、理由。',まで:'表示时间、地点或范围的终点，也可用于强调「甚至」。',ね:'用于确认或寻求共鸣的句末语气。',よ:'用于提醒、告知或强调的句末语气。',て:'连接动作、状态或后续表达；前接部分会根据动词发生音便。',ば:'表示条件「如果……」。',た:'表示过去或动作完成；接在名词前也可描述已形成的状态。',ない:'表示否定。动词ない形与形容词「ない」的接续不同。',だ:'表示判断，相当于「是」。可活用为だった、で、な等形式。',です:'礼貌的判断表达，相当于「是」。过去形式为でした。',ます:'接动词连用形，构成礼貌表达；否定为ません，过去为ました。'};
 function bookRecord(book = currentBook || readingBooks[0]) {
   const saved = book===currentBook && bookSourceVisit ? bookSourceVisit.record : state.books?.[book.id];
-  return saved || {page:book.startPage,paragraph:0,offset:-100,fontSize:22};
+  return saved || {page:book.startPage,paragraph:0,offset:-100,fontSize:20};
 }
 function storeBookRecord(record) {
   if (bookSourceVisit) { bookSourceVisit.record = record; return true; }
@@ -257,6 +259,8 @@ function renderBook(){
  const main=$('#main');
  let paper=main.querySelector('.book-prose');
  if(!paper||paper.dataset.bookId!==book.id){
+   main.classList.remove('book-chrome-hidden');
+   bookChromeScroll=scrollY;
    main.innerHTML=`${bookReaderHeader(book)}
      <div class="book-reader-status"></div>
      <article class="book-prose" lang="ja" data-book-id="${esc(book.id)}"></article>
@@ -412,15 +416,39 @@ function positionBookPeek(){
   const sideRight=side?Math.min(right,$('#main').getBoundingClientRect().right-24-safe('right')):right;
   el.classList.toggle('book-peek-side',side);
   el.style.maxWidth=Math.max(80,right-left)+'px';
-  el.style.maxHeight=Math.max(80,Math.min(640,side?available-sideTop:available*.67))+'px';
+  el.style.maxHeight=Math.max(80,Math.min(640,side?available-sideTop:available*(bookPeek.expanded?.52:.38)))+'px';
   el.style.left=side?'auto':left+'px';
   el.style.right=(innerWidth-sideRight)+'px';
   el.style.top=side?(top+sideTop)+'px':'auto';
   el.style.bottom=side?'auto':(innerHeight-bottom)+'px';
   el.style.marginInline=side?'0':'auto';
 }
-function refreshBookPeek(){if(!bookPeek)return;$('#book-peek').innerHTML=bookPeekHTML();window.UserDictionaries?.paintBook();positionBookPeek();}
-function closeBookPeek(focus=true){if(!bookPeek)return false;const anchor=bookPeek.anchor;bookPeek=null;bookOnlineSerial++;$('#book-peek')?.remove();$('#main').style.removeProperty('--book-peek-clearance');anchor?.classList.remove('book-token-selected');anchor?.removeAttribute('aria-expanded');if(focus&&anchor?.isConnected)anchor.focus({preventScroll:true});return true;}
+function refreshBookPeek(){if(!bookPeek)return;const el=$('#book-peek');el.innerHTML='<button class="book-peek-handle" type="button" aria-label="调整释义高度" aria-expanded="'+!!bookPeek.expanded+'"></button>'+bookPeekHTML();
+ const handle=el.firstElementChild;
+ const expand=value=>{
+  if(!bookPeek)return;bookPeek.expanded=value;handle.setAttribute('aria-expanded',String(value));positionBookPeek();
+  const offset=bookPeek.anchor.getBoundingClientRect().bottom-el.getBoundingClientRect().top+16;
+  if(offset>0){bookPeek.originalScrollY??=scrollY;$('#main').style.setProperty('--book-peek-clearance',el.offsetHeight+'px');scrollBy(0,offset);bookPeek.openScrollY=scrollY;}
+ };
+ let start=0,dragged=false;
+ handle.onpointerdown=e=>{start=e.clientY;dragged=false;handle.setPointerCapture(e.pointerId);};
+ handle.onpointerup=e=>{if(Math.abs(start-e.clientY)>16){dragged=true;expand(start>e.clientY);}};
+ handle.onclick=()=>{if(!dragged)expand(!bookPeek.expanded);dragged=false;};window.UserDictionaries?.paintBook();positionBookPeek();}
+function closeBookPeek(focus=true){
+ if(!bookPeek)return false;
+ const {anchor,originalScrollY}=bookPeek;
+ bookPeek=null;
+ bookOnlineSerial++;
+ $('#book-peek')?.remove();
+ $('#main').style.removeProperty('--book-peek-clearance');
+ anchor?.classList.remove('book-token-selected');
+ anchor?.removeAttribute('aria-expanded');
+ if(focus&&anchor?.isConnected){
+  if(originalScrollY!==undefined)window.scrollTo({top:originalScrollY,behavior:'instant'});
+  anchor.focus({preventScroll:true});
+ }
+ return true;
+}
 function bookPointOffset(anchor,event){
  const caret=event?.detail?document.caretRangeFromPoint?.(event.clientX,event.clientY):null;
  if(!caret||!anchor.contains(caret.startContainer))return 0;
@@ -438,6 +466,7 @@ function openBookPeek(anchor,event){if(getSelection()?.toString())return;if(book
  if(!el.classList.contains('book-peek-side')){
   const overlap=anchor.getBoundingClientRect().bottom-el.getBoundingClientRect().top+16;
   if(overlap>0){
+   bookPeek.originalScrollY=scrollY;
    const available=document.scrollingElement.scrollHeight-innerHeight-scrollY;
    if(overlap>available)$('#main').style.setProperty('--book-peek-clearance',Math.ceil(overlap-Math.max(0,available))+'px');
    window.scrollBy({top:overlap,behavior:'instant'});
@@ -521,7 +550,22 @@ document.addEventListener('click',event=>{
   event.preventDefault();
  }
 },true);
-window.addEventListener('scroll',()=>{if(route!=='book')return;if(bookPeek&&!$('.book-peek-side')&&performance.now()-bookPeek.openedAt>180&&Math.abs(scrollY-bookPeek.openScrollY)>24)closeBookPeek(false);clearTimeout(bookSaveTimer);bookSaveTimer=setTimeout(rememberBook,220);},{passive:true});
+window.addEventListener('scroll',()=>{
+ if(route!=='book')return;
+ if(bookPeek&&!$('.book-peek-side')&&performance.now()-bookPeek.openedAt>180&&Math.abs(scrollY-bookPeek.openScrollY)>24)closeBookPeek(false);
+ if(bookAutoHide.matches&&!bookPeek){
+  const moved=scrollY-bookChromeScroll;
+  if(scrollY<24||Math.abs(moved)>=24){
+   $('#main').classList.toggle('book-chrome-hidden',scrollY>=24&&moved>0);
+   bookChromeScroll=scrollY;
+  }
+ }
+ clearTimeout(bookSaveTimer);
+ bookSaveTimer=setTimeout(rememberBook,220);
+},{passive:true});
+document.addEventListener('click',event=>{
+ if(route==='book'&&event.target.closest('.book-prose')&&!event.target.closest('button,a,summary'))$('#main').classList.remove('book-chrome-hidden');
+});
 function refreshBookPeekPosition(){if(bookPeek)positionBookPeek();}
 window.addEventListener('resize',refreshBookPeekPosition);
 window.addEventListener('app-insets-change',refreshBookPeekPosition);

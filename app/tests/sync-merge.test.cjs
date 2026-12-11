@@ -148,6 +148,7 @@ test('sync, listening room and Anki controls reach their native bridge without c
   assert.deepEqual(await recovery(),{imported:[],synced:['custom-offline']});
   await page.locator('#modal .modal-close').click();
   await page.evaluate(()=>nav('music'));
+  await page.getByLabel('唱片室选项',{exact:true}).click();
   await page.locator('[data-phase6=room]').click();
   await page.locator('#lan-host-form input').fill('Tablet');
   await page.locator('#lan-host-form [type=submit]').click();

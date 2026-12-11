@@ -47,6 +47,9 @@
   .food-meal-entries { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
   .food-meal-entries > li { min-width:0; }
 }
+@media(min-width:800px) {
+ .food-layout { grid-template-columns:minmax(240px,.9fr) minmax(0,1.1fr); }
+}
 @media(max-width:370px) {
   .food-heading { gap:6px 12px; }
   .food-date input { max-width:130px; }
@@ -121,4 +124,16 @@ body[data-theme] #choice-sheet[data-route=food-diary] { background:var(--panel-r
  .food-recipe-result > .food-row { gap:4px; padding-inline:4px; }
  .food-recipe-result .food-row-values { font-size:.86rem; }
  .food-recipe-result > [data-action=food-adjust-recipe] { font-size:.8rem; padding-inline:4px; }
+}
+.food-day-totals { display:none; }
+@media (max-width:650px) {
+ .food-day-totals {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 12px;
+  border:1px solid var(--line); border-radius:16px; background:var(--panel);
+ }
+ .food-day-totals > div { padding:10px 14px; }
+ .food-day-totals > div + div { border-inline-start:1px solid var(--line); }
+ .food-day-totals dt { color:var(--muted); font-size:.77rem; }
+ .food-day-totals dd { margin:3px 0 0; font-size:clamp(.9rem,3.8vw,1.15rem); font-weight:650; overflow-wrap:anywhere; }
+ .food-day-totals small { font-size:.72em; }
 }

@@ -49,11 +49,11 @@ if (!$Output) {
   $Output = Join-Path $PSScriptRoot ('../outputs/' + $apkName)
 }
 if ($SigningDirectory) {
-  $SigningDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($SigningDirectory)
-  $hasKey = Test-Path -LiteralPath (Join-Path $SigningDirectory 'kotobloom.p12') -PathType Leaf
-  $hasPassword = Test-Path -LiteralPath (Join-Path $SigningDirectory 'keystore-password.txt') -PathType Leaf
-  if (($hasKey -xor $hasPassword) -or (!$MusicPreview -and !$hasKey)) {
-    throw 'The signing directory must supply both kotobloom.p12 and keystore-password.txt.'
+  $SigningDirectory = (Resolve-Path -LiteralPath $SigningDirectory).Path
+  foreach ($file in @('kotobloom.p12', 'keystore-password.txt')) {
+    if (!(Test-Path -LiteralPath (Join-Path $SigningDirectory $file) -PathType Leaf)) {
+      throw "Missing signing input: $file"
+    }
   }
 }
 & $Node (Join-Path $PSScriptRoot 'scripts/build_study_resources_preview.cjs')
