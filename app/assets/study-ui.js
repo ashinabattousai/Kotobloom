@@ -81,6 +81,7 @@ function renderStudyHome(){
  const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p><div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
  $('#main').innerHTML=`<section class="welcome-strip">
    <h1>${state.nickname?esc(state.nickname)+'，':''}今天 <small class="kana" lang="ja">きょう</small></h1>
+
  </section>
  <div class="home-dashboard study-home-layout">
    <section class="home-study glass-hero tape-washi" aria-label="继续学习">${resume?resumeCard:quickCard}${cassetteArt()}</section>
@@ -88,13 +89,14 @@ function renderStudyHome(){
    <section class="study-home-links" aria-label="常用入口">
      <div class="tape-trio">${[...new Set([coverTheme,'studio','clubroom','after-school'])].slice(0,3).map(t=>themeCoverMarkup(t)).join('')}</div>
      <div class="home-tools">
+       <button class="study-shortcut home-shelf" data-action="nav" data-value="books">${icon('book',21)}<span><strong>小说书架</strong><small>阅读与书源</small></span>${icon('arrow',17)}</button>
        ${homeFoodDiary()}
        ${resume?`<button class="study-shortcut" data-action="typing-quick-start">${icon('book',21)}<span><strong>${continuing?'继续翻译练习':'练句子翻译'}</strong><small>${continuing?target:source+' → '+target}</small></span>${icon('arrow',17)}</button>`:''}
-       ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力与跟读</strong></span>${icon('arrow',17)}</button>`}
+       ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力库</strong></span>${icon('arrow',17)}</button>`}
        ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong></span>${icon('arrow',17)}</button>`}
      </div>
    </section>
- <section class="today-plans"><div class="section-head"><h2>今日のテープ <small class="kana">TRACK LIST</small></h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="books">小说书架</button><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-cleared="${due===0}" data-action="due-review"><div><h3>复习到期内容</h3><p>${due===null?'查看待复习内容':due?due+' 项等你回忆':'已清空'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
+ <section class="today-plans"><div class="section-head"><h2>今日のテープ <small class="kana">TRACK LIST</small></h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-cleared="${due===0}" data-action="due-review"><div><h3>复习到期内容</h3><p>${due===null?'查看待复习内容':due?due+' 项等你回忆':'已清空'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
  </div><details class="home-more"><summary>更多学习入口</summary><div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${books.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
  <div class="section-head"><h2>我的阅读与培训</h2></div>
  ${personalStudyLinks("home-book")}

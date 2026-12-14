@@ -1,5 +1,6 @@
 /* Shared light and dark palette for the original look and all three covers. */
 body {
+  --content-bottom-safe: calc(var(--safe-bottom, 0px) + 124px);
   --radius-xs: 10px;
   --radius-sm: 14px;
   --radius-md: 18px;
@@ -356,15 +357,6 @@ body[data-section=food-diary] { --blob-1: #ffad8b; --blob-2: #ffe8ad; --blob-3: 
 body[data-theme=dark][data-section=food-diary] { --blob-1: #734735; --blob-2: #645128; --blob-3: #244941; --blob-4: #592d42; }
 body[data-section=music] { --blob-1: #c4b8ff; --blob-2: #ffc0dc; --blob-3: #a9d8ff; --blob-4: #ffd9b0; --cover-a: #6a5ad8; --cover-b: #ff8fc4; }
 body[data-theme=dark][data-section=music] { --blob-1: #413469; --blob-2: #683453; --blob-3: #294765; --blob-4: #63472f; }
-/* The arcade keeps its own dark room in both appearance modes. */
-body[data-section=games][data-tape-theme] {
-  --bg: #0d1426; --blob-1: #0f6e7a; --blob-2: #4b2c7a; --blob-3: #7a2c5a; --blob-4: #233970;
-  --foil: #23304aeb; --sheet: #1d2b46db; --frame: #ffffff38; --ink: #f3f6ff; --muted: #c4cbe0;
-  --panel: #18253a; --panel-raised: #23304b; --card: #23304be0; --stage-border: #ffffff30;
-  --action: #7cf3e4; --on-action: #122538; --accent: #93eee5; --accent-soft: #283b50;
-  --surface: #1a2840; --surface-soft: #2b384c; --line: #ffffff38; --line-strong: #ffffff52;
-  --cover-a: #7cf3e4; --cover-b: #ff7eb6; --pattern: repeating-linear-gradient(0deg,#7cf3e4 0 1px,transparent 1px 28px),repeating-linear-gradient(75deg,#7cf3e4 0 1px,transparent 1px 36px);
-}
 body[data-theme][data-tape-theme].reduce-transparency {
   --surface: var(--panel);
   --card: var(--panel);
@@ -373,5 +365,4 @@ body[data-theme][data-tape-theme].reduce-transparency {
   --lens-bg: var(--surface-soft);
 }
 
-}
-@font-face{font-family:TapeRound;src:url("fonts/zen-maru-title.ttf") format("truetype");font-weight:700;font-display:swap
+@font-face{font-family:TapeRound;src:url("fonts/zen-maru-title.ttf") format("truetype");font-weight:700;font-display:swap;}

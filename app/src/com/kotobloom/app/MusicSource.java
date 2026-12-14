@@ -39,6 +39,19 @@ final class MusicSource {
         }
     }
 
+    List<Profile> searchProfiles() throws Exception {
+        synchronized(ACCOUNTS){
+            android.content.SharedPreferences prefs=profilesPrefs();
+            Map<String,Profile> result=new LinkedHashMap<>();
+            for(String key:new TreeSet<>(prefs.getAll().keySet())){
+                if(!key.startsWith("profile.")&&!key.equals("account"))continue;
+                Profile profile=decodeProfile(prefs.getString(key,""));
+                if(profile!=null)result.put(profile.publicInfo().getString("id"),profile);
+            }
+            return new ArrayList<>(result.values());
+        }
+    }
+
     JSONArray profiles() throws Exception {
         synchronized(ACCOUNTS){
             android.content.SharedPreferences prefs=profilesPrefs();

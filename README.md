@@ -23,11 +23,11 @@
 
 ## 公开书源、音源与视频源
 
-- 在 **资料库 → 书架 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn 或公开 OPDS 目录。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
+- 在 **资料库 → 书架 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn、菠萝包、小説を読もう！或城邦讀書花園。OPDS 目录包括维基文库、textos.info 和 The Anarchist Library。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
 - 在 **影音 → 唱片室 → 在线音源 → 自定义音源** 添加 Kevin MacLeod 或 Open Music Archive。Navidrome 等 OpenSubsonic 服务器使用自己的 HTTPS 地址和账号。
-- 在 **影音 → 放映室 → 来源** 添加 Blender 开放电影或 NASA 科学影像，也可使用自己的 Jellyfin / Emby 服务器。
+- 在 **影音 → 放映室 → 来源** 添加 Blender 开放电影、W3School 公开视频或 NASA 科学影像，也可使用自己的 Jellyfin / Emby 服务器。
 
-内置插件通过现有的域名和权限确认后启用。链接、格式和实测范围见[公开内容源核查](docs/source-catalog-research.md)。修改预设原始文件后，运行 `python sources/build-packages.py --presets` 更新随 APK 提供的插件。
+内置插件通过现有的域名和权限确认后启用。链接、格式和实测范围见[公开内容源核查](docs/source-catalog-research.md)。洛雪脚本的公开来源见[唱片室音源索引](docs/唱片室音源索引.md)，由用户自行导入。修改预设原始文件后，运行 `python sources/build-packages.py --presets` 更新随 APK 提供的插件。运行 `python sources/build-packages.py --check-presets` 可离线核对 5 个书源和 5 个影音插件的内容与校验清单。
 
 ## 离线词典与复习
 

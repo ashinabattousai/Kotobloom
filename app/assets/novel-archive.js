@@ -1,7 +1,11 @@
 'use strict';
 
 const archiveSelection = {shelf:'',discover:''};
-const archiveModes = {shelf:'archive',discover:'archive'};
+const archiveModes = {shelf:'auto',discover:'archive'};
+try{
+ const saved=localStorage.getItem('kotobloom.shelf.view');
+ if(['grid','archive','list'].includes(saved))archiveModes.shelf=saved;
+}catch{}
 const archiveSlots = 13;
 let activeArchive = null, archivePointer = null, ignoreArchiveClickUntil = 0;
 const archiveResize = new ResizeObserver(entries=>{
@@ -17,7 +21,10 @@ const archiveResize = new ResizeObserver(entries=>{
 });
 
 function archiveMode() {
-  return (bookShelfTab==='discover'?bookSearch:shelfSearch).trim() ? 'list' : archiveModes[bookShelfTab];
+  if((bookShelfTab==='discover'?bookSearch:shelfSearch).trim())return 'list';
+  const mode=archiveModes[bookShelfTab];
+  if(mode!=='auto')return mode;
+  return Number(document.querySelector('.reading-library')?.dataset.shelfCount)>1?'grid':'archive';
 }
 
 function archiveRow(book,discovering) {
@@ -33,6 +40,12 @@ function archivePosition(view,position) {
   return view.books.length>=7 ? position : Math.max(0,Math.min(view.books.length-1,position));
 }
 
+function bookCloth(book){
+ const seed=[...book.title].reduce((n,ch)=>(n*31+ch.codePointAt(0))>>>0,0);
+ const tone=['#374761','#775345','#5a3b56','#285853','#83503b','#545632','#314f64'][seed%7];
+ return {tone,motif:15+seed%70};
+}
+
 function archiveBinding(book) {
   if (book.cover) return book.cover;
   if (book.id==='work-handoff') return 'teal';
@@ -46,9 +59,30 @@ function stopArchiveAnimation(view) {
   view.target = null;
 }
 
+function coverTile(book){
+  const {tone,motif}=bookCloth(book);
+  const record=state.books?.[book.id];
+  const position=record?.updatedAt?(record.page||0)+1:0;
+  const count=bookPageCount(book);
+  const progress=position&&count?Math.min(100,Math.round(position/count*100)):null;
+  const action=findReadingBook(book.id)?'book-open':'open-online-book';
+  const label=progress!==null?progress+'%':position?'读到第 '+position+(book.id.startsWith('ln-')?' 章':' 页'):'未读';
+  return `<button class="shelf-tile" data-action="${action}" data-value="${esc(book.id)}">
+    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
+    <small>${label}</small></span><strong data-user-copy>${esc(book.title)}</strong>
+    <span data-user-copy>${esc(book.author||book.source||'')}</span></button>`;
+}
+
 function renderArchiveCollection(container,books,discovering) {
   const view = activeArchive;
   const current = view?.container===container && view.stage.isConnected;
+  if(!discovering && books.length && archiveMode()==='grid'){
+    if(current)stopArchiveAnimation(view);
+    archiveResize.disconnect();
+    activeArchive=null;
+    container.innerHTML='<div class="shelf-grid">'+books.map(coverTile).join('')+'</div>';
+    return;
+  }
   if (!books.length || archiveMode()==='list') {
     if (current) stopArchiveAnimation(view);
     archiveResize.disconnect();
@@ -77,7 +111,7 @@ function renderArchiveCollection(container,books,discovering) {
       <output aria-live="polite"></output>
       <button type="button" class="archive-icon" data-action="book-archive-step" data-value="1" aria-label="下一本">${icon('arrow',18)}</button>
     </div>
-    ${discovering?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">浏览青空文庫 →</button></header><div>${['夏目 漱石','太宰 治','宮沢 賢治'].map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="ja">${author}</button>`).join('')}</div></section>`}
+    ${discovering?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">发现更多读物 →</button></header><div>${['夏目 漱石','太宰 治','宮沢 賢治'].map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="ja">${author}</button>`).join('')}</div></section>`}
   </div>`;
   const stage=container.querySelector('.archive-stage'), deck=stage.firstElementChild;
   const parts=document.createElement('template');
@@ -158,10 +192,11 @@ function paintArchive(view,force=false) {
     if (element.hidden!==hidden) element.hidden=hidden;
     if (hidden) continue;
     const book=view.books[archiveIndex(lane,view.books.length)];
-    element.dataset.lane=lane;
-    element.dataset.binding=archiveBinding(book);
+    if (node.lane!==lane) { node.lane=lane; element.dataset.lane=lane; }
     if (node.id!==book.id) {
       node.id=book.id;
+      element.dataset.binding=archiveBinding(book);
+      element.style.setProperty('--cloth',bookCloth(book).tone);
       node.spine.textContent=book.title;
       node.title.textContent=book.title;
       node.author.textContent=book.author||'';
@@ -178,7 +213,10 @@ function paintArchive(view,force=false) {
     const x=distance*pitch-pull*.66, y=rail*2.5+rail*rail*.45+pull*.30-(solitary?0:height*.60*weight);
     element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
     const faceScale=solitary?1:.72+.42*weight;
-    node.element.style.setProperty('--cover-opening',faceScale.toFixed(3));
+    if (node.opening!==faceScale) {
+      node.opening=faceScale;
+      element.style.setProperty('--cover-opening',faceScale.toFixed(3));
+    }
     const layer=lane===center?30:20-Math.abs(lane-center)*2+Number(lane>center);
     if (node.layer!==layer) {
       node.layer=layer;
@@ -203,8 +241,8 @@ function finishArchiveAnimation(view,position) {
 
 function glideArchive(view,velocity,target=null) {
   stopArchiveAnimation(view);
-  const start=view.position, friction=4.4, directed=Math.abs(velocity)>=1.1;
-  const speed=directed?Math.max(-16,Math.min(16,velocity)):0;
+  const start=view.position, friction=5.6, directed=Math.abs(velocity)>=1.1;
+  const speed=directed?Math.max(-12,Math.min(12,velocity)):0;
   const coast=speed?Math.max(0,Math.log(Math.abs(speed)/4)/friction):0;
   const coastAt=time=>start+speed/friction*(1-Math.exp(-friction*time));
   let glide=coast, handoff=coastAt(glide), incoming=speed*Math.exp(-friction*glide);
@@ -225,7 +263,7 @@ function glideArchive(view,velocity,target=null) {
   }
   const distance=lane-handoff;
   const sameDirection=incoming*distance>0;
-  const settle=rebound?.28:sameDirection?3*Math.abs(distance/incoming):target!==null?.42:.22;
+  const settle=rebound?.24:sameDirection?Math.min(.52,3*Math.abs(distance/incoming)):target!==null?.36:.28;
   const slope=sameDirection?incoming*settle/distance:0;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches||(!speed&&Math.abs(lane-start)<.01)) {
     finishArchiveAnimation(view,lane);

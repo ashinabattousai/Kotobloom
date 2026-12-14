@@ -1,34 +1,44 @@
-import 'dart:convert';
+import 'package:flutter/gestures.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rhine_music_database/basic/basic_models.dart';
 import 'package:rhine_music_database/basic/qt_scene_view.dart';
 
+import 'package:rhine_music_database/hud/portrait/portrait_canvas.dart';
+import 'package:rhine_music_database/basic/basic_settings_store.dart';
+
 void main() {
+  test('disc rotation defaults on and honors explicit off', () {
+    expect(basicSettingsSnapshotFrom({}).discRotation, isTrue);
+    expect(basicSettingsSnapshotFrom({'panel/disc-rotation':'off'}).discRotation, isFalse);
+  });
+
+  test('portrait title wraps complete words at the measured width', () {
+    final canvas = PortraitCanvas(
+      metrics: PortraitMetrics(
+        width: (text, size, weight) => text.length * 10.0,
+        wrap: (text, width, size, weight) => [text],
+        bounds: (text, size, weight) => const PortraitGlyphBounds(),
+      ),
+      unit: 1, height: 844, dark: false,
+    );
+    const title = 'Ding-Dong! The Witch Is Coming';
+    expect(canvas.titleLines(title, 160, 18), ['Ding-Dong! The', 'Witch Is Coming']);
+    expect(canvas.titleLines(title, 260, 25), ['Ding-Dong! The Witch Is', 'Coming']);
+    expect(canvas.titleLines('夜に駆ける', 160, 18), ['夜に駆ける']);
+  });
+
   testWidgets(
-    'archive inertia sends case-window changes and commits artwork once',
+    'GLES drag tracks fractional rows, snaps once, and bounds the result',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      final snapshots = <Map<String, Object?>>[];
-      const sceneChannel = MethodChannel(qtSceneChannelName);
-      messenger.setMockMethodCallHandler(
-        SystemChannels.platform_views,
-        (_) async => null,
-      );
-      messenger.setMockMethodCallHandler(sceneChannel, (call) async {
-        if (call.method == 'state') {
-          snapshots.add(
-            jsonDecode((call.arguments as Map)['json'] as String)
-                as Map<String, Object?>,
-          );
-        }
-        return true;
-      });
+      final actions = <String>[];
+      final frames = <double>[];
+      final events = <QtSceneScrollEvent>[];
+      recordTestFrame = (row, yaw, detail, spin, song) => frames.add(row);
       final songs = List.generate(
         18,
         (i) => SirenSong(
@@ -59,6 +69,7 @@ void main() {
             : <BasicListItem>[],
       );
       final position = ValueNotifier(0.0);
+      double origin = 0;
       try {
         await tester.pumpWidget(
           MaterialApp(
@@ -75,55 +86,70 @@ void main() {
                   laneIndexReady: true,
                   selectedLaneIndex: pos.round(),
                 ),
+                onAction: actions.add,
                 onScroll: (event) {
-                  position.value = event.committed
-                      ? event.deltaRows.roundToDouble()
-                      : event.deltaRows;
+                  events.add(event);
+                  if (event.started) origin = position.value;
+                  final next = origin + event.deltaRows;
+                  position.value = event.committed ? next.roundToDouble() : next;
                 },
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
-        expect(snapshots, hasLength(1));
-        final origin = snapshots.single;
-        Future<void> action(String name) async {
-          await QtSceneActions.handleNativeCall(
-            MethodCall('action', {
-              'viewId': origin['view'],
-              'ctx': origin['ctx'],
-              'action': 'archive-scroll:$name',
-            }),
-          );
-          await tester.pumpAndSettle();
-        }
-
-        await action('start:0');
-        await action('move:1.2');
-        await action('move:2.8');
-        expect(
-          snapshots,
-          hasLength(1),
-          reason: 'The same visible case window should not echo position.',
-        );
-        await action('move:8.6');
-        expect(snapshots, hasLength(2));
-        expect(snapshots.last['pos'], 8.6);
-        expect(snapshots.last['cells'], isNotEmpty);
-        expect(snapshots.last['index'], -1);
-        expect(snapshots.last, isNot(contains('current')));
-        await action('commit:8.9');
-        expect(snapshots, hasLength(3));
-        expect(snapshots.last['index'], 9);
-        expect(
-          (snapshots.last['current'] as Map)['cover'],
-          'https://example.invalid/9.jpg',
-        );
+        expect(frames.first,0);
+        const rect = Rect.fromLTWH(0,0,600,1080);
+        final bridge = QtScenePointerBridge.instance;
+        bridge.down(const PointerDownEvent(pointer: 2, position: Offset(400,500)),rect);
+        bridge.move(const PointerMoveEvent(pointer: 2, position: Offset(180,360)),rect);
+        expect(events.first.started,isTrue);
+        expect(frames.last,closeTo((220*.84+140*.54)/46,.001));
+        bridge.up(const PointerUpEvent(pointer: 2, position: Offset(180,360)),rect);
+        await tester.pumpAndSettle();
+        expect(events.where((e)=>e.committed),hasLength(1));
+        expect(frames.last,position.value);
+        expect(position.value, inInclusiveRange(5,17));
+        bridge.down(const PointerDownEvent(pointer: 3, position: Offset(10,1)),rect);
+        bridge.move(const PointerMoveEvent(pointer: 3, position: Offset(2000,1050)),rect);
+        expect(frames.last,0);
+        bridge.up(const PointerUpEvent(pointer: 3, position: Offset(2000,1050)),rect);
+        await tester.pumpAndSettle();
+        expect(position.value,0);
+        // A single tap must use the same absolute row origin and commit path as a swipe.
+        recordTestPick = (x,y) => 6;
+        bridge.down(const PointerDownEvent(pointer: 4, position: Offset(450,411)),rect);
+        bridge.up(const PointerUpEvent(pointer: 4, position: Offset(450,411)),rect);
+        await tester.pumpAndSettle();
+        expect(position.value,6);
+        expect(events.last.committed,isTrue);
+        recordTestPick = (x,y) => 2;
+        bridge.down(const PointerDownEvent(pointer: 5, position: Offset(150,430)),rect);
+        bridge.up(const PointerUpEvent(pointer: 5, position: Offset(150,430)),rect);
+        await tester.pumpAndSettle();
+        expect(position.value,2);
+        expect(actions, isEmpty);
+        bridge.down(const PointerDownEvent(pointer: 6, position: Offset(150,430)),rect);
+        bridge.up(const PointerUpEvent(pointer: 6, position: Offset(150,430)),rect);
+        expect(actions, ['music:play']);
+        actions.clear();
+        await tester.pumpWidget(MaterialApp(home: QtSceneView(
+          state: BasicViewState(phase: BasicPhase.detail, songs: songs,
+            song: songs[2], playingTrack: songs[2], listPosition: 2),
+          onAction: actions.add,
+        )));
+        bridge.down(const PointerDownEvent(pointer: 7, position: Offset(480,430)),rect);
+        bridge.move(const PointerMoveEvent(pointer: 7, position: Offset(150,430)),rect);
+        bridge.up(const PointerUpEvent(pointer: 7, position: Offset(150,430)),rect);
+        expect(actions,isEmpty);
+        bridge.down(const PointerDownEvent(pointer: 8, position: Offset(300,430)),rect);
+        bridge.up(const PointerUpEvent(pointer: 8, position: Offset(300,430)),rect);
+        expect(actions,['player:lyrics']);
         await tester.pumpWidget(const SizedBox());
       } finally {
         position.dispose();
-        messenger.setMockMethodCallHandler(SystemChannels.platform_views, null);
-        messenger.setMockMethodCallHandler(sceneChannel, null);
+        recordTestFrame = null;
+        recordTestPick = null;
         debugDefaultTargetPlatformOverride = null;
       }
     },

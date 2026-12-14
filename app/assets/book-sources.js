@@ -236,14 +236,44 @@ async function checkNovelSource(source){
  },status=>sourceRoom.checks.set(key,status));
 }
 
-async function searchNovelSources(view,query){
+let combinedTimer,combinedRevision=0;
+function queueSourceBooks(){
+ clearTimeout(combinedTimer);
+ const host=$('#combined-books'),query=bookSearch.trim(),version=++combinedRevision;
+ if(!host)return;
+ host.replaceChildren();
+ if(!query||!novelAvailable())return;
+ combinedTimer=setTimeout(async()=>{
+   const current=()=>version===combinedRevision&&host.isConnected;
+   try{
+     const catalog=sourceRoom.catalog||await novelRequest('sources');
+     if(!current())return;
+     sourceRoom.catalog=catalog;
+     const view={kind:'aggregate',query,rows:[]};
+     host.onclick=e=>{
+       const button=e.target.closest('[data-novel=aggregate-detail]');
+       if(!button)return;
+       e.stopPropagation();
+       const row=view.rows[Number(button.dataset.value)];
+       const item=row?.items?.[Number(button.dataset.item)];
+       if(!item)return;
+       sourceRoom.view=view;
+       selectBookShelf('sources');
+       loadNovelDetail(row.source,item);
+     };
+     await searchNovelSources(view,query,{host,current});
+   }catch{if(current())host.textContent=localeText('书源加载失败','Sources unavailable','書籍ソースを読み込めません');}
+ },320);
+}
+
+async function searchNovelSources(view,query,inline=null){
  const room=sourceRoom,revision=++room.revision;
  view.query=query;
  view.rows=room.catalog.plugins.map(source=>({source,items:null,error:''}));
  room.error='';
- const current=()=>room.revision===revision&&room.view===view&&route==='books'&&bookShelfTab==='sources';
+ const current=()=>inline?inline.current():room.revision===revision&&room.view===view&&route==='books'&&bookShelfTab==='sources';
  const paintResults=()=>{
-  const results=$('#novel-aggregate-results');
+  const results=inline?.host||$('#novel-aggregate-results');
   if(current()&&results)results.innerHTML=novelAggregateResults(view);
  };
  paintResults();

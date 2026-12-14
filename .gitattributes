@@ -1,5 +1,7 @@
 * text=auto
 *.webp binary
+*.kotoplug binary
+app/assets/source-presets/*.js text eol=lf
 *.jpg binary
 *.pdf binary
 *.gz binary

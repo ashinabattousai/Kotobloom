@@ -32,7 +32,7 @@ function studyLogMarkup() {
     <div class="study-log-chart" aria-hidden="true"></div>
     <div class="study-log-readings">
       <div class="today-status goal-ring">
-        <p>已练 <strong id="study-log-practice"></strong> 项</p>
+        <p>已练 <strong id="study-log-practice"></strong></p>
         <div class="daily-progress" role="progressbar" aria-label="今日学习进度" aria-valuemin="0"><i></i></div>
       </div>
       <div class="study-log-check">

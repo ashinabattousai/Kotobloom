@@ -251,7 +251,10 @@
       }
     }
     if (Array.isArray(value.cyclePlans)) result.cyclePlans=uniqueList(value.cyclePlans,cycles.clean);
-    result.foods = uniqueList(value.foods, candidate=>candidate?.id?.startsWith?.('custom-food-') ? cleanFood(candidate) : null);
+    result.foods = uniqueList(value.foods, candidate=>{
+      const food=cleanFood(candidate);
+      return food&&(food.id.startsWith('custom-food-')||(['off','usda'].includes(food.source)&&food.provenance?.retrievedAt))?food:null;
+    });
     const captureStates=['amount','weight','preparation','missing','failed'];
     result.entries = uniqueList(value.entries, entry=>{
       if (!entry || !validId(entry.id) || !validDate(entry.day) || !Object.hasOwn(meals,entry.meal)) return null;

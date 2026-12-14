@@ -150,6 +150,8 @@ function refreshOnlineShelf() {
     const query=shelfSearch.trim().toLocaleLowerCase();
     let works=[...readingBooks,...state.localBooks,...added];
     const total=works.length;
+    const countLabel=document.querySelector('.archive-section-head h2');
+    if(countLabel)countLabel.textContent='我的书架 · '+total;
     const filters=document.querySelector('.shelf-library-filters');
     filters.hidden=total===0||(total===1&&!shelfSearchOpen&&!query&&!shelfStatus);
     list.closest('.reading-library').dataset.shelfCount=String(total);
@@ -173,7 +175,7 @@ function refreshOnlineShelf() {
   }
   const modes = $('.archive-view-controls');
   if (modes) {
-    modes.hidden = bookShelfTab==='discover' && !!bookSearch.trim();
+    modes.hidden = !!(bookShelfTab==='discover'?bookSearch:shelfSearch).trim();
     for (const option of modes.querySelectorAll('button')) {
       option.setAttribute('aria-pressed',String(option.dataset.value===archiveMode()));
     }
@@ -228,7 +230,7 @@ function renderBooks() {
   const discovering = bookShelfTab === 'discover';
   $('#main').innerHTML = `<div class="reading-library">
     <header class="archive-header">
-      <span class="archive-mark" aria-hidden="true">${icon('book',24)}</span>
+      <button class="archive-icon" data-action="app-back" aria-label="返回">${icon('back',21)}</button>
       <h1>小说书库</h1>
       <div class="archive-header-actions">
         ${!discovering&&typeof window.Android?.pickLocalBook==='function'?`<button class="archive-icon" data-action="import-local-book" aria-label="导入 ${localBookFormats()}" title="导入 ${localBookFormats()}">${icon('plus',21)}</button>`:''}
@@ -239,10 +241,11 @@ function renderBooks() {
       <input id="book-discover-query" type="search" aria-label="搜索作品" placeholder="书名、作者或假名" enterkeyhint="search" maxlength="100" value="${esc(bookSearch)}">
       <button type="button" class="archive-icon" data-action="book-archive-search-close" aria-label="关闭搜索">${icon('close',18)}</button>
       </div>`:''}
-    ${novelAvailable()?'<div class="row wrap"><button class="btn" data-action="book-shelf-tab" data-value="sources">在线小说书源</button><button class="small-link" data-action="book-all-sources">跨书源搜书</button></div>':''}
+    ${novelAvailable()?'<div class="row wrap shelf-actions"><button class="btn" data-action="book-shelf-tab" data-value="sources">在线小说书源</button><button class="small-link" data-action="book-all-sources">跨书源搜书</button></div>':''}
     <div class="archive-section-head">
-      <h2>${discovering?'青空文庫':'我的书架'}</h2>
+      <h2>${discovering?'发现读物':'我的书架'}</h2>
       <div class="archive-view-controls" aria-label="书籍显示方式">
+        ${discovering?'':`<button class="archive-icon" data-action="book-view" data-value="grid" aria-label="封面网格" title="封面网格"><svg viewBox="0 0 24 24" width="19" fill="currentColor" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg></button>`}
         <button class="archive-icon" data-action="book-view" data-value="archive" aria-label="立体书架" title="立体书架">${icon('book',19)}</button>
         <button class="archive-icon" data-action="book-view" data-value="list" aria-label="列表" title="列表">${icon('lines',19)}</button>
       </div>
@@ -264,6 +267,7 @@ function renderBooks() {
     </div><div id="book-shelf-resume"></div>`:''}
     <p class="error online-books-status" id="online-books-status" role="status"></p>
     ${discovering?`<p class="discover-book-status sub" id="discover-book-status" role="status"></p>
+      <div id="combined-books"></div>
       <div class="discover-book-results" id="discover-book-results"></div>
       <div class="discover-book-actions" id="discover-book-pages"></div>`:
       '<section class="bookshelf" id="book-shelf-list" aria-label="按最近阅读排序"></section>'}
@@ -271,7 +275,7 @@ function renderBooks() {
   </div>`;
   refreshOnlineShelf();
   if (discovering || onlineShelfIds().length) loadOnlineCatalog();
-  if (discovering) queueLiveCatalog(0,true);
+  if (discovering){queueLiveCatalog(0,true);queueSourceBooks();}
 }
 
 function selectBookShelf(tab) {
@@ -291,7 +295,7 @@ function toggleArchiveSearch(open) {
   }
   if (bookShelfTab!=='discover') selectBookShelf('discover');
   else renderBooks();
-  (open?$('#book-discover-query'):$('.archive-header [data-action=book-archive-search]'))?.focus({preventScroll:true});
+  if(!open)$('.archive-header [data-action=book-archive-search]')?.focus({preventScroll:true});
 }
 
 function cancelBookSelection() {
@@ -455,12 +459,14 @@ document.addEventListener('input', event => {
   }
   if (event.target.id !== 'book-discover-query' || event.isComposing) return;
   bookSearch = event.target.value;
+  queueSourceBooks();
   queueLiveCatalog();
   refreshOnlineShelf();
 });
 document.addEventListener('compositionend', event => {
   if (event.target.id !== 'book-discover-query') return;
   bookSearch = event.target.value;
+  queueSourceBooks();
   queueLiveCatalog();
   refreshOnlineShelf();
 });
@@ -484,10 +490,13 @@ document.addEventListener('click', event => {
   if (!button || button.disabled) return;
   const {action,value} = button.dataset;
   if (button.closest('.archive-book-detail')&&['add-online-book','open-online-book'].includes(action)) closeDialog();
-  if(action==='book-all-sources'){selectBookShelf('sources');sourceRoom.view={kind:'aggregate',query:bookSearch.trim(),rows:[]};paintSources();if(bookSearch.trim())searchNovelSources(sourceRoom.view,bookSearch.trim());return;}
+  if(action==='book-all-sources'){archiveSearchOpen=true;selectBookShelf('discover');return;}
   if (action === 'book-shelf-tab') selectBookShelf(value);
   else if (action === 'book-view') {
     archiveModes[bookShelfTab]=value;
+    if(bookShelfTab==='shelf'){
+      try{localStorage.setItem('kotobloom.shelf.view',value);}catch{}
+    }
     refreshOnlineShelf();
   }
   else if (action === 'book-archive-search') toggleArchiveSearch(true);
@@ -495,7 +504,7 @@ document.addEventListener('click', event => {
     shelfSearchOpen=!shelfSearchOpen;
     if(!shelfSearchOpen)shelfSearch='';
     renderBooks();
-    if(shelfSearchOpen)$('#book-shelf-search')?.focus();
+
   }
   else if(action==='book-discover-author'){
     if(bookShelfTab!=='discover'){archiveSearchOpen=true;selectBookShelf('discover');}

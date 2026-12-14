@@ -8,7 +8,7 @@
 </head>
 <body>
 <h1>玻璃折射实验</h1>
-<p>比较同一网格在三种模式下的边缘变形。移动网格偏移，观察透镜与文字。</p>
+<p>拖动网格或调节参数，观察边缘折射和色散。松手后形变回落。</p>
 <svg width="0" height="0" aria-hidden="true">
   <filter id="warp"><feTurbulence baseFrequency=".025" numOctaves="1" seed="5" result="map"/>
     <feDisplacementMap in="SourceGraphic" in2="map" scale="11" xChannelSelector="R" yChannelSelector="G"/>
@@ -18,6 +18,16 @@
   <canvas aria-hidden="true"></canvas><div class="lens">放課後テープ</div>
 </div>
 <p><label>网格偏移 <input id="position" type="range" min="0" max="21" value="0"></label></p>
+<fieldset id="optics">
+  <legend>液态玻璃 · 仅预览</legend>
+  <label>折射 <input id="refract" type="range" min="0" max="120" value="55"></label>
+  <label>色散 <input id="chroma" type="range" min="0" max="30" value="8"></label>
+  <label>内部模糊 <input id="blur" type="range" min="0" max="4" step="0.1" value="1.5"></label>
+  <label>折射带宽 <input id="band" type="range" min="10" max="140" value="87"></label>
+  <label>白边宽度 <input id="edge-width" type="range" min="0" max="4" step="0.1" value="1.5"></label>
+  <label>白边不透明度 <input id="edge-opacity" type="range" min="0" max="1" step="0.01" value="0.90"></label>
+  <label>形变 <input id="morph" type="range" min="0" max="3" step="0.01" value="1.00"></label>
+</fieldset>
 <output aria-live="polite"></output>
 <nav aria-label="渲染模式">
   <button data-variant="webgl">WebGL2 折射</button>

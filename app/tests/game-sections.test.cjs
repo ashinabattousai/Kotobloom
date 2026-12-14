@@ -51,7 +51,8 @@ const {chromium} = require('playwright');
             const rect=s=>document.querySelector(s).getBoundingClientRect();
             return [rect('#app-sections').top-rect('#header').bottom,
               rect('.food-heading').top-rect('#app-sections').bottom,
-              rect('#food-date').top-rect('.food-heading h1').bottom,
+              Math.max(rect('#food-date').top-rect('.food-heading h1').bottom,
+                rect('#food-date').left-rect('.food-heading h1').right),
               rect('.food-summary').top-rect('#food-date').bottom];
           });
           assert.ok((await gaps()).every(x=>x>=0),'separate mobile header, sections, title and date');

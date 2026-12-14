@@ -8,14 +8,15 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 import re
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 APP = Path(__file__).resolve().parents[1]
 PACKAGE = "com.kotobloom.app.rhinepreview"
+VERSION_CODE = 799871
+VERSION_NAME = f"0.{VERSION_CODE // 1000}.{VERSION_CODE % 1000:03d}"
 RHINE = "rhine.music.database"
 NS = "http://schemas.android.com/apk/res/android"
 A = "{" + NS + "}"
-QT_SCENE = "lib/arm64-v8a/libRhineMusicDatabase_arm64-v8a.so"
 ET.register_namespace("android", NS)
 
 
@@ -105,19 +106,7 @@ def resources_info(tool, apk):
     return set(re.findall(r"^    resource (0x[0-9a-f]+) (\S+)", output, re.MULTILINE))
 
 
-def qt_background(data):
-    # Pinned NativeSceneFrame.cpp uses these exact literals for the backdrop.
-    # The light literal also supplies the matching light fog color.
-    if hashlib.sha256(data).hexdigest() != "96a554d15bfa5a29dedb3c3fcabe2a569f07e44531da6cb50a0855ecbca340cc":
-        raise ValueError("Unexpected Qt scene library")
-    for original, localized in ((b"#eae5e1\x00", b"#eaf5f3\x00"), (b"#11181b\x00", b"#0f1f1e\x00")):
-        if data.count(original) != 1:
-            raise ValueError("Expected one Qt background color literal")
-        data = data.replace(original, localized)
-    return data
-
-
-def merge(rhine, shell, resources, dest, flutter):
+def merge(rhine, shell, resources, dest, flutter, renderer):
     with ZipFile(rhine) as player, ZipFile(shell) as host, ZipFile(resources) as res, ZipFile(dest, "w") as result:
         names = set()
 
@@ -126,6 +115,9 @@ def merge(rhine, shell, resources, dest, flutter):
                 raise ValueError(f"Duplicate APK entry {name}")
             target = copy.copy(info)
             target.filename = name
+            # Android can map these fonts directly instead of inflating 26 MiB at entry.
+            if flutter and name.startswith("assets/flutter_assets/Assets/fonts/") and name.endswith((".otf", ".ttf")):
+                target.compress_type = ZIP_STORED
             with source.open(info) as src, result.open(target, "w") as out:
                 shutil.copyfileobj(src, out, 256 * 1024)
             names.add(name)
@@ -140,9 +132,8 @@ def merge(rhine, shell, resources, dest, flutter):
                 result.write(flutter, name)
                 names.add(name)
                 continue
-            if flutter and name == QT_SCENE:
-                result.writestr(copy.copy(info), qt_background(player.read(info)))
-                names.add(name)
+            if name.startswith(("lib/arm64-v8a/libQt6", "lib/arm64-v8a/libplugins_",
+                                "lib/arm64-v8a/libqml_Qt", "lib/arm64-v8a/libRhineMusicDatabase")):
                 continue
             put(player, info, name)
         for info in res.infolist():
@@ -154,6 +145,9 @@ def merge(rhine, shell, resources, dest, flutter):
                 put(host, info, f"classes{dex}.dex")
             elif name.startswith("assets/") and not name.startswith("assets/vendor/rhine/"):
                 put(host, info, name)
+        result.write(renderer / "librecord.so", "lib/arm64-v8a/librecord.so", ZIP_STORED)
+        for file in ("rack.bin", "case.bin", "archive-baked-surface.bin", "archive-baked-light.bin"):
+            result.write(renderer / "record" / file, "assets/record/" + file, ZIP_STORED)
         notices = APP / "licenses/rhine"
         for file in notices.iterdir():
             result.write(file, "assets/licenses/rhine/" + file.name, ZIP_DEFLATED)
@@ -163,7 +157,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("artifact", "apktool", "shell", "sdk", "signing", "work", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--flutter-library", type=Path)
+    parser.add_argument("--flutter-library", required=True, type=Path)
+    parser.add_argument("--renderer", required=True, type=Path)
     args = parser.parse_args()
     if sha(args.artifact) != "12697ed01368429bbc74c51175c8ba291f2843e6cf300c1f57719a0db002221d":
         raise ValueError("Unexpected upstream build SHA-256")
@@ -171,6 +166,9 @@ def main():
         raise ValueError("Unexpected Apktool SHA-256")
     args.work.mkdir(parents=True, exist_ok=True)
     bt = args.sdk / "build-tools/35.0.0"
+    platform = args.sdk / "platforms/android-36/android.jar"
+    if not platform.is_file():
+        platform = args.sdk / "platforms/android-36.1/android.jar"
     aapt = bt / "aapt2.exe"
     align = bt / "zipalign.exe"
     signer = bt / "lib/apksigner.jar"
@@ -188,13 +186,13 @@ def main():
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799842,
-            "--version-name", "0.799.825", "-I", args.sdk / "platforms/android-36/android.jar",
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", VERSION_CODE,
+            "--version-name", VERSION_NAME, "-I", platform,
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")
         unsigned, aligned, signed = (stage / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
-        merge(upstream, args.shell, res, unsigned, args.flutter_library)
+        merge(upstream, args.shell, res, unsigned, args.flutter_library, args.renderer)
         run(align, "-P", 16, 4, unsigned, aligned)
         run("java", "-jar", signer, "sign", "--ks", args.signing / "kotobloom.p12",
             "--ks-pass", "file:" + str((args.signing / "keystore-password.txt").resolve()),

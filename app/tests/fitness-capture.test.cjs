@@ -16,6 +16,14 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>nav('food-diary'));
     const launch=page.locator('[data-action=fitness-capture]');
     await launch.click();
+    await page.locator('.capture-lookup summary').click();
+    await page.locator('#capture-query').fill('花生');
+    await page.locator('#capture-find').click();
+    const closest=page.locator('#capture-matches button').first();
+    await closest.waitFor();
+    assert.match(await closest.innerText(),/花生仁/);
+    assert.doesNotMatch(await closest.innerText(),/花生油|花生酱/);
+    await page.locator('.capture-lookup summary').click();
     await page.locator('#fit-capture-note').fill(note);
     await page.evaluate(()=>{
       settings.providers=[{id:'fixture'}];settings.active='fixture';

@@ -94,21 +94,21 @@ function renderTyping(){
  const prompt=slots?(typingMode==='dictation'&&!revealed?'':`<h1 class="translation-prompt">${esc(w.meaning)}</h1>${revealed&&!session.checked?`<p class="typing-reference" lang="en">${esc(w.word)}</p>`:''}`):(revealed?`<h1 lang="${w.lang}">${esc(w.word)}</h1>${w.reading?`<p class="sub">${esc(w.reading)}</p>`:''}`:typingMode==='dictation'?'':`<h1 class="translation-prompt">${esc(w.meaning)}</h1>`);
  $('#main').innerHTML=`<div class="row between"><button class="small-link" data-action="typing-exit">结束这组</button><span>${session.index+1} / ${session.items.length}</span></div><div class="progress typing-progress" role="progressbar" aria-label="本组完成进度" aria-valuemin="0" aria-valuemax="${session.items.length}" aria-valuenow="${session.index+(session.checked?1:0)}"><i style="width:${(session.index+(session.checked?1:0))/session.items.length*100}%"></i></div><section class="card typing-card ${slots?'sentence-stage':''} ${fresh&&typingResult!=='答对了。'?'is-feedback-fresh':''}">${prompt}${!slots&&(typingMode!=='dictation'&&(typingMode!=='recall'||revealed)||typingShow||session.checked)?`<p class="typing-meaning">${esc(w.meaning)}</p>`:''}<form id="typing-form">${slots?typingSlotHTML(w):`<label for="typing-input">${session.checked?'这次输入':'输入表达'}</label><textarea id="typing-input" rows="3" maxlength="2000" lang="${w.lang}" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" ${session.checked?'readonly':''}>${esc(typingDraft)}</textarea>`}<div class="row wrap typing-tools"><button class="btn secondary" type="button" data-action="typing-play">${icon('sound',18)} 听发音</button><button class="btn ghost" type="button" data-action="typing-hint" ${session.checked?'hidden':''}>${typingShow?'收起提示':'看答案提示'}</button></div>${typingResult?typingFeedbackHTML(w,fresh):''}<button class="btn full" type="submit">${session.checked?(session.index===session.items.length-1?'查看本组结果':'下一项'):'核对答案'}${session.checked?icon('arrow',18):''}</button>${slots&&session.checked?typingExplanation(w):''}</form></section>`;
  const input=$('#typing-input');if(input)input.oninput=e=>typingDraft=e.target.value;else bindTypingSlots(w);
- $('#typing-form').onsubmit=e=>{e.preventDefault();if(!session.checked){if(!typingDraft.trim())return toast('先输入答案。');const correct=typingAnswer(typingDraft,w)===typingAnswer(w.word,w)&&!session.assisted;session.checked=true;session.feedbackFresh=true;session.results.push({id:w.id,correct,assisted:session.assisted});const key=typingKey(w),old=state.typingStats[key]||{attempts:0,errors:0};state.typingStats[key]={attempts:old.attempts+1,errors:old.errors+(correct?0:1),wrong:!correct};if(correct)session.correct++;else session.errors++;typingResult=correct?'答对了。':session.assisted?'已看提示 · 待重练':'与参考表达不同 · 待重练';activity();save();renderTyping();$('#typing-form > button[type=submit]')?.focus({preventScroll:true});}else{session.index++;session.finishFresh=session.index===session.items.length;if(session.finishFresh)session.finishedAt=Date.now();session.slots=null;session.checked=false;session.assisted=false;typingDraft='';typingShow=false;typingResult='';stopAudio();renderTyping();window.scrollTo(0,0);focusTypingInput();}};
+ $('#typing-form').onsubmit=e=>{e.preventDefault();if(!session.checked){if(!typingDraft.trim())return toast('先输入答案。');const correct=typingAnswer(typingDraft,w)===typingAnswer(w.word,w)&&!session.assisted;session.checked=true;session.feedbackFresh=true;session.results.push({id:w.id,correct,assisted:session.assisted});const key=typingKey(w),old=state.typingStats[key]||{attempts:0,errors:0};state.typingStats[key]={attempts:old.attempts+1,errors:old.errors+(correct?0:1),wrong:!correct};if(correct)session.correct++;else session.errors++;typingResult=correct?'答对了。':session.assisted?'已看提示 · 待重练':'与参考表达不同 · 待重练';activity();save();renderTyping();$('#typing-form > button[type=submit]')?.focus({preventScroll:true});}else{session.index++;session.finishFresh=session.index===session.items.length;if(session.finishFresh)session.finishedAt=Date.now();session.slots=null;session.checked=false;session.assisted=false;typingDraft='';typingShow=false;typingResult='';stopAudio();renderTyping();window.scrollTo(0,0);}};
  $('#typing-form > button[type=submit]').onkeydown=e=>{if(e.key==='Enter'&&e.repeat)e.preventDefault();};
  if(input)input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!e.repeat)$('#typing-form').requestSubmit();}};
 }
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action;
  if(a==='typing-quick-start'){
    recentTyping=true;
-   if(typingSession?.items[typingSession.index]){nav('typing');focusTypingInput();return;}
+   if(typingSession?.items[typingSession.index]){nav('typing');return;}
    typingSession=null;typingKind='sentence';typingSentenceSet='daily';typingMode='recall';
-   nav('typing');startTyping(quickTypingItems(),true);focusTypingInput();
+   nav('typing');startTyping(quickTypingItems(),true);
  }
  if(a==='typing-start'){
   typingSetupOpen=false;
   const version=++typingSetupVersion;
-  const begin=()=>{if(version===typingSetupVersion){startTyping();focusTypingInput();}};
+  const begin=()=>{if(version===typingSetupVersion){startTyping();}};
   if(studyResourcesReady||typingKind==='sentence'&&typingSentenceSet==='daily'||typingWorkDeck()&&workResourcesReady||
     typingKind==='word'&&vocabularyReady)return begin();
   if(typingWorkDeck())return afterResources(loadWorkResources,begin,'工作词库读取失败，请重试。');
@@ -117,13 +117,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   return afterResources(load,begin,'练习资料读取失败，请重试。').finally(()=>{if(el.isConnected)el.disabled=false;});
  }
  if(a==='typing-exit'){stopAudio();if(typingSession?.quick)applyTypingPreferences();typingSession=null;recentTyping=false;renderTyping();}
- if(a==='typing-retry'){const items=typingMissed(typingSession);if(!items.length)return;stopAudio();if(!typingSession.selfAssessed)typingKind='mistakes';startTyping(items);focusTypingInput();}
+ if(a==='typing-retry'){const items=typingMissed(typingSession);if(!items.length)return;stopAudio();if(!typingSession.selfAssessed)typingKind='mistakes';startTyping(items);}
  if(a==='typing-again'){
    stopAudio();
    const previous=typingSession;
    const remaining=previous?.selfAssessed?typingItems().filter(item=>!previous.items.some(old=>old.id===item.id)):null;
    startTyping(previous?.quick?quickTypingItems():remaining?.length?remaining:null,previous?.quick);
-   focusTypingInput();
  }
  if(a==='typing-play'){const w=typingSession?.items[typingSession.index];if(w)playStudyAudio(w.word,w.lang,state.playbackSpeed);}
  if(a==='typing-hint'){if($('#typing-input'))typingDraft=$('#typing-input').value;typingShow=!typingShow;if(typingShow)typingSession.assisted=true;renderTyping();}

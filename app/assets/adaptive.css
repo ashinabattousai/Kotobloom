@@ -78,15 +78,6 @@ body[data-theme] dialog#modal:not(:has(.food-calendar)) {
   max-width:calc(100vw - 20px - var(--safe-left,0px) - var(--safe-right,0px));
 }
 body[data-theme] #modal:not(:has(.food-calendar)) > .modal-close {
-  position:sticky;
-  inset:0 0 auto auto;
-  display:grid;
-  place-items:center;
-  width:48px;
-  height:50px;
-  margin:-50px -12px 0 auto;
-  z-index:4;
-  background:var(--panel-raised);
   box-shadow:0 0 0 1px var(--line);
 }
 #modal :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { max-width:100%; }

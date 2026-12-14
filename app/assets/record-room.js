@@ -708,6 +708,8 @@ function receiveRecordEvent(name,data){
  if(name==='musicCatalog'){
   const current=recordSong();
   room.catalog=new Map(data.songs.map(song=>[song.id,song]));
+  const manage=$('#modal[open] .rhine-source-sheet [data-action="rhine-manage-local"]');
+  if(manage)manage.hidden=!rhineLocalSongs().length;
   if(route==='music'){
    if(!current||!room.view?.stage.querySelector('.record-deck'))renderRecordStage();
    if(room.mode==='library'){room.view.library.querySelector('.record-filters').hidden=!room.catalog.size;renderRecordLibraryFilters();renderRecordList();}

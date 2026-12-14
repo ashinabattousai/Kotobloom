@@ -13,6 +13,7 @@ for (const [folder,bundle,action] of [
  ['incompetech','incompetech','stream'],
  ['open-music','open-music','stream'],
  ['blender-films','blender','streams'],
+ ['w3school','w3school','streams'],
  ['nasa','nasa','streams']
 ]) {
  test(`${bundle} has a bundled source and playable items within its declared domains`,async()=>{
@@ -36,8 +37,11 @@ for (const [folder,bundle,action] of [
  });
 }
 
-test('both bundled novel presets retain the pinned upstream sources',()=>{
+test('all five bundled novel presets match their source files',()=>{
  const read=file=>fs.readFileSync(path.join(root,file),'utf8').replace(/\r\n/g,'\n');
+ for(const id of ['cite','sf','narou']){
+  assert.equal(read('app/assets/source-presets/'+id+'.js'),read('sources/'+id+'/main.js'));
+ }
  assert.equal(read('app/assets/source-presets/kakuyomu.js'),
   read('sources/kakuyomu/upstream.js')+'\n'+read('sources/kakuyomu/compat.js'));
  assert.equal(read('app/assets/source-presets/wanderinginn.js'),read('sources/wanderinginn/upstream.js'));

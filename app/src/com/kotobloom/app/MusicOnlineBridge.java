@@ -128,6 +128,8 @@ final class MusicOnlineBridge {
                 event("pluginResults",browse);
             }); return true;
             case "pluginPlay":playSearch(input,pluginSearch);return true;
+            case "rhineSearch": aggregate(input); return true;
+            case "rhineSearchPlay": playSearch(input,new ArrayList<>(combined.values()),true); return true;
             case "rhinePluginPlay": playSearch(input, pluginSearch, true); return true;
             case "pluginLogin": run("plugin",()->event("pluginLogin",plugins.account(new JSONObject(input)))); return true;
             case "pluginAccount": run("plugin",()->event("pluginAccount",plugins.account(new JSONObject(input)))); return true;
@@ -235,6 +237,93 @@ final class MusicOnlineBridge {
         MusicSource.Profile profile=source.profile();
         JSONObject settings=profile==null?new JSONObject():profile.publicInfo().put("snapshot",snapshots.status(profile));
         return settings.put("profiles",source.profiles());
+    }
+
+    // Each provider publishes independently. Playback resolves only an ID from this search.
+    private final Map<String,MusicCatalog.Song> combined = new LinkedHashMap<>();
+    private final ThreadPoolExecutor queries = new ThreadPoolExecutor(3,3,15,TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(64));
+    private volatile long queryEpoch;
+    private interface SearchTask { List<MusicCatalog.Song> get() throws Exception; }
+
+    private void aggregate(String input){ aggregate(input,null); }
+
+    void aggregate(String input, Consumer<JSONObject> nativeReply){
+        try{
+            JSONObject request=new JSONObject(input);
+            String text=request.getString("query").trim();
+            if(text.isEmpty()||text.length()>150)return;
+            long epoch=request.getLong("epoch");
+            queryEpoch=epoch;
+            combined.clear();
+            queries.getQueue().clear();
+            List<SearchTask> tasks=new ArrayList<>();
+            tasks.add(()->{
+                List<MusicCatalog.Song> hits=new ArrayList<>();
+                String needle=text.toLowerCase(Locale.ROOT);
+                for(MusicCatalog.Song song:catalog.list()){
+                    if(SirenMusic.owns(song)||song.kind.equals("local"))continue;
+                    if((song.title+" "+song.artist+" "+song.album).toLowerCase(Locale.ROOT).contains(needle))hits.add(song);
+                    if(hits.size()==200)break;
+                }
+                return hits;
+            });
+            queries.execute(()->{
+                try{
+                    for(MusicSource.Profile profile:source.searchProfiles())tasks.add(()->{
+                        JSONObject results=profile.request("search3","query",text,"artistCount","0","albumCount","0",
+                                "songCount","60").optJSONObject("searchResult3");
+                        return songs(profile,results==null?null:results.optJSONArray("song")).list;
+                    });
+                }catch(Exception ignored){}
+                try{
+                    JSONArray list=plugins.store.list();
+                    for(int i=0;i<list.length();i++){
+                        JSONObject pack=list.getJSONObject(i);
+                        JSONArray caps=pack.optJSONArray("capabilities");
+                        if(caps==null||pack.optBoolean("unavailable"))continue;
+                        for(int k=0;k<caps.length();k++)if("search".equals(caps.optString(k))){
+                            String id=pack.getString("id");
+                            tasks.add(()->{
+                                List<MusicCatalog.Song> found=new ArrayList<>();
+                                JSONObject args=new JSONObject().put("query",text).put("page",1).put("pageSize",40).put("type","song");
+                                plugins.browse(new JSONObject().put("id",id).put("action","search").put("args",args),found);
+                                return found;
+                            });
+                            break;
+                        }
+                    }
+                }catch(Exception ignored){}
+                java.util.concurrent.atomic.AtomicInteger pending=new java.util.concurrent.atomic.AtomicInteger(tasks.size());
+                for(SearchTask task:tasks){
+                    if(closed||queryEpoch!=epoch)return;
+                    Runnable run=()->{
+                        if(closed||queryEpoch!=epoch)return;
+                        List<MusicCatalog.Song> hits=null;
+                        try{hits=task.get();}catch(Exception ignored){}
+                        publishHits(epoch,hits,pending,nativeReply);
+                    };
+                    try{queries.execute(run);}catch(RejectedExecutionException full){publishHits(epoch,null,pending,nativeReply);}
+                }
+            });
+        }catch(JSONException ignored){}
+    }
+
+    private void publishHits(long epoch,List<MusicCatalog.Song> hits,java.util.concurrent.atomic.AtomicInteger pending, Consumer<JSONObject> nativeReply){
+        main.post(()->{
+            if(closed||queryEpoch!=epoch)return;
+            JSONArray rows=new JSONArray();
+            if(hits!=null)for(MusicCatalog.Song song:hits){
+                if(combined.putIfAbsent(song.id,song)==null)rows.put(song.json());
+            }
+            JSONObject data=new JSONObject();
+            MusicCatalog.put(data,"epoch",epoch);
+            MusicCatalog.put(data,"items",rows);
+            MusicCatalog.put(data,"failed",hits==null);
+            MusicCatalog.put(data,"remaining",pending.decrementAndGet());
+            if(nativeReply==null)event("rhineResults",data);
+            else nativeReply.accept(data);
+        });
     }
 
     private void search(String query) throws Exception {
@@ -372,8 +461,20 @@ final class MusicOnlineBridge {
             if (all.size() + added > MusicCatalog.MAX_SONGS) { fail("preview", "曲库容量不足，无法完整导入这张歌单。"); return; }
             JSONArray ids = new JSONArray();
             for (MusicCatalog.Song song : result.songs.values()) {
-                all.putIfAbsent(song.id, song);
+                MusicCatalog.Song old = all.putIfAbsent(song.id, song);
+                if (old != null && old.kind.equals("lx") && old.art.isEmpty()) old.art = song.art;
                 ids.put(song.id);
+            }
+            for (int i = 0; i < saved.length(); i++) {
+                JSONObject previous = saved.optJSONObject(i);
+                if (previous != null && result.name.equals(previous.optString("name")) &&
+                        ids.toString().equals(previous.optString("tracks"))) {
+                    catalog.save(new ArrayList<>(all.values()));
+                    refreshCatalog.run();
+                    event("imported", new JSONObject().put("id", previous.getString("id"))
+                            .put("name", result.name).put("count", ids.length()));
+                    return;
+                }
             }
             String id = UUID.randomUUID().toString();
             JSONObject row = new JSONObject().put("id", id).put("name", result.name).put("tracks", ids);
@@ -540,7 +641,8 @@ final class MusicOnlineBridge {
             try { bytes = MusicSource.bytes(cache.open(id, "cover"), 1024 * 1024); }
             catch (IOException missing) {
                 java.net.URL url = SirenMusic.owns(song) ? MusicSource.https(song.art, true)
-                        : isLx ? lx.artwork(song) : source.artwork(song);
+                        : isLx ? (song.art.isEmpty() ? lx.artwork(song) : MusicSource.https(song.art, true))
+                        : source.artwork(song);
                 if (url == null) return;
                 HttpsURLConnection connection = MusicSource.connect(url);
                 try {
@@ -612,6 +714,7 @@ final class MusicOnlineBridge {
 
     void close() {
         closed = true;
+        queries.shutdownNow();
         requests.shutdownNow();
         attachments.shutdownNow();
         downloads.shutdownNow();

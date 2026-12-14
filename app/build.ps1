@@ -21,6 +21,7 @@ $exeSuffix = if ($env:OS -eq 'Windows_NT') { '.exe' } else { '' }
 $pathSeparator = [IO.Path]::PathSeparator
 $bt = Join-Path $Sdk 'build-tools/35.0.0'
 $androidJar = Join-Path $Sdk 'platforms/android-36/android.jar'
+if (!(Test-Path -LiteralPath $androidJar)) { $androidJar = Join-Path $Sdk 'platforms/android-36.1/android.jar' }
 $xzJar = Join-Path $PSScriptRoot 'lib/xz-1.9.jar'
 $aapt2 = Join-Path $bt "aapt2$exeSuffix"
 $zipalign = Join-Path $bt "zipalign$exeSuffix"

@@ -155,7 +155,6 @@ function nav(to, restoring=false, studyTrack=false){
  const rendered=render();
  window.scrollTo(0,0);
  if(to==='lookup'){
-  $('#lookup-input')?.focus({preventScroll:true});
   window.LiquidGlass?.morphSearch(searchOrigin);
  }
  window.AppMotion?.navigate(from,to);
@@ -203,6 +202,7 @@ function render(){
  syncMediaHeader();
  syncChineseSwitch();
  syncInterfaceLocale();
+ syncPlayerStyle();
  const search=$('.header-search');if(route==='lookup')search.setAttribute('aria-current','page');else search.removeAttribute('aria-current');
  for(const b of $('#header').querySelectorAll('.switch button')){const selected=b.dataset.action==='pair-mode'?pairMode():!pairMode()&&state.lang===b.dataset.value;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));}
  if(!$('#nav').querySelector('button'))$('#nav').innerHTML=[['home','home','今天'],['words','book','资料库'],['listen','headphones','练习'],['chat','chat','对话']].map(([r,i,n])=>`<button data-action="nav" data-value="${r}" class="${activeRoute===r?'active':''}" ${activeRoute===r?'aria-current="page"':''}>${icon(i)}<span>${n}</span></button>`).join('');
@@ -285,6 +285,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   $('.quick-tools').open=false;
   return openRhineSources();
  }
+ if(a==='rhine-manage-local'&&route==='rhine')return manageRhineLocal();
+ if(a==='rhine-remove-local'&&route==='rhine')return removeRhineLocal(v);
  if(a==='rhine-import-audio'&&route==='rhine'){
   closeDialog();
   return recordCommand('import');
@@ -374,12 +376,20 @@ function useRestoredLearning(imported) {
  else render();
 }
 window.NativeEvent=(name,value)=>{
+ if(name==='rhineSearch'&&route==='rhine'&&!$('#modal').open){openMusicSearch();return;}
+ if(name==='rhineSources' && route==='rhine' && recordCanOnline() && !$('#modal').open){openRhineSources();return;}
+ if(name==='rhineNow'){renderRhineIsland(value);return;}
+ if(name==='rhineReturn'){nav('music');return;}
+ if(name==='rhineSurfaceReady'){rhineSurfaceReady=true;document.querySelector('#rhine-panel')?.replaceChildren();return;}
+ if(name==='rhineIslandHeight'){document.body.style.setProperty('--rhine-height',Number(value)+'px');return;}
+ if(name==='rhineIsland'){rhineTrackActive=value==='on';syncRhineIsland();return;}
  if(name==='rhineUnavailable'&&route==='rhine'){
   nav('music',false,true);
   toast('唱片室暂未就绪，已打开本地播放器。');
   return;
  }
  if(['audioStarted','audioEnded','audioError'].includes(name)){handleAudioEvent(name,value);syncStudyClock();}
+ if(name==='musicOnline'&&value?.type==='rhineResults')return musicResults(value);
  if(name==='musicOnline')return recordOnlineEvent(value);
  if(name==='phase6Result')return receivePhase6(value);
  if(name==='lanRoom')return receiveLanRoom(value);
@@ -414,7 +424,20 @@ window.NativeEvent=(name,value)=>{
  if(name==='tapeBackup')return previewLearningBackup(value.raw,value);
  if(name==='import')return previewLearningBackup(value);
 };
-window.appBack=()=>{if($('#modal').open)return closeDialog();if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='library')return recordMode(['lyrics','focus','practicePlay'].includes(recordRoom.mode)?'play':'library');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
+window.appBack=()=>{
+ if($('#modal').open)return closeDialog();
+ if(window.closeRhineTools?.())return true;
+ if(route==='books'){
+   if(bookShelfTab==='discover'){
+     if(archiveSearchOpen)toggleArchiveSearch(false);
+     else selectBookShelf('shelf');
+     return true;
+   }
+   if(bookShelfTab==='shelf'&&(shelfSearchOpen||shelfSearch)){
+     shelfSearchOpen=false;shelfSearch='';renderBooks();return true;
+   }
+ }
+ if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='library')return recordMode(['lyrics','focus','practicePlay'].includes(recordRoom.mode)?'play':'library');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
 render();initStudyLog();startCloudAccountSync();startAppUpdates();
 window.addEventListener('resize',syncLessonPlayer);

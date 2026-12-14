@@ -1,0 +1,68 @@
+uniform shader content;
+uniform float3 uTint;
+uniform float2 uSize, uPointer;
+uniform float uMorph, uRefract, uChroma, uBand, uBlur, uEdgeWidth, uEdgeOpacity;
+
+float sdRoundedBox(float2 p, float2 extent, float r) {
+    float2 q = abs(p) - extent + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+float2 sdGradient(float2 p, float2 extent, float r) {
+    float2 q = abs(p) - extent + r;
+    float2 n = max(q, 0.0);
+    return sign(p) * (length(n) > 0.001 ? normalize(n) :
+        (q.x > q.y ? float2(1,0) : float2(0,1)));
+}
+half3 tap5(float2 p, float blur) {
+    float2 x = float2(blur, 0), y = x.yx;
+    return 0.2 * (content.eval(p).rgb + content.eval(p+x).rgb +
+        content.eval(p-x).rgb + content.eval(p+y).rgb + content.eval(p-y).rgb);
+}
+float hash21(float2 p) {
+    float3 q = fract(p.xyx * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+half4 main(float2 p) {
+    float2 extent = uSize * 0.5 - 1.5;
+    float2 local = p - uSize * 0.5;
+    float r = min(extent.x, extent.y);
+    float dist = sdRoundedBox(local, extent, r);
+    if (dist > 1.2) return half4(0);
+    float2 n = sdGradient(local, extent, r);
+    float2 corner = clamp((abs(local) - extent + r) / r, 0.0, 1.0);
+    float cornerWeight = mix(0.60, 1.0, corner.x * corner.y);
+    float t = clamp(-dist / (uBand * (1.0 + uMorph * 0.08)), 0.0, 1.0);
+    float k = pow(1.0 - pow(t, 0.30), 2.0);
+    // Keep the opposite edge in bounds on the compact 54dp capsule.
+    k *= smoothstep(0.0, r * 0.20, r + dist);
+    float travel = min(uRefract, r * 1.49 - uChroma) * (1.0 + uMorph * 0.15);
+    float2 uv = p - n * k * travel;
+    float2 shift = n * k * uChroma * cornerWeight;
+    float blur = uBlur + k * 1.6;
+    half3 col = half3(tap5(uv-shift,blur).r,tap5(uv,blur).g,tap5(uv+shift,blur).b);
+    // White transport icons need a scrim only over bright backgrounds.
+    float luminance = dot(col, half3(.299,.587,.114));
+    col = mix(half3(luminance), col, 1.06);
+    col = mix(col, half3(.025,.065,.085), .17 + .46*smoothstep(.28,.90,luminance));
+    float2 light = normalize(mix(float2(-0.45,-0.65),float2(uPointer.x,min(-0.18,uPointer.y)),
+        smoothstep(0.02,0.6,length(uPointer))));
+    float d = dot(n,light);
+    float q = (dist + 2.2) / 0.9;
+    float bevel = exp(-q*q);
+    float depth = max(-dist,0.0);
+    float bleed = exp(-depth/16.0) * (1.0 - bevel * 0.55);
+    col *= 1.0 - bevel * 0.08;
+    col += mix(half3(0.88,0.93,1.0),half3(uTint),1.0-exp(-depth/10.0)) *
+        bleed * (0.05 + 0.16*pow(max(d,0.0),1.6) + 0.085*pow(max(-d,0.0),1.2));
+    col += half3(.62,.66,.74)*(.05*bleed);
+    float sigma = max(uEdgeWidth,0.3) * 0.365;
+    float l = (dist + sigma * 0.55) / sigma;
+    float line = exp(-l*l) * mix(0.4,1.0,pow(max(d,0.0),1.5));
+    float glow = (dist + 1.0) / (uEdgeWidth * 2.13);
+    float rim = line*uEdgeOpacity*mix(.69,1.02,smoothstep(.60,.92,luminance));
+    col = mix(col,half3(1),clamp(rim+.04*exp(-glow*glow),0.0,1.0));
+    col += (hash21(p) - 0.5) / 255.0;
+    float alpha = 1.0 - smoothstep(-1.2,1.2,dist);
+    return half4(col * alpha, alpha);
+}

@@ -21,6 +21,8 @@ test('controlled WebGL2 lens visibly refracts the stage and retains HTML text', 
     const stage = page.locator('.stage');
     await page.getByRole('button',{name:'WebGL2 折射'}).click();
     assert.equal(await stage.getAttribute('data-mode'),'webgl');
+    assert.deepEqual(await page.locator('#optics input').evaluateAll(items=>items.map(x=>Number(x.value))),
+      [55,8,1.5,87,1.5,.90,1]);
     const before = await stage.screenshot();
     const text = await page.locator('.lens').boundingBox();
     await page.locator('#position').focus();

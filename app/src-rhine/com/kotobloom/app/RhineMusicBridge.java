@@ -14,7 +14,7 @@ import java.util.concurrent.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Supplies Kotobloom records to the embedded Qt scene and its existing audio engine. */
+/** Supplies Kotobloom records to the music catalog and existing audio engine. */
 final class RhineMusicBridge implements Closeable {
     private static final Pattern RANGE = Pattern.compile("bytes=(\\d{1,18})-(\\d{0,18})");
     private final Context context;
@@ -28,10 +28,19 @@ final class RhineMusicBridge implements Closeable {
             new ArrayBlockingQueue<>(12));
     private final Set<Socket> clients = Collections.synchronizedSet(new HashSet<>());
     private final LruCache<String, MusicPluginTracks.Stream> streams = new LruCache<>(4);
+    interface NowPlayingListener {
+        void onNowPlaying(String title, String artist, boolean playing);
+    }
+    private final NowPlayingListener playback;
+    private final ArrayDeque<String> commands = new ArrayDeque<>();
+    private long commandRevision;
+    private final java.util.function.Consumer<String> openSources;
     private String requested = "";
     private long revision;
 
-    RhineMusicBridge(Context context, MusicLibraryBridge library) throws IOException {
+    RhineMusicBridge(Context context, MusicLibraryBridge library, NowPlayingListener playback, java.util.function.Consumer<String> openSources) throws IOException {
+        this.openSources = openSources;
+        this.playback = playback;
         this.context = context.getApplicationContext();
         this.library = library;
         catalog = new MusicCatalog(context);
@@ -49,13 +58,39 @@ final class RhineMusicBridge implements Closeable {
         revision++;
     }
 
-    private synchronized byte[] snapshot() throws Exception {
+    synchronized void enqueueCommand(String command) {
+        if (!command.equals("toggle") && !command.equals("next")) return;
+        if (commands.size() >= 16) return;
+        commands.addLast(command);
+        commandRevision++;
+    }
+
+    private byte[] snapshot(long ack) throws Exception {
         JSONArray songs = new JSONArray();
         for (MusicCatalog.Song song : catalog.list()) {
             if (!SirenMusic.owns(song)) songs.put(song.json());
         }
-        return new JSONObject().put("songs", songs).put("selected", requested)
-                .put("revision", revision).toString().getBytes(StandardCharsets.UTF_8);
+        String lists = context.getSharedPreferences("music-playlists", Context.MODE_PRIVATE)
+                .getString("lists", "[]");
+        JSONArray playlists;
+        try { playlists = new JSONArray(lists); }
+        catch (org.json.JSONException badLists) { playlists = new JSONArray(); }
+        JSONObject result = new JSONObject().put("songs", songs).put("playlists", playlists);
+        synchronized (this) {
+            long seq = commandRevision - commands.size();
+            while (!commands.isEmpty() && seq < ack) {
+                commands.removeFirst();
+                seq++;
+            }
+            JSONArray pending = new JSONArray();
+            for (String command : commands) {
+                pending.put(new JSONObject().put("command", command).put("commandRevision", ++seq));
+            }
+            result.put("selected", requested).put("revision", revision)
+                    .put("command", commands.isEmpty() ? "" : commands.getLast())
+                    .put("commandRevision", commandRevision).put("commands", pending);
+        }
+        return result.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private void serve() {
@@ -74,6 +109,42 @@ final class RhineMusicBridge implements Closeable {
         try { socket.close(); } catch (IOException ignored) { }
     }
 
+    // Keep requests on the same private loopback endpoint as the record catalog.
+    // Only the current query owns a result buffer; the UI never waits for a slow source.
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile long activeSearch;
+    private volatile String searchPage = "{}";
+
+    private synchronized String searchPage(android.net.Uri uri) throws Exception {
+        long seq = Long.parseLong(uri.getQueryParameter("seq"));
+        String query = uri.getQueryParameter("q");
+        String play = uri.getQueryParameter("play");
+        if (query != null && seq > activeSearch && !query.trim().isEmpty() && query.length() <= 150) {
+            activeSearch = seq;
+            searchPage = "{}";
+            String request = new JSONObject().put("query",query).put("epoch",-seq).toString();
+            main.post(() -> {
+                if (listener.isClosed() || seq != activeSearch) return;
+                JSONArray items = new JSONArray();
+                library.searchRecords(request, chunk -> {
+                    JSONArray rows = chunk.optJSONArray("items");
+                    for (int i=0; rows!=null && i<rows.length(); i++) items.put(rows.opt(i));
+                    MusicCatalog.put(chunk,"items",items);
+                    synchronized (RhineMusicBridge.this) {
+                        if (seq == activeSearch) searchPage = chunk.toString();
+                    }
+                });
+            });
+        }
+        if (seq != activeSearch) return "{\"remaining\":0}";
+        if (play != null && MusicCatalog.validId(play)) {
+            main.post(() -> {
+                if (seq == activeSearch && !listener.isClosed()) library.command("rhineSearchPlay",play,0);
+            });
+        }
+        return searchPage;
+    }
+
     private void handle(Socket socket) {
         try {
             socket.setSoTimeout(5000);
@@ -90,8 +161,27 @@ final class RhineMusicBridge implements Closeable {
                 if (header.regionMatches(true, 0, "Range:", 0, 6)) range = header.substring(6).trim();
             }
             String path = request[1].split("\\?", 2)[0];
+            if (!head && path.equals("/" + key + "/find")) {
+                bytes(out, "application/json", searchPage(android.net.Uri.parse(request[1])).getBytes(StandardCharsets.UTF_8), false);
+                return;
+            }
             if (path.equals("/" + key + "/catalog")) {
-                bytes(out, "application/json", snapshot(), head);
+                String ack = android.net.Uri.parse(request[1]).getQueryParameter("ack");
+                bytes(out, "application/json", snapshot(head || ack == null ? 0 : Long.parseLong(ack)), head);
+                return;
+            }
+            if (!head && (path.equals("/" + key + "/sources") || path.equals("/" + key + "/search"))) {
+                openSources.accept(path.endsWith("/search") ? "rhineSearch" : "rhineSources");
+                bytes(out, "text/plain", new byte[0], false);
+                return;
+            }
+            if (!head && path.equals("/" + key + "/now-playing")) {
+                android.net.Uri uri = android.net.Uri.parse(request[1]);
+                String title = uri.getQueryParameter("title");
+                String artist = uri.getQueryParameter("artist");
+                playback.onNowPlaying(title == null ? "" : title, artist == null ? "" : artist,
+                        "1".equals(uri.getQueryParameter("playing")));
+                bytes(out, "text/plain", new byte[0], false);
                 return;
             }
             String[] parts = path.split("/");
@@ -168,8 +258,10 @@ final class RhineMusicBridge implements Closeable {
         }
         try {
             int status = link.getResponseCode();
+            android.util.Log.i("RecordStream", song.kind + " HTTP " + status + " bytes=" + link.getContentLengthLong());
             if (status != 200 && status != 206) {
                 streams.remove(song.id);
+                if ("lx".equals(song.kind)) PublicLxAudio.invalidate(song.id);
                 empty(out, status == 416 ? "416 Range Not Satisfiable" : "502 Bad Gateway");
                 return;
             }
