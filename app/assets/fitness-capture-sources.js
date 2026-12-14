@@ -110,18 +110,20 @@ async function findCaptureFood(item,entry,lookups){
     if(navigator.onLine===false&&kind!=='pack'){failed=true;continue;}
     const found=await lookups(kind+':'+FoodDiary.normalize(query),()=>lookupFoodSource(kind,query),{rows:[],kind:'timeout'});
     failed||=!!found.kind;
+    const near=[];
     const matches=found.rows.flatMap(row=>{
       if(!row.food)return [];
       const food=FoodDiary.cleanFood(row.food);
       if(!food||food.kcal==null)return [];
       const matchBarcode=barcode&&FoodDiary.sameBarcode(query,row.lookupBarcode||food.barcode);
+      if(!barcode&&item.packaged!==true&&food.datasetType!=='Branded'&&food.source!=='off')near.push(food);
       if(!matchBarcode&&kind!=='off-detail'&&!FoodDiary.exactFood(food,query)&&
         ![row.zh,row.ja,row.en].some(label=>captureFoodKeywordMatch(query,label,food.source==='usda')))return [];
       if(!matchBarcode&&food.source==='usda'&&(food.datasetType==='Branded')!==(item.packaged===true))return [];
       if(!matchBarcode&&kind==='pack'&&food.source==='off'&&item.packaged!==true)return [];
       return [food];
     });
-    const ranked=FoodDiary.rankFoods(matches,'');
+    const ranked=FoodDiary.rankFoods(matches.length?matches:captureClosestFoods(near,query),'');
     if(ranked.length>1&&(kind!=='usda'||item.packaged===true)){ambiguous=true;continue;}
     const preferences={Foundation:0,'SR Legacy':1,'Survey (FNDDS)':2};
     ranked.sort((a,b)=>(preferences[a.datasetType]??3)-(preferences[b.datasetType]??3));

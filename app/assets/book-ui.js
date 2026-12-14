@@ -180,11 +180,26 @@ function renderBookRuby(text,ruby) {
  }
  return markup+esc(text.slice(cursor));
 }
+// A tappable token behaves like an atomic inline box. Keep closing punctuation
+// with it while leaving the original paragraph and token indices intact.
+function bookParagraphTokens(segments,p) {
+ let html='';
+ for(let i=0;i<segments.length;i++){
+   const word=bookTokenHTML(segments[i],i,p);
+   const start=i;
+   if(segments[i].text.length>6) { html+=word; continue; }
+   while(i+1<segments.length && i-start<3 && ['标点','符号'].includes(segments[i+1].pos)
+         && /^[。、，！？：；」』）】〉》…,.!?]+$/u.test(segments[i+1].text))i++;
+   html+=i===start?word:'<span class="book-ending">'+word+
+     segments.slice(start+1,i+1).map(s=>esc(s.text)).join('')+'</span>';
+ }
+ return html;
+}
 function bookParagraphsHTML(leaf,waiting) {
  if (waiting) return leaf.paragraphs.map((item,p)=>
    `<p data-book-paragraph="${p}">${renderBookRuby(item.text,item.ruby)}</p>`).join('');
  return bookSegments.map((segments,p)=>
-   `<p data-book-paragraph="${p}">${segments.map((s,i)=>bookTokenHTML(s,i,p)).join('')}</p>`).join('');
+   `<p data-book-paragraph="${p}">${bookParagraphTokens(segments,p)}</p>`).join('');
 }
 function bookPointLookupStatus(leaf) {
  return leaf.preparationError ?
@@ -271,7 +286,7 @@ function renderBook(){
  const pageKey=bookPage+':'+(waiting?'plain:'+leaf.paragraphs.length:'annotated');
  if(paper.dataset.pageKey!==pageKey){
    const chapter=leaf.heading||book.chapters.reduce((title,item)=>item.page<=bookPage?item.title:title,'正文');
-   paper.innerHTML=`<div class="book-reader-meta"><span>${esc(chapter)}</span><span>${bookPage+1} / ${book.pages.length}</span></div>
+   paper.innerHTML=`<div class="book-reader-meta" style="--chapter-progress:${(bookPage+1)*100/book.pages.length}%"><span>${leaf.heading?'':esc(chapter)}</span><span>${bookPage+1} / ${book.pages.length}</span></div>
      ${leaf.heading?`<h1 class="book-chapter-title">${esc(leaf.heading)}</h1>`:''}
      ${bookParagraphsHTML(leaf,waiting)}
      ${leaf.note?`<details class="book-translation" lang="zh-CN"><summary>中文注释</summary><p>${esc(leaf.note)}</p></details>`:''}`;

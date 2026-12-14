@@ -265,6 +265,23 @@ final class LxMusic {
         }
         info.put("types",types).put("_types",keyed).put("qualities",qualities);
         return MusicCatalog.Song.remote(MusicSource.stable("lx-" + platform, id), "lx", platform, info.toString(),
-                "", name, artist, album, duration);
+                albumArt(meta, platform), name, artist, album, duration);
+    }
+
+    // Playlist metadata is untrusted. Never use arbitrary addresses as artwork.
+    private static String albumArt(JSONObject meta, String platform) {
+        String url = meta.optString("picUrl");
+        if (url.length() > 1024) return "";
+        if (url.startsWith("http://")) url = "https://" + url.substring(7);
+        try {
+            java.net.URL parsed = MusicSource.https(url, true);
+            if (parsed.getPort() != -1 || parsed.getUserInfo() != null) return "";
+            String host = parsed.getHost().toLowerCase(Locale.ROOT);
+            if (("tx".equals(platform) && host.equals("y.gtimg.cn"))
+                    || ("wy".equals(platform) && host.matches("p[0-9]+[.]music[.]126[.]net"))
+                    || ("kw".equals(platform) && host.equals("img1.kwcdn.kuwo.cn"))
+                    || ("kg".equals(platform) && host.equals("imge.kugou.com"))) return url;
+        } catch (IOException ignored) { }
+        return "";
     }
 }

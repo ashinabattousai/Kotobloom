@@ -1,5 +1,5 @@
 /// The desktop archive composition fitted to the phone's portrait canvas.
-/// Qt supplies the moving scene behind this overlay, including the cases.
+/// The Android GLES surface draws the cases behind the transparent overlay.
 void paintPortraitPcArchive(
   PortraitCanvas c, {
   required PortraitArchive archive,
@@ -7,61 +7,41 @@ void paintPortraitPcArchive(
   double? listPosition,
 }) {
   final double width = c.gridWidth;
-  final double right = width - 20;
   final double playerTop = c.height - c.gestureInset - 67;
-  final double panelLeft = width * .42;
-  final double panelWidth = right - panelLeft;
-  final double panelTop = math.max(132, playerTop * .61);
-  final int index = archive.total == 0
-      ? 0
-      : (listPosition ?? archive.index.toDouble())
-          .round().clamp(0, archive.total - 1);
+  final double right = width - 20;
+  final int index = archive.total == 0 ? 0 :
+      (listPosition ?? archive.index.toDouble()).round().clamp(0, archive.total - 1);
   final PortraitRow? row = archive.total == 0 ? null : archive.rows[index];
 
-  final String title = archive.title == '全部歌曲' ? '塞壬唱片档案' : archive.title;
-  c.text(title, 20, 14, size: 24, width: width - 176, weight: 'bold');
-  c.text('RHINE LAB / MUSIC DATABASE', 20, 44, size: 9, width: width - 40, color: c.muted);
-  for (final (int slot, String label, String action) in [
-    (0, '音乐检索', 'search'),
-    (1, '塞壬曲库', 'saved'),
+  // Keep controls outside the centre of the pickable cases.
+  for (final (int i, String name, String action) in [
+    (0, PortraitCanvas.label('音源','Sources','音源'), 'kotobloom:sources'), (1, PortraitCanvas.label('搜索','Search','検索'), 'search'), (2, PortraitCanvas.label('我的音乐','Library','ライブラリ'), 'saved'),
   ]) {
-    final double x = right - 126 + slot * 65;
-    final Rect button = Rect.fromLTWH(x, 16, 61, 25);
-    c.fill(button, <Object?>[...c.paper.take(3), .75]);
-    c.border(button, c.line);
-    c.centered(label, button.center.dx, 23, 10, 'regular', c.ink);
-    c.hit(Rect.fromLTWH(x, 7, 61, 42), action, label);
+    final double x = i == 0 ? 20 : right - (i == 1 ? 146 : 76);
+    final double w = i == 2 ? 76 : 64;
+    c.text(name, x, 15, size: 14, width: w, weight: 'demibold',
+        color: i == 0 ? c.highlight : c.ink);
+    c.hit(Rect.fromLTWH(x - 6, 1, w + 10, 46), action, name);
   }
-
-  // Let the left edge of the archive text blend into the cases.
-  const double fade = 23;
-  final double backdropHeight = row == null ? 165 : 129;
-  final double opacity = c.dark ? .53 : .68;
-  for (int i = 0; i < 16; i++) {
-    c.fill(Rect.fromLTWH(panelLeft - fade + i * fade / 16, panelTop - 11,
-      fade / 16 + .1, backdropHeight), <Object?>[...c.paper.take(3), opacity * i / 16]);
-  }
-  c.fill(Rect.fromLTWH(panelLeft, panelTop - 11, width - panelLeft, backdropHeight),
-    <Object?>[...c.paper.take(3), opacity]);
-  c.text('MUSIC DATABASE / ${archive.title}', panelLeft, panelTop,
-      size: 8, width: panelWidth, color: c.muted);
-  c.paragraph(row?.title ?? archive.title, panelLeft, panelTop + 19,
-      size: 18, width: panelWidth, weight: 'demibold',
-      maximumLines: 2, lineSpacing: 1.16);
-  c.fill(Rect.fromLTWH(panelLeft, panelTop + 73, panelWidth, .7), c.ink);
-  if (row != null) {
-    final String label = row.isSong ? '查看歌曲详情 →' : '打开资料库 →';
-    c.text(label, panelLeft, panelTop + 89, size: 12, width: panelWidth);
-    c.hit(Rect.fromLTWH(panelLeft, panelTop + 17, panelWidth, 112), 'open', label);
+  final double top = math.max(54, playerTop - 121);
+  final double room = width - 40;
+  if (row == null) {
+    c.text(PortraitCanvas.label('添加音乐','Add music','曲を追加'), 20, top + 12, size: 21, width: room, weight: 'bold');
+    c.text(PortraitCanvas.label('连接在线音源，或导入洛雪歌单和本地歌曲','Connect a source or import a playlist','音源を接続するかプレイリストを追加'), 20, top + 52,
+        size: 13, width: room, color: c.highlight);
+    c.hit(Rect.fromLTWH(16, top, width - 32, 98), 'kotobloom:sources', PortraitCanvas.label('添加音乐','Add music','曲を追加'));
   } else {
-    c.paragraph(archive.emptyNotice, panelLeft, panelTop + 83,
-        size: 11, width: panelWidth, maximumLines: 2, lineSpacing: 1.2);
-    c.text('查看曲库 →', panelLeft, panelTop + 123, size: 11, width: panelWidth);
-    c.hit(Rect.fromLTWH(panelLeft, panelTop + 112, panelWidth, 44), 'saved', '查看曲库');
+    final String counter = '${_pad(index + 1)} / ${archive.total}';
+    c.text(row.artist.isEmpty ? PortraitCanvas.label('我的音乐','Library','ライブラリ') : row.artist, 20, top,
+        size: 13, width: room - 92, color: c.muted);
+    c.rightText(counter, right, top, 12, 'demibold', c.muted);
+    final lines = c.titleLines(row.title, room, 20);
+    c.paintTitle(lines, 20, top + 23, room, 20, 2, 24);
+    final label = row.isSong ? PortraitCanvas.label('歌曲详情','Track details','曲の詳細') : PortraitCanvas.label('打开歌单','Open list','リストを開く');
+    c.text('$label  ›', 20, top + 82, size: 14, weight: 'demibold',
+        width: room, color: c.highlight);
+    c.hit(Rect.fromLTWH(16, top, width - 32, 114), 'open', label);
   }
-  c.text('TRACK / SELECT', 20, playerTop - 49, size: 8, width: 132, color: c.muted);
-  final String counter = archive.total == 0 ? '00 / 00' : '${_pad(index + 1)} / ${archive.total}';
-  c.text(counter, 20, playerTop - 34, size: 20, width: 132);
   _playerAndNav(c, player: player, top: playerTop);
   c.fill(Rect.fromLTWH(0, playerTop, width, .5), c.line);
   c.finish();

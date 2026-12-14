@@ -222,11 +222,11 @@ function renderTheater(){
  document.documentElement.classList.toggle('theater-underlay',!!visual&&theaterNative());
  document.body.classList.toggle('theater-immersive',!!visual&&state.fullscreen);
  $('#main').innerHTML=`<section class="theater-room">
-   <header class="theater-header"><h1 lang="ja">放課後シアター</h1>${renderMediaStages('theater')}
-    <div class="row wrap theater-tabs" role="group" aria-label="放映室导航">
-     ${[['sources','在线片源'],['screen','放映'],['library','片库']].map(([name,label])=>`<button type="button" class="small-link" data-theater-action="tab" data-value="${name}" aria-pressed="${state.tab===name}">${label}</button>`).join('')}
-     <button class="btn secondary" data-theater-action="pick" data-value="video">导入视频</button>
-    </div></header>
+   <header class="theater-header">
+     <button class="icon-btn" data-action="app-back" aria-label="返回">${icon('back',20)}</button>
+     <h1>${state.tab==='sources'?'在线片源':state.tab==='library'?'我的片库':'放映'}</h1>
+     ${state.tab==='library'?`<small>${state.library.length} 部</small>`:''}
+   </header>
    ${state.tab==='sources'?'<div id="theater-source-panel"></div>':state.tab==='library'||!visual?theaterLibraryMarkup():
     `<section aria-label="视频播放">
      <div class="theater-film-head row between wrap"><h2 data-user-copy>${esc(state.active.title)}</h2>
@@ -496,6 +496,14 @@ async function pickTheaterFile(kind){
 
 function backTheater(){
  if(theater.fullscreen){toggleTheaterFullscreen();return true;}
+ if(theater.tab==='sources'&&theaterSources.selected){
+  if(theaterSources.stack.length){
+   theaterSources.stack.pop();theaterSources.offset=0;readTheaterSource();
+  }else{
+   theaterSources.serial++;theaterSources.selected=null;theaterSources.busy=false;renderTheaterSources();
+  }
+  return true;
+ }
  if(theater.tab!=='library'){showTheaterTab('library');return true;}
  return false;
 }

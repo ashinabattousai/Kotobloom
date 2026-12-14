@@ -92,6 +92,7 @@ function renderListeningHub() {
         <strong>${esc(pack.title)}</strong>${pack.description?`<small>${esc(pack.description)}</small>`:''}
       </button>`).join('')}
     </div>
+    <p class="pack-summary sub"></p>
     <div class="lesson-filters">
       <div><label for="lesson-audio-filter">音源</label><select id="lesson-audio-filter">
         ${lessonFilterOptions(lessonAudioFilter,[['all','全部音源'],['offline','内置合成音频'],['tts','按需朗读']])}
@@ -112,6 +113,8 @@ function lessonFilterOptions(selected, options) {
   return options.map(([id,label])=>`<option value="${id}" ${id===selected?'selected':''}>${label}</option>`).join('');
 }
 function renderLessonResults() {
+  const summary=$('.practice-hub .pack-summary');
+  if(summary)summary.textContent=$('.practice-packs [aria-pressed=true] small')?.textContent||'';
   const result = preferredLessons().filter(lesson=>{
     if ((lesson.packId||'classic')!==lessonPack) return false;
     if (lessonAudioFilter!=='all' && lessonAudioFilter!==(hasBundledAudio(lesson)?'offline':'tts')) return false;

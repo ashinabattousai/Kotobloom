@@ -55,11 +55,22 @@ function contrast(a,b){
       await page.locator(selector+' + .choice-trigger').click();
       await page.locator('#choice-sheet').getByRole('button',{name:label,exact:true}).click();
     };
-    await choice('#tape-theme','部室练习本');
+    await page.locator('#tape-theme + .choice-trigger').click();
+    const samples=page.locator('#choice-sheet [data-scene]');
+    assert.equal(await samples.count(),4);
+    assert.equal(await samples.evaluateAll(async items=>Promise.all(items.map(async el=>{
+      const image=new Image();
+      image.src='media/scene-'+el.dataset.scene+'.webp';
+      await image.decode();
+      return image.naturalWidth>900 && getComputedStyle(el).backgroundImage.includes(image.src);
+    })).then(results=>results.every(Boolean))),true);
+    await page.locator('#choice-sheet').getByRole('button',{name:'部室练习本',exact:true}).click();
     await choice('#theme-mode','浅色');
     await choice('#appearance-mode','轻');
     await page.waitForFunction(()=>document.body.dataset.tapeTheme==='clubroom');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(learningKey)).tapeTheme),'clubroom');
     await page.reload();
+    await page.waitForFunction(()=>!document.body.classList.contains('app-booting'));
     assert.equal(await page.locator('body').getAttribute('data-tape-theme'),'clubroom');
     assert.equal(await page.locator('body').getAttribute('data-theme'),'light');
     assert.equal(await page.evaluate(()=>state.books.pancreas.page),7);
@@ -69,6 +80,9 @@ function contrast(a,b){
     for(const theme of ['light','dark']){
       for(const style of styles){
         await page.evaluate(({style,theme})=>{state.theme=theme;state.tapeTheme=style;nav('home');},{style,theme});
+        const scene=await page.evaluate(()=>['.home-study','.ambient-scene'].map((s,i)=>
+          getComputedStyle(document.querySelector(s),i?'::before':'::after').backgroundImage));
+        assert.ok(scene.every(value=>value.includes('scene-'+style+'.webp')),style+' scene layers');
         for(const width of [320,390,800,1280]){
           await page.setViewportSize({width,height:850});
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),style+'/'+theme+'/'+width);

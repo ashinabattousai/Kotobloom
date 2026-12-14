@@ -240,6 +240,7 @@ final class MusicCatalog {
             put(row, "duration", duration);
             put(row, "favorite", favorite);
             put(row, "kind", kind);
+            if ("local".equals(kind) && !fileName.isEmpty()) put(row, "fileName", fileName);
             if(requiresFallback)put(row,"requiresFallback",true);
             return row;
         }

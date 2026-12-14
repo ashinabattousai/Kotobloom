@@ -37,7 +37,7 @@ addInterfaceCopy(`
 音乐导航|Music navigation|音楽ナビ
 游戏导航|Game navigation|ゲームナビ
 查词：英语、日语、假名或中文|Look up English, Japanese or kana|英語・日本語・かなを検索
-输入英语、日语、假名或中文|Enter English, Japanese or kana|英語・日本語・かなを入力
+英语、日语、假名或中文|English or Japanese|英語・日本語・かな
 全部设置|All settings|すべての設定
 设置|Settings|設定
 显示中文|Show Chinese|中国語を表示
@@ -182,6 +182,7 @@ CET-4 四级|CET-4|CET-4
 常用入口|Shortcuts|ショートカット
 听力与跟读|Listening and shadowing|リスニングとシャドーイング
 部室跟读|Clubroom shadowing|部室シャドーイング
+听力库|Listening library|リスニング一覧
 放学闲聊|After-school chat|放課後トーク
 工作日语|Workplace Japanese|ビジネス日本語
 工作英语|Workplace English|ビジネス英語
@@ -204,7 +205,7 @@ CET-4 四级|CET-4|CET-4
 听说资料包|Listening and speaking packs|リスニング・会話教材
 私人培训资料|Personal training materials|個人用研修資料
 收藏|Saved|お気に入り
-复习收藏|Review saved items|お気に入りを復習
+复习收藏|Review saved|保存語を復習
 练收藏词|Practise saved words|お気に入り単語を練習
 听力|Listening|リスニング
 阅读|Reading|読解
@@ -228,6 +229,7 @@ CET-4 四级|CET-4|CET-4
 放学后日语|After-school Japanese|放課後の日本語
 短篇听力|Short listening clips|短いリスニング
 学习辅助|Study aids|学習サポート
+全部音源|All sources|すべての音源
 音源|Audio source|音源
 资料包|Material packs|教材パック
 专项练习|Focused practice|テーマ別練習
@@ -247,10 +249,10 @@ CET-4 四级|CET-4|CET-4
 表达不同意见|Express a different view|異なる意見を伝える
 解释退货原因|Explain a return|返品理由を説明する
 找到适合自己的节奏|Find your own pace|自分に合ったペースを見つける
-随手查词|Quick lookup|クイック辞書
+随手查词|Dictionary|辞書
 查词语言|Lookup language|検索言語
 查词|Look up|検索
-清空输入|Clear input|入力をクリア
+清空输入|Clear|クリア
 想知道哪个词？|Which word are you looking for?|どの言葉を調べますか？
 情景对话|Scenario chat|シーン会話
 对话场景|Conversation scenario|会話の場面
@@ -377,16 +379,16 @@ API 密钥|API key|APIキー
 例如：主力模型 / 备用服务|e.g. Main model / Backup service|例：メインモデル／予備サービス
 https://你的服务地址/v1|https://your-service.example/v1|https://your-service.example/v1
 提供商指定的模型 ID|Provider's model ID|プロバイダーのモデルID
-显示对照|Show parallel text|対訳を表示
-隐藏对照|Hide parallel text|対訳を非表示
-查看结构讲解|Show sentence structure|文の構造を表示
+显示对照|Show translation|対訳を表示
+隐藏对照|Hide translation|対訳を非表示
+查看结构讲解|Sentence structure|文の構造を表示
 收起结构讲解|Hide sentence structure|文の構造を閉じる
-英 → 日连听|Play EN then JA|英語から日本語へ連続再生
+英 → 日连听|Play EN → JA|英 → 日で再生
 日 → 英连听|Play JA then EN|日本語から英語へ連続再生
 点播放，开始听一句|Press Play to hear the line|再生ボタンで文を聞く
 上一条|Previous|前へ
 下一条|Next|次へ
-这句学会了|Mark this line learned|この文を習得済みにする
+这句学会了|Got it|習得済みにする
 这句已学|Line learned|習得済み
 播放速度|Playback speed|再生速度
 练什么|Practice type|練習の種類

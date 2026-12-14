@@ -64,13 +64,49 @@ function captureFoodQuery(name,item={}){
   return [...details,name].join(' ');
 }
 
+// Only remove neutral descriptors. Oil, sauces, sweeteners and cooking
+// methods change nutrition and must not be treated as spelling variants.
+function captureClosestFoods(rows,query){
+ const key=FoodDiary.normalize(query);
+ if(key.length<2||FoodOnline.barcodeQuery(query)||FoodOnline.popcornQuery(query))return [];
+ const scored=[];
+ for(const food of rows){
+   if(food.kcal==null||food.brand)continue;
+   const label=FoodDiary.normalize(food.zh||'');
+   if(!label||!label.includes(key))continue;
+   const tail=label.replace(key,'').replace(/[（）()，、,·\-]/g,'');
+   if(!/^(?:原味|普通|鲜|新鲜|可食部|仁|粒|去壳|带皮|无盐|生|干|均值|平均值)*$/.test(tail))continue;
+   const score=(/干|鲜/.test(tail)?8:0)+tail.length;
+   scored.push({food,score});
+ }
+ scored.sort((a,b)=>a.score-b.score);
+ return scored.filter(x=>x.score===scored[0]?.score).map(x=>x.food);
+}
+
 function captureFoodPortion(name,amount,unit,catalog,item={}){
   const normalized=FoodDiary.normalize(name);
   const [id,,portions={},substitute,density]=captureFoodReferenceByName.get(normalized)||[];
   const requested=FoodDiary.portionUnit(amount,unit);
   const query=captureFoodQuery(name,item);
-  const exact=FoodDiary.rankFoods(catalog,query).filter(food=>
+  const ranked=FoodDiary.rankFoods(catalog,query);
+  const plain=FoodDiary.normalize(query);
+  const preparation=plain.match(/^(水煮|清蒸|生|熟|炒|烤)([\u3400-\u9fff]{2,})$/);
+  const base=preparation?.[2];
+  let exact=ranked.filter(food=>
     food.kcal!=null&&(FoodDiary.sameBarcode(query,food.barcode)||FoodDiary.exactFood(food,query)));
+  if(item.packaged!==true&&!id&&!exact.some(f=>['manual','label'].includes(f.source)||FoodDiary.normalize(f.zh||'')===plain)){
+    const near=captureClosestFoods(ranked,query);
+    if(near.length)exact=near;
+    if(preparation&&!exact.length){
+      const prepared=FoodDiary.rankFoods(catalog,base).filter(food=>{
+        const label=FoodDiary.normalize(food.zh||'').replace(/[（）()，、,·\-]/g,'');
+        const residual=label.replace(base,'');
+        return label.includes(base)&&!food.brand&&food.kcal!=null&&
+          [preparation[1],'仁'+preparation[1],preparation[1]+'仁'].includes(residual);
+      });
+      if(prepared.length)exact=prepared;
+    }
+  }
   const personal=exact.filter(food=>food.source==='label'||food.source==='manual');
   const choices=personal.length?personal:exact;
   const reference=query===name&&!personal.length?catalog.find(food=>food.id===id&&food.kcal!=null):null;
@@ -352,7 +388,14 @@ function saveCapturedBatch(batch,day,note,repeat=false){
   const latest=state.foodDiary;
   if(!repeat&&captureAlreadyLogged(batch,latest)){showCapturePreview(batch,day,note,true);return true;}
   const records=repeat?batch:captureStableIds(batch);
-  if(!updateFoodDiary({...latest,entries:latest.entries.concat(records.entries),workouts:latest.workouts.concat(records.workouts)}))return false;
+  const foods=[...latest.foods];
+  const saved=new Set(foods.map(food=>food.id));
+  for(const {food} of records.entries){
+    if(food?.kcal!=null&&food.provenance?.retrievedAt&&['usda','off'].includes(food.source)&&!saved.has(food.id)){
+      foods.push(food);saved.add(food.id);
+    }
+  }
+  if(!updateFoodDiary({...latest,foods,entries:latest.entries.concat(records.entries),workouts:latest.workouts.concat(records.workouts)}))return false;
   const days=[...new Set([...batch.entries,...batch.workouts].map(item=>item.day))];
   foodDay=days.length===1?days[0]:day;
   if(batch.workouts.length)fitnessLogOpen=true;
@@ -398,7 +441,12 @@ function showFitnessCapture(draftNote=''){
   foodDialog(`<form id="fit-capture-form" class="fit-capture-form">
     <h2>${label}</h2><p class="sub">${esc(day)} · ${localeText('运动与饮食','Training and meals','運動と食事')}</p>
     <label for="fit-capture-note">${localeText('练了什么，吃了什么？','What did you do and eat?','運動と食事の内容は？')}</label>
-    <textarea id="fit-capture-note" rows="5" maxlength="3500" required placeholder="${localeText('例如：慢跑 30 分钟，深蹲 3 组，每组 12 次。午餐吃了 150 克米饭和两个鸡蛋。','For example: I jogged for 30 min and did 3 sets of 12 squats. Lunch was 150 g of rice and two eggs.','例：30分ジョギングし、スクワットを12回ずつ3セット。昼はご飯150gと卵2個。')}"></textarea>
+    <textarea id="fit-capture-note" rows="4" maxlength="3500" required placeholder="${localeText('例如：慢跑 30 分钟，深蹲 3 组，每组 12 次。午餐吃了 150 克米饭和两个鸡蛋。','For example: I jogged for 30 min and did 3 sets of 12 squats. Lunch was 150 g of rice and two eggs.','例：30分ジョギングし、スクワットを12回ずつ3セット。昼はご飯150gと卵2個。')}"></textarea>
+    <details class="capture-lookup"><summary>查食物库</summary>
+    <div class="row"><input id="capture-query" type="search" maxlength="80" placeholder="食物名称" aria-label="食物名称">
+    <button type="button" class="btn secondary" id="capture-find">搜索</button></div>
+    <div id="capture-matches" aria-live="polite"></div></details>
+    <div class="capture-examples">${['早餐','午餐','晚餐','运动'].map((name,i)=>`<button type="button" data-capture-prefix="${i}">${localeText(name,['Breakfast','Lunch','Dinner','Exercise'][i],['朝食','昼食','夕食','運動'][i])}</button>`).join('')}</div>
     <p class="sub">${localeText('未写日期时记入所选日期。也可以写「昨天」或「12月5日 19:30」。','Uses the selected date unless you write another, such as yesterday or 2026-12-05 19:30.','日付の記載がなければ選択中の日付に記録します。「昨日」や「12月5日 19:30」も使えます。')}</p>
     <p role="status" class="fit-capture-status sub"></p>
     <div class="actions"><button type="button" class="btn ghost" data-action="close">${localeText('取消','Cancel','キャンセル')}</button>${canReview?`<button type="button" class="btn secondary" data-fit-review>${localeText('复核所选日期的运动','Review workouts for this date','選択日の運動を確認')}</button>`:''}<button type="submit" class="btn">${localeText('整理并记录','Log entries','記録に追加')}</button><button type="button" class="btn secondary" data-fit-preview>先预览</button></div></form>`);
@@ -406,6 +454,64 @@ function showFitnessCapture(draftNote=''){
   const reviewButton=form.querySelector('[data-fit-review]');
   const previewButton=form.querySelector('[data-fit-preview]');
   input.value=draftNote;
+  let lookupEpoch=0;
+  const field=form.querySelector('#capture-query'),matches=form.querySelector('#capture-matches');
+  field.oninput=()=>{lookupEpoch++;matches.replaceChildren();};
+  field.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();form.querySelector('#capture-find').click();}
+  };
+  form.querySelector('#capture-find').onclick=async()=>{
+    const query=field.value.trim(),epoch=++lookupEpoch;
+    if(!query)return;
+    field.blur();
+    const current=()=>epoch===lookupEpoch&&form.isConnected;
+    matches.textContent=localeText('正在搜索…','Searching…','検索中…');
+    try{
+      await loadCaptureFoodCatalog();
+      if(!current())return;
+      const catalog=captureFoodCatalog(state.foodDiary);
+      const closest=captureFoodPortion(query,100,'g',catalog)?.food;
+      const rows=FoodDiary.rankFoods(catalog,query).filter(f=>f.kcal!=null);
+      if(closest?.kcal!=null)rows.unshift(closest);
+      let failed=false;
+      if(!rows.length){
+        for(const kind of [...(hasOfflineFoodPack()?['pack']:[]),'off','usda']){
+          const result=await lookupFoodSource(kind,query);
+          if(!current())return;
+          failed||=!!result.kind;
+          for(const row of result.rows){
+            const food=row.food&&FoodDiary.cleanFood({...row.food,retrievedAt:Core.day()});
+            if(food?.kcal!=null)rows.push(food);
+          }
+          if(rows.length)break;
+        }
+      }
+      const choices=[...new Map(rows.map(row=>[row.id,row])).values()].slice(0,8);
+      matches.innerHTML=choices.map((food,i)=>`<button type="button" data-choice="${i}"><strong data-user-copy>${esc(food.zh||food.en||food.ja)}</strong>
+      <small>${esc(formatFood(food.kcal)+' kcal / '+(food.basis==='serving'?food.unit:food.basis)+' · '+foodSourceLabel(food))}</small></button>`).join('')||
+       (failed?localeText('在线查询失败，请重试','Lookup failed. Retry','検索に失敗しました'):localeText('没有匹配的食物','No matches','該当なし'));
+      matches.onclick=e=>{
+        const button=e.target.closest('[data-choice]');
+        if(!button||!current())return;
+        const food=choices[Number(button.dataset.choice)];
+        const diary=state.foodDiary;
+        if(['off','usda'].includes(food.source)&&food.provenance?.retrievedAt&&!diary.foods.some(f=>f.id===food.id)){
+          if(!updateFoodDiary({...diary,foods:[...diary.foods,food]}))return;
+        }
+        input.setRangeText((input.value?' ':'')+(food.zh||food.en||food.ja)+' ',input.value.length,input.value.length,'end');
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        field.closest('details').open=false;
+        input.focus();
+      };
+    }catch{if(current())matches.textContent=localeText('查询失败，请重试','Lookup failed. Retry','検索に失敗しました');}
+  };
+  for(const prefix of form.querySelectorAll('[data-capture-prefix]')){
+    prefix.onclick=()=>{
+      input.setRangeText((input.value?'\n':'')+prefix.textContent+' ',input.value.length,input.value.length,'end');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.focus();
+    };
+  }
   let replay=null;
   const active=()=>form.isConnected&&$('#modal').open;
   if(reviewButton)reviewButton.onclick=()=>{

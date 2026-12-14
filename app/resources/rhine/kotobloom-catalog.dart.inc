@@ -1,6 +1,23 @@
 part of 'siren_controller.dart';
 
 extension KotobloomCatalog on BasicController {
+  Future<void> openMusicSources({bool search=false}) async {
+    final client = _kotobloomClient;
+    if (client == null || _disposed) return;
+    try {
+      final request = await client.getUrl(_kotobloomResource(search?'search':'sources'));
+      final reply = await request.close().timeout(const Duration(seconds: 2));
+      await reply.drain<void>();
+    } on Object {
+      if (!_disposed) {
+        _status = '暂时无法打开音源，请重新进入唱片室';
+        _publish();
+      }
+    }
+  }
+
+  Future<void> refreshMusicSources() => _refreshKotobloomCatalog();
+
   Future<void> _startKotobloomCatalog() async {
     final values = await MethodChannelBasicSettingsPort().readAll();
     final address = Uri.tryParse(values['panel/kotobloomLibrary'] ?? '');
@@ -39,17 +56,41 @@ extension KotobloomCatalog on BasicController {
     );
   }
 
+  Future<void> _syncNowPlayingToHost(HttpClient client) async {
+    final track = _playingTrackOf();
+    final state = _player.state;
+    final uri = _kotobloomResource('now-playing').replace(queryParameters: {
+      'id': track?.id ?? '',
+      'title': track?.title ?? '',
+      'artist': track?.artist ?? '',
+      'playing': state['playing'] == true ? '1' : '0',
+    });
+    if (uri.query == _lastNowPlayingQuery) return;
+    final request = await client.getUrl(uri.replace(queryParameters: {
+      ...uri.queryParameters,
+      'pos': _number(state['position']).round().toString(),
+      'dur': _number(state['duration']).round().toString(),
+    }));
+    final result = await request.close().timeout(const Duration(seconds: 2));
+    await result.drain<void>();
+    if (result.statusCode == 200) _lastNowPlayingQuery = uri.query;
+  }
+
   Future<void> _refreshKotobloomCatalog() async {
     final client = _kotobloomClient;
     if (client == null || _disposed || _kotobloomLoading) return;
     _kotobloomLoading = true;
     try {
-      final request = await client.getUrl(_kotobloomResource('catalog'));
+      final request = await client.getUrl(_kotobloomResource('catalog').replace(
+        queryParameters: {'ack': _commandRevision.toString()},
+      ));
       final response = await request.close().timeout(const Duration(seconds: 4));
       final raw = await utf8.decoder.bind(response).join().timeout(
         const Duration(seconds: 4),
       );
-      if (_disposed || response.statusCode != 200 || raw == _kotobloomRaw) {
+      if (_disposed || response.statusCode != 200) return;
+      if (raw == _kotobloomRaw) {
+        await _syncNowPlayingToHost(client);
         return;
       }
       final data = jsonDecode(raw) as Map<String, dynamic>;
@@ -69,13 +110,34 @@ extension KotobloomCatalog on BasicController {
               durationMs: _number(row['duration']),
             ),
       ];
-      final bool catalogChanged = !_sameKotobloomSongs(external, _kotobloomSongs);
+      final lists = data['playlists'] as List<dynamic>? ?? const [];
+      final encodedLists = jsonEncode(lists);
+      final bool catalogChanged = encodedLists != _savedListsJson ||
+          !_sameKotobloomSongs(external, _kotobloomSongs);
+      if (encodedLists != _savedListsJson) {
+        _hostLists.clear();
+        _hostPlaylists.clear();
+        for (final row in lists.whereType<Map<String,dynamic>>()) {
+          if (row['tracks'] is! List || row['id'] is! String) continue;
+          final id = "import:" + (row['id'] as String);
+          final ids = [for (final track in (row['tracks'] as List).whereType<String>()) 'kotobloom:$track'];
+          _hostLists[id] = ids;
+          _hostPlaylists.add(BasicLocalPlaylist(id: id, title: _text(row['name']), trackCount: ids.length));
+        }
+        _savedListsJson = encodedLists;
+      }
       _kotobloomRaw = raw;
       if (catalogChanged) {
         final existing = _directory;
         final previous = _selection;
         _kotobloomSongs = external;
         _applyKotobloomSongs();
+        if (previous != null && previous.id.startsWith('kotobloom:') &&
+            !_songById.containsKey(previous.id) && _phase == BasicPhase.library) {
+          _selection = null;
+          _listPosition = 0;
+          _song = null;
+        }
         if (existing != null && existing.id == 'siren-all' &&
             _catalogSongs.isNotEmpty) {
           final current = _songById[previous?.id];
@@ -103,6 +165,15 @@ extension KotobloomCatalog on BasicController {
         final selected = _songById['kotobloom:' + (data['selected'] as String)];
         if (selected != null) await openSong(selected);
       }
+      final commands = data['commands'] as List<dynamic>? ?? const [];
+      for (final entry in commands) {
+        final seq = entry['commandRevision'] as int;
+        if (_disposed || seq <= _commandRevision) continue;
+        _commandRevision = seq;
+        if (entry['command'] == 'toggle') await togglePlay();
+        if (entry['command'] == 'next') await next();
+      }
+      if (!_disposed) await _syncNowPlayingToHost(client);
     } on Object {
       // A restarting host can be temporarily unavailable. Keep the last catalog.
     } finally {
@@ -111,7 +182,7 @@ extension KotobloomCatalog on BasicController {
   }
 
   void _applyKotobloomSongs() {
-    _catalogSongs = <SirenSong>[..._sirenSongs, ..._kotobloomSongs];
+    _catalogSongs = _kotobloomAddress == null ? _sirenSongs : _kotobloomSongs;
     _songById = {for (final song in _catalogSongs) song.id: song};
     _refreshLocalCollections();
   }

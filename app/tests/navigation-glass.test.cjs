@@ -37,12 +37,30 @@ test('normal application navigation renders optical rails and recovers after con
     const rail=page.locator('#app-sections');
     const setStrength=scale=>rail.evaluate((el,value)=>{
       const name=el.style.getPropertyValue('--liquid-refraction').match(/#([^"')]+)/)[1];
-      document.getElementById(name).querySelector('feDisplacementMap').setAttribute('scale',value);
+      const bends=document.getElementById(name).querySelectorAll('feDisplacementMap');
+      bends.forEach((bend,i)=>bend.setAttribute('scale',Array.isArray(value)?value[i]:value));
     },scale);
+    // Compare the actual production default against zero, without forcing
+    // refraction on. A disabled default must fail this check.
+    const defaults=await page.evaluate(()=>['#app-sections','#nav','.dock-search','.liquid-thumb','.home-study'].map(selector=>{
+      const el=document.querySelector(selector);
+      const id=el.style.getPropertyValue('--liquid-refraction').split('#')[1].split('"')[0];
+      const filter=getComputedStyle(el,selector==='.liquid-thumb'?'::before':null).backdropFilter;
+      return {selector,scale:Number(document.getElementById(id).querySelector('feDisplacementMap').getAttribute('scale')),linked:filter.includes(id)};
+    }));
+    for(const surface of defaults)assert.ok(surface.scale>0 && surface.linked,JSON.stringify(surface));
+    const scales=await rail.evaluate(el=>Array.from(document.getElementById(
+      el.style.getPropertyValue('--liquid-refraction').split('#')[1].split('"')[0]
+    ).querySelectorAll('feDisplacementMap'),bend=>Number(bend.getAttribute('scale'))));
+    assert.equal(scales.length,3);
+    assert.ok(scales[0]>scales[1]&&scales[1]>scales[2]);
+    const bent=await rail.screenshot();
+    assert.deepEqual(await rail.screenshot(),bent,'idle rail stays stable');
     await setStrength(0);
-    const flat=await rail.screenshot();
-    await setStrength(40);
-    assert.notDeepEqual(await rail.screenshot(),flat);
+    assert.notDeepEqual(await rail.screenshot(),bent,'default bends real pixels');
+    await setStrength(scales[1]);
+    assert.notDeepEqual(await rail.screenshot(),bent,'dispersion changes rendered pixels');
+    await setStrength(scales);
     await fixture.evaluate(el=>el.remove());
     await page.evaluate(()=>nav('books'));
     await page.waitForFunction(()=>!document.querySelector('[data-scene-optics]')&&!document.querySelector('[data-optics]'));
@@ -127,6 +145,37 @@ test('normal application navigation renders optical rails and recovers after con
         }
       }
       await player.evaluate(el=>{el.hidden=true;el.removeAttribute('data-playing');});
+    }
+  } finally {await browser.close();}
+});
+
+test('every theme tints both glass selectors in light and dark mode',async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+  try {
+    const page=await browser.newPage({viewport:{width:360,height:780}});
+    const session=await page.context().newCDPSession(page);
+    await session.send('Emulation.setEmulatedMedia',{features:[
+      {name:'prefers-reduced-transparency',value:'no-preference'}
+    ]});
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+    for(const mode of ['light','dark']){
+      const samples=await page.evaluate(mode=>{
+        state.theme=mode;
+        return ['studio','clubroom','after-school','original'].map(tape=>{
+          state.tapeTheme=tape;
+          nav('home');
+          const top=getComputedStyle(document.querySelector('#app-sections'));
+          const thumb=getComputedStyle(document.querySelector('.liquid-thumb'),'::before');
+          const slider=getComputedStyle(document.querySelector('#app-sections .section-glider'));
+          const outlines=[top,slider].some(style=>style.boxShadow!=='none'||
+            (parseFloat(style.borderTopWidth)>0&&style.borderTopColor!=='rgba(0, 0, 0, 0)'));
+          return [top.getPropertyValue('--section-selected-bg'),thumb.backgroundColor,outlines];
+        });
+      },mode);
+      assert.ok(samples.every(row=>!row[2]),mode+' top rail has a visible border or inset shadow');
+      for(const index of [0,1]){
+        assert.equal(new Set(samples.map(row=>row[index])).size,4,mode+' '+JSON.stringify(samples));
+      }
     }
   } finally {await browser.close();}
 });

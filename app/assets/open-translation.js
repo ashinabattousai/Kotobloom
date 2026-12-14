@@ -54,5 +54,5 @@ document.addEventListener('click',event=>{
   stopAudio();
   renderTyping();
   window.scrollTo(0,0);
-  focusTypingInput();
+
 });

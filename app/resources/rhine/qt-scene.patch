@@ -1,0 +1,137 @@
+diff --git a/Qt/src/Engine.cpp b/Qt/src/Engine.cpp
+index b324644..47b5862 100644
+--- a/Qt/src/Engine.cpp
++++ b/Qt/src/Engine.cpp
+@@ -1773,16 +1773,23 @@ void Engine::step(double time) {
+     if (identity != m_discIdentity) {
+         m_discIdentity = identity;
+         m_discAngle = 0;
++        m_discOmega = 0;
+     }
+     const bool wasRotating = m_discRotating;
+     const bool playing = projectedPlayback
+                              ? current.value("playing").toBool(false)
+                              : (!player.loading && !player.failed && player.state["playing"].toBool());
+-    m_discRotating = m_visible && app->hud.discRotation && PlatformFeatures::discRotationAvailable() &&
++    const bool discVisible = m_visible && app->hud.discRotation && PlatformFeatures::discRotationAvailable() &&
+                      !app->hud.reduced && app->hud.modal.isEmpty() &&
+                      (projectedPlayback || !compact || (compactSong && !app->hud.lyricsMode)) &&
+-                     m_frame.value("mode") == "detail" && !m_frame.value("viewer").toBool() &&
+-                     current["kind"] == "song" && PlaybackQueue::identity(current) == identity && playing;
++                     (m_frame.value("mode") == "detail" || m_frame.value("viewer").toBool()) &&
++                     current["kind"] == "song" && PlaybackQueue::identity(current) == identity;
++    constexpr double turn = 2 * 3.14159265358979323846;
++    const double dt = wasRotating ? std::clamp(time - m_discTime, 0., .05) : 0.;
++    const double target = playing ? turn / 20 : 0.;
++    m_discOmega = discVisible ? target + (m_discOmega - target) * std::exp(-13 * dt) : 0.;
++    if (std::abs(m_discOmega - target) < .001 && discVisible) m_discOmega = target;
++    m_discRotating = discVisible && (playing || m_discOmega > 0);
+     SceneLayer layer = SceneLayer::Live;
+     if (!projectedPlayback && compact && !dedicatedScene) {
+         if (compactSong) {
+@@ -1806,9 +1813,7 @@ void Engine::step(double time) {
+     }
+     if (wasRotating && m_discRotating) {
+         // 20 秒一圈；接续可见视觉时钟，暂停或隐藏期间不补转。
+-        m_discAngle = std::fmod(m_discAngle + std::clamp(time - m_discTime, 0., .05) *
+-                                                  (2 * 3.14159265358979323846 / 20),
+-                                2 * 3.14159265358979323846);
++        m_discAngle = std::fmod(m_discAngle + dt * m_discOmega, turn);
+     }
+     m_discTime = time;
+     const bool showDiscAngle = current["kind"] == "song" && PlaybackQueue::identity(current) == identity;
+diff --git a/Qt/src/Engine.h b/Qt/src/Engine.h
+index a9c4121..fda5dbe 100644
+--- a/Qt/src/Engine.h
++++ b/Qt/src/Engine.h
+@@ -494,6 +494,7 @@ class Engine : public QObject {
+     int m_paceTicks = 0;
+     double m_animationTime = 0;
+     double m_discAngle = 0;
++    double m_discOmega = 0;
+     double m_discTime = 0;
+     bool m_discRotating = false;
+     QString m_discIdentity;
+diff --git a/Qt/src/NativeHud.h b/Qt/src/NativeHud.h
+index 86a6e16..6a882ba 100644
+--- a/Qt/src/NativeHud.h
++++ b/Qt/src/NativeHud.h
+@@ -183,7 +183,7 @@ class NativeHud : public QObject {
+     bool dark = false;
+     bool reduced = false;
+     bool startupAnimation = false;
+-    bool discRotation = false;
++    bool discRotation = true;
+     bool skipDetailOnSwitch = false;
+     bool vsync = RhineFg::DefaultVSyncEnabled;
+     int archiveMaskStrength = 0;
+diff --git a/Qt/src/NativeHudController.cpp b/Qt/src/NativeHudController.cpp
+index f7c8142..8f689cb 100644
+--- a/Qt/src/NativeHudController.cpp
++++ b/Qt/src/NativeHudController.cpp
+@@ -92,7 +92,7 @@ NativeHud::NativeHud(Host *host, Glyphs *glyphs, MusicLibrary *music, HudSceneAc
+ #else
+     vsync = RhineFg::windowVSyncEnabled(host->preference("vsync"));
+ #endif
+-    discRotation = PlatformFeatures::discRotationAvailable() && host->preference("disc-rotation") == "on";
++    discRotation = PlatformFeatures::discRotationAvailable() && host->preference("disc-rotation") != "off";
+     m_boxedPlayButton = host->preference("play-button-style") == "boxed";
+     const auto *textScaleSetting = SettingsSchema::find("text-scale");
+     m_interfaceScale = PlatformFeatures::textScaleAvailable()
+diff --git a/Qt/src/NativeSceneFrame.cpp b/Qt/src/NativeSceneFrame.cpp
+index 9ace450..1bbc0d3 100644
+--- a/Qt/src/NativeSceneFrame.cpp
++++ b/Qt/src/NativeSceneFrame.cpp
+@@ -196,9 +196,9 @@ void NativeScene::emitFrame(double time) {
+              {"view", m_view.json()},
+              {"projection", m_projection.json()},
+              {"eye", m_eye.json()},
+-             {"background", SceneAppearance::blend(SceneAppearance::color("#eae5e1"),
+-                                                   SceneAppearance::color("#11181b"), theme)},
+-             {"fogColor", SceneAppearance::blend(SceneAppearance::color("#eae5e1"),
++             {"background", SceneAppearance::blend(SceneAppearance::color("#eaf5f3"),
++                                                   SceneAppearance::color("#0f1f1e"), theme)},
++             {"fogColor", SceneAppearance::blend(SceneAppearance::color("#eaf5f3"),
+                                                  SceneAppearance::color("#263136"), theme)},
+              {"fogNear", m_fogNear},
+              {"fogFar", m_fogFar},
+diff --git a/Qt/src/NativeViewer.cpp b/Qt/src/NativeViewer.cpp
+index 446d38e..5930c07 100644
+--- a/Qt/src/NativeViewer.cpp
++++ b/Qt/src/NativeViewer.cpp
+@@ -21,7 +21,7 @@ bool NativeViewer::isOpen() const {
+     return m_open;
+ }
+ bool NativeViewer::pending() const {
+-    return m_open && (m_closing || m_time < m_pendingUntil);
++    return m_open && (m_closing || m_time < m_pendingUntil || m_spread.value != m_targetSpread);
+ }
+ NativeViewer::Spherical NativeViewer::spherical(Vector value) {
+     const auto radius = value.length();
+@@ -46,7 +46,7 @@ void NativeViewer::open(double time) {
+     m_time = time;
+     m_pendingUntil = m_reduced ? time : time + 0.38;
+     m_spread = {};
+-    m_targetSpread = 0;
++    m_targetSpread = 0.36;
+     m_clarity = {1, 0};
+     m_targetClarity = 1;
+     m_surface = "clear";
+@@ -315,7 +315,16 @@ QJsonObject NativeViewer::frame(QJsonObject base, const SceneAppearance &appeara
+                 part["castShadow"] = false;
+                 auto position = label ? Vector{-1.36, 3.04, 0.255} : Vector{};
+                 position.z += depth * m_spread.value;
+-                part["localMatrix"] = Matrix::compose(position, {}).json();
++                Vector rotation{};
++                if (partName == "cover" && m_spread.value > 0.001) {
++                    const double hingeAngle = -std::min(1.0, m_spread.value / 0.65) * 0.62;
++                    const double pivotX = -1.55;
++                    const double dx = position.x - pivotX;
++                    position.x = pivotX + dx * std::cos(hingeAngle);
++                    position.z -= dx * std::sin(hingeAngle) * 0.35;
++                    rotation = {0, hingeAngle, 0};
++                }
++                part["localMatrix"] = Matrix::compose(position, rotation).json();
+                 templateParts.append(part);
+                 break;
+             }

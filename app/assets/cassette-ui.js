@@ -5,7 +5,7 @@ function cassetteArt(){
 }
 
 const roomViews={
- theater:[['sources','在线片源','search'],['screen','放映','play'],['library','片库','tape'],['import','导入视频','plus']],
+ theater:[['sources','在线片源','search'],['screen','放映','play'],['library','片库','tape'],['import','本地文件','plus']],
  record:[['library','曲库','star'],['player','正在播放','play'],['practice','我的歌单','tape'],['online','在线音源','search']],
  music:[['playing','正在听','play'],['shelf','磁带架','tape'],['saved','收藏句','star'],['import','导入','plus']],
  games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['accounts','账号与同步','settings']]
@@ -36,6 +36,11 @@ function syncRoomNavigation(){
  }
  menu.querySelector('.room-lens').hidden=!views.some(([id])=>id===active);
  for(const button of menu.querySelectorAll('button')){
+  if(group==='theater'){
+   const importing=button.dataset.roomView==='import';
+   button.dataset.theaterAction=importing?'pick':'tab';
+   button.dataset.value=importing?'video':button.dataset.roomView;
+  }
   if(button.dataset.roomView===active)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
  }
@@ -43,11 +48,7 @@ function syncRoomNavigation(){
 document.addEventListener('click',event=>{
  const choice=event.target.closest('[data-room-view]');
  if(choice){
-  if(route==='theater'){
-   const id=choice.dataset.roomView;
-   if(id==='import')return pickTheaterFile('video');
-   showTheaterTab(id);
-  }else if(route==='music'){return;}
+  if(route==='theater'||route==='music')return;
   else if(route==='games'){gameView=choice.dataset.roomView;window.drawGames?.();}
   else if(route===personalRoute){
    musicView=choice.dataset.roomView;

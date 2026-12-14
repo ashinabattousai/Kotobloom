@@ -55,7 +55,7 @@ public class MainActivity extends PageActivity {
     private LanListenTogether listeningRoom;
     private String pendingAnkiToken;
     private JSONObject pendingAnki;
-    private final ExecutorService novelNetwork=networkPool();
+    private final ExecutorService novelNetwork=novelPool();
     private final LnReaderLogin novelLogin=new LnReaderLogin();
     private LnReaderBridge novelSources;
     private String novelPicker;
@@ -91,6 +91,14 @@ public class MainActivity extends PageActivity {
     private final ExecutorService bookCatalogRefresh=Executors.newSingleThreadExecutor();
     private final ExecutorService chatNetwork=networkPool();
 
+    // Aggregate search has three concurrent readers. Allow short overlaps when
+    // a query changes or the catalog is refreshed while searches finish.
+    private static ExecutorService novelPool() {
+        ThreadPoolExecutor pool=new ThreadPoolExecutor(3,3,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(6));
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
     private static ExecutorService networkPool() {
         return new ThreadPoolExecutor(0, 2, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     }
@@ -109,14 +117,14 @@ public class MainActivity extends PageActivity {
     private WebViewInsets viewportInsets;
     private boolean theaterUnderlay;
 
-    private boolean startupDark() {
+    protected final boolean startupDark() {
         String mode = prefs.getString("appearanceTheme", "system");
         return mode.equals("dark") || (!mode.equals("light") &&
             (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES);
     }
 
-    private String startupTapeTheme() {
+    protected final String startupTapeTheme() {
         return prefs.getString("appearanceTape", "studio");
     }
 
@@ -129,7 +137,10 @@ public class MainActivity extends PageActivity {
         }
     }
 
+    protected void onTapeThemeChanged(String tape) {}
+
     private void applyWindowTheme(boolean dark) {
+        onTapeThemeChanged(startupTapeTheme());
         int color = startupColor(dark);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
         web.setBackgroundColor(theaterUnderlay ? Color.TRANSPARENT : color);
@@ -267,6 +278,10 @@ public class MainActivity extends PageActivity {
         if(android.os.Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::onBackPressed);
     }
 
+    protected WebView pageView(){return web;}
+    protected void setRhineIslandAllowed(boolean allowed){}
+    protected void rhineControl(String command){}
+    protected void playerAppearanceChanged(){}
     protected FrameLayout pageRoot(){return (FrameLayout)web.getParent();}
     protected MusicLibraryBridge musicLibrary(){return music;}
     protected void playRhineSong(String id){}
@@ -312,6 +327,27 @@ public class MainActivity extends PageActivity {
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
         @JavascriptInterface public boolean hasEmbeddedRhine(){return MainActivity.this.hasEmbeddedRhine();}
+        @JavascriptInterface public void playerStyle(String language, int size, int gap, boolean translation){
+            String lang="en".equals(language)?"en":"ja".equals(language)?"ja":"zh";
+            android.content.SharedPreferences prefs=getSharedPreferences("rhine_basic_settings",MODE_PRIVATE);
+            boolean changed=!lang.equals(prefs.getString("panel/kotoLang","zh"))
+                    || !String.valueOf(size).equals(prefs.getString("panel/kotoSize","18"))
+                    || !String.valueOf(gap).equals(prefs.getString("panel/kotoGap","20"))
+                    || !String.valueOf(translation).equals(prefs.getString("panel/kotoTranslation","true"));
+            if (!changed) return;
+            prefs.edit()
+                .putString("panel/kotoLang",lang)
+                .putString("panel/kotoSize",String.valueOf(Math.max(15,Math.min(25,size))))
+                .putString("panel/kotoGap",String.valueOf(Math.max(8,Math.min(34,gap))))
+                .putString("panel/kotoTranslation",String.valueOf(translation)).apply();
+            runOnUiThread(()->{if(!destroyed)playerAppearanceChanged();});
+        }
+        @JavascriptInterface public void rhineControl(String command){
+            runOnUiThread(()->{if(!destroyed) MainActivity.this.rhineControl(command);});
+        }
+        @JavascriptInterface public void setRhineIslandAllowed(boolean allowed){
+            runOnUiThread(()->{if(!destroyed)MainActivity.this.setRhineIslandAllowed(allowed);});
+        }
         @JavascriptInterface public void setRhinePanel(int top,boolean dark){
             runOnUiThread(()->{if(!destroyed)MainActivity.this.setRhinePanel(top,dark);});
         }
@@ -1338,7 +1374,19 @@ public class MainActivity extends PageActivity {
         }catch(Exception e){String message=e instanceof java.net.SocketTimeoutException?"请求超时，请重试或切换服务。":e instanceof javax.net.ssl.SSLException?"HTTPS 连接失败，请检查证书、网络或服务地址。":e instanceof java.net.UnknownHostException?"无法解析服务地址，请检查网络和域名。":e instanceof IOException?e.getMessage():"返回格式不兼容，请检查服务是否支持 Chat Completions。";event("api",obj("id",id,"error",message==null?"请求失败，请检查网络。":message));}
         finally{if(conn!=null)conn.disconnect();}
     }
-    @Override public void onBackPressed(){web.evaluateJavascript("window.appBack&&window.appBack()",null);}
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+        if(event.getKeyCode()==android.view.KeyEvent.KEYCODE_ESCAPE){
+            if(event.getAction()==android.view.KeyEvent.ACTION_UP&&!event.isCanceled()) onBackPressed();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    @Override public void onBackPressed(){
+        if(web==null||destroyed){moveTaskToBack(true);return;}
+        web.evaluateJavascript("typeof window.appBack==='function' && (window.appBack(),true)",handled->{
+            if(!destroyed&&"false".equals(handled))moveTaskToBack(true);
+        });
+    }
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}

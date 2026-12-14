@@ -115,6 +115,10 @@ final class MusicLibraryBridge {
         return online.rhineCover(id);
     }
 
+    void searchRecords(String request,java.util.function.Consumer<JSONObject> reply){
+        online.aggregate(request,reply);
+    }
+
     void roomLyrics(String id,java.util.function.Consumer<String> callback){online.lyrics(id,callback);}
 
     void followRoom(MusicCatalog.Song song,PluginMediaSource.Opener opener,int at,boolean play,float rate){

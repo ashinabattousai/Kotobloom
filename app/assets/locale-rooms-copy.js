@@ -409,3 +409,45 @@ addInterfaceCopy(`
 还没有读取此游戏的成就。|Achievements haven’t been loaded yet.|実績はまだ読み込まれていません。
 此筛选下没有已读取的成就。|No loaded achievements match this filter.|条件に一致する実績がありません。
 `);
+
+addInterfaceCopy(`
+歌词显示|Lyrics display|歌詞表示
+歌词字号|Text size|文字サイズ
+歌词间距|Line spacing|行間
+显示译文|Translation|翻訳を表示
+调节液态玻璃|Liquid glass|液体ガラスの調整
+液态玻璃参数|Glass controls|ガラスの調整
+应用并保存|Apply and save|適用して保存
+液态玻璃已保存|Glass settings saved|ガラス設定を保存しました
+用于导航栏与悬浮播放器。关闭窗口可放弃修改。|Applies to navigation and the mini player. Close to cancel.|ナビとミニプレーヤーに適用。閉じると変更を破棄します。
+当前为实色，切换到透明模式后生效。|Enable transparency to see the effect.|透明表示に切り替えると反映されます。
+搜索音乐|Search music|音楽を検索
+歌曲、歌手或专辑|Song, artist or album|曲・アーティスト・アルバム
+同时搜索曲库和已连接的音源|Search your library and connected services|ライブラリと接続済みの音源を検索
+回到唱片室|Back to records|レコード室へ
+在线频道|Online channels|オンラインチャンネル
+连接更多来源|Connect more services|ソースを追加
+本地文件|Local files|ローカル
+查食物库|Find food|食品を検索
+食物名称|Food name|食品名
+小说书架|Bookshelf|本棚
+封面网格|Covers|表紙一覧
+阅读与书源|Books and sources|読書と書籍ソース
+发现更多读物 →|Explore books →|本を探す →
+跨书源搜书|Search all sources|横断検索
+在线小说书源|Book sources|書籍ソース
+书源加载失败|Sources unavailable|書籍ソースを読み込めません
+管理本地音乐|Local music|ローカル曲の管理
+导入本地音乐|Import audio|音声を読み込む
+导入歌单|Import playlist|プレイリストを読み込む
+洛雪音源|LX Music|洛雪音源
+自定义音源|Music plugins|音源プラグイン
+导入音源|Import source|音源を追加
+音源设置|Source settings|音源設定
+当前音源|Active source|現在の音源
+导入插件|Import plugin|プラグインを追加
+在线片源|Channels|動画ソース
+我的片库|Videos|ビデオ
+放映|Watch|上映
+片库|Library|動画一覧
+`);

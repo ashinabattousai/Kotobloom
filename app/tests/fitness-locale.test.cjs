@@ -269,7 +269,11 @@ assert.equal(enhanced.foodDiary.workouts[0].planItems,3);
       await page.evaluate(()=>window.scrollTo(0,0));
       await page.screenshot({path:path.join(process.env.KOTOBLOOM_QA_OUT,'fitness-phone-en.png'),animations:'disabled'});
     }
-    await page.locator('#header [data-action=lang][data-value=ja]').click();
+    const japanese=page.locator('#header [data-action=lang][data-value=ja]');
+    assert.equal(await japanese.isVisible(),false,'Food hides study language controls');
+    await show('home');
+    await japanese.click();
+    await show('food-diary');
     assert.equal(await page.locator('html').getAttribute('lang'),'ja');
     assert.equal(await page.locator('h1').innerText(),'食事記録');
     if(process.env.KOTOBLOOM_QA_OUT){

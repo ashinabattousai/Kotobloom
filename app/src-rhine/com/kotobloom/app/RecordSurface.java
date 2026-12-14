@@ -1,0 +1,91 @@
+package com.kotobloom.app;
+
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.opengl.GLSurfaceView;
+import android.os.SystemClock;
+import android.util.Log;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/** Android owns the GL context. Only the GL thread may touch the scene. */
+final class RecordSurface extends GLSurfaceView implements GLSurfaceView.Renderer {
+    static { System.loadLibrary("record"); }
+    private static native void publishTheme(int value);
+    private static native boolean create(AssetManager assets);
+    private static native int frame(AssetManager assets,int width,int height,boolean dark,float dt);
+
+    private final AssetManager assets;
+    private final Runnable firstFrame, failed;
+    private int width, height;
+    private long previous;
+    private boolean valid, first;
+    private volatile boolean dark, active;
+    private final Runnable wake = () -> { if (active) requestRender(); };
+
+    RecordSurface(Context context, boolean night, Runnable ready, Runnable failure) {
+        super(context);
+        assets = context.getAssets();
+        dark = night;
+        firstFrame = ready;
+        failed = failure;
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        setEGLContextClientVersion(3);
+        setEGLConfigChooser(8,8,8,8,24,0);
+        setPreserveEGLContextOnPause(true);
+        setRenderer(this);
+        setRenderMode(RENDERMODE_WHEN_DIRTY);
+    }
+
+    void theme(boolean night, String tape) {
+        int index = "clubroom".equals(tape) ? 1 : "after-school".equals(tape) ? 2 :
+                "original".equals(tape) ? 3 : 0;
+        publishTheme((index << 1) | (night ? 1 : 0));
+        dark = night;
+        if (active) requestRender();
+    }
+
+    void activate(boolean visible) {
+        if (visible == active) return;
+        active = visible;
+        removeCallbacks(wake);
+        if (visible) { onResume(); requestRender(); }
+        else onPause();
+    }
+
+    @Override public void onSurfaceCreated(GL10 unused, EGLConfig config) {
+        long start = SystemClock.uptimeMillis();
+        valid = create(assets);
+        first = true;
+        previous = 0;
+        Log.i("RecordGL", "GL setup " + (SystemClock.uptimeMillis()-start) + " ms, ok=" + valid);
+        if (!valid) post(failed);
+    }
+
+    @Override public void onSurfaceChanged(GL10 unused, int w, int h) {
+        width = w;
+        height = h;
+    }
+
+    @Override public void onDrawFrame(GL10 unused) {
+        if (!valid || width <= 0 || height <= 0 || !active) return;
+        long now = System.nanoTime();
+        int moving = frame(assets,width,height,dark,previous==0 ? 0f : (now-previous)*1e-9f);
+        previous = now;
+        if (moving < 0) {
+            valid = false;
+            post(failed);
+            return;
+        }
+        if (first) {
+            first = false;
+            Log.i("RecordGL", "First render ns=" + System.nanoTime() + " dark=" + dark);
+            post(firstFrame);
+        }
+        if (active) {
+            removeCallbacks(wake);
+            if (moving > 0) postOnAnimation(wake);
+            else postDelayed(wake,32);
+        }
+    }
+}

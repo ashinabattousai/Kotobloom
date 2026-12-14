@@ -46,12 +46,13 @@ function renderTheaterSources(){
  const can=method=>selected?.capabilities?.includes(method);
  const folder=state.stack.at(-1);
  target.innerHTML=`
-  <div class="row wrap"><button class="btn secondary" data-theater-source="import">导入视频插件</button>
+  <details class="video-connections"><summary>在线频道</summary><div class="video-presets">
    ${publicVideoPresets.filter(([,id])=>!entries.some(row=>row.kind==='plugin'&&row.id===id))
     .map(([key,,name])=>`<button class="btn secondary" data-theater-source="preset" data-value="${key}">添加 ${name}</button>`).join('')}
-  </div>
-  ${theaterServerForm()}
-  <div class="theater-source-list">${entries.length?entries.map((row,index)=>`<div class="theater-source-row">
+  </div></details>
+  <details class="video-connections"><summary>连接更多来源</summary>
+   <button class="btn secondary" data-theater-source="import">导入视频插件</button>${theaterServerForm()}</details>
+  <div class="theater-source-list video-channels">${entries.length?entries.map((row,index)=>`<div class="theater-source-row">
      <button type="button" class="small-link" aria-pressed="${selected===row}" data-theater-source="select" data-value="${index}" data-user-copy>${esc(row.title)}</button>
      <button type="button" class="small-link" data-theater-source="remove" data-value="${index}">移除</button></div>`).join(''):
    '<p class="sub">还没有连接媒体服务器或导入视频插件。</p>'}</div>
