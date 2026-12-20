@@ -32,6 +32,7 @@ import java.util.concurrent.*;
 
 public class MainActivity extends PageActivity {
     private WebView web;
+    private ReaderWindow readerWindow;
     private StudySpeech studySpeech;
     private MediaPlayer player;
     private OnlineSpeech onlineSpeech;
@@ -53,6 +54,7 @@ public class MainActivity extends PageActivity {
         cinemaWindowChanged=false;
     }
     private void cinemaWindow(JSONObject input){
+        readerWindow.leave();
         theaterAutoPip=input.optBoolean("autoPip");
         theater.configure(input.optBoolean("background"),(float)input.optDouble("volume",1));
         android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
@@ -107,6 +109,7 @@ public class MainActivity extends PageActivity {
     private String pendingAnkiToken;
     private JSONObject pendingAnki;
     private final ExecutorService novelNetwork=novelPool();
+    private final WebNovelSources webNovelSources=new WebNovelSources();
     private final LnReaderLogin novelLogin=new LnReaderLogin();
     private LnReaderBridge novelSources;
     private String novelPicker;
@@ -195,7 +198,7 @@ public class MainActivity extends PageActivity {
         onTapeThemeChanged(startupTapeTheme());
         int color = startupColor(dark);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
-        web.setBackgroundColor(theaterUnderlay ? Color.TRANSPARENT : color);
+        web.setBackgroundColor(theaterUnderlay || recordUnderlay ? Color.TRANSPARENT : color);
         ((View) web.getParent()).setBackgroundColor(color);
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -208,12 +211,25 @@ public class MainActivity extends PageActivity {
                 controller.setSystemBarsAppearance(dark ? 0 : light, light);
             }
         }
+        readerWindow.themeChanged(flags);
+    }
+
+    private boolean recordUnderlay;
+
+    protected final void setRecordUnderlay(boolean visible) {
+        if (recordUnderlay == visible) return;
+        recordUnderlay = visible;
+        syncUnderlayBackground();
     }
 
     private void setTheaterUnderlay(boolean visible) {
         if (theaterUnderlay == visible) return;
         theaterUnderlay = visible;
-        web.setBackgroundColor(visible ? Color.TRANSPARENT : startupColor(windowDark));
+        syncUnderlayBackground();
+    }
+
+    private void syncUnderlayBackground() {
+        web.setBackgroundColor(recordUnderlay || theaterUnderlay ? Color.TRANSPARENT : startupColor(windowDark));
     }
 
     @Override public void onCreate(Bundle b){
@@ -250,6 +266,7 @@ public class MainActivity extends PageActivity {
         if(android.os.Build.VERSION.SDK_INT>=29){getWindow().setStatusBarContrastEnforced(false);getWindow().setNavigationBarContrastEnforced(false);}
         FrameLayout root = new FrameLayout(this);
         web=new WebView(this);
+        readerWindow=new ReaderWindow(this,web);
         web.setBackgroundColor(Color.TRANSPARENT);
         anime=new AnimeSources(this);
         theater=new StudyVideoHost(this,root,this::event);
@@ -266,6 +283,7 @@ public class MainActivity extends PageActivity {
         ws.setTextZoom(Math.round(getResources().getConfiguration().fontScale*100));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap icon){readerWindow.leave();}
             @Override public void onPageFinished(WebView v,String url){viewportInsets.publish();}
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
@@ -377,6 +395,22 @@ public class MainActivity extends PageActivity {
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
     private class Bridge {
+        @JavascriptInterface public void readerWindow(String raw){
+            if(destroyed||raw==null||raw.length()>4096)return;
+            final JSONObject options;
+            try{options=new JSONObject(raw);}catch(JSONException invalid){return;}
+            runOnUiThread(()->{
+                if(destroyed)return;
+                if(options.optBoolean("active")&&cinemaWindowChanged)resetCinemaWindow();
+                readerWindow.configure(options);
+            });
+        }
+        @JavascriptInterface public int readerBattery(){
+            android.os.BatteryManager battery=getSystemService(android.os.BatteryManager.class);
+            if(battery==null)return -1;
+            int level=battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY);
+            return level>=0&&level<=100?level:-1;
+        }
         @JavascriptInterface public boolean hasEmbeddedRhine(){return MainActivity.this.hasEmbeddedRhine();}
         @JavascriptInterface public void playerStyle(String language, int size, int gap, boolean translation){
             String lang="en".equals(language)?"en":"ja".equals(language)?"ja":"zh";
@@ -445,6 +479,9 @@ public class MainActivity extends PageActivity {
             try{
                 JSONObject input=new JSONObject(raw);
                 if(action.equals("pick")){runOnUiThread(()->pickNovelSource(token));return;}
+                if(action.equals("webCatalog")||action.equals("webSearch")||action.equals("webPage")){
+                    runNovel(token,()->webNovelSources.command(MainActivity.this,action,input));return;
+                }
                 runNovel(token,()->novelSources.command(action,input));
             }catch(Exception error){replyNovel(token,null,"书源请求无效。");}
         }
@@ -1429,7 +1466,12 @@ public class MainActivity extends PageActivity {
         }catch(Exception e){String message=e instanceof java.net.SocketTimeoutException?"请求超时，请重试或切换服务。":e instanceof javax.net.ssl.SSLException?"HTTPS 连接失败，请检查证书、网络或服务地址。":e instanceof java.net.UnknownHostException?"无法解析服务地址，请检查网络和域名。":e instanceof IOException?e.getMessage():"返回格式不兼容，请检查服务是否支持 Chat Completions。";event("api",obj("id",id,"error",message==null?"请求失败，请检查网络。":message));}
         finally{if(conn!=null)conn.disconnect();}
     }
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();
+        if(readerWindow!=null)readerWindow.interacted();
+    }
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+        if(readerWindow!=null&&readerWindow.key(event))return true;
         if(event.getKeyCode()==android.view.KeyEvent.KEYCODE_ESCAPE){
             if(event.getAction()==android.view.KeyEvent.ACTION_UP&&!event.isCanceled()) onBackPressed();
             return true;
@@ -1442,8 +1484,8 @@ public class MainActivity extends PageActivity {
             if(!destroyed&&"false".equals(handled))moveTaskToBack(true);
         });
     }
-    @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onResume(){super.onResume();readerWindow.foreground(true);theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
+    @Override protected void onPause(){readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;readerWindow.leave();if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

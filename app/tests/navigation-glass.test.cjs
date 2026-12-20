@@ -25,11 +25,10 @@ test('normal application navigation renders optical rails and recovers after con
     await page.locator('label[for=section-food-diary]').click();
     await page.waitForFunction(()=>document.body.dataset.section==='food-diary');
     const diaryPalette=await aurora.evaluate(el=>getComputedStyle(el).backgroundImage);
-    assert.notEqual(diaryPalette,learningPalette);
-    await page.waitForFunction(()=>document.querySelector('.room-departure'));
+    assert.equal(diaryPalette,learningPalette);
+    assert.equal(await scene.locator('.room-departure').count(),0);
     await page.locator('label[for=section-home]').click();
     await aurora.waitFor();
-    await page.waitForFunction(()=>!document.querySelector('.room-departure'));
 
     // A test-only colour boundary exposes displacement in the compositor.
     const fixture=await page.addStyleTag({content:
@@ -62,8 +61,12 @@ test('normal application navigation renders optical rails and recovers after con
     assert.notDeepEqual(await rail.screenshot(),bent,'dispersion changes rendered pixels');
     await setStrength(scales);
     await fixture.evaluate(el=>el.remove());
+    const lens=await rail.evaluate(el=>el.style.getPropertyValue('--liquid-refraction'));
     await page.evaluate(()=>nav('books'));
-    await page.waitForFunction(()=>!document.querySelector('[data-scene-optics]')&&!document.querySelector('[data-optics]'));
+    await page.waitForFunction(()=>document.querySelector('#app-sections').dataset.optics==='webgl2' &&
+      !document.querySelector('#nav').dataset.optics);
+    assert.equal(await rail.evaluate(el=>el.style.getPropertyValue('--liquid-refraction')),lens);
+    assert.equal(await aurora.evaluate(el=>getComputedStyle(el).backgroundImage),learningPalette);
     await page.evaluate(()=>nav('home'));
     await page.waitForFunction(()=>document.querySelectorAll('[data-optics=webgl2]').length===2);
     const bar=page.locator('#app-sections');

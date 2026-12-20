@@ -114,3 +114,153 @@
 .reading-library .unified-match button{min-height:38px}
 #shelf-detail{padding:15px 0}
 #shelf-detail .source-chapters{max-height:46vh;overflow:auto}
+/* A single channel selector belongs to the library, above its search field. */
+.reading-library .archive-header{position:relative}
+.reading-library .novel-channel{display:flex;align-items:center;margin-inline-start:auto;gap:3px;padding:3px;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:25px}
+.reading-library .novel-channel button{font-size:15px;font-weight:600;min-width:76px;min-height:38px;padding:0 15px;border-radius:24px;background:none;color:var(--muted)}
+.reading-library .novel-channel button[aria-pressed=true]{background:var(--panel-raised);color:var(--accent);box-shadow:0 1px 5px #153b3720}
+.reading-library .novel-channel+.archive-header-actions{margin-left:0;min-width:44px}
+@media(min-width:720px){
+ .reading-library .archive-header .novel-channel{position:absolute;left:50%;translate:-50% 0}
+ .reading-library .novel-channel+.archive-header-actions{margin-left:auto}
+ .reading-library .novel-channel button{min-width:98px}
+}
+@media(max-width:480px){
+ .reading-library .archive-header:has(.novel-channel){gap:2px}
+ .reading-library .archive-header:has(.novel-channel) h1{font-size:17px}
+ .reading-library .novel-channel button{min-width:51px;font-size:14px;padding-inline:9px}
+ .reading-library .novel-channel+.archive-header-actions{min-width:0}
+}
+@media(max-width:359px){.reading-library .archive-header:has(.novel-channel) h1{display:none}.novel-channel{margin:auto}}
+.reading-library .archive-section-head[hidden],.reading-library .shelf-library-filters[hidden]{display:none!important}
+body[data-route=books] #main:has(.web-library,.web-sources){width:min(100%,960px);min-width:0}
+.web-library :is(.bookshelf,.archive-header,.discover-book-results,.web-explore),.web-sources :is(.source-body,.archive-header){max-width:none;width:100%}
+.web-section{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 14px}
+.web-section h2{font-size:18px;margin:0}
+.web-section small,.web-source small{color:var(--muted);font-size:13px}
+.web-source{display:flex;gap:10px;justify-content:space-between;align-items:center;min-height:68px;border-bottom:1px solid var(--line)}
+.web-source span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.web-source>small{flex:none}
+.web-source input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.web-sources .source-body{padding-bottom:90px}
+/* The archive, discovery and search share the same shelf width. */
+.reading-library .archive-dock,.reading-library .archive-dock:has([data-value=sources]){
+ grid-template-columns:repeat(3,minmax(0,1fr));width:min(270px,calc(100vw - 28px))
+}
+.reading-library .archive-dock:not(:has([data-value=sources])){grid-template-columns:repeat(2,1fr);width:190px}
+.reading-library .archive-dock button{font-size:13px;gap:3px}
+.reading-library .archive-dock [aria-pressed=true]{background:var(--accent-soft);border-radius:30px}
+.reading-library .shelf-query{margin-bottom:18px;min-height:48px}
+.reading-library #discover-browse[hidden],#discover-matches[hidden]{display:none}
+#discover-browse,.web-explore{min-width:0;padding-bottom:30px}
+#discover-browse .web-explore{padding:0}
+.reading-library .ink-feature{
+ display:flex;width:100%;align-items:center;isolation:isolate;position:relative;overflow:hidden;
+ min-height:clamp(180px,25vw,242px);border-radius:18px;color:#fff9e5;padding:22px 5%;
+ text-align:left;background:#162744 url(rail-night.svg) right center/cover no-repeat;
+ box-shadow:0 6px 16px #0e223316;transform:none;scale:1
+}
+.ink-feature::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101d40f5,#132d4cd9 26%,transparent 64%)}
+.reading-library .ink-feature.street{background-color:#10383f;background-image:url(rain-street.svg)}
+.ink-feature.street::before{background:linear-gradient(90deg,#102e33fa,#10323af2 31%,transparent 63%)}
+.reading-library .ink-feature.pilgrimage{background:#315550 url(pilgrimage.svg) right center/cover no-repeat}
+.ink-feature.pilgrimage::before{background:linear-gradient(90deg,#1b383ceb,#1c3438d9 26%,transparent 70%)}
+.feature-copy{display:grid;justify-items:start;gap:14px}
+.feature-copy small,.feature-copy>span{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;line-height:1.5;letter-spacing:.06em;color:#ffefd1}
+.feature-copy small i{width:20px;height:1px;background:currentColor;opacity:.65}
+.feature-copy strong{font:650 clamp(29px,4.7vw,52px)/1.28 "Tape Japanese Serif",serif;letter-spacing:.05em}
+.feature-copy>span{font-size:14px;margin-top:10px}
+.reading-library #discover-browse .archive-section-head,.edition-head{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px;gap:8px;min-height:42px;padding:0}
+.reading-library #discover-browse .archive-section-head h2,.edition-head h2{font-size:19px;margin:0;font-weight:650}
+.edition-genres{display:flex;align-items:center;gap:18px}
+.edition-genres button{font-size:14px;min-height:42px;padding:0 3px;color:var(--muted);background:none;border-radius:0}
+.edition-genres [aria-pressed=true]{color:var(--accent);font-weight:650;box-shadow:inset 0 -2px currentColor}
+.reading-library #discover-book-results,.reading-library #discover-book-status{max-width:none;width:100%}
+.reading-library #discover-book-status{font-size:13px;margin:0 0 14px;color:var(--muted)}
+#discover-book-status:empty{display:none}
+.edition-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px clamp(14px,2.2vw,26px)}
+.edition-tile{background:none;color:var(--ink);display:grid;grid-template-columns:100%;align-content:start;min-width:0;text-align:start;padding:0;gap:4px;border:0;border-radius:0;box-shadow:none}
+.edition-tile strong,.edition-tile small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.45}
+.edition-tile strong{font-size:15px;font-weight:600}
+.edition-tile small{font-size:13px;color:var(--muted)}
+.edition-tile .shelf-jacket,.web-library .shelf-jacket{width:100%;aspect-ratio:.705;border-radius:2px 7px 7px 2px;box-shadow:1px 3px 4px #112f3b20,1px 8px 15px #16333612,inset -1px 0 #131c2220;margin-bottom:7px}
+.illustrated-jacket{container-type:inline-size;min-width:0}
+.shelf-art.illustrated-jacket b{max-height:73%;max-width:78%;padding:6% 4%;font-size:14cqw;line-height:1.15;letter-spacing:.08em;overflow-wrap:anywhere;overflow:hidden}
+.shelf-art.illustrated-jacket b.long-title{font-size:11cqw}
+.shelf-art.illustrated-jacket em{font:500 8cqw "Tape Japanese Serif",serif;letter-spacing:.04em;white-space:nowrap;max-width:80%;text-overflow:ellipsis;overflow:hidden}
+.reading-library .unified-match>.illustrated-jacket{flex:none;width:66px;height:94px;border-radius:2px 5px 5px 2px;box-shadow:1px 3px 6px #092d3b22}
+.reading-library .unified-match .discover-book-details{min-width:0}
+.reading-library .unified-match h2{line-height:1.45}
+.reading-library .unified-match .small-link{padding:0;font-size:14px}
+.reading-library :is(.ink-feature,.edition-tile,.edition-genres button):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.web-library #recent-shelf .archive-carousel[data-shelf-size=single] .archive-stage{background:radial-gradient(ellipse 49% 45% at 50% 59%,color-mix(in srgb,var(--accent) 10%,transparent),transparent)}
+.web-library #recent-shelf .archive-carousel[data-shelf-size=single] .archive-volume{bottom:34px;scale:1.14;transform-origin:bottom center}
+#recent-shelf .archive-carousel[data-shelf-size=single] .archive-volume-leaves{width:calc(var(--archive-book-w)*.83 + var(--archive-spine-w));height:calc(var(--archive-book-w)*.207 + 2px)}
+.web-library #recent-shelf .archive-carousel[data-shelf-size=single] .archive-stage{height:calc(var(--archive-book-h)*1.18 + 85px)}
+.web-library[data-shelf-count="1"] #recent-shelf{margin:0 auto}
+.web-library .shelf-chapters{border-radius:0 6px 0 9px;background:#0a1b29cc;height:30px;width:36px}
+#discover-browse .archive-view-controls .archive-icon{min-height:38px;min-width:38px;width:38px;height:38px}
+@media(max-width:859px){.edition-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:659px){
+ .edition-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 14px}
+ .reading-library .ink-feature{min-height:164px;background-size:auto 100%;background-position:77% center;border-radius:13px}
+ .reading-library .ink-feature::before{background:linear-gradient(90deg,#101f3bea, #102442a6 40%,transparent 77%)}
+ .reading-library .ink-feature.street::before{background:linear-gradient(90deg,#102e36fa,#0d3039ab 40%,transparent 76%)}
+ .feature-copy{gap:12px}.feature-copy small,.feature-copy>span{font-size:12px;gap:6px}.feature-copy strong{font-size:clamp(20px,6vw,32px)}
+ .reading-library .edition-head{flex-wrap:wrap;gap:4px;margin-top:15px}
+ .edition-genres{gap:10px;justify-content:space-between}
+ .edition-genres button{font-size:13px;padding:0 1px}
+ .edition-tile strong{font-size:14px}.edition-tile small{font-size:12px}
+ .reading-library #discover-browse .archive-section-head h2,.edition-head h2{font-size:17px}
+}
+@media(max-width:410px){.edition-genres{width:100%}.reading-library .ink-feature{background-position:81% center}}
+/* The jacket follows its book into the detail sheet. */
+.discover-book>.illustrated-jacket,.online-shelf-open>.illustrated-jacket,#shelf-detail .source-work>.illustrated-jacket{
+ display:block;width:100%;aspect-ratio:.705;border-radius:2px 6px 6px 2px;box-shadow:1px 3px 7px #112c3b24
+}
+.online-shelf-open>.illustrated-jacket{width:56px;flex:none}
+.archive-book-detail .discover-book{grid-template-columns:clamp(72px,22vw,112px) minmax(0,1fr);align-items:center;gap:18px}
+.archive-book-detail .discover-book h2,#shelf-detail .source-work h2{
+ font:650 clamp(21px,4.5vw,26px)/1.35 "Tape Japanese Serif",serif;overflow-wrap:anywhere;margin:0 0 6px
+}
+.archive-book-detail .discover-book-summary{font-size:15px;margin-block:9px}
+.archive-book-detail dl{display:flex;gap:12px;justify-content:space-around;border-top:1px solid var(--line);margin:0;padding:18px 0 6px}
+.archive-book-detail dt{font-size:12px;color:var(--muted);margin-bottom:6px}
+.archive-book-detail dd{font-size:14px;font-weight:600;margin:0}
+#shelf-detail .source-work{display:flow-root}
+#shelf-detail .source-work>.illustrated-jacket{float:left;width:clamp(70px,20vw,102px);margin:0 20px 12px 0}
+#shelf-detail .source-work .source-summary{font-size:15px;line-height:1.7;margin:8px 0 14px;overflow-wrap:anywhere}
+#shelf-detail .source-work>.row{clear:both;gap:10px;padding-block:4px}
+#shelf-detail .source-work .btn{flex:1}
+@media(max-width:430px){
+ .archive-book-detail .discover-book{align-items:start;gap:12px}
+ .archive-book-detail .discover-book-actions{gap:3px}
+ .archive-book-detail .discover-book-actions .small-link{padding-inline:0}
+ #shelf-detail .source-work>.illustrated-jacket{margin-right:13px}
+}
+/* Match the app's side rail whenever the shell has reserved space for it. */
+@media (min-width:960px) and (orientation:landscape), (min-width:600px) and (orientation:landscape) and (max-height:500px){
+ body[data-route=books] .reading-library .archive-dock{
+  left:calc(10px + var(--safe-left,0px));top:50%;bottom:auto;translate:0 -50%;
+  width:var(--side-dock-width,84px);grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:var(--side-dock-row,60px);padding:4px;gap:0;border-radius:32px
+ }
+ .reading-library .archive-dock button{min-height:44px;white-space:normal;overflow-wrap:anywhere;font-size:.72rem}
+}
+#main .home-tools .home-shelf>span{min-width:0;flex:1}
+@media(min-width:761px) and (max-width:1250px){
+ #main .home-tools .home-shelf:has(bdi){gap:7px;padding-inline:12px}
+ #main .home-tools .home-shelf:has(bdi)>svg:last-child{display:none}
+}
+#main .home-tools .home-shelf small[data-user-copy]{display:flex;align-items:baseline;gap:.24em;min-width:0;white-space:nowrap;overflow:hidden}
+#main .home-tools .home-shelf bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app-sections label{white-space:nowrap;padding-inline:3px}
+@media(max-width:400px){
+ body[data-interface-lang=en] #app-sections label{font-size:clamp(10px,3.12vw,12px);padding-inline:0;letter-spacing:0}
+ body[data-interface-lang=ja] #app-sections label{font-size:clamp(12px,3.6vw,14px);padding-inline:0}
+}
+
+@media(max-width:760px){
+ #main .home-tools .home-shelf>span{max-width:100%;flex:0 1 auto}
+ #main .home-tools .home-shelf small[data-user-copy]{font-size:.7rem;justify-content:center}
+}

@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const appSections = [['home','学习'], ['food-diary','饮食'], ['music','影音'], ['games','游戏']];
+const appSections = [['home','学习'], ['books','阅读'], ['food-diary','饮食'], ['music','影音'], ['games','游戏']];
 let audioFromMusic = false;
 function syncSections() {
   const bar = document.getElementById('app-sections');
@@ -12,20 +12,18 @@ function syncSections() {
     bar.innerHTML = appSections.map(([id,label]) =>
       `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}">${label}</label>`
     ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
-    bar.addEventListener('change', event => nav(event.target.value==='music'?mediaStage():event.target.value));
+    bar.style.setProperty('--section-count',appSections.length);
+    bar.addEventListener('change',event=>{
+      const next=event.target.value;
+      if(next==='books')return enterReadingSection();
+      if(next==='home')dailyScene=null;
+      nav(next==='music'?mediaStage():next);
+    });
   }
   const section = route==='rhine'||route==='theater'||route==='personal-listening'&&audioFromMusic ? 'music'
-    : appSections.some(([id]) => id===route) ? route : 'home';
+    : route==='book' ? 'books' : appSections.some(([id]) => id===route) ? route : 'home';
+  bar.style.setProperty('--section-index',appSections.findIndex(([id])=>id===section));
   document.getElementById('section-'+section).checked=true;
-  const previous=document.body.dataset.section;
-  if(previous&&previous!==section&&!document.body.classList.contains('reduce-transparency')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
-    const scene=document.querySelector('.ambient-scene');
-    scene.querySelector('.room-departure')?.remove();
-    const layer=document.createElement('div');
-    layer.className='room-departure';layer.style.backgroundImage=getComputedStyle(scene.querySelector('.aurora')).backgroundImage;
-    scene.append(layer);const fade=layer.animate([{opacity:.82},{opacity:0}],{duration:600,easing:'ease-out'});
-    fade.onfinish=()=>layer.remove();fade.oncancel=()=>layer.remove();
-  }
   document.body.dataset.section=section;
 }
 
@@ -280,6 +278,9 @@ function layoutRhineRoom(){
     const safeTop=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top'))||0;
     const top=covered?-1:Math.round(Math.max(keyboard?safeTop+4:rhineChromeBottom,
       menu?menu.getBoundingClientRect().bottom+2:0)*devicePixelRatio);
+    const edge=top<0?'100%':(top/devicePixelRatio)+'px';
+    if(document.body.style.getPropertyValue('--record-edge')!==edge)
+      document.body.style.setProperty('--record-edge',edge);
     Android.setRhinePanel(top,document.body.dataset.theme==='dark');
   });
 }

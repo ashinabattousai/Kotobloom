@@ -42,22 +42,25 @@ function receiveNovelResult(value){
 }
 
 function novelMetadata(book){
- return {id:book.id,title:book.title,author:book.author,summary:book.summary,source:'轻小说书源',kind:'轻小说',
+ return {id:book.id,title:book.title,author:book.author,summary:book.summary,...(book.web?{source:'网文书源',kind:'网文',web:true,bid:book.bid}:{source:'轻小说书源',kind:'轻小说'}),
   cover:'plum',pages:book.chapters.length,dynamic:true};
 }
 
 function getNovelBook(id){
  const existing=novelBooks.get(id);
  if(existing)return Promise.resolve(existing);
+ const meta=state.onlineBookInfo?.[id];
+ if(meta?.web)return webShelfDetail(meta,id).then(book=>{novelBooks.set(id,book);return book;});
  return novelRequest('book',{id}).then(value=>{novelBooks.set(id,value);return value;});
 }
 
 function readNovelChapter(book,page){
  const key=book.id+':'+page;
  if(!novelChapterCalls.has(key)){
-  novelChapterCalls.set(key,novelRequest('chapter',{id:book.id,page}).then(result=>{
+  const request=book.web?webReadChapter(book,page):novelRequest('chapter',{id:book.id,page});
+  novelChapterCalls.set(key,request.then(result=>{
    const detail=novelBooks.get(book.id);
-   if(detail?.chapters[page])detail.chapters[page].cached=true;
+   if(detail?.chapters[page]&&!detail.official)detail.chapters[page].cached=true;
    return result.html;
   }).finally(()=>novelChapterCalls.delete(key)));
  }
@@ -77,7 +80,6 @@ async function openNovelReader(id,page=null,open=null){
  const version=navigationVersion,tab=bookShelfTab;
  try{
   const detail=await getNovelBook(id);
-  const at=page??state.books[id]?.page??0;
   if(!detail.chapters.length)throw Error('作品没有可显示的章节。');
   if(version!==navigationVersion||route==='books'&&tab!==bookShelfTab)return;
   const book=currentBook?.id===id&&currentBook.online?.novel&&currentBook.pages.length===detail.chapters.length?currentBook:{
@@ -85,7 +87,7 @@ async function openNovelReader(id,page=null,open=null){
    pages:detail.chapters.map(chapter=>({heading:chapter.title,paragraphs:[]})),
    chapters:detail.chapters.map((chapter,index)=>({title:chapter.title,page:index}))
   };
-  if(open)open(book);else openBook(page===null?null:Math.min(at,book.pages.length-1),book);
+  if(open)open(book);else openBook(page===null?null:Math.min(page,book.pages.length-1),book);
  }catch(error){if(version===navigationVersion)toast(error.message);}
 }
 
@@ -124,10 +126,10 @@ function sourceRoomHome(){
 }
 
 function openNovelDetail(id){
- if(route==='books'&&bookShelfTab==='shelf')return shelfNovelDialog(()=>getNovelBook(id));
+ if(route==='books'&&bookShelfTab!=='sources')return shelfNovelDialog(()=>getNovelBook(id));
  const room=sourceRoom;
  const serial=++room.revision;
- room.view={kind:'detail',id,fromShelf:route==='books'&&bookShelfTab==='shelf'};room.chaptersPage=0;room.selected=new Set();room.error='';room.busy=true;
+ room.view={kind:'detail',id,fromShelf:route==='books'&&bookShelfTab!=='sources'};room.chaptersPage=0;room.selected=new Set();room.error='';room.busy=true;
  if(route!=='books')nav('books');
  if(bookShelfTab!=='sources')selectBookShelf('sources');
  paintSources();
@@ -257,14 +259,13 @@ function requestShelfSearch(){
  if(shelfSession?.query!==query){
   endShelfSearch();
   const session=shelfSession={query,rows:[],pending:novelAvailable(),errors:0,more:[],hits:[]};
-  if(session.pending)session.timer=setTimeout(()=>loadShelfSources(session),320);
+  if(session.pending)session.timer=setTimeout(()=>webMode?loadWebResults(session):loadShelfSources(session),webMode?550:320);
  }
- loadOnlineCatalog();
- queueLiveCatalog();
+ if(!webMode){loadOnlineCatalog();queueLiveCatalog();}
  refreshOnlineShelf();
 }
 async function loadShelfSources(session,continuation=false){
- const current=()=>session===shelfSession&&route==='books'&&bookShelfTab==='shelf';
+ const current=()=>session===shelfSession&&route==='books'&&bookShelfTab!=='sources';
  if(!current()){if(session===shelfSession)endShelfSearch();return;}
  session.pending=true;
  try{
@@ -320,18 +321,20 @@ function shelfMatches(book,query){
 function renderShelfMatches(list,works,query){
  const session=shelfSession;
  if(!session||session.query!==query)return;
- const live=liveCatalogResult?.query===query?liveCatalogResult:null;
+ const live=!webMode&&liveCatalogResult?.query===query?liveCatalogResult:null;
  const names=new Map(),rows=[];
  function add(item,type,source){
   const title=shelfKey(item.title),author=shelfKey(item.author);
   if(!title)return;
   const known=names.get(title)||new Set();
-  if(known.size&&(!author||known.has('')||known.has(author)))return;
+  if(known.size&&(!author||known.has('')||known.has(author))){
+   return;
+  }
   names.set(title,known.add(author));
   rows.push({item,type,source});
  }
- for(const book of works)if(shelfMatches(book,query))add(book,'owned');
- for(const book of onlineCatalog||[])if(shelfMatches(book,query))add(book,'online');
+ for(const book of works)if(!(book.web&&webRejected.has(book.bid))&&shelfMatches(book,query))add(book,'owned');
+ if(!webMode)for(const book of onlineCatalog||[])if(shelfMatches(book,query))add(book,'online');
  if(live?.books&&session.lastPage!==live){
   session.lastPage=live;
   session.catalog=[...(live.offset?session.catalog||[]:[]),...live.books];
@@ -339,20 +342,20 @@ function renderShelfMatches(list,works,query){
  for(const book of session.catalog||[])add(book,'online');
  for(const row of session.rows)for(const item of row.items)add(item,row.queue?'epub':'novel',row.source);
  session.hits=rows;
- const pending=session.pending||(!live&&liveCatalogEnabled())||(!onlineCatalog&&!catalogError);
+ const pending=session.pending||(!webMode&&((!live&&liveCatalogEnabled())||(!onlineCatalog&&!catalogError)));
  const more=live&&live.offset+18<live.count;
- const issue=live?.error||session.errors||catalogError;
+ const issue=!webMode&&(live?.error||session.errors||catalogError);
  list.innerHTML='<div class="archive-result-list">'+rows.map(({item,type},index)=>{
   if(type==='owned')return archiveRow(item,false);
   const data=type==='online'?'data-action="add-online-book" data-value="'+esc(item.id)+'"':'data-shelf-result="'+index+'"';
-  return `<article class="discover-book unified-match">${onlineCover({...item,cover:'indigo',author:item.author||''})}
+  return `<article class="discover-book unified-match">${editionJacket(item)}
    <div class="discover-book-details"><h2 data-user-copy>${esc(item.title)}</h2>
     ${item.author?`<p class="sub" data-user-copy>${esc(item.author)}</p>`:''}
     <button class="small-link" ${data}>${type==='novel'?'查看章节':'加入书架'}</button></div></article>`;
  }).join('')+'</div>'+
- (pending?'<p role="status" class="sub">正在搜索…</p>':!rows.length?'<p role="status" class="sub">没有找到匹配的作品。</p>':'')+
+ (webMode?webSearchStatus(session,rows.length):pending?'<p role="status" class="sub">正在搜索…</p>':!rows.length?'<p role="status" class="sub">没有找到匹配的作品。</p>':'')+
  (issue?'<p class="sub">部分书目暂时无法读取。<button class="small-link" data-retry-shelf>重试</button></p>':'')+
- (!pending&&(more||session.more.length)?'<button class="small-link" data-more-shelf>更多作品</button>':'');
+ (!pending&&(more||session.more.length)?'<button class="small-link" data-more-shelf>'+(webMode?'查看更多全本':'更多作品')+'</button>':'');
  list.onclick=async event=>{
   const button=event.target.closest('button');
   if(!button||session!==shelfSession)return;
@@ -362,12 +365,13 @@ function renderShelfMatches(list,works,query){
   if(button.hasAttribute('data-more-shelf')){
    button.disabled=true;
    if(more)queueLiveCatalog(live.offset+18,true);
-   if(session.more.length)loadShelfSources(session,true);
+   if(session.more.length){if(webMode)loadWebResults(session,true);else loadShelfSources(session,true);}
    return;
   }
   const hit=rows[button.dataset.shelfResult];
   if(!hit)return;
   const {item,source,type}=hit;
+  if(webMode&&type==='novel')return shelfNovelDialog(()=>webOpenHit(item));
   if(type==='novel')return shelfNovelDialog(()=>novelRequest('detail',{id:source.id,path:item.path}));
   if(state.localBooks.length>=40)return toast('本地书架已满。');
   button.disabled=true;
@@ -450,23 +454,24 @@ function novelDetailMarkup(book){
  const cached=book.chapters.filter(chapter=>chapter.cached).length;
  const busy=room.batch?.book===book.id;
  return `<section class="source-work">
+  ${room.view?.inline?editionJacket(book):''}
   <h2 data-user-copy>${esc(book.title)}</h2>
   ${book.author?`<p class="sub" data-user-copy>${esc(book.author)}</p>`:''}
   ${book.summary?`<p class="source-summary" data-user-copy>${esc(book.summary)}</p>`:''}
   <div class="row wrap">
-   <button class="btn" data-novel="resume">${state.books[book.id]?'继续阅读':'在线读'}</button>
+   <button class="btn" data-novel="resume">${state.books[book.id]?'继续阅读':book.web?'开始阅读':'在线读'}</button>
    <button class="btn secondary" data-novel="shelf" ${onlineShelfIds().includes(book.id)?'disabled':''}>${onlineShelfIds().includes(book.id)?'已加入书架':'加入书架'}</button>
   </div></section>
-  <div class="source-chapter-head row between wrap"><h3>章节目录</h3><small>${book.chapters.length} 章，已缓存 ${cached} 章</small></div>
+  <div class="source-chapter-head row between wrap"><h3>章节目录</h3><small>${book.chapters.length} 章 · ${book.official?'站内阅读':'已缓存 '+cached+' 章'}</small></div>
   ${book.partial?'<p class="sub">站点目录超出本次可读取范围。</p>':''}
-  <div class="row wrap"><button class="small-link" data-novel="select-page" ${busy?'disabled':''}>勾选本页未缓存章节</button>
+  <div class="row wrap" ${book.official?'hidden':''}><button class="small-link" data-novel="select-page"  ${busy?'disabled':''}>勾选本页未缓存章节</button>
    ${busy?`<button class="small-link" data-novel="batch-stop">停止缓存</button><span role="status">${room.batch.done} / ${room.batch.total}</span>`:
     `<button class="btn secondary" data-novel="batch" ${room.selected.size&&!room.batch?'':'disabled'}>缓存所选 ${room.selected.size||''}</button>`}
   </div>
   <ol class="source-list source-chapters" start="${offset+1}">
    ${book.chapters.slice(offset,offset+24).map((chapter,i)=>`<li>
      <button class="source-title" data-novel="read" data-value="${offset+i}"><span data-user-copy>${esc(chapter.title)}</span></button>
-     ${chapter.cached?'<small>已缓存</small>':`<input type="checkbox" data-novel-chapter="${offset+i}" aria-label="选择缓存第 ${offset+i+1} 章" ${room.selected.has(offset+i)?'checked':''} ${busy?'disabled':''}>`}
+     ${book.official?'':chapter.cached?'<small>已缓存</small>':`<input type="checkbox" data-novel-chapter="${offset+i}" aria-label="选择缓存第 ${offset+i+1} 章" ${room.selected.has(offset+i)?'checked':''} ${busy?'disabled':''}>`}
     </li>`).join('')}
   </ol>${sourcePager('chapter',page,offset+24<book.chapters.length)}`;
 }
@@ -490,6 +495,7 @@ function opdsBrowseMarkup(view){
 }
 
 function renderBookSources(){
+ if(webMode&&route==='books'&&bookShelfTab==='sources')return renderWebSources();
  if(route!=='books'||bookShelfTab!=='sources')return;
  const room=sourceRoom,view=room.view;
  let content='';

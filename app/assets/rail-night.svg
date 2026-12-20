@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 270" preserveAspectRatio="xMaxYMid slice">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101e4c"/><stop offset=".42" stop-color="#2b5a8a"/><stop offset=".67" stop-color="#789fbc"/><stop offset=".82" stop-color="#f7bd9d"/><stop offset="1" stop-color="#7b6692"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#fff5c4" stop-opacity=".92"/><stop offset=".32" stop-color="#f2e1b1" stop-opacity=".33"/><stop offset="1" stop-color="#f4db93" stop-opacity="0"/></radialGradient>
+ <linearGradient id="dust"><stop stop-color="#bce4f9" stop-opacity="0"/><stop offset="1" stop-color="#d2faff"/></linearGradient>
+ <pattern id="stars" width="167" height="101" patternUnits="userSpaceOnUse" fill="#f9faf3">
+ <circle cx="52" cy="29" r="1.2"/><circle cx="72" cy="88" r=".7"/><circle cx="22" cy="72" r=".8"/><circle cx="102" cy="68" r="1.5"/><path d="M129 10h1v1h-1zM88 12h2v1h-2zm-9 42h1v1h-1zM37 55h1v1h-1zm95 32h2v1h-2zM4 32h2v2H4zm51 58h1v1h-1zm61-49h1v1h-1zm32 19h2v2h-2z"/>
+ </pattern>
+ <path id="spark" d="M0 -7L1 0L6 1L1 2L0 9L-1 2L-6 1L-1 0Z" fill="#fffed4"/>
+ <path id="fir" d="M0 0l-5 19 3-1-8 15 6-2-10 21 9-4-14 25 17-4v18h4V69l17 4L5 48l9 4L4 31l6 2-8-15 3 1z"/>
+ <g id="woods"><use xlink:href="#fir" x="11" y="3"/><use xlink:href="#fir" x="31" y="24"/><use xlink:href="#fir" x="52"/><use xlink:href="#fir" x="74" y="14"/></g>
+ <g id="span" fill="#12243d"><path d="M0 0H100V92H92V60a42 42 0 0 0-84 0V92H0Z"/><path d="M10 52a40 40 0 0 1 80 0" fill="none" stroke="#41516b" stroke-width="2"/></g>
+ <pattern id="lights" width="12" height="10" patternUnits="userSpaceOnUse"><rect width="8" height="8" rx="1" fill="#ffdb90"/></pattern>
+ <g id="car"><rect width="93" height="24" rx="3" fill="#0e203b"/><path d="M-1 4H94M3 18h87" stroke="#bf8b68"/><rect x="5" y="7" width="82" height="9" fill="url(#lights)"/><path d="M11 24h17m36 0h18" stroke="#0a1729" stroke-width="6"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0H1000V270H0Z"/>
+<path fill="url(#stars)" d="M0 0H1000V162H0Z" opacity=".8"/>
+<path fill="url(#stars)" opacity=".6" transform="rotate(-18 720 58) scale(.64)" d="M250 -5H1650V150H250Z"/>
+<circle cx="783" cy="80" r="125" fill="url(#halo)"/><circle cx="783" cy="80" r="43" fill="#fff4d4"/>
+<path d="M422 92L695 2 426 93Z" fill="url(#dust)" transform="rotate(180 558 47)"/>
+<path d="M869 70l112-42-111 43" fill="#efedd8" opacity=".68"/>
+<use xlink:href="#spark" x="568" y="45"/><use xlink:href="#spark" x="904" y="97"/><use xlink:href="#spark" x="717" y="27"/>
+<g fill="#e3deed" opacity=".27"><path d="M793 120q38-3 65-8 20-17 42-9 21-13 57-6l43-7v18zM315 131l114-11 33 2 37-5 79 5zM655 143l160-12-31 5z"/></g>
+<path fill="#706b97" d="M0 144l372 47 105-30 39 7 47-19 30 9 42-5 80 35 142-48 22 6 57-39 64 22v141H0Z"/>
+<path fill="#3b507a" d="M0 139l491 52 53-19 70 6 109 34 96-25 69-29 32 6 80-27v133H0Z"/>
+<path fill="#21395c" d="M0 146q265 4 443 45t304 46q134-3 253-72v105H0Z"/>
+<g transform="translate(342 192) rotate(-2)">
+ <use xlink:href="#span"/><use xlink:href="#span" x="100"/><use xlink:href="#span" x="200"/><use xlink:href="#span" x="300"/><use xlink:href="#span" x="400"/><use xlink:href="#span" x="500"/><use xlink:href="#span" x="600"/>
+ <path d="M0 0h700" stroke="#0b192d" stroke-width="6"/>
+ <g transform="translate(202 -30)"><use xlink:href="#car"/><use xlink:href="#car" x="95"/><use xlink:href="#car" x="190"/>
+ <path fill="#0b182f" d="M282 24V0h36v10h25V4h-3v-6h18v6h-3v6h7v10l7 5h-87Z"/><path fill="#ffd997" d="M287 5h9v10h-9zm13 0h10v10h-10z"/><circle cx="362" cy="13" r="28" fill="url(#halo)"/><circle cx="362" cy="13" r="3" fill="#fffcd3"/>
+ <path d="M350-6q-12-17-33-11-7-15-34-12-11-10-30-5-24-20-46-13-17-11-44-8l-52-21q32 32 82 32 21 16 57 16 28 19 56 16z" fill="#e4ebf9" opacity=".48"/></g>
+</g>
+<g fill="#101e36"><use xlink:href="#woods" x="888" y="180"/><use xlink:href="#woods" x="429" y="165"/><use xlink:href="#woods" x="476" y="199"/><use xlink:href="#woods" x="820" y="225"/></g>
+<g fill="#0d172d"><path d="M0 120l472 98 219 52H0ZM748 270l252-64v64Z"/><use xlink:href="#woods" transform="translate(943 102) scale(2.3)"/><use xlink:href="#woods" transform="translate(312 88) scale(2.2)"/><use xlink:href="#woods" x="520" y="219"/></g>
+</svg>

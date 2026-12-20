@@ -430,6 +430,7 @@ addInterfaceCopy(`
 查食物库|Find food|食品を検索
 食物名称|Food name|食品名
 小说书架|Bookshelf|本棚
+返回学习首页|Back to Study|学習ホームに戻る
 封面网格|Covers|表紙一覧
 阅读与书源|Books and sources|読書と書籍ソース
 发现更多读物 →|Explore books →|本を探す →

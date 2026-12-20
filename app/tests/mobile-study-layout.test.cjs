@@ -38,7 +38,8 @@ test('phone study home, shelf, diary and theme controls share available space', 
         if(width >= 360) assert.ok(home.tapes < home.dock,JSON.stringify(home));
         assert.deepEqual(home.labels,[true,true,true]);
         await page.locator('.home-shelf').click();
-        await page.locator('.archive-read-label').waitFor();
+        await page.locator('#recent-shelf .edition-actions [data-action=book-open]').waitFor();
+        assert.equal(await page.locator('#section-books').isChecked(),true);
         assert.ok(await page.locator('.shelf-next').isVisible());
         for (const route of ['books','food-diary','games','settings']) {
           await page.evaluate(route => nav(route),route);

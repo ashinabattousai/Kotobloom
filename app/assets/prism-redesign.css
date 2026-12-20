@@ -230,7 +230,7 @@ body[data-theme="dark"] .header-tools .switch button.active {
 }
 
 /* --------------------------------------------------------------------------
-   4. Top Section Switcher (#app-sections: 学习 / 饮食 / 音乐 / 游戏)
+   4. Top Section Switcher (#app-sections: 学习 / 阅读 / 饮食 / 影音 / 游戏)
    -------------------------------------------------------------------------- */
 #app-sections {
   margin: 12px auto 4px;
@@ -270,7 +270,7 @@ body.reduce-transparency #app-sections {
   top: 4px !important;
   bottom: 4px !important;
   left: 4px !important;
-  width: calc((100% - 8px) / 4) !important;
+  width: calc((100% - 8px) / var(--section-count)) !important;
   border-radius: var(--radius-pill) !important;
   background: var(--section-selected-bg) !important;
   box-shadow: none !important;
@@ -288,10 +288,7 @@ body[data-theme="dark"] #app-sections {
 }
 
 
-#section-home:checked ~ .section-glider { transform: translateX(0%) !important; }
-#section-food-diary:checked ~ .section-glider { transform: translateX(100%) !important; }
-#section-music:checked ~ .section-glider { transform: translateX(200%) !important; }
-#section-games:checked ~ .section-glider { transform: translateX(300%) !important; }
+#app-sections .section-glider { transform: translateX(calc(var(--section-index) * 100%)) !important; }
 
 /* --------------------------------------------------------------------------
    5. Floating Bottom Glass Dock (.glass-dock, #nav, .dock-search)

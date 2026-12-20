@@ -56,6 +56,15 @@ test('the embedded player follows the shared section navigation', async () => {
   const panelBelowNavigation = await page.evaluate(() =>
    rhineCalls.at(-1).top >= document.querySelector('#app-sections').getBoundingClientRect().bottom);
   assert.equal(panelBelowNavigation,true);
+  const underlay=await page.evaluate(()=>({
+    edge:Math.round(parseFloat(document.body.style.getPropertyValue('--record-edge'))*devicePixelRatio),
+    nativeTop:rhineCalls.at(-1).top,
+    mask:getComputedStyle(document.querySelector('.ambient-scene')).maskImage,
+    paper:getComputedStyle(document.body).backgroundColor
+  }));
+  assert.equal(underlay.edge,underlay.nativeTop);
+  assert.match(underlay.mask,/linear-gradient/);
+  assert.equal(underlay.paper,'rgba(0, 0, 0, 0)');
   await page.evaluate(()=>window.applyAppInsets(0,31,0,0,true));
   await page.waitForFunction(()=>rhineCalls.at(-1).top===35);
   await page.evaluate(()=>window.applyAppInsets(0,0,0,0,false));

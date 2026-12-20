@@ -65,8 +65,10 @@
   if(pressed?.isConnected&&!reduced.matches){const el=pressed;const a=el.animate([{scale:'.975'},{scale:'1'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});a.onfinish=()=>a.cancel();}
   pressed=null;start=null;
  }
- window.AppMotion={back:false,navigate(from,to){
+ window.AppMotion={back:false,navigate(from,to,sectionChanged){
   stopPageMotion();
+  // The rail already animates selection. Keep fixed controls anchored during a room change.
+  if(sectionChanged)return;
   if(reduced.matches||from===to||document.body.classList.contains('keyboard-open')||
      (to==='lookup'&&window.Android?.startupInsets))return;
   const main=document.querySelector('#main');if(!main)return;

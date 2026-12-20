@@ -81,8 +81,9 @@ const {chromium} = require('playwright');
     assert.match(await page.locator('.book-chapter-title').innerText(),/認識を合わせる/);
 
     await page.evaluate(()=>appBack());
-    await clickAction(page.locator('.archive-dock [data-action=nav][data-value=words]'));
-    await click('nav','home');
+    assert.equal(await page.locator('.archive-dock [data-value=words]').count(),0);
+    await click('app-back');
+    await page.waitForFunction(()=>route==='home');
     await click('library-tab','saved');
     await page.locator('[data-action=open-book-context]').first().waitFor();
     assert.equal(await page.locator('[data-action=open-book-context]').count(),2);

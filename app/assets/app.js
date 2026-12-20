@@ -122,7 +122,7 @@ function closePracticeDetail(){
  requestAnimationFrame(()=>window.scrollTo(0,position));
 }
 function nav(to, restoring=false, studyTrack=false){
- const from=route;
+ const from=route, previousSection=document.body.dataset.section;
  if(from==='training'&&to!==from&&!saveTrainingNote())return;
  if(to==='music'&&!studyTrack&&native&&Android.hasEmbeddedRhine?.())to='rhine';
  if(from==='rhine'&&to!==from)Android.setRhinePanel(-1,false);
@@ -157,7 +157,7 @@ function nav(to, restoring=false, studyTrack=false){
  if(to==='lookup'){
   window.LiquidGlass?.morphSearch(searchOrigin);
  }
- window.AppMotion?.navigate(from,to);
+ window.AppMotion?.navigate(from,to,previousSection!==document.body.dataset.section);
  syncLessonPlayer();
  return rendered;
 }
@@ -291,6 +291,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-action]')
   closeDialog();
   return recordCommand('import');
  }
+ if(a==='nav'&&v==='books'&&route==='home')return enterReadingSection();
  if(a==='nav'){if(v==='skill-review'||v==='accent'){returnRoutes[v]=route==='home'?'home':'listen';returnScrolls[v]=scrollY;}if(v==='words')return showLibraryOverview();if(v==='home')dailyScene=null;if(v==='chat')localDialoguePack='';if(v==='training')trainingReturnRoute='work';if(v==='listen'){lessonId=null;lessonReturn='';lessonHubFromLibrary=false;}return nav(v);}if(a==='app-back')return window.appBack();
  if(a==='lang'){if(!pairMode()&&state.lang===v)return;if(busy||generating)return toast('请等待当前 AI 请求完成后再切换语言。');state.studyMode='single';state.lang=v;if(state.library.tab==='words'&&STUDY_RESOURCES_PREVIEW.books.find(b=>b.id===state.library.book)?.lang!==v)state.library.book=v==='en'?'cet4':'n2';scenario=state.scenarios[v];review=null;lessonId=null;chatError='';save();nav(route);return;}
  if(a==='start-review')return startReview();if(a==='end-review'){const back=review?.returnRoute;review=null;return back?nav(back):renderCatalog();}if(a==='reveal'){review.revealed=true;return renderReview();}
@@ -399,7 +400,7 @@ window.NativeEvent=(name,value)=>{
  if(name==='studyForeground')setStudyForeground(value==='true');
  if(name==='audioSuspended')stopStudyAudio();
  if(name==='lessonRecording'){if(!musicRecording(value))handleLessonRecording(value);syncStudyClock();}
- if(name==='coverPickResult'&&!receiveMusicCover(value))acceptNativeCover(value);
+ if(name==='coverPickResult'&&!receiveMusicCover(value)&&!readerAcceptCover(value))acceptNativeCover(value);
  if(name==='personalFile')receivePersonalFile(value);
  if(name==='musicTakeInfo')receiveMusicTakeInfo(value);
  if(name==='personalPlayback')receivePersonalPlayback(value);
@@ -428,11 +429,7 @@ window.appBack=()=>{
  if($('#modal').open)return closeDialog();
  if(window.closeRhineTools?.())return true;
  if(route==='books'){
-   if(bookShelfTab==='discover'){
-     selectBookShelf('shelf');
-     return true;
-   }
-   if(bookShelfTab==='shelf'&&shelfSearch){
+   if(bookShelfTab!=='sources'&&shelfSearch){
      clearShelfSearch();return true;
    }
  }

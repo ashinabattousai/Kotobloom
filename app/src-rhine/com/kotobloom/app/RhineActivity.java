@@ -24,7 +24,7 @@ public final class RhineActivity extends MainActivity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private FrameLayout panel;
     private RecordSurface surface;
-    private View topFade;
+    private View transportTint;
     private long enteredAt;
     private String panelTape = "";
     private View player;
@@ -61,8 +61,7 @@ public final class RhineActivity extends MainActivity {
         if (top < 0) {
             ui.removeCallbacks(open);
             ui.removeCallbacks(timeout);
-            if (surface != null) surface.activate(false);
-            if (panel != null) panel.setVisibility(View.INVISIBLE);
+            hideRecordRoom();
             if (player != null) getLocalActivityManager().dispatchPause(false);
             restorePageTheme();
             return;
@@ -119,12 +118,21 @@ public final class RhineActivity extends MainActivity {
         });
     }
 
-    private int paperColor() {
+    private void hideRecordRoom() {
+        if (panel != null) panel.setVisibility(View.INVISIBLE);
+        if (surface != null) {
+            surface.setVisibility(View.INVISIBLE);
+            surface.activate(false);
+        }
+        setRecordUnderlay(false);
+    }
+
+    private int transportColor() {
         switch (panelTape) {
-            case "clubroom": return dark ? 0xff321d16 : 0xfffff2d9;
-            case "after-school": return dark ? 0xff251e40 : 0xfffff0ff;
-            case "original": return dark ? 0xff112741 : 0xffedf8ff;
-            default: return dark ? 0xff0b2a35 : 0xffe5fbff;
+            case "clubroom": return dark ? 0x23542e16 : 0x32ffd5a0;
+            case "after-school": return dark ? 0x25382b68 : 0x37e3bbff;
+            case "original": return dark ? 0x20294363 : 0x36badcff;
+            default: return dark ? 0x20295663 : 0x4097effa;
         }
     }
 
@@ -134,11 +142,13 @@ public final class RhineActivity extends MainActivity {
             panel = new FrameLayout(this);
             surface = new RecordSurface(this, dark, this::showFrame,
                     () -> fail(new IllegalStateException("Record GL surface failed")));
-            panel.addView(surface, new FrameLayout.LayoutParams(-1, -1));
-            topFade = new View(this);
-            topFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            panel.addView(topFade, new FrameLayout.LayoutParams(-1,
-                    Math.round(16 * getResources().getDisplayMetrics().density)));
+            // Only the scene goes behind the WebView. Flutter must receive
+            // gestures above it at exactly the same coordinates as the GL view.
+            pageRoot().addView(surface, pageRoot().indexOfChild(pageView()), new FrameLayout.LayoutParams(-1, -1));
+            transportTint = new View(this);
+            transportTint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            panel.addView(transportTint, new FrameLayout.LayoutParams(-1,
+                    Math.round(76 * getResources().getDisplayMetrics().density), android.view.Gravity.BOTTOM));
             pageRoot().addView(panel, new FrameLayout.LayoutParams(-1, -1));
             placePanel();
             surface.activate(true);
@@ -171,7 +181,7 @@ public final class RhineActivity extends MainActivity {
                 }
             });
             player.setBackgroundColor(0);
-            panel.addView(player, 1, new FrameLayout.LayoutParams(-1, -1));
+            panel.addView(player, 0, new FrameLayout.LayoutParams(-1, -1));
             resumePlayer();
         } catch (java.io.IOException | RuntimeException | LinkageError error) {
             fail(error);
@@ -197,11 +207,14 @@ public final class RhineActivity extends MainActivity {
             params.topMargin = top;
             params.bottomMargin = bottom;
             panel.setLayoutParams(params);
+            surface.setLayoutParams(new FrameLayout.LayoutParams(params));
         }
-        int galleryColor = paperColor();
         surface.theme(dark, panelTape);
-        topFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{galleryColor, galleryColor & 0x00ffffff}));
+        int tint = transportColor();
+        transportTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{tint & 0x00ffffff, tint, tint}));
+        setRecordUnderlay(true);
+        surface.setVisibility(View.VISIBLE);
         panel.setVisibility(View.VISIBLE);
     }
 
@@ -223,10 +236,9 @@ public final class RhineActivity extends MainActivity {
     private void fail(Throwable error) {
         Log.e("KotobloomRhine", "Unable to display the record room", error);
         failed = true;
-        if (surface != null) surface.activate(false);
+        hideRecordRoom();
         event("rhineIsland", "off");
         ui.removeCallbacks(timeout);
-        if (panel != null) panel.setVisibility(View.INVISIBLE);
         if (player != null) getLocalActivityManager().dispatchPause(false);
         event("rhineUnavailable", "");
     }
@@ -287,6 +299,7 @@ public final class RhineActivity extends MainActivity {
     @Override protected void onDestroy() {
         if (musicBridge != null) musicBridge.close();
         ui.removeCallbacksAndMessages(null);
+        if (surface != null) pageRoot().removeView(surface);
         if (panel != null) pageRoot().removeView(panel);
         panel = null;
         player = null;

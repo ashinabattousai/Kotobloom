@@ -18,13 +18,14 @@ body.reduce-transparency #app-sections { background:var(--panel); backdrop-filte
 #app-sections input:checked + label { color:#192535; }
 #app-sections input:focus-visible + label { outline:2px solid currentColor; outline-offset:-4px; border-radius:1rem; }
 .section-glider {
-  position:absolute; inset:0 auto 0 0; width:25%; z-index:1; border-radius:1rem; pointer-events:none;
+  position:absolute; inset:0 auto 0 0; width:calc(100% / var(--section-count)); transform:translateX(calc(var(--section-index) * 100%)); z-index:1; border-radius:1rem; pointer-events:none;
   transition:transform .5s cubic-bezier(.37,1.95,.66,.56),background .4s ease-in-out,box-shadow .4s ease-in-out;
 }
+#section-books:checked ~ .section-glider { background:var(--accent-soft); }
 #section-home:checked ~ .section-glider { background:linear-gradient(135deg,#c0c0c0a8,#e0e0e0); box-shadow:0 0 18px #c0c0c080,inset 0 0 10px #fff7; }
-#section-food-diary:checked ~ .section-glider { transform:translateX(100%); background:linear-gradient(135deg,#ffd700aa,#fc0); box-shadow:0 0 18px #ffd70080,inset 0 0 10px #ffeb96aa; }
-#section-music:checked ~ .section-glider { transform:translateX(200%); background:linear-gradient(135deg,#d0e7ffaa,#a0d8ff); box-shadow:0 0 18px #a0d8ff80,inset 0 0 10px #c8f0ffaa; }
-#section-games:checked ~ .section-glider { transform:translateX(300%); background:linear-gradient(135deg,#e0ceffaa,#cbb7f5); box-shadow:0 0 18px #cbb7f580,inset 0 0 10px #efe6ffaa; }
+#section-food-diary:checked ~ .section-glider { background:linear-gradient(135deg,#ffd700aa,#fc0); box-shadow:0 0 18px #ffd70080,inset 0 0 10px #ffeb96aa; }
+#section-music:checked ~ .section-glider { background:linear-gradient(135deg,#d0e7ffaa,#a0d8ff); box-shadow:0 0 18px #a0d8ff80,inset 0 0 10px #c8f0ffaa; }
+#section-games:checked ~ .section-glider { background:linear-gradient(135deg,#e0ceffaa,#cbb7f5); box-shadow:0 0 18px #cbb7f580,inset 0 0 10px #efe6ffaa; }
 body.in-reader #app-sections, body.keyboard-open #app-sections { display:none; }
 body[data-section]:not([data-section=home]) #header { position:relative; top:auto; }
 body[data-section]:not([data-section=home]) .glass-dock { display:none; }

@@ -242,7 +242,7 @@ function prepareLiveBookPage(book,pageNumber) {
       const sample=paragraphs.join('').slice(0,5000);
       const han=(sample.match(/\p{Script=Han}/gu)||[]).length;
       const kana=(sample.match(/[ぁ-ゖァ-ヺ]/gu)||[]).length;
-      leaf.chinese=han>=8 && kana<=Math.floor(han/60)
+      leaf.chinese=book.web||han>=8 && kana<=Math.floor(han/60)
         && /[的了这那们着过说麼這們著過說]/u.test(sample);
       if(leaf.chinese)return chineseBookRows(paragraphs);
       return workerBookRows(paragraphs);
@@ -256,6 +256,7 @@ function prepareLiveBookPage(book,pageNumber) {
         const removed=book.pages[keep.shift()];
         delete removed.tokenRows;
         delete removed.dictionary;
+        if(book.web)removed.paragraphs=[];
       }
       book.online.recentPages=keep;
     },error=>{

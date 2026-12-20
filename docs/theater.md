@@ -34,7 +34,7 @@
 
 ## 主分支合并版构建
 
-合并版为 0.799.873，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+合并版为 0.799.881，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
 
 在 Windows 上使用 PowerShell 7、JDK 21、Node 20、Python 3.11+、Android SDK 36、Build Tools 35.0.0、NDK 28.2.13676358 和 Apktool 3.0.3。先准备 [Rhine 构建说明](rhine-native-preview.md) 中固定的上游归档及本地保存的 799871 原始安装包。脚本校验输入摘要，复用已验证的 Flutter 代码与唱片模型，重新编译 Android 主程序和 GLES 渲染器。示例从仓库根目录运行。
 

@@ -1,7 +1,7 @@
 'use strict';
 
 const archiveSelection = {shelf:'',discover:''};
-const archiveModes = {shelf:'auto',discover:'archive'};
+const archiveModes = {shelf:'auto',discover:'grid'};
 try{
  const saved=localStorage.getItem('kotobloom.shelf.view');
  if(['grid','archive','list'].includes(saved))archiveModes.shelf=saved;
@@ -68,7 +68,7 @@ function coverTile(book){
   const action=findReadingBook(book.id)?'book-open':'open-online-book';
   const label=progress!==null?progress+'%':position?'读到第 '+position+(book.id.startsWith('ln-')?' 章':' 页'):'未读';
   const tile=`<button class="shelf-tile" data-action="${action}" data-value="${esc(book.id)}">
-    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${book.jacket ? shelfArt(book) : onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
+    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${book.web ? editionJacket(book) : book.jacket ? shelfArt(book) : onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
     <small>${label}</small></span><strong data-user-copy>${esc(book.title)}</strong>
     <span data-user-copy>${esc(book.author||book.source||'')}</span></button>`;
   if (!book.id.startsWith("ln-")) return tile;
@@ -113,7 +113,7 @@ function renderArchiveCollection(container,books,discovering) {
       <output aria-live="polite"></output>
       <button type="button" class="archive-icon" data-action="book-archive-step" data-value="1" aria-label="下一本">${icon('arrow',18)}</button>
     </div>
-    ${discovering?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">发现更多读物 →</button></header><div>${['夏目 漱石','太宰 治','宮沢 賢治'].map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="ja">${author}</button>`).join('')}</div></section>`}
+    ${discovering||webMode?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">发现更多读物 →</button></header><div>${['夏目 漱石','太宰 治','宮沢 賢治'].map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="ja">${author}</button>`).join('')}</div></section>`}
   </div>`;
   const stage=container.querySelector('.archive-stage'), deck=stage.firstElementChild;
   const parts=document.createElement('template');
@@ -126,10 +126,7 @@ function renderArchiveCollection(container,books,discovering) {
       </span>
     </span>
   </span>`;
-  // Match the ring to complete shelf cycles when possible. Recycled lanes
-  // then keep their own covers, even when a swipe goes around several times.
-  const slots=books.length>=7 && (archiveSlots-1)%books.length===0 ? archiveSlots-1 : archiveSlots;
-  const nodes=Array.from({length:slots},()=>{
+  const makeVolume=()=>{
     const element=parts.content.firstElementChild.cloneNode(true);
     deck.append(element);
     return {
@@ -137,17 +134,22 @@ function renderArchiveCollection(container,books,discovering) {
       code:element.querySelector('.archive-volume-code'),title:element.querySelector('.archive-volume-title'),
       author:element.querySelector('.archive-volume-author'),id:''
     };
-  });
-  activeArchive = {container,stage,deck,nodes,discovering,books:[],position:0,
+  };
+  activeArchive = {container,stage,deck,makeVolume,nodes:[],discovering,books:[],position:0,
     caption:container.querySelector('.archive-caption'),flip:container.querySelector('.archive-flip'),
     count:container.querySelector('output'),motion:0,target:null,infoIndex:-1,
-    pitch:11+Math.max(14,Math.min(18,stage.clientWidth*.043))};
+    pitch:27};
   archiveResize.observe(stage);
   setArchiveBooks(activeArchive,books);
 }
 
 function setArchiveBooks(view,books) {
   const changed=books.length!==view.books.length||books.some((book,i)=>book.id!==view.books[i]?.id);
+  // Only allocate visible books on finite shelves. For a loop, prefer
+  // complete cycles so recycled lanes keep their covers during a swipe.
+  const slots=books.length<7?books.length:(archiveSlots-1)%books.length===0?archiveSlots-1:archiveSlots;
+  while(view.nodes.length>slots)view.nodes.pop().element.remove();
+  while(view.nodes.length<slots)view.nodes.push(view.makeVolume());
   view.books=books;
   view.stage.parentElement.dataset.shelfSize=books.length===1?'single':books.length<7?'finite':'loop';
   if (changed) {
@@ -173,13 +175,10 @@ function archiveCaption(view,near,force=false) {
 
 function paintArchive(view,force=false) {
   const center=Math.round(archivePosition(view,view.position)), loop=view.books.length>=7;
-  const slots=view.nodes.length, first=center-Math.floor(slots/2);
+  const slots=view.nodes.length, first=loop?center-Math.floor(slots/2):0;
   const {pitch}=view;
   for (let lane=first;lane<first+slots;lane++) {
     const node=view.nodes[archiveIndex(lane,slots)], element=node.element;
-    const hidden=!loop&&(lane<0||lane>=view.books.length);
-    if (element.hidden!==hidden) element.hidden=hidden;
-    if (hidden) continue;
     const book=view.books[archiveIndex(lane,view.books.length)];
     // Order is absolute within the isolated deck. Only recycled books change layers.
     if (node.lane!==lane) {
@@ -195,12 +194,12 @@ function paintArchive(view,force=false) {
       element.querySelector('.shelf-no').textContent=String(archiveIndex(lane,view.books.length)+1).padStart(2,'0');
       const face=element.querySelector('.archive-volume-cover');
       face.querySelector('.shelf-art')?.remove();
-      if(book.jacket) face.insertAdjacentHTML('beforeend',shelfArt(book));
-      element.classList.toggle('illustrated',!!book.jacket);
+      if(book.web||book.jacket)face.insertAdjacentHTML('beforeend',book.web?editionJacket(book):shelfArt(book));
+      element.classList.toggle('illustrated',!!(book.web||book.jacket));
       node.title.textContent=book.title;
       node.author.textContent=book.author||'';
       const number=archiveIndex(lane,view.books.length)+1;
-      node.code.textContent='文庫  /  '+String(number).padStart(3,'0');
+      node.code.textContent=(book.web?'网文':'文庫')+'  /  '+String(number).padStart(3,'0');
     }
     const distance=lane-view.position;
     const weight=Math.abs(distance)<1.48 ? Math.cos(distance*Math.PI/2.96)**2 : 0;
@@ -296,6 +295,12 @@ function moveArchive(step,focus) {
   if (focus) document.querySelector(focus)?.focus({preventScroll:true});
 }
 
+function showDiscoverDetail(selected){
+  dialog(`<div class="archive-book-detail">${discoverBookRow(selected)}
+      <dl><div><dt>来源</dt><dd>青空文庫</dd></div>${selected.pages?`<div><dt>页数</dt><dd>${selected.pages}</dd></div>`:''}
+      <div><dt>书架状态</dt><dd>${onlineShelfIds().includes(selected.id)?'已加入书架':'可加入书架'}</dd></div></dl></div>`);
+}
+
 function openArchiveSelection(event) {
   if (performance.now()<ignoreArchiveClickUntil) return;
   const view=activeArchive;
@@ -310,9 +315,7 @@ function openArchiveSelection(event) {
   }
   const selected=view.books[archiveIndex(center,view.books.length)];
   if (view.discovering) {
-    dialog(`<div class="archive-book-detail">${discoverBookRow(selected)}
-      <dl><div><dt>来源</dt><dd>青空文庫</dd></div>${selected.pages?`<div><dt>页数</dt><dd>${selected.pages}</dd></div>`:''}
-      <div><dt>书架状态</dt><dd>${onlineShelfIds().includes(selected.id)?'已加入书架':'可加入书架'}</dd></div></dl></div>`);
+    showDiscoverDetail(selected);
     return;
   }
   if (view.motion) return;
@@ -393,10 +396,10 @@ function shelfCaption(book) {
   const meta=read?(part || ('第 '+page+(book.id.startsWith('ln-')?' 章':' 页'))):'未读';
   const action=findReadingBook(book.id)?'book-open':'open-online-book';
   return `<div class="edition-info">
-    <div class="edition-overline">KOTOBLOOM　/　文 庫</div>
+    <div class="edition-overline">KOTOBLOOM　/　${book.web?'网 文':'文 庫'}</div>
     <h2 lang="ja">${esc(book.title)}</h2>
     <p>${esc(book.author||book.source||'')}</p>
-    <div class="edition-meta"><span>${esc(meta)}</span><span>${count&&read?Math.round(100*page/count)+'%':count?count+' 页':''}</span></div>
+    <div class="edition-meta"><span>${esc(meta)}</span><span>${count&&read?Math.round(100*page/count)+'%':count?count+(book.web?' 章':' 页'):''}</span></div>
     <progress aria-label="阅读进度" value="${page}" max="${count||Math.max(1,page)}"></progress>
     <div class="edition-actions"><button data-action="${action}" data-value="${esc(book.id)}">${read?'继续阅读':'开始阅读'} ${icon('arrow',17)}</button>
     ${book.id.startsWith('ln-')?`<button data-action="novel-shelf-detail" data-value="${esc(book.id)}">章节与缓存</button>`:''}</div>
