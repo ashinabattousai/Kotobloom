@@ -47,6 +47,9 @@ body.reduce-transparency .book-toolbar{background:var(--panel-raised);backdrop-f
 .library-book-entry .personal-study-link { min-width:0; }
 @media (min-width:1000px) and (orientation:landscape) {
   body[data-route=book] main { padding-right:calc(372px + var(--safe-right,0px)); }
+  body[data-route=book]:not(:has(.book-peek-side)) main:has(.book-prose) {
+    padding-inline:calc(28px + var(--safe-left,0px)) calc(28px + var(--safe-right,0px));
+  }
   body[data-theme] .book-peek.book-peek-side { width:330px; }
   .book-peek-side .book-peek-content { min-width:0; }
 }

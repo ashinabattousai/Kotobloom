@@ -1,0 +1,32 @@
+[
+  {
+    "bookSourceName": "起点中文网",
+    "bookSourceUrl": "https://www.qidian.com",
+    "searchUrl": "/soushu/{{key}}.html"
+  },
+  {
+    "bookSourceName": "笔趣阁7",
+    "bookSourceUrl": "https://www.biquge7.xyz/",
+    "searchUrl": "/search?keyword={{key}}&page={{page}}",
+    "ruleSearch": {
+      "bookList": ".tui_1_item",
+      "name": ".title a@text",
+      "author": ".author@text",
+      "bookUrl": "a@href",
+      "intro": "p@text"
+    },
+    "ruleBookInfo": {
+      "name": "[property=\"og:novel:book_name\"]@content",
+      "author": "[property=\"og:novel:author\"]@content"
+    },
+    "ruleToc": {
+      "chapterList": ".list ul li a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": ".text@html",
+      "nextContentUrl": "text.下一页@href"
+    }
+  }
+]

@@ -163,3 +163,10 @@ SOFTWARE.
 
 食材原料的增补数据取自中国疾控中心营养与健康所发布的《中国食物成分表》公开查询平台。每条保留原始编号，可从份量页核对来源。营养值按每 100 克可食部，能量按 1 kcal = 4.184 kJ 换算。未提供数值的项目留空。
 https://nlc.chinanutri.cn/fq/
+
+## Reader dictionaries
+Reader lookup tables are extracted, reordered, filtered and compressed from the following databases. Each adapted dataset remains available under its indicated license.
+- CC-CEDICT, MDBG and CC-CEDICT contributors, https://www.mdbg.net/chinese/dictionary?page=cedict via cedict-json 1.3.20251213. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
+- EDICT2, Electronic Dictionary Research and Development Group, https://www.edrdg.org/ (JMdict.txt, CC BY-SA 4.0). Chinese-Japanese reverse index from chinese-ja.json (chinese-ja-license.txt).
+- English synonyms and sense labels from Wordset by Wordset, Inc. and Princeton WordNet 3.0, https://github.com/wordset/wordset-dictionary (Wordset.txt, CC BY-SA 4.0).
+- General American IPA and OpenCC character conversion notices in reader-phonetics.txt.

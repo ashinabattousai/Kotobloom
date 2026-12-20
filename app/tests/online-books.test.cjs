@@ -68,14 +68,26 @@ const server = createServer(async (request,response) => {
     await click('book-view','list');
     assert.equal(await page.locator('.bookshelf .book-shelf-row').count(),1);
     await click('book-shelf-tab','discover');
-    const result = page.locator('.discover-book');
+    const result = page.locator('#main .discover-book');
+    await page.locator('.edition-tile').first().click();
+    await page.locator('.archive-book-detail').waitFor();
+    await page.evaluate(()=>appBack());
+    const discoverSearch=page.locator('#book-shelf-search');
+    await discoverSearch.fill('秋の手紙');
+    await page.locator('#discover-matches .discover-book').waitFor();
+    assert.equal(await page.evaluate(()=>bookShelfTab),'discover');
+    await page.evaluate(()=>appBack());
+    assert.equal(await discoverSearch.inputValue(),'');
+    await click('book-view','archive');
     await result.waitFor();
     for (const width of [320,390,800,1120]) {
       await page.setViewportSize({width,height:800});
       const fit=await page.evaluate(()=>{
         const dock=document.querySelector('.archive-dock').getBoundingClientRect();
         const stage=document.querySelector('.archive-stage').getBoundingClientRect();
-        return {center:Math.abs(dock.left+dock.width/2-innerWidth/2),inside:stage.left>=0&&stage.right<=innerWidth+1,
+        const side=matchMedia('(min-width:960px) and (orientation:landscape)').matches;
+        return {center:side?Math.abs(dock.top+dock.height/2-innerHeight/2):Math.abs(dock.left+dock.width/2-innerWidth/2),
+          inside:(!side||dock.right<=stage.left)&&stage.left>=0&&stage.right<=innerWidth+1,
           overflow:document.documentElement.scrollWidth>innerWidth};
       });
       assert.ok(fit.center<=1&&fit.inside&&!fit.overflow,JSON.stringify({width,...fit}));

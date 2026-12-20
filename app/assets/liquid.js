@@ -52,7 +52,9 @@ function mapFor(w,h,r,mode){
  r=Math.min(w/2,h/2,Math.round(r/2)*2);
  const key=`${mode}:${w}:${h}:${r}`;if(maps.has(key))return maps.get(key);
  const scale=mode?Math.min(1.5,540/w,220/h):Math.min(.5,180/w,100/h),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
- const ctx=canvas.getContext('2d'),image=ctx.createImageData(canvas.width,canvas.height),rim=mode===2?clamp(Math.min(w,h)*.65,10,72):mode?optics.band:Math.min(18,r*.72);
+ // This offscreen map is immediately encoded. Keep it in CPU memory so a
+ // new control does not synchronously wait for the GPU's pending frame.
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),image=ctx.createImageData(canvas.width,canvas.height),rim=mode===2?clamp(Math.min(w,h)*.65,10,72):mode?optics.band:Math.min(18,r*.72);
  new Uint32Array(image.data.buffer).fill(0xff808080);
  for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
   const px=(x+.5)*w/canvas.width-w/2,py=(y+.5)*h/canvas.height-h/2;

@@ -216,7 +216,7 @@
       if(!item||typeof item.title!=='string'||!item.title.trim())continue;
       if(id.startsWith('ln-')){
         clean.onlineBookInfo[id]={id,title:item.title.slice(0,160),author:String(item.author||'').slice(0,120),
-          source:'轻小说书源',kind:'轻小说',summary:String(item.summary||'').slice(0,600),cover:'plum',dynamic:true,
+          ...(item.web===true?{source:'网文书源',kind:'网文',web:true,bid:/^(?:b7-)?\d{1,15}$/.test(item.bid)?item.bid:''}:{source:'轻小说书源',kind:'轻小说'}),summary:String(item.summary||'').slice(0,600),cover:'plum',dynamic:true,
           ...(Number.isInteger(item.pages)&&item.pages>0&&item.pages<10000?{pages:item.pages}:{})};
         continue;
       }
@@ -231,6 +231,7 @@
       return {
         page:value.page,
         paragraph:Math.max(0,Math.min(2000,Number.isInteger(value.paragraph)?value.paragraph:0)),
+        ...(Number.isInteger(value.fragment)?{fragment:Math.min(3000,Math.max(0,value.fragment))}:{}),
         offset:Math.max(-200,Math.min(3000,Number(value.offset)||0))
       };
     };
@@ -274,7 +275,7 @@
     const fontPreference=value=>['system','sans','serif'].includes(value)?value:'system';
     clean.studyFonts={ja:fontPreference(s.studyFonts?.ja),en:fontPreference(s.studyFonts?.en)};
     const prefs=s.readerPrefs;
-    if(prefs&&typeof prefs==='object')clean.readerPrefs={
+    if(prefs&&typeof prefs==='object')clean.readerPrefs=typeof cleanReaderPrefs==='function'?cleanReaderPrefs(prefs):{
       paper:['paper','sepia','sage','night'].includes(prefs.paper)?prefs.paper:'',
       font:['serif','sans','system'].includes(prefs.font)?prefs.font:'',
       lineHeight:['compact','normal','relaxed'].includes(prefs.lineHeight)?prefs.lineHeight:'normal',

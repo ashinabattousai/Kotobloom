@@ -353,10 +353,7 @@ body {
 body[data-theme="dark"] { --frame: #ffffff38; }
 body[data-tape-theme=clubroom] { --pattern: repeating-linear-gradient(0deg,#88451e 0 1px,transparent 1px 12px),repeating-linear-gradient(90deg,#88451e 0 1px,transparent 1px 12px); }
 body[data-tape-theme=after-school] { --pattern: radial-gradient(circle,#303067 1.5px,transparent 2px) 0 0/9px 9px,repeating-conic-gradient(at 100% 10%,transparent 0 9deg,#303067 9.3deg,transparent 10deg); }
-body[data-section=food-diary] { --blob-1: #ffad8b; --blob-2: #ffe8ad; --blob-3: #ade5cd; --blob-4: #f2a6bc; }
-body[data-theme=dark][data-section=food-diary] { --blob-1: #734735; --blob-2: #645128; --blob-3: #244941; --blob-4: #592d42; }
-body[data-section=music] { --blob-1: #c4b8ff; --blob-2: #ffc0dc; --blob-3: #a9d8ff; --blob-4: #ffd9b0; --cover-a: #6a5ad8; --cover-b: #ff8fc4; }
-body[data-theme=dark][data-section=music] { --blob-1: #413469; --blob-2: #683453; --blob-3: #294765; --blob-4: #63472f; }
+body[data-section=music] { --cover-a: #6a5ad8; --cover-b: #ff8fc4; }
 body[data-theme][data-tape-theme].reduce-transparency {
   --surface: var(--panel);
   --card: var(--panel);

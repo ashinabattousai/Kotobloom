@@ -2,11 +2,11 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-**当前版本 [v0.799.873](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.799.873)** · [下载 Android 安装包](https://github.com/ashinabattousai/Kotobloom/releases/download/v0.799.873/Kotobloom-v0.799.873-arm64.apk) · [内容源目录](sources/README.md) · [版本与构建](版本与构建说明.md)
+**当前版本 [v0.799.881](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.799.881)** · [下载 Android 安装包](https://github.com/ashinabattousai/Kotobloom/releases/download/v0.799.881/Kotobloom-v0.799.881-arm64.apk) · [内容源目录](sources/README.md) · [版本与构建](版本与构建说明.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
-在手机或平板上切换学习、饮食、影音和游戏。「影音」包含原生唱片室和放映室。小说书架支持滑动选书、网格与列表，搜索结果会直接显示在书架内。
+在手机或平板上切换学习、阅读、饮食、影音和游戏。「影音」包含原生唱片室和放映室。小说书架支持滑动选书、网格与列表，搜索结果会直接显示在书架内。
 
 [轻小说与 OPDS](docs/novel-sources.md) · [唱片室](docs/rhine-native-preview.md) · [放映室](docs/theater.md) · [同步与 Anki](docs/sync-and-listening.md) · [游戏同步](game-service/README.md)
 
@@ -15,7 +15,8 @@
 | 想做什么 | 应用入口 |
 | --- | --- |
 | 继续上次学习或做一组英日翻译 | **今天**。可继续当前材料，也可直接做句子翻译或查看到期复习。 |
-| 查词、收藏和读原文 | **资料库**。包括分级词库、例句、语法、小说、书架和工作材料。点词可查释义，收藏后可回到原句。底栏的查词按钮可随时使用。 |
+| 看轻小说和网文 | **阅读**。切换频道后可搜索、发现作品和管理书源。两边共用阅读设置和中英日查词侧栏，学习首页可以继续阅读。 |
+| 查词、收藏和读原文 | **资料库**。包括分级词库、例句、语法和工作材料。点词可查释义，收藏后可回到原句。底栏的查词按钮可随时使用。 |
 | 听力、跟读和输入练习 | **练习**。支持整段与逐句播放、录音对听、拼写和翻译。12 段短篇听力自带音频，可离线播放。 |
 | 用自己的音频和字幕练听力 | **练习 → 我的听力材料**。选择本机音频及对应的 SRT 或 WebVTT 字幕，点字幕重听一句，也能校时、收藏并续播。 |
 | 看日语单词的音高 | **练习 → 日语声调**。按词形或假名离线查询，图示降调位置及后接助词时的音高。日语词卡也会显示匹配的数据。 |
@@ -25,7 +26,8 @@
 
 ## 书源、音源与番剧
 
-- 在 **资料库 → 书架 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn、菠萝包、小説を読もう！或城邦讀書花園。OPDS 目录包括维基文库、textos.info 和 The Anarchist Library。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
+- 在 **阅读 → 网文 → 书源** 管理起点中文网和笔趣阁7。搜索时会排除已检测到章节限制的作品，详见[网文筛选与续读](docs/web-novel-preview.md)。
+- 在 **阅读 → 轻小说 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn、菠萝包、小説を読もう！或城邦讀書花園。OPDS 目录包括维基文库、textos.info 和 The Anarchist Library。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
 - 在 **影音 → 唱片室 → 在线音源 → 自定义音源** 添加 Kevin MacLeod、Open Music Archive 或 Internet Archive 音乐与有声书。Navidrome 等 OpenSubsonic 服务器使用自己的 HTTPS 地址和账号。
 - 在 **影音 → 放映室 → 番剧** 按番名搜索或从新番时间表选片。进入 **片源管理** 可启用、下载、更新 [KazumiRules](https://github.com/Predidit/KazumiRules) 规则，查看原始链接。
 

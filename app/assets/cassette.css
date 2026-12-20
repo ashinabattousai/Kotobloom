@@ -85,7 +85,7 @@
    grid-template-columns:minmax(0,1fr) min(42%,390px) minmax(0,1fr);
   }
   #header .header-actions{grid-column:3;justify-self:end}
-  .app>#app-sections{grid-area:1/1;align-self:center;margin:0 auto;width:min(37%,390px)}
+  .app>#app-sections{grid-area:1/1;align-self:center;margin:0 auto;width:min(39%,450px)}
   #main{grid-area:2/1}
  }
  #app-sections label{min-height:44px}
@@ -170,6 +170,23 @@
  body:is([data-section=music],[data-section=games]) .glass-dock{display:flex}body:is([data-section=music],[data-section=games]) #nav,body:is([data-section=music],[data-section=games]) .dock-search{display:none}
  html:has(body[data-route=rhine]),body[data-route=rhine] { overflow:hidden; }
  body[data-route=rhine] #main { padding-bottom:0; }
+ /* Match the actual panel boundary, including safe areas and open menus.
+    The native rack sits behind this scene, the interactive HUD above it. */
+ html:has(body[data-route=rhine]), body[data-route=rhine], body[data-route=rhine] :is(.app,#main) {
+  background:transparent!important;
+ }
+ body[data-route=rhine] .ambient-scene {
+  --edge:var(--record-edge,100%);
+  --stage:calc(100% - var(--edge));
+  mask-image:linear-gradient(to bottom,#000 var(--edge),
+    #000e calc(var(--edge) + var(--stage)*.10),
+    #0004 calc(var(--edge) + var(--stage)*.32),
+    #0000 calc(var(--edge) + var(--stage)*.54),
+    #0000 78%,#0004 95%,#0000 100%);
+ }
+ body[data-route=rhine].reduce-transparency .ambient-scene { display:block;background:var(--floor) }
+ body[data-route=rhine].reduce-transparency .ambient-scene :is(.room-light,.aurora),
+ body[data-route=rhine].reduce-transparency .ambient-scene::before {display:none}
  body[data-route=rhine] :is(.glass-dock,#media-mini-slot) { display:none; }
  @media (min-width:960px) and (orientation:landscape), (min-width:600px) and (orientation:landscape) and (max-height:500px) {
  body:not(.in-reader) { padding-inline-start:calc(var(--side-dock-width,84px) + 14px + var(--safe-left,0px)); }
@@ -244,19 +261,10 @@
  @media(max-width:560px){.arcade-grid{grid-template-columns:minmax(0,1fr)}.recent-games{order:-1}.personal-current{text-align:center;font-size:22px}.personal-cue{min-width:0}.personal-layout{gap:12px}.quick-panel{z-index:60}}
 }
 @layer motion {
- @keyframes aurora{to{transform:translate3d(-3%,2%,0) rotate(4deg) scale(1.05)}}
  @keyframes reel{to{transform:rotate(360deg)}}
- @keyframes enter-card{from{opacity:0;transform:translateY(12px)}}
- @keyframes room-in{from{opacity:0}}
  @media(prefers-reduced-motion:no-preference){
- body[data-route=home]:not(.keyboard-open,.reduce-transparency) .aurora{animation:aurora 40s ease-in-out infinite alternate}
  body:not(.reduce-transparency) .personal-player .reels b{animation:reel 2s linear infinite paused}
  body:not(.reduce-transparency) .personal-player.disc-playing .reels b{animation-play-state:running}
- body:not(.reduce-transparency) :is(.study-home-layout,.arcade-grid,.personal-layout)>*{animation:enter-card .42s cubic-bezier(.22,1,.36,1) backwards}
- body:not(.reduce-transparency) :is(.study-home-layout,.arcade-grid,.personal-layout)>:nth-child(2){animation-delay:50ms}
- body:not(.reduce-transparency) .study-home-layout>:nth-child(3){animation-delay:100ms}
- body:not(.reduce-transparency) .study-home-layout>:nth-child(4){animation-delay:150ms}
- .room-light.arrive{animation:room-in .6s ease-out}
  }
 }
 @layer utilities{
@@ -338,7 +346,6 @@
  body:not(.keyboard-open,.in-reader) #header .header-tools{display:flex}
  body #header:has(.quick-tools[open]){z-index:45!important}
 }
-.room-departure{position:absolute;inset:-12%;pointer-events:none}
 
 @layer utilities{
  .room-nav{pointer-events:auto}
@@ -450,14 +457,15 @@ body[data-show-chinese=false] :is([lang=zh],[lang=zh-CN]):not(html){display:none
   --archive-label:color-mix(in srgb,var(--accent) 22%,#20202a);
   --archive-label-ink:#fcfcf8; --archive-glass:var(--panel-raised);
   --archive-accent:var(--accent);
+ }
+ body[data-route=book] {
   padding-inline:0; background:var(--archive-paper); color:var(--ink);
  }
  body[data-theme=dark]:is([data-route=books],[data-route=book]) {
   --archive-reading:#1c1d1b;
  }
 
- body:is([data-route=book],[data-route=books]) .ambient-scene,
- body[data-route=books] :is(#header,#app-sections,.glass-dock) { display:none; }
+ body[data-route=book] .ambient-scene, body[data-route=books] .glass-dock { display:none; }
  body[data-route=books] main {
   max-width:1100px;
   padding:12px max(20px,var(--safe-right,0px)) var(--bottom-reserve) max(20px,var(--safe-left,0px));
@@ -1193,35 +1201,6 @@ body[data-route=music] #main > .record-room[data-track]:is([data-record-mode=pla
 .record-room[data-record-mode=lyrics] .record-back-sleeve {display:inline-flex;align-items:center;min-height:44px;font-weight:650;}
 .record-room[data-record-mode=lyrics] .record-header .media-stages {display:none!important;}
 
-body.media-gallery .ambient-scene {background:var(--gallery-paper);}
-body.media-gallery .ambient-scene :is(.room-light,.room-departure),
-body.media-gallery .ambient-scene::after {display:none;}
-body.media-gallery .ambient-scene .aurora {
- inset:0 0 auto;
- height:128px;
- opacity:.22;
- background:radial-gradient(ellipse at 24% 0%,var(--gallery-pick),transparent 75%);
- mask-image:linear-gradient(#000,transparent);
-}
-body.media-gallery #header {
- display:flex;
- min-height:44px;
- gap:8px;
- margin:4px clamp(12px,4vw,32px) 6px;
- padding:0;
- color:var(--gallery-ink);
-}
-body.media-gallery #header .brand {display:flex;align-items:center;gap:6px;min-width:0;flex:1;}
-body.media-gallery #header .brand-icon {width:25px;height:25px;min-width:25px;color:var(--gallery-action);box-shadow:none;background:none;}
-body.media-gallery #header .brand-icon svg {width:24px;height:24px;}
-body.media-gallery #header .brand-wordmark {
- display:block;
- min-width:0;
- white-space:nowrap;
- font:700 clamp(11px,3.6vw,16px)/1.2 system-ui,sans-serif;
- color:var(--gallery-ink);
-}
-body.media-gallery #header .header-actions {display:flex;align-items:center;gap:4px;}
 body.media-gallery #header :is(.header-tools,.quick-panel [aria-label="学习语言"]) {display:none;}
 body.media-gallery #main .media-stages {display:none;}
 .rhine-source-sheet > .row + .record-source-status:empty {display:none;}
@@ -1266,11 +1245,6 @@ body.media-gallery .theater-room input:not([type=range]),body.media-gallery .the
 body.media-gallery .theater-transport input[type=range] {accent-color:var(--gallery-action);}
 body.media-gallery .theater-cue {border-color:var(--line);}
 body.media-gallery:not(.theater-native) #theater-stage {background:#080710;}
-@media (min-width:1040px) {
- body.media-gallery .app>#header {grid-area:1/1;}
- body.media-gallery .app>#app-sections {grid-area:2/1;}
- body.media-gallery .app>#main {grid-area:3/1;}
-}
 #main .record-room[data-record-mode=lyrics] {isolation:isolate;position:relative;}
 #main .record-room[data-record-mode=lyrics]::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
  background:linear-gradient(110deg,color-mix(in srgb,var(--panel) 94%,transparent),color-mix(in srgb,var(--panel) 76%,transparent)),var(--record-poster,none) center/cover;
@@ -1476,7 +1450,7 @@ body.media-gallery:not(.theater-native) #theater-stage {background:#080710;}
 }
 
 /* Keep the cassette rails and the native player clear of page content. */
-body:is([data-section=food-diary],[data-section=games]) #header :is(.header-tools,.quick-panel .switch) {
+body:is([data-section=books],[data-section=food-diary],[data-section=games]) #header :is(.header-tools,.quick-panel .switch) {
   display:none;
 }
 body[data-theme=dark] #app-sections {
@@ -1846,7 +1820,7 @@ body[data-tape-theme][data-theme=dark] {
 }
 /* Magnify the left side of the illustration to give the rails real scenery
    to refract. Reserve the in-focus portrait for the study card. */
-body[data-tape-theme]:not(.media-gallery,.in-reader,[data-route=books],[data-route=book],[data-section=music]) .ambient-scene::before {
+body[data-tape-theme]:not(.in-reader) .ambient-scene::before {
  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
  background:var(--scene) left top / max(180%,155dvh) auto no-repeat;
  opacity:var(--scene-strength);
@@ -1956,18 +1930,13 @@ body.media-gallery[data-theme=dark] {
  --gallery-action:var(--scene-flash);
  --gallery-on-action:var(--scene-night);
 }
-body.media-gallery .ambient-scene::before {
- content:"";position:absolute;inset:0 0 auto;height:calc(132px + env(safe-area-inset-top));
- background:var(--scene) left 28% / 170% auto no-repeat;
- opacity:var(--scene-strength);
- mask-image:linear-gradient(#000 0%,#000c 48%,transparent 100%);
- pointer-events:none;
-}
-/* The same header footprint keeps the shared rail stationary when changing rooms. */
+/* Keep the brand, section rail and tools on the same baseline across rooms. */
+body[data-section]:not(.in-reader) #header {min-height:68px}
 @media (max-width:1039px) {
- body:is([data-route=home],[data-route=food-diary],[data-route=games],.media-gallery) #header {
-  min-height:64px;margin-block:6px 0;padding-block:5px;
- }
+ body[data-section]:not(.in-reader) #header {min-height:66px;margin-block:6px 0;padding-block:5px}
+}
+@media (max-width:699px) {
+ body[data-section]:not(.in-reader) #header {min-height:64px}
 }
 body.media-gallery #header .media-stages {gap:0;padding:3px}
 @layer accessibility {
@@ -2128,12 +2097,8 @@ body[data-route=rhine] #header .quick-panel .header-settings {box-shadow:none!im
 #app-sections label {isolation:isolate;position:relative}
 #app-sections label::before {
  content:'';position:absolute;inset:2px;border-radius:inherit;z-index:-1;pointer-events:none;
- background:linear-gradient(130deg,var(--section-tone),transparent 88%);opacity:.09;
+ background:linear-gradient(130deg,var(--scene-line),transparent 88%);opacity:.09;
 }
-#app-sections label[for=section-home] {--section-tone:var(--scene-line)}
-#app-sections label[for=section-food-diary] {--section-tone:color-mix(in srgb,var(--scene-line),#edb54d 58%)}
-#app-sections label[for=section-music] {--section-tone:color-mix(in srgb,var(--scene-line),#ad86f8 54%)}
-#app-sections label[for=section-games] {--section-tone:color-mix(in srgb,var(--scene-line),#52c896 52%)}
 #app-sections input:checked+label::before {opacity:.18}
 body[data-theme=dark] #app-sections label {--scene-line:var(--scene-flash)}
 #lyric-options {display:grid;gap:6px}
@@ -2208,7 +2173,7 @@ body[data-theme=dark] #app-sections label {--scene-line:var(--scene-flash)}
 #capture-matches button {background:none;text-align:start;color:var(--ink);width:100%;padding:9px;border:0;border-bottom:1px solid var(--line);display:grid;gap:3px}
 #capture-matches button small {color:var(--muted)}
 
-/* Keep the four-tab rail and its moving selection free of outlines. */
+/* Keep the section rail and its moving selection free of outlines. */
 body[data-theme] #app-sections,
 body[data-theme] #app-sections .section-glider {
  border-color:transparent!important;
