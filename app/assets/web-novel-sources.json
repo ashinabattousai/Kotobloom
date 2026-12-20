@@ -1,0 +1,37 @@
+[
+  {
+    "id": "a379803784aa31a1f773",
+    "name": "起点中文网",
+    "group": "起点",
+    "base": "https://m.qidian.com/",
+    "mobileQidian": true
+  },
+  {
+    "id": "4612e32e3343d43fbc6f",
+    "name": "笔趣阁7",
+    "group": "笔趣阁",
+    "base": "https://www.biquge7.xyz/",
+    "adapter": "legado-b7",
+    "searchUrl": "/search?keyword={{key}}&page={{page}}",
+    "ruleSearch": {
+      "bookList": ".tui_1_item",
+      "name": ".title a@text",
+      "author": ".author@text",
+      "bookUrl": "a@href",
+      "intro": "p@text"
+    },
+    "ruleBookInfo": {
+      "name": "[property=\"og:novel:book_name\"]@content",
+      "author": "[property=\"og:novel:author\"]@content"
+    },
+    "ruleToc": {
+      "chapterList": ".list ul li a",
+      "chapterName": "text",
+      "chapterUrl": "href"
+    },
+    "ruleContent": {
+      "content": ".text@html",
+      "nextContentUrl": "text.下一页@href"
+    }
+  }
+]

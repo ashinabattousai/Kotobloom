@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import json
+import runpy
 import sys
 import zipfile
 
@@ -77,6 +78,18 @@ def sync_presets(destination: Path, check: bool) -> None:
                 stale.append(path.name)
             else:
                 path.write_bytes(data)
+    # Only ship the public, declarative fields understood by the native adapters.
+    extract = runpy.run_path(str(ROOT / "import-legado.py"))["extract"]
+    web = extract(json.loads(read_source(ROOT / "web-novel" / "bookSource.json")))
+    if [s["base"] for s in web] != ["https://m.qidian.com/", "https://www.biquge7.xyz/"]:
+        raise ValueError("Missing or unsupported web novel rule")
+    catalog = destination.parent / "web-novel-sources.json"
+    data = (json.dumps(web, ensure_ascii=False, indent=2) + "\n").encode()
+    if not catalog.is_file() or read_source(catalog) != data:
+        if check:
+            stale.append(catalog.name)
+        else:
+            catalog.write_bytes(data)
     rules = []
     for file in sorted((ROOT / "anime").glob("*.json"), key=lambda p: p.name.lower()):
         rule = json.loads(read_source(file))
@@ -96,7 +109,7 @@ def sync_presets(destination: Path, check: bool) -> None:
             snapshot.write_bytes(packed + b"\n")
     if stale:
         raise SystemExit("Outdated or missing presets: " + ", ".join(stale))
-    print(f"Synced {len(BOOK_PRESETS)} book sources, {len(PLUGIN_PRESETS)} music plugins and {len(rules)} anime rules")
+    print(f"Synced {len(BOOK_PRESETS)} book sources, {len(web)} web novel sources, {len(PLUGIN_PRESETS)} music plugins and {len(rules)} anime rules")
 
 
 if __name__ == "__main__":

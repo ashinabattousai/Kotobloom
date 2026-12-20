@@ -5,6 +5,7 @@ app/assets/source-presets/*.js text eol=lf
 *.jpg binary
 *.pdf binary
 *.gz binary
+app/resources/upstream/reader-ipa-en_US.txt text eol=lf
 app/assets/lookup-order.js text eol=lf
 app/assets/study-resources-preview.js text eol=lf
 app/assets/word-card-defaults.js text eol=lf
