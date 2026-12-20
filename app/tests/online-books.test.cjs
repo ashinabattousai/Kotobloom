@@ -80,8 +80,8 @@ const server = createServer(async (request,response) => {
       });
       assert.ok(fit.center<=1&&fit.inside&&!fit.overflow,JSON.stringify({width,...fit}));
     }
-    await click('book-archive-search');
-    const input = page.locator('#book-discover-query');
+    await click('book-shelf-tab','shelf');
+    const input = page.locator('#book-shelf-search');
     await input.fill('unknown');
     assert.equal(await result.count(),0);
     await input.fill('ブンコ アオイ');
@@ -89,6 +89,7 @@ const server = createServer(async (request,response) => {
     await input.press('Enter');
     assert.notEqual(await input.evaluate(node=>node===document.activeElement),true);
     await click('add-online-book',id);
+    await page.locator('#book-shelf-search').fill('');
     assert.equal(await page.evaluate(()=>window.bookDownloads),0);
     await click('book-shelf-tab','shelf');
     await page.evaluate(()=>{sessionStorage.failBook='1';});

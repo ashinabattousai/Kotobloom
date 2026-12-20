@@ -87,14 +87,14 @@
  const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return closeFloatingDisclosures(null,true)||back();}finally{AppMotion.back=false;}};
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;const el=e.target.closest('button,a[href],summary');
-  if(!el||el.disabled||el.closest('#nav'))return;
+  if(!el||el.disabled||el.closest('#nav,.archive-stage'))return;
   release();pressed=el;start={x:e.clientX,y:e.clientY};
   if(!reduced.matches)pressAnimation=el.animate([{scale:'1'},{scale:'.975'}],{duration:90,fill:'forwards',easing:'ease-out'});
  },{passive:true});
  document.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>10)release();},{passive:true});
  for(const type of ['pointerup','pointercancel'])document.addEventListener(type,release,{passive:true});
  window.addEventListener('blur',release);
- document.addEventListener('click',e=>{const el=e.target.closest('button,a[href],summary');if(!e.isTrusted||!el||el.disabled)return;const now=performance.now();if(now-lastHaptic<80)return;lastHaptic=now;window.Android?.haptic?.();},true);
+ document.addEventListener('click',e=>{const el=e.target.closest('button,a[href],summary');if(!e.isTrusted||!el||el.disabled||el.matches('.archive-stage'))return;const now=performance.now();if(now-lastHaptic<80)return;lastHaptic=now;window.Android?.haptic?.();},true);
  window.addEventListener('app-insets-change',()=>{
   if(document.body.classList.contains('keyboard-open'))stopPageMotion();
  });

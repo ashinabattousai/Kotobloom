@@ -38,7 +38,14 @@ body.theater-native #theater-stage { background:transparent; }
 .theater-offsets { display:flex; flex-wrap:wrap; gap:8px 14px; }
 .theater-track-controls label { display:flex; align-items:center; gap:6px; }
 .theater-track-controls label input { width:6em!important; }
-#theater-note:not(:empty) { background:var(--theater-panel); border-radius:12px; padding:10px 14px; }
+#theater-stage #theater-note:not(:empty) {
+ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:1;
+ text-align:center; border-radius:12px; padding:10px 14px; margin:0; width:max-content; max-width:90%;
+ color:white; background:#0c0c16d9;
+}
+body.theater-native #theater-stage::before {
+ content:""; position:absolute; inset:var(--film-y,0) var(--film-x,0); box-shadow:0 0 0 100vmax #060509; pointer-events:none;
+}
 #theater-note:empty { display:none; }
 .theater-transcript { max-height:min(56dvh,580px); overflow:auto; overscroll-behavior:contain; margin-top:6px; }
 .theater-cue { padding:5px 8px 10px; border-bottom:1px solid #4e405f; }
@@ -55,7 +62,7 @@ body.theater-native #theater-stage { background:transparent; }
 .tape-snapshot { display:block; width:min(100%,640px); height:auto; margin:8px 0; border-radius:10px; }
 body.theater-immersive :is(#header,#app-sections,.theater-header,.theater-track-controls,.theater-film-head [data-theater-action=panel]) { display:none!important; }
 body.theater-immersive :is(.app,#main,.theater-room) { width:100%; max-width:none; margin:0; padding:0; }
-body.theater-immersive .theater-room {
+body.theater-immersive #main .theater-room {
  min-height:100dvh; padding:var(--safe-top,0px) var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px);
 }
 body.theater-immersive .theater-room > section {
@@ -96,4 +103,53 @@ body.theater-immersive #theater-seek { margin-block:2px; }
 @media (orientation:portrait) and (max-width:700px) {
  .theater-transport .row { gap:4px; }
  .theater-tabs { margin-inline-start:0; }
+}
+
+.theater-player { min-width:0; }
+.theater-player .theater-transport { position:relative; }
+.theater-playbar { align-items:center; }
+.theater-playbar [data-theater-action=jump] { font-variant-numeric:tabular-nums; }
+.theater-player .theater-rate,.theater-episode-prefs label {
+ display:inline-flex; align-items:center; min-height:42px; gap:6px; white-space:nowrap;
+}
+.theater-player .theater-rate select { width:auto; }
+.theater-player .theater-playback-tools summary { min-height:42px; }
+.theater-player .theater-playback-tools > .row { background:var(--surface,var(--theater-panel)); border-color:var(--line,#665479); }
+.theater-episode-prefs {
+ display:flex; flex:1 0 100%; flex-wrap:wrap; gap:6px 14px; align-items:center;
+ border-top:1px solid var(--line,#665479); padding-top:8px; font-size:.9rem;
+}
+.theater-room .theater-episode-prefs input[type=number] { width:4.5em; }
+.theater-room .theater-episode-prefs input[type=checkbox] { width:20px; height:20px; accent-color:var(--gallery-action,#9e71bb); }
+.theater-player[data-anime=true] .theater-playbar { justify-content:center; }
+.theater-player[data-anime=true] .theater-position {
+ display:grid; align-items:center; grid-template-columns:minmax(0,1fr) auto; gap:10px; font-size:.86rem;
+}
+.theater-player[data-anime=true] .theater-position time { white-space:nowrap; }
+body.theater-immersive .glass-dock { display:none!important; }
+body.media-gallery.theater-immersive,body.media-gallery.theater-immersive #main { padding:0!important; }
+@media (max-width:520px) {
+ .theater-player[data-anime=true] .theater-transport { padding-inline:6px; }
+ .theater-player .theater-playbar { gap:2px; }
+ .theater-room .theater-player .theater-playbar > :is(.small-link,.btn),
+ .theater-player .theater-playback-tools summary { padding-inline:6px; font-size:13px; }
+ .theater-player .theater-playbar > .btn { min-width:50px; width:auto; }
+}
+.theater-film-head[data-anime=true] { flex-wrap:nowrap; padding:4px; gap:6px; }
+.theater-film-head[data-anime=true] h2 {
+ flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:clamp(15px,2vw,20px);
+}
+.theater-film-head[data-anime=true] > .row { flex:none; gap:4px; }
+.theater-player[data-anime=true] .theater-playback-tools > .row { justify-content:center; }
+.theater-player[data-anime=true] .theater-playback-tools .small-link:disabled { display:none; }
+.theater-player[data-anime=true] .theater-playbar > .btn { flex:0 0 auto; }
+.theater-player[data-anime=true] .theater-episode-prefs { justify-content:center; }
+@media (min-width:760px) and (orientation:landscape) {
+ body:not(.theater-immersive) .theater-player[data-anime=true] #theater-stage {
+  max-width:100%; max-height:max(230px,calc(100dvh - 375px)); margin-inline:auto;
+ }
+}
+@media (max-width:520px) {
+ #main .theater-player[data-anime=true] .theater-playbar > .btn { padding-inline:8px; }
+ .theater-player[data-anime=true] .theater-playback-tools > .row { max-height:min(320px,53dvh); }
 }

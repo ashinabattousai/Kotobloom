@@ -11,10 +11,7 @@ const assets=path.join(root,'app/assets/source-presets');
 
 for (const [folder,bundle,action] of [
  ['incompetech','incompetech','stream'],
- ['open-music','open-music','stream'],
- ['blender-films','blender','streams'],
- ['w3school','w3school','streams'],
- ['nasa','nasa','streams']
+ ['open-music','open-music','stream']
 ]) {
  test(`${bundle} has a bundled source and playable items within its declared domains`,async()=>{
   assert.ok(fs.statSync(path.join(assets,bundle+'.kotoplug')).size>0);
@@ -32,7 +29,6 @@ for (const [folder,bundle,action] of [
    const parsed=new URL(stream.url);
    assert.equal(parsed.protocol,'https:');
    assert.ok(manifest.network.domains.includes(parsed.hostname),parsed.hostname);
-   if(action==='streams')assert.equal(stream.format,'mp4');
   }
  });
 }
@@ -45,4 +41,53 @@ test('all five bundled novel presets match their source files',()=>{
  assert.equal(read('app/assets/source-presets/kakuyomu.js'),
   read('sources/kakuyomu/upstream.js')+'\n'+read('sources/kakuyomu/compat.js'));
  assert.equal(read('app/assets/source-presets/wanderinginn.js'),read('sources/wanderinginn/upstream.js'));
+});
+
+test('Archive audio resolves search, album and stream within its declared host',async()=>{
+ const dir=path.join(root,'sources/archive-audio');
+ const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
+ const context={module:{exports:{}},encodeURIComponent,koto:{http:{request:async({url})=>{
+  assert.equal(new URL(url).hostname,'archive.org');
+  return {status:200,json:url.includes('/metadata/')?
+   {files:[{name:'Chapter 1.mp3',size:42000,length:'02:00'},{name:'sample.mp3',size:25000}]}:
+   {response:{numFound:1,docs:[{identifier:'novel',title:'Novel'}]}}};
+ }}}};
+ vm.runInNewContext(fs.readFileSync(path.join(dir,'main.js'),'utf8'),context);
+ const plugin=context.module.exports;
+ const [album]=(await plugin.search({query:'Novel'})).items;
+ const tracks=(await plugin.album(album)).items;
+ assert.equal(tracks.length,1);
+ const audio=await plugin.stream(tracks[0]);
+ assert.equal(audio.url,'https://archive.org/download/novel/Chapter%201.mp3');
+ assert.ok(manifest.network.domains.includes(new URL(audio.url).hostname));
+});
+
+test('every packaged media source has a native installer and a visible preset',()=>{
+ const java=fs.readFileSync(path.join(root,'app/src/com/kotobloom/app/MusicPluginActions.java'),'utf8');
+ for(const folder of fs.readdirSync(path.join(root,'sources'))){
+  const file=path.join(root,'sources',folder,'manifest.json');
+  if(!fs.existsSync(file))continue;
+  const {kind,id}=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(kind,'music');
+  const key=folder;
+  const ui=fs.readFileSync(path.join(root,'app/assets','plugin-ui.js'),'utf8');
+  assert.ok(ui.includes("['"+key+"','"+id+"'"),folder);
+  assert.ok(java.includes('kind.equals("'+kind+'") && id.equals("'+key+'"))file="'+key+'.kotoplug"'),folder);
+  assert.ok(fs.statSync(path.join(assets,key+'.kotoplug')).size>0,folder);
+ }
+});
+
+test('theater ships only anime rules and local video support',()=>{
+ const rules=require('../assets/kazumi-rules.json');
+ const files=fs.readdirSync(path.join(root,'sources/anime')).filter(f=>f.endsWith('.json'));
+ assert.ok(rules.length>0);
+ assert.equal(files.length,rules.length);
+ for(const rule of rules){
+  assert.deepEqual(rule,JSON.parse(fs.readFileSync(path.join(root,'sources/anime',rule.name+'.json'),'utf8')));
+ }
+ assert.equal(new Set(rules.map(r=>r.name)).size,rules.length);
+ const media=fs.readdirSync(assets).filter(f=>f.endsWith('.kotoplug')).sort();
+ const music=fs.readdirSync(path.join(root,'sources')).filter(d=>fs.existsSync(path.join(root,'sources',d,'manifest.json')));
+ assert.deepEqual(media,music.map(d=>d+'.kotoplug').sort());
+ assert.doesNotMatch(fs.readFileSync(path.join(root,'app/assets/theater-ui.js'),'utf8'),/pluginPreset|browseServer/);
 });

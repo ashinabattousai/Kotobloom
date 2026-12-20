@@ -13,6 +13,6 @@
     <provider android:name="com.kotobloom.app.AnkiMediaProvider" android:authorities="com.kotobloom.app.anki-media" android:exported="false" android:grantUriPermissions="true" />
     <provider android:name="com.kotobloom.app.AppUpdateProvider" android:authorities="com.kotobloom.app.updates" android:exported="false" android:grantUriPermissions="true" />
     <service android:name="com.kotobloom.app.MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-    <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
+    <activity android:name=".MainActivity" android:supportsPictureInPicture="true" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" android:windowSoftInputMode="adjustResize"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
   </application>
 </manifest>

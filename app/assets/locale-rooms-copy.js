@@ -425,7 +425,6 @@ addInterfaceCopy(`
 歌曲、歌手或专辑|Song, artist or album|曲・アーティスト・アルバム
 同时搜索曲库和已连接的音源|Search your library and connected services|ライブラリと接続済みの音源を検索
 回到唱片室|Back to records|レコード室へ
-在线频道|Online channels|オンラインチャンネル
 连接更多来源|Connect more services|ソースを追加
 本地文件|Local files|ローカル
 查食物库|Find food|食品を検索

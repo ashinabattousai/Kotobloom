@@ -2,11 +2,13 @@
 
 放課後テープ（原名言芽 · Kotobloom）是一款个人使用的英日学习 Android 应用。它把查词、阅读、听力、跟读和复习连在一起，适合在手机或平板上自学，也收录了工作日语和个人培训资料。
 
-当前开发基线为 **v0.14.10**。[已发布的 APK 和项目包](https://github.com/ashinabattousai/Kotobloom/releases) · [多端同步、一起听和 Anki](docs/sync-and-listening.md) · [轻小说与 OPDS 书源](docs/novel-sources.md) · [放映室使用与视频插件](docs/theater.md) · [游戏同步配置](docs/game-sync-setup.md) · [历史交接](docs/handoff-v0.10.0.md)
+**当前版本 [v0.799.873](https://github.com/ashinabattousai/Kotobloom/releases/tag/v0.799.873)** · [下载 Android 安装包](https://github.com/ashinabattousai/Kotobloom/releases/download/v0.799.873/Kotobloom-v0.799.873-arm64.apk) · [内容源目录](sources/README.md) · [版本与构建](版本与构建说明.md)
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
-首页默认进入「学习」，顶部可切换学习、饮食、音乐和游戏。饮食页按所选日期对照摄入量和目标；音乐可直接打开个人音频与字幕。游戏支持配对自用服务，同步 Steam 游戏库与成就。[游戏同步服务设置](game-service/README.md)
+在手机或平板上切换学习、饮食、影音和游戏。「影音」包含原生唱片室和放映室。小说书架支持滑动选书、网格与列表，搜索结果会直接显示在书架内。
+
+[轻小说与 OPDS](docs/novel-sources.md) · [唱片室](docs/rhine-native-preview.md) · [放映室](docs/theater.md) · [同步与 Anki](docs/sync-and-listening.md) · [游戏同步](game-service/README.md)
 
 ## 从哪里开始
 
@@ -21,13 +23,13 @@
 | 练工作或日常对话 | **对话**。可练本地情景，也可在设置中添加 OpenAI 兼容 API，启用开放式对话。 |
 | 记录热量与三大营养素 | **今天 → 饮食记录**。选择日期和餐次，再从本机或在线食物库选取食物，也可手填包装营养表。 |
 
-## 公开书源、音源与视频源
+## 书源、音源与番剧
 
 - 在 **资料库 → 书架 → 书源 → 添加公开书源** 添加 Kakuyomu、The Wandering Inn、菠萝包、小説を読もう！或城邦讀書花園。OPDS 目录包括维基文库、textos.info 和 The Anarchist Library。青空文库仍可在「发现」使用，LNReader 社区索引可在书源页按语言或站名查找。
-- 在 **影音 → 唱片室 → 在线音源 → 自定义音源** 添加 Kevin MacLeod 或 Open Music Archive。Navidrome 等 OpenSubsonic 服务器使用自己的 HTTPS 地址和账号。
-- 在 **影音 → 放映室 → 来源** 添加 Blender 开放电影、W3School 公开视频或 NASA 科学影像，也可使用自己的 Jellyfin / Emby 服务器。
+- 在 **影音 → 唱片室 → 在线音源 → 自定义音源** 添加 Kevin MacLeod、Open Music Archive 或 Internet Archive 音乐与有声书。Navidrome 等 OpenSubsonic 服务器使用自己的 HTTPS 地址和账号。
+- 在 **影音 → 放映室 → 番剧** 按番名搜索或从新番时间表选片。进入 **片源管理** 可启用、下载、更新 [KazumiRules](https://github.com/Predidit/KazumiRules) 规则，查看原始链接。
 
-内置插件通过现有的域名和权限确认后启用。链接、格式和实测范围见[公开内容源核查](docs/source-catalog-research.md)。洛雪脚本的公开来源见[唱片室音源索引](docs/唱片室音源索引.md)，由用户自行导入。修改预设原始文件后，运行 `python sources/build-packages.py --presets` 更新随 APK 提供的插件。运行 `python sources/build-packages.py --check-presets` 可离线核对 5 个书源和 5 个影音插件的内容与校验清单。
+应用会在启用插件前展示域名和权限。内置 5 个书源、3 个 OPDS 入口、3 个音源和 15 条番剧规则，详见[文件与校验命令](sources/README.md)。[洛雪脚本索引](docs/唱片室音源索引.md)仅供参考，需自行导入。
 
 ## 离线词典与复习
 
@@ -70,15 +72,15 @@ Android 版可在「在线音源」中连接自己的 Navidrome，或导入洛�
 
 ## 安装与数据
 
-- 支持 Android 8.0 及以上版本。已安装个人签名版时，使用同一签名且版本代码不低于现装版本的 APK 可覆盖更新。旧协作版和自行生成签名的 APK 使用不同证书。
+- 主分支安装包支持 Android 9 及以上的 arm64 设备，包名为 `com.kotobloom.app.theaterpreview`。可直接更新同签名的放映室预览版。旧版 `com.kotobloom.app` 和 Rhine 预览版会与本版并存，数据独立。换包名前请先导出学习备份。
 - 在 **设置 → 学习数据** 可以导出和导入学习备份。备份包含学习和饮食记录，以及个人听力的字幕、收藏、校时和播放位置。导入前可以预览，导入后可以撤回学习和饮食变更。换设备时，可重新关联原音频和原本地读物。书架支持 TXT 和 EPUB。Android 15 及以上也可导入带文本层的本地 PDF。录音、自选封面和 API 密钥存放在设备本地。
 - 内置资料和离线音频在 APK 中随应用提供。词条及部分材料按设置调用 Android 系统朗读或所配置的语音服务。在线对话会将输入交给选定的 API 服务，可能产生费用。
 
 ## 从源码构建
 
-GitHub 的下载 ZIP 包含应用和运行时资源。需要重新生成词典或食品库的数据维护者请使用 Git 克隆，原始输入和中间词库随完整仓库提供。
+**原生合并版** 请按[构建步骤](docs/theater.md#主分支合并版构建)准备 Android 工具链、指定的上游归档和 799871 基包，使用 `app/build-theater.ps1` 打包。仓库不包含签名私钥。维护词典或食品库的开发者请使用 Git 克隆。
 
-构建需要 PowerShell 7、Node.js 20 或更新版、JDK 21、Android SDK Platform 36 与 Build Tools 35.0.0。设置 `ANDROID_HOME` 和 `JAVA_HOME` 后可直接运行构建脚本，也可用 `-Sdk` 和 `-Jdk` 指定目录。本轮已在 macOS 构建并校验签名。上传基线有 Windows 构建记录。
+下方命令用于单独构建基础版。需要 PowerShell 7、Node.js 20、JDK 21、Android SDK Platform 36 与 Build Tools 35.0.0。请设置 `ANDROID_HOME` 和 `JAVA_HOME`。
 
 ```powershell
 pwsh -File app/build.ps1

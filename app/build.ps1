@@ -8,10 +8,11 @@ param(
   [switch]$EmbeddedRhine,
   [switch]$NovelTest,
   [switch]$AccountTest,
+  [switch]$TheaterPreview,
   [switch]$MusicPreview
 )
 $ErrorActionPreference = 'Stop'
-if (([int]$NovelTest.IsPresent + [int]$AccountTest.IsPresent + [int]$MusicPreview.IsPresent) -gt 1) { throw 'Choose one test APK flavor.' }
+if (([int]$NovelTest.IsPresent + [int]$AccountTest.IsPresent + [int]$MusicPreview.IsPresent + [int]$TheaterPreview.IsPresent) -gt 1) { throw 'Choose one test APK flavor.' }
 if (!$Sdk) { $Sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT } }
 if (!$Sdk) { throw 'Set ANDROID_HOME or pass -Sdk with the Android SDK path.' }
 if (!$Jdk) { throw 'Set JAVA_HOME or pass -Jdk with the JDK path.' }
@@ -41,8 +42,8 @@ if ($application.GetAttribute('debuggable','http://schemas.android.com/apk/res/a
   throw 'The source manifest must disable debugging for normal builds.'
 }
 $version = $manifestInfo.DocumentElement.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
-$testSuffix = if ($MusicPreview) { 'rhinepreview' } elseif ($AccountTest) { 'accounttest' } elseif ($NovelTest) { 'noveltest' } else { '' }
-$testLabel = if ($MusicPreview) { '影音预览' } elseif ($AccountTest) { '账号本地测试' } else { '洛雪音源测试' }
+$testSuffix = if ($TheaterPreview) { 'theaterpreview' } elseif ($MusicPreview) { 'rhinepreview' } elseif ($AccountTest) { 'accounttest' } elseif ($NovelTest) { 'noveltest' } else { '' }
+$testLabel = if ($TheaterPreview) { '放映室预览' } elseif ($MusicPreview) { '影音预览' } elseif ($AccountTest) { '账号本地测试' } else { '洛雪音源测试' }
 $buildName = if ($testSuffix) { "kotobloom-$version-$testSuffix" } else { "kotobloom-$version" }
 if (!$Work) { $Work = Join-Path ([IO.Path]::GetTempPath()) ($buildName + '/build') }
 if (!$Output) {
@@ -86,7 +87,7 @@ if ($testSuffix) {
   if ($MusicPreview) {
     # Allow an in-place update from the earlier isolated Rhine reference build.
     $xml = $xml -replace 'android:versionCode="[0-9]+"','android:versionCode="799826"'
-  } else {
+  } elseif (!$TheaterPreview) {
     $xml = $xml.Replace('<application ','<application android:debuggable="true" ')
   }
   [IO.File]::WriteAllText($testPackage,$xml,[Text.UTF8Encoding]::new($false))

@@ -6,7 +6,7 @@ try{
  const saved=localStorage.getItem('kotobloom.shelf.view');
  if(['grid','archive','list'].includes(saved))archiveModes.shelf=saved;
 }catch{}
-const archiveSlots = 13;
+const archiveSlots = 21;
 let activeArchive = null, archivePointer = null, ignoreArchiveClickUntil = 0;
 const archiveResize = new ResizeObserver(entries=>{
   const view=activeArchive;
@@ -21,10 +21,10 @@ const archiveResize = new ResizeObserver(entries=>{
 });
 
 function archiveMode() {
-  if((bookShelfTab==='discover'?bookSearch:shelfSearch).trim())return 'list';
+  if(bookShelfTab==='shelf'&&shelfSearch.trim())return 'list';
   const mode=archiveModes[bookShelfTab];
   if(mode!=='auto')return mode;
-  return Number(document.querySelector('.reading-library')?.dataset.shelfCount)>1?'grid':'archive';
+  return 'archive';
 }
 
 function archiveRow(book,discovering) {
@@ -67,10 +67,12 @@ function coverTile(book){
   const progress=position&&count?Math.min(100,Math.round(position/count*100)):null;
   const action=findReadingBook(book.id)?'book-open':'open-online-book';
   const label=progress!==null?progress+'%':position?'读到第 '+position+(book.id.startsWith('ln-')?' 章':' 页'):'未读';
-  return `<button class="shelf-tile" data-action="${action}" data-value="${esc(book.id)}">
-    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
+  const tile=`<button class="shelf-tile" data-action="${action}" data-value="${esc(book.id)}">
+    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${book.jacket ? shelfArt(book) : onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
     <small>${label}</small></span><strong data-user-copy>${esc(book.title)}</strong>
     <span data-user-copy>${esc(book.author||book.source||'')}</span></button>`;
+  if (!book.id.startsWith("ln-")) return tile;
+  return `<div class="shelf-novel">${tile}<button class="shelf-chapters" data-action="novel-shelf-detail" data-value="${esc(book.id)}" aria-label="${esc(book.title)} 章节与缓存">···</button></div>`;
 }
 
 function renderArchiveCollection(container,books,discovering) {
@@ -116,7 +118,7 @@ function renderArchiveCollection(container,books,discovering) {
   const stage=container.querySelector('.archive-stage'), deck=stage.firstElementChild;
   const parts=document.createElement('template');
   parts.innerHTML = `<span class="archive-volume">
-    <span class="archive-volume-spine"><span class="archive-volume-spine-title" lang="ja"></span><span class="archive-spine-mark"></span></span>
+    <span class="archive-volume-spine"><i class="shelf-no"></i><span class="archive-volume-spine-title" lang="ja"></span><span class="archive-spine-mark"></span></span>
     <span class="archive-volume-leaves"></span>
     <span class="archive-volume-cover">
       <span class="archive-volume-code"></span><span class="archive-volume-label">
@@ -124,13 +126,16 @@ function renderArchiveCollection(container,books,discovering) {
       </span>
     </span>
   </span>`;
-  const nodes=Array.from({length:archiveSlots},()=>{
+  // Match the ring to complete shelf cycles when possible. Recycled lanes
+  // then keep their own covers, even when a swipe goes around several times.
+  const slots=books.length>=7 && (archiveSlots-1)%books.length===0 ? archiveSlots-1 : archiveSlots;
+  const nodes=Array.from({length:slots},()=>{
     const element=parts.content.firstElementChild.cloneNode(true);
     deck.append(element);
     return {
       element,spine:element.querySelector('.archive-volume-spine-title'),
       code:element.querySelector('.archive-volume-code'),title:element.querySelector('.archive-volume-title'),
-      author:element.querySelector('.archive-volume-author'),id:'',layer:null
+      author:element.querySelector('.archive-volume-author'),id:''
     };
   });
   activeArchive = {container,stage,deck,nodes,discovering,books:[],position:0,
@@ -162,74 +167,70 @@ function archiveCaption(view,near,force=false) {
   const book=view.books[index];
   archiveSelection[bookShelfTab]=book.id;
   view.stage.setAttribute('aria-label',book.title+'，'+(view.discovering?'查看作品':'打开阅读'));
-  view.caption.innerHTML=archiveRow(book,view.discovering);
-  if(view.books.length===1&&!view.discovering){
-    const opener=view.caption.querySelector('.book-shelf-row strong')?.parentElement;
-    if(opener){
-      const action=document.createElement('span');
-      action.className='archive-read-label';
-      action.textContent=state.books?.[book.id]?'继续阅读':'开始阅读';
-      const current=state.books?.[book.id],pages=bookPageCount(book);
-      if(!opener.querySelector('progress')&&pages){
-        const progress=document.createElement('progress');progress.className='book-progress';progress.max=pages;progress.value=current?current.page+1:0;
-        progress.setAttribute('aria-label','阅读进度');opener.append(progress);
-      }
-      const chapter=book.chapters?.filter(ch=>ch.page<=(current?.page||0)).at(-1);
-      if(chapter){const label=document.createElement('small');label.className='shelf-chapter';label.textContent='最近章节 · '+chapter.title;opener.append(label);}
-      opener.append(action);
-    }
-  }
+  view.caption.innerHTML=view.discovering?archiveRow(book,true):shelfCaption(book);
   view.count.textContent=String(index+1).padStart(2,'0')+' / '+String(view.books.length).padStart(2,'0');
 }
 
 function paintArchive(view,force=false) {
   const center=Math.round(archivePosition(view,view.position)), loop=view.books.length>=7;
-  const radius=(archiveSlots-1)/2;
+  const slots=view.nodes.length, first=center-Math.floor(slots/2);
   const {pitch}=view;
-  for (let lane=center-radius;lane<=center+radius;lane++) {
-    const node=view.nodes[archiveIndex(lane,archiveSlots)], element=node.element;
+  for (let lane=first;lane<first+slots;lane++) {
+    const node=view.nodes[archiveIndex(lane,slots)], element=node.element;
     const hidden=!loop&&(lane<0||lane>=view.books.length);
     if (element.hidden!==hidden) element.hidden=hidden;
     if (hidden) continue;
     const book=view.books[archiveIndex(lane,view.books.length)];
-    if (node.lane!==lane) { node.lane=lane; element.dataset.lane=lane; }
-    if (node.id!==book.id) {
-      node.id=book.id;
+    // Order is absolute within the isolated deck. Only recycled books change layers.
+    if (node.lane!==lane) {
+      node.lane=lane;
+      element.dataset.lane=lane;
+      element.style.zIndex=lane;
+    }
+    if (node.id!==book.id || node.book!==book) {
+      node.id=book.id;node.book=book;
       element.dataset.binding=archiveBinding(book);
       element.style.setProperty('--cloth',bookCloth(book).tone);
       node.spine.textContent=book.title;
+      element.querySelector('.shelf-no').textContent=String(archiveIndex(lane,view.books.length)+1).padStart(2,'0');
+      const face=element.querySelector('.archive-volume-cover');
+      face.querySelector('.shelf-art')?.remove();
+      if(book.jacket) face.insertAdjacentHTML('beforeend',shelfArt(book));
+      element.classList.toggle('illustrated',!!book.jacket);
       node.title.textContent=book.title;
       node.author.textContent=book.author||'';
-      const number=book.id.match(/\d+$/)?.[0];
-      node.code.textContent='文庫  /  '+(number||String(archiveIndex(lane,view.books.length)+1)).padStart(3,'0');
+      const number=archiveIndex(lane,view.books.length)+1;
+      node.code.textContent='文庫  /  '+String(number).padStart(3,'0');
     }
     const distance=lane-view.position;
-    const lift=Math.max(0,1-Math.abs(distance));
-    const weight=lift*lift*(3-2*lift);
+    const weight=Math.abs(distance)<1.48 ? Math.cos(distance*Math.PI/2.96)**2 : 0;
+    const lift=weight*weight*(3-2*weight);
     const cover=view.coverWidth||112, height=view.bookHeight||176;
     const solitary=view.books.length===1;
     const pull=solitary?0:cover*.84*weight*(1.24-.24*weight);
     const rail=Math.max(-7,Math.min(7,distance));
-    const x=distance*pitch-pull*.66, y=rail*2.5+rail*rail*.45+pull*.30-(solitary?0:height*.60*weight);
+    const x=distance*pitch-pull*.66, y=rail*2.5+rail*rail*.45+pull*.30-(solitary?0:height*.60*lift);
     element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
-    const faceScale=solitary?1:.72+.42*weight;
-    if (node.opening!==faceScale) {
-      node.opening=faceScale;
-      element.style.setProperty('--cover-opening',faceScale.toFixed(3));
-    }
-    const layer=lane===center?30:20-Math.abs(lane-center)*2+Number(lane>center);
-    if (node.layer!==layer) {
-      node.layer=layer;
-      element.style.zIndex=layer;
-      element.classList.toggle('archive-volume-front',lane===center);
-    }
   }
-  archiveCaption(view,center,force);
+  if(window.Android?.shelfTick && !force && (view.motion||archivePointer?.dragging) && view.lastTick!==undefined){
+    const lane=view.position>=view.lastTick?Math.floor(view.position+.12):Math.ceil(view.position-.12);
+    if(lane!==view.lastTick){
+      view.lastTick=lane;
+      const now=performance.now();
+      if(now-(view.tickTime||0)>=65){view.tickTime=now;window.Android?.shelfTick?.();}
+    }
+  }else view.lastTick=center;
+  // Keep the expensive, localized caption stable while swiping quickly.
+  if(force || !(view.motion || archivePointer?.dragging) || performance.now()-(view.captionTime||0)>95){
+    if(view.infoIndex!==archiveIndex(center,view.books.length))view.captionTime=performance.now();
+    archiveCaption(view,center,force);
+  }
 }
 
 function finishArchiveAnimation(view,position) {
   stopArchiveAnimation(view);
   view.position=position;
+  archiveSelection[bookShelfTab]=view.books[archiveIndex(position,view.books.length)].id;
   if (view.pendingBooks) {
     const books=view.pendingBooks;
     view.pendingBooks=null;
@@ -241,14 +242,14 @@ function finishArchiveAnimation(view,position) {
 
 function glideArchive(view,velocity,target=null) {
   stopArchiveAnimation(view);
-  const start=view.position, friction=5.6, directed=Math.abs(velocity)>=1.1;
-  const speed=directed?Math.max(-12,Math.min(12,velocity)):0;
+  const start=view.position, friction=4.4, directed=Math.abs(velocity)*view.pitch>=50;
+  const speed=directed?Math.max(-32,Math.min(32,velocity)):0;
   const coast=speed?Math.max(0,Math.log(Math.abs(speed)/4)/friction):0;
   const coastAt=time=>start+speed/friction*(1-Math.exp(-friction*time));
   let glide=coast, handoff=coastAt(glide), incoming=speed*Math.exp(-friction*glide);
   let lane=target??Math.round(start+speed/friction);
-  if (speed && (lane-handoff)*Math.sign(speed)<.18) {
-    lane=speed>0?Math.ceil(handoff+.18):Math.floor(handoff-.18);
+  if (speed && (lane-start)*Math.sign(speed)<Math.abs(speed)/12) {
+    lane=speed>0?Math.ceil(start+speed/12):Math.floor(start+speed/12);
   }
   lane=archivePosition(view,lane);
   const crosses=speed&&(handoff-lane)*Math.sign(speed)>0;
@@ -304,7 +305,8 @@ function openArchiveSelection(event) {
     const target=document.elementsFromPoint(event.clientX,event.clientY)
       .map(node=>node.closest('.archive-volume')).find(node=>node&&view.deck.contains(node));
     const lane=Number(target?.dataset.lane);
-    if (Number.isFinite(lane)&&lane!==center) return glideArchive(view,0,lane);
+    if (!Number.isFinite(lane)) return;
+    if (lane!==center) return glideArchive(view,0,lane);
   }
   const selected=view.books[archiveIndex(center,view.books.length)];
   if (view.discovering) {
@@ -313,7 +315,8 @@ function openArchiveSelection(event) {
       <div><dt>书架状态</dt><dd>${onlineShelfIds().includes(selected.id)?'已加入书架':'可加入书架'}</dd></div></dl></div>`);
     return;
   }
-  if(selected.id.startsWith('ln-'))return openNovelDetail(selected.id);
+  if (view.motion) return;
+  archiveCaption(view,center);
   const action=findReadingBook(selected.id)?'book-open':'open-online-book';
   view.caption.querySelector(`[data-action="${action}"]`)?.click();
 }
@@ -381,3 +384,39 @@ document.addEventListener('keydown',event=>{
   event.preventDefault();
   moveArchive(event.key==='ArrowLeft'?-1:1,'.archive-stage');
 });
+
+// The collection and the featured row use the same book and reading action.
+function shelfCaption(book) {
+  const record=state.books?.[book.id], count=bookPageCount(book);
+  const read=!!record?.updatedAt, page=read?record.page+1:0;
+  const part=book.chapters?.filter(ch=>ch.page < page).at(-1)?.title;
+  const meta=read?(part || ('第 '+page+(book.id.startsWith('ln-')?' 章':' 页'))):'未读';
+  const action=findReadingBook(book.id)?'book-open':'open-online-book';
+  return `<div class="edition-info">
+    <div class="edition-overline">KOTOBLOOM　/　文 庫</div>
+    <h2 lang="ja">${esc(book.title)}</h2>
+    <p>${esc(book.author||book.source||'')}</p>
+    <div class="edition-meta"><span>${esc(meta)}</span><span>${count&&read?Math.round(100*page/count)+'%':count?count+' 页':''}</span></div>
+    <progress aria-label="阅读进度" value="${page}" max="${count||Math.max(1,page)}"></progress>
+    <div class="edition-actions"><button data-action="${action}" data-value="${esc(book.id)}">${read?'继续阅读':'开始阅读'} ${icon('arrow',17)}</button>
+    ${book.id.startsWith('ln-')?`<button data-action="novel-shelf-detail" data-value="${esc(book.id)}">章节与缓存</button>`:''}</div>
+  </div>`;
+}
+function shelfArt(book) {
+  const [sky,light,rock,ink,scene]=book.jacket;
+  const n=Number(scene),sun=30+(n*23)%82;
+  const peaks=Array.from({length:4},(_,j)=>{
+    const y=92+j*24, h=25+(n*19+j*5)%42, x=18+(n*31+j*47)%108;
+    return `<path d="M-5 ${y+10} Q${x/2} ${y+5} ${x} ${y-h} Q${x+22} ${y-3} 160 ${y+7} V220 H-5Z" fill="${j<2?rock:ink}" opacity="${j%2?.98:.55}"/>`;
+  }).join('');
+  const sea=Array.from({length:18},(_,j)=>`<path d="M${sun-(j*7%36)} ${126+j*4} h${12+(j*17)%52}" stroke="${light}" opacity=".48"/>`).join('');
+  const trees=Array.from({length:23},(_,j)=>{
+    const x=j*7,h=12+(j*17+n*9)%42,y=167+Math.sin(j*.3)*10;
+    return `<path d="M${x} ${y-h} l-6 ${h*.65} h3 l-7 ${h*.5} h20 l-7 -${h*.5} h3Z" fill="${ink}"/>`;
+  }).join('');
+  return `<span class="shelf-art" aria-hidden="true" style="--sky:${sky};--light:${light};--deep:${ink}">
+   <svg viewBox="0 0 150 215" preserveAspectRatio="none"><circle fill="${light}" cx="${sun}" cy="${49+n%4*10}" r="${n%2?26:19}"/>
+   <path fill="none" stroke="${ink}" stroke-width="1.3" d="M19 60q5 -2 9 3q3 -6 9 -6 M34 49q3 -1 6 2q2 -4 6 -4"/>
+   ${peaks}${n%2?trees:'<path fill="'+ink+'" d="M0 120H150V215H0Z"/>'+sea}</svg>
+   <b lang="ja">${esc(book.title)}</b><em>${esc(book.author)}</em></span>`;
+}

@@ -3,7 +3,8 @@
 const musicPlugins={items:[],account:new Map(),id:'',itemsPage:[],page:1,action:'',args:{},epoch:0,more:false,busy:false,message:''};
 const publicMusicPresets=[
  ['incompetech','com.incompetech.kotobloom.music','Kevin MacLeod'],
- ['open-music','org.openmusicarchive.kotobloom','Open Music Archive']
+ ['open-music','org.openmusicarchive.kotobloom','Open Music Archive'],
+ ['archive-audio','org.archive.kotobloom.audio','Internet Archive · 音乐与有声书']
 ];
 let pluginLogin=null,pluginLoginTimer=0,pluginLoginEpoch=0;
 

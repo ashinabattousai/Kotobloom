@@ -49,9 +49,10 @@ const server=createServer(async(request,response)=>{
     await page.goto('http://127.0.0.1:'+server.address().port);
     await click('nav','books');
     await page.locator('[data-action=book-shelf-tab][data-value=discover]:visible').first().click();
-    await click('book-archive-search');
-    await page.locator('#book-discover-query').fill(work.title);
+    await click('book-shelf-tab','shelf');
+    await page.locator('#book-shelf-search').fill(work.title);
     await click('add-online-book',id);
+    await page.locator('#book-shelf-search').fill('');
     assert.equal(await page.evaluate(()=>window.downloads),0);
     assert.equal(tokenizerFiles,0);
     await click('book-shelf-tab','shelf');
