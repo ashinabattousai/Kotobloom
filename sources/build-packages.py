@@ -31,8 +31,8 @@ def build(folder: str, filename: str, destination: Path = DEST) -> Path:
     return output
 
 PLUGIN_PRESETS = {
+    "archive-audio": "archive-audio",
     "incompetech": "incompetech", "open-music": "open-music",
-    "blender": "blender-films", "nasa": "nasa", "w3school": "w3school",
 }
 BOOK_PRESETS = {
     "sf": ["sf/main.js"], "narou": ["narou/main.js"], "cite": ["cite/main.js"],
@@ -56,6 +56,12 @@ def sync_presets(destination: Path, check: bool) -> None:
     stale = []
     if not check:
         destination.mkdir(parents=True, exist_ok=True)
+    expected = {name + ".kotoplug" for name in PLUGIN_PRESETS}
+    expected.update(name + ".js" for name in BOOK_PRESETS)
+    unexpected = sorted(p.name for p in destination.iterdir()
+                        if p.suffix in {".js", ".kotoplug"} and p.name not in expected) if destination.exists() else []
+    if unexpected:
+        raise SystemExit("Unregistered preset files: " + ", ".join(unexpected))
     for key, folder in PLUGIN_PRESETS.items():
         path = destination / (key + ".kotoplug")
         if not matches_plugin(path, plugin_contents(folder)):
@@ -71,9 +77,26 @@ def sync_presets(destination: Path, check: bool) -> None:
                 stale.append(path.name)
             else:
                 path.write_bytes(data)
+    rules = []
+    for file in sorted((ROOT / "anime").glob("*.json"), key=lambda p: p.name.lower()):
+        rule = json.loads(read_source(file))
+        if rule["name"] != file.stem or not rule["baseURL"].startswith("https://") or not 1 <= int(rule["api"]) <= 10:
+            raise ValueError(f"Invalid anime rule in {file.name}")
+        rules.append(rule)
+    if not rules:
+        raise ValueError("Missing anime sources")
+    snapshot = destination.parent / "kazumi-rules.json"
+    packed = json.dumps(rules, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(packed) > 500000:
+        raise ValueError("Anime rule snapshot exceeds the Android reader limit")
+    if not snapshot.exists() or read_source(snapshot).strip() != packed:
+        if check:
+            stale.append(snapshot.name)
+        else:
+            snapshot.write_bytes(packed + b"\n")
     if stale:
         raise SystemExit("Outdated or missing presets: " + ", ".join(stale))
-    print(f"Synced {len(BOOK_PRESETS)} book sources and {len(PLUGIN_PRESETS)} media plugins")
+    print(f"Synced {len(BOOK_PRESETS)} book sources, {len(PLUGIN_PRESETS)} music plugins and {len(rules)} anime rules")
 
 
 if __name__ == "__main__":
@@ -82,7 +105,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
     if len(sys.argv) > 1:
         raise SystemExit("Usage: python sources/build-packages.py [--presets|--check-presets]")
-    for folder, filename in [("blender-films", "Blender-完整电影.kotoplug"), ("incompetech", "KevinMacLeod-作者完整音乐.kotoplug")]:
+    for folder, filename in [("archive-audio", "Internet-Archive.kotoplug"), ("open-music", "Open-Music-Archive.kotoplug"), ("incompetech", "KevinMacLeod-作者完整音乐.kotoplug")]:
         result = build(folder, filename)
         print(f"{result}: {result.stat().st_size} bytes")
     (DEST / "Kakuyomu-正式书源.js").write_bytes((ROOT / "kakuyomu/upstream.js").read_bytes() + b"\n" + (ROOT / "kakuyomu/compat.js").read_bytes())

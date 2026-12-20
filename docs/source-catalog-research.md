@@ -2,7 +2,7 @@
 
 2026-12-03 20:48–21:01（JST）。对照 v0.14.9 的入口、解析逻辑与现有源索引，以发布方文档、目录和 HTTPS 响应为依据。媒体验证以小范围字节请求为主，完整解码样本单独说明。未在 Android 上播放整段或验收字幕。
 
-仓库现有《可接入源索引》《唱片室音源索引》《正式源设备验收》和《正式源补充核验》保留了 2026-11-29 的入口和证据。设备验收记录显示，Kevin MacLeod 样曲和 Blender《Big Buck Bunny》已在 OPPO Pad 2 开播并定位，分别出现后续网络读取错误和明显缓冲。Kakuyomu 与 The Wandering Inn 已各缓存一章，textos.info 和 The Anarchist Library 已各导入一本 EPUB。本轮新增的入口情况见下文，既有样本沿用当时的验收范围。此前在电脑完整解码的 Nine Inch Nails《1 Ghosts I》和 LibriVox《Pride and Prejudice》首章也见《正式源补充核验》。
+本文仅记录历史样本。当前版本的接入方式、随包文件与校验命令见[内容源目录](../sources/README.md)。
 
 ## 唱片室
 
@@ -29,18 +29,11 @@ Kotobloom 接收 OPDS 1.2/Atom、HTTPS、可选 Basic Auth，目录、下载及�
 
 ## 放映室
 
-| 来源 | 可用入口和核查结果 |
-| --- | --- |
-| NASA SVS《Earthrise: The 45th Anniversary》 | 带解说的[完整版 MP4，320×240](https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/G2013-102_Earthrise_MASTER_ipod_sm.mp4) 和带飞船录音的[实时重建短片，320×240](https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/Earthrise_Realtime_ipod_sm.mp4) 均返回 `206 video/mp4`，大小分别为 37,097,001 和 13,547,755 字节。官网还提供解说文字稿。[官方发布页](https://svs.gsfc.nasa.gov/4129/) |
-| NASA SVS《Our Oceans from Space》 | [4K MP4](https://svs.gsfc.nasa.gov/vis/a010000/a014500/a014567/Earth_Day_FINAL_CUT_041124.mp4) 返回 `206 video/mp4`，总大小 763,158,147 字节，[英语 SRT](https://svs.gsfc.nasa.gov/vis/a010000/a014500/a014567/Earth_Day_FINAL_CUT.en_US.srt) 返回 `206 text/plain`，总大小 2,499 字节。官方允许分享及下载完整影片，并限制单独抽出或改编部分第三方影像。[官方发布及使用说明](https://svs.gsfc.nasa.gov/14567/) |
-| Blender Studio《Sprite Fright》 | 发布方的[视频 API](https://video.blender.org/api/v1/videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf) 公布 [MP4 直链](https://video.blender.org/object-storage/web_videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf-804.mp4)，实测返回 `206 video/mp4`，总大小 110,581,245 字节。[字幕 API](https://video.blender.org/api/v1/videos/a69d68a5-a0e0-4a80-9d66-49f093c97aaf/captions) 列出的英语 VTT 请求返回 `404`。发布方项目页采用 CC BY 1.0，要求署名 `(CC) Blender Foundation \| studio.blender.org`。[影片首映](https://studio.blender.org/blog/sprite-fright-premiere/) · [项目许可](https://studio.blender.org/projects/sprite-fright/pages/about/) |
-| Apple HLS 样本 | 官方 [HLS 样本](https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8) 返回 `200 application/x-mpegURL`，正文含 `#EXT-X-STREAM-INF`。当前放映室视频插件接收 MP4，唱片室的 M3U 导入也会拒绝这种清单。[Apple 样本说明](https://developer.apple.com/streaming/examples/) |
-
-基线版本可使用上述 MP4 构建 `kind: video` 的 `.kotoplug`，或从发布页下载后通过本地选档导入。放映室还可用账号连接自有或获授权的 Jellyfin / Emby。插件返回可进行字节范围请求的 HTTPS MP4 及可选文本字幕 URL，设备必须支持相应编解码。影视站首页不能当作媒体服务器地址或 MP4 流。[放映室说明](theater.md) · [视频源实现](../app/src/com/kotobloom/app/VideoSources.java)
+新版仅保留[番剧规则](../sources/anime/)与[本地视频学习](theater.md)。
 
 ## OPPO Pad 2 本轮实测
 
-使用 0.14.9（94–95）完成来源配置和复测。两个音乐插件、两个视频插件、两个 LNReader 源和三个 OPDS 目录都已保存。
+以下记录来自 0.14.9（94–95）的音乐、书源和 OPDS 测试。
 
 | 来源 | 平板上的验证结果 |
 | --- | --- |
@@ -50,7 +43,5 @@ Kotobloom 接收 OPDS 1.2/Atom、HTTPS、可选 Basic Auth，目录、下载及�
 | 英语维基文库、textos.info | 电脑可读取 Atom，平板初次读取超时。已从原站下载 textos.info《El Umbral》EPUB，平板本地导入后翻至第 5 页，正文正常显示。 |
 | Open Music Archive | 目录显示三首歌曲，《55》曾进入播放状态，但复测直连长时间缓冲。原站 MP3 导入本地后已开播，进度超过 0:02，总时长 1:28。 |
 | Kevin MacLeod | 可读取曲目目录与时长，当前平板直连重试未能完成开播。 |
-| NASA 科学影像 | 可浏览影片，短版地出直连读取超时。完整 MP4 本地导入后，95 版实测有画面、播放进度推进，总时长 2:55。 |
-| Blender 开放电影 | 可列出《Big Buck Bunny》，平板本轮直连播放未通过。 |
 
 放映室验证还发现 WebView 的不透明背景遮住了原生画面。95 版让 WebView 只在放映时露出视频画面，离开放映恢复主题背景。95 版在仓库分支和保留平板既有性能调整的设备源码上均完成构建及签名检查。

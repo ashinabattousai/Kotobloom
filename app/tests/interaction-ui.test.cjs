@@ -28,7 +28,12 @@ const server=http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index
  assert.equal(motion.activeTargets,motion.count,'Each incoming child has one transition');
  assert.equal(motion.parent,0,'Keep the main element outside the animation');
  await p.waitForFunction(()=>!!document.querySelector('.library-overview')&&!document.querySelector('#main').getAnimations({subtree:true}).length,null,{timeout:5000});
- await p.evaluate(()=>window.scrollTo(0,650));const y=await p.evaluate(()=>scrollY);await p.locator('.header-search').click();assert.equal(await p.locator('#lookup-input').evaluate(e=>e===document.activeElement),true);await p.evaluate(()=>appBack());await p.waitForTimeout(300);assert.ok(Math.abs(await p.evaluate(()=>scrollY)-y)<2);
+ await p.evaluate(()=>window.scrollTo(0,650));const y=await p.evaluate(()=>scrollY);await p.locator('.header-search').click();
+ const lookup=p.locator('#lookup-input');
+ assert.equal(await lookup.evaluate(e=>e===document.activeElement),false,'Opening lookup should not summon the keyboard');
+ await lookup.click();
+ assert.equal(await lookup.evaluate(e=>e===document.activeElement),true,'Tap focuses the search field');
+ await p.evaluate(()=>appBack());await p.waitForTimeout(300);assert.ok(Math.abs(await p.evaluate(()=>scrollY)-y)<2);
  await p.evaluate(()=>nav('home'));await p.waitForTimeout(300);
  await p.locator('.home-more summary').click();const link=p.locator('.saved-practice-row .small-link').first();await link.scrollIntoViewIfNeeded();const box=await link.boundingBox();await p.mouse.move(box.x+20,box.y+20);await p.mouse.down();await p.waitForTimeout(110);assert.notEqual(await link.evaluate(e=>getComputedStyle(e).scale),'none');await p.mouse.move(box.x+50,box.y-20);await p.mouse.up();await p.waitForTimeout(270);assert.equal(await link.evaluate(e=>e.getAnimations().length),0,'Scroll/cancel clears pressed state');assert.equal(await p.evaluate(()=>route),'home');
  await p.locator('.header-search').click();assert.ok(await p.evaluate(()=>haptics)>0,'Native feedback requested on a trusted control activation');

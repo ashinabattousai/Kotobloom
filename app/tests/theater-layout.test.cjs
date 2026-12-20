@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url');
 const {test}=require('node:test');
 const {chromium}=require('playwright');
 
-test('theater bridges source browsing, responsive captions and video card creation',async()=>{
+test('theater bridges anime playback, responsive captions and video card creation',async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
   const page=await browser.newPage({viewport:{width:1250,height:770},reducedMotion:'reduce'});
@@ -14,11 +14,11 @@ test('theater bridges source browsing, responsive captions and video card creati
   await page.addInitScript(()=>{
    const local={id:'theater-fixture',title:'Local lesson',kind:'local'};
    const video={token:'',desired:false,lookup:false,position:1700};
-   const catalog={servers:[{id:'example',title:'Jellyfin fixture',type:'Jellyfin'}],plugins:[]};
-   window.fixture={video,commands:[],local,shortcuts:[]};
+   window.fixture={video,commands:[],local,shortcuts:[],player,progress:[]};
    function player(status='state'){
-    NativeEvent('theaterState',{id:local.id,token:video.token,desired:video.desired,ready:true,
-     playing:video.desired&&!video.lookup,position:video.position,duration:10000,width:1920,height:1080,error:'',status});
+    if(status==='ended')video.desired=false;
+    NativeEvent('theaterState',{id:video.id,token:video.token,desired:video.desired,ready:true,
+     playing:video.desired&&!video.lookup,position:video.position,duration:video.id===local.id?10000:600000,width:1920,height:1080,error:'',status});
    }
    window.Android={loadSettings:()=>'{"providers":[],"active":""}',stopSpeech(){},setTheme(){},
     musicCommand(){},captureCardAudio(){},captureVideoCard(token,start,end,at,request){
@@ -32,13 +32,8 @@ test('theater bridges source browsing, responsive captions and video card creati
      const reply=value=>setTimeout(()=>NativeEvent('theaterResult',{...value,action,token}),0);
      const playback=callback=>setTimeout(()=>{if(token===video.token){callback();player();}},0);
      if(action==='library')reply({items:[local]});
-     if(action==='catalog')reply(catalog);
-     if(action==='browseServer')reply({items:data.parent?
-      [{ref:'episode1',title:'Episode 1',folder:false}]:[{ref:'series1',title:'Series',folder:true}],more:false});
-     if(action==='playRemote')reply({id:'theater-remote',title:data.title,kind:'server'});
-     if(action==='subtitles')reply({tracks:[{key:'track:1:srt',label:'Subtitles'}]});
      if(action==='pick'&&data.kind==='video')reply(local);
-     if(action==='open'){video.token=token;video.position=Math.max(data.at,1700);video.lookup=video.desired=false;setTimeout(()=>player('ready'),0);}
+     if(action==='open'){video.id=data.id;video.token=token;video.position=data.id===local.id?Math.max(data.at,1700):data.at;video.lookup=video.desired=false;setTimeout(()=>player('ready'),0);}
      if(action==='play')playback(()=>{video.desired=data.value;});
      if(action==='lookup')playback(()=>{video.lookup=data.value;});
      if(action==='seek')playback(()=>{video.position=data.at;});
@@ -51,7 +46,7 @@ test('theater bridges source browsing, responsive captions and video card creati
   await page.locator('[data-action=nav][data-value=theater]:visible').click();
   assert.equal(await page.locator('label[for=section-music]').textContent(),'影音');
   const sidebar=page.getByRole('navigation',{name:'放映室侧栏'});
-  assert.equal(await sidebar.getByRole('button',{name:'在线片源'}).getAttribute('aria-current'),'page');
+  assert.equal(await sidebar.getByRole('button',{name:'番剧'}).getAttribute('aria-current'),'page');
   await sidebar.getByRole('button',{name:'片库'}).click();
   await theater('open','0').click();
   await page.waitForFunction(()=>theater.ready);
@@ -136,10 +131,42 @@ test('theater bridges source browsing, responsive captions and video card creati
   await page.locator('#modal [data-action=tape-jump]').click();
   await page.waitForFunction(()=>fixture.commands.some(cmd=>cmd.action==='open'&&cmd.data.at===1080));
   await theater('tab','sources').click();
-  await page.getByRole('button',{name:'Jellyfin fixture'}).click();
-  await page.getByRole('button',{name:'Series ›'}).click();
-  await page.getByRole('button',{name:'Episode 1'}).click();
-  await page.waitForFunction(()=>theater.active?.id==='theater-remote'&&theater.tracks.length===1);
+  await page.evaluate(async()=>{
+   const play=index=>openTheaterItem({id:'ep-'+index,kind:'anime',title:'第 '+index+' 集'});
+   window.hasNextAnimeEpisode=()=>theater.active?.id!=='ep-3';
+   window.playNextAnimeEpisode=()=>play(Number(theater.active.id.slice(3))+1);
+   window.onAnimeProgress=(record,position,duration)=>fixture.progress.push({id:record.id,position,duration});
+   await play(1);
+  });
+  await page.waitForFunction(()=>theater.playing);
+  assert.equal(await page.locator('.theater-rail').count(),0);
+  await theater('jump','10').click();
+  await page.waitForFunction(()=>fixture.video.position===10000);
+  await page.locator('.c-tabs [data-key=options]').click();
+  await page.selectOption('#theater-rate','1.5');
+  await page.selectOption('#theater-fit','fill');
+  await page.fill('#theater-opening','75');
+  await page.fill('#theater-ending','60');
+  await page.uncheck('#theater-auto-next');
+  const prefs=await page.evaluate(()=>JSON.parse(localStorage.getItem('kotobloom.theater.playback')));
+  assert.deepEqual(prefs,{rate:1.5,fit:'fill',opening:75,ending:60,autoNext:false});
+  await page.locator('.c-tabs [data-key=episodes]').click();
+  await theater('next-episode').click();
+  await page.waitForFunction(()=>fixture.video.id==='ep-2'&&fixture.video.position===75000&&theater.playing);
+  await page.evaluate(()=>seekTheater(555000));
+  await page.waitForFunction(()=>theater.ended&&!theater.playing);
+  assert.equal(await theater('toggle').getAttribute('aria-label'),'重播');
+  await theater('toggle').click();
+  await page.waitForFunction(()=>theater.playing&&fixture.video.position===0);
+  await page.locator('.c-tabs [data-key=options]').click();
+  await page.check('#theater-auto-next');
+  await page.evaluate(()=>fixture.player('ended'));
+  await page.waitForFunction(()=>fixture.video.id==='ep-3'&&fixture.video.position===75000&&theater.playing);
+  assert.equal(await theater('next-episode').count(),0);
+  assert.ok(await page.evaluate(()=>fixture.progress.some(p=>p.id==='ep-2'&&p.position===p.duration)));
+  await page.evaluate(()=>window.appBack());
+  await page.waitForFunction(()=>theater.tab==='sources');
+  assert.ok(await page.evaluate(()=>!fixture.commands.some(c=>c.action==='subtitles')));
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });

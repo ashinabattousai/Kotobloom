@@ -45,10 +45,13 @@ struct Camera {
         right=V{0,1,0}.cross(toward).unit();
         up=toward.cross(right);
         distance=mix(140,72,detail);
-        span=mix(max(7.33f,8.2f/aspect),max(5.9f,6.3f/aspect),detail);
+        // A wide panel has less headroom above the raised disc. Use the
+        // same framing in rendering and hit testing, preserving portrait.
+        float wide=smooth((aspect-.84f)/.54f);
+        span=mix(max(7.33f+1.5f*wide,8.2f/aspect),max(5.9f+.8f*wide,6.3f/aspect),detail);
         offset=1-smooth((detail-.25f)/.55f);
-        V home=V{0,-4.6f+wave(0)+.4f+1.85f,-2.17f}+up*(-.205f*span);
-        V zoom=selected+V{0,1.85f,0}+up*(-.202f*span);
+        V home=V{0,-4.6f+wave(0)+.4f+1.85f,-2.17f}+up*(mix(-.205f,.035f,wide)*span);
+        V zoom=selected+V{0,1.85f,0}+up*(mix(-.202f,-.055f,wide)*span);
         aim=home*(1-detail)+zoom*detail;
     }
     // Same camera for picking and drawing. Intersect the real case bounds.

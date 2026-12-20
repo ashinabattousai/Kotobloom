@@ -3,9 +3,24 @@
 const theater={tab:'sources',library:[],active:null,position:0,duration:0,playing:false,wantsPlay:false,foreground:!document.hidden,
  ready:false,error:'',width:0,height:0,main:[],secondary:[],offset:0,secondaryOffset:0,translation:'show',
  panel:true,fullscreen:false,windowedScroll:0,marked:[],onlyMarked:false,query:'',page:0,loop:null,selected:-1,
- token:'',layout:'',pendingLookup:null,video:null,artifacts:[],tracks:[],savedAt:0,sourceCatalog:null};
+ token:'',layout:'',pendingLookup:null,video:null,artifacts:[],savedAt:0};
 let theaterSerial=0,theaterDb,theaterResize=null,theaterLibraryRequested=false;
 const theaterCallbacks=new Map();
+const theaterRates=[.5,.75,1,1.25,1.5,1.75,2,2.5,3];
+const theaterPrefsKey='kotobloom.theater.playback';
+function theaterSeconds(value){return Math.min(300,Math.max(0,Math.round(Number(value)||0)));}
+function saveTheaterSettings(){
+ const {rate,fit,opening,ending,autoNext}=theater;
+ try{localStorage.setItem(theaterPrefsKey,JSON.stringify({rate,fit,opening,ending,autoNext}));}catch{}
+}
+let savedPlayback;
+try{savedPlayback=JSON.parse(localStorage.getItem(theaterPrefsKey));}catch{}
+Object.assign(theater,{
+ rate:theaterRates.includes(savedPlayback?.rate)?savedPlayback.rate:1,
+ fit:['fill','16:9','4:3','21:9'].includes(savedPlayback?.fit)?savedPlayback.fit:'contain',
+ opening:theaterSeconds(savedPlayback?.opening),ending:theaterSeconds(savedPlayback?.ending),
+ autoNext:savedPlayback?.autoNext!==false
+});
 const theaterNative=()=>typeof Android!=='undefined'&&typeof Android.theaterCommand==='function';
 
 function theaterSend(action,data={},token=theater.token||'video-0'){
@@ -62,13 +77,17 @@ async function theaterRecord(id,value){
 }
 
 function saveTheaterPosition(){
- if(!theater.active)return;
+ if(!theater.active||!theater.token||cinema.privateMode)return;
+ if(theater.active.kind==='anime'){
+  if(!theater.ready&&!theater.dirtyTracks)return;
+  if(theater.ready)onAnimeProgress(theater.active,theater.ended?theater.duration:theater.position,theater.duration);
+ }
  if(theater.dirtyTracks){
   theater.dirtyTracks=false;
   theaterRecord(theater.active.id,{position:theater.position,main:theater.main,secondary:theater.secondary,
    offset:theater.offset,secondaryOffset:theater.secondaryOffset,marked:theater.marked});
  }else{
-  theaterRecord(theater.active.id,{position:theater.position});
+  theaterRecord(theater.active.id,{position:theater.ended?0:theater.position});
  }
  theater.savedAt=Date.now();
 }
@@ -84,6 +103,7 @@ async function loadTheaterLibrary(){
 }
 
 function leaveTheater(){
+ cinemaStop();
  saveTheaterPosition();
  if(theaterNative())theaterSend('leave');
  if(theater.video)theater.video.pause();
@@ -98,15 +118,22 @@ async function openTheaterItem(record,at=null){
  const navigate=route!=='theater';
  saveTheaterPosition();
  if(theater.video){theater.video.pause();theater.video.removeAttribute('src');theater.video.load();theater.video=null;}
+ cinemaStop();
+ const anime=record.kind==='anime';
+ if((theater.active?.kind==='anime')!==anime)theater.panel=!anime;
+ theater.pendingSeek=null;
  theater.active=record;theater.token='video-'+(++theaterSerial);
  const token=theater.token;
  Object.assign(theater,{ready:false,playing:false,wantsPlay:false,position:0,duration:0,width:0,height:0,
-  main:[],secondary:[],offset:0,secondaryOffset:0,marked:[],selected:-1,loop:null,loopMode:'',abStart:null,tracks:[],
+  ended:false,buffering:false,skipOpening:false,advancing:false,
+  main:[],secondary:[],offset:0,secondaryOffset:0,marked:[],selected:-1,loop:null,loopMode:'',abStart:null,
   tab:'screen',pendingLookup:null,error:'',page:0,query:'',onlyMarked:false,savedAt:Date.now(),dirtyTracks:false});
  if(navigate)nav('theater');else renderTheater();
- const saved=await theaterRecord(record.id);
- if(token!==theater.token||route!=='theater')return;
- theater.position=Math.max(0,Math.round(at??saved?.position??0));
+ if(anime&&!theater.fullscreen)window.scrollTo({top:0,behavior:'instant'});
+ const saved=cinema.privateMode?null:await theaterRecord(record.id);
+ if(token!==theater.token||route!=='theater'||theater.tab!=='screen')return;
+ theater.position=Math.max(0,Math.round(at??(cinema.resume?saved?.position:0)??0));
+ theater.skipOpening=anime&&theater.position===0;
  for(const key of ['main','secondary','offset','secondaryOffset','marked']){
   if(saved?.[key]!==undefined)theater[key]=saved[key];
  }
@@ -114,13 +141,8 @@ async function openTheaterItem(record,at=null){
  if(theaterNative()){
   theaterSend('open',{id:record.id,at:theater.position},token);
   theaterSend('rate',{rate:theater.rate||1},token);
-  if(record.kind!=='local'){
-   theaterRequest('subtitles',{id:record.id}).then(result=>{
-    if(token!==theater.token)return;
-    theater.tracks=result.tracks;
-    renderTheater();
-   }).catch(()=>{});
-  }
+  cinemaApply();
+  if(anime)theaterSend('play',{value:true},token);
  }else if(record.url)openTheaterBrowser(record.url,theater.position,token);
  else {theater.error='当前预览没有关联的视频文件。';paintTheater();}
 }
@@ -128,6 +150,7 @@ async function openTheaterItem(record,at=null){
 function openTheaterBrowser(url,at,token){
  const video=document.createElement('video');
  video.playsInline=true;video.disablePictureInPicture=true;video.disableRemotePlayback=true;
+ video.playbackRate=theater.rate;video.style.objectFit=theater.fit;
  video.preload='auto';video.setAttribute('aria-label','视频画面');
  theater.video=video;
  const update=()=>{
@@ -138,8 +161,9 @@ function openTheaterBrowser(url,at,token){
    theater.ready=true;
   }
   theater.playing=!video.paused&&!video.ended;
-  if(video.ended)theater.wantsPlay=false;
+  if(video.ended&&!theater.loop)theater.wantsPlay=false;
   if(theater.loop&&theater.position>=theater.loop.end)video.currentTime=theater.loop.start/1000;
+  updateTheaterEpisode(video.ended);
   paintTheater();
  };
  for(const type of ['timeupdate','playing','pause','ended','seeked'])video.addEventListener(type,update);
@@ -148,6 +172,7 @@ function openTheaterBrowser(url,at,token){
   theater.width=video.videoWidth;theater.height=video.videoHeight;
   video.currentTime=Math.min(Math.max(0,video.duration-.1),at/1000);
   update();
+  if(theater.active.kind==='anime')toggleTheater(true);
  });
  video.addEventListener('error',()=>{if(theater.token===token){theater.error='浏览器无法解码这个视频。';paintTheater();}});
  $('#theater-stage')?.prepend(video);
@@ -164,25 +189,112 @@ function syncTheaterPlayback(){
  else if(!video.paused)video.pause();
 }
 
+function bindTheaterSeek(slider){
+ // Android range controls may lose :active as the finger moves outside the thumb.
+ let pointer=null;
+ function preview(event){
+  const rect=slider.getBoundingClientRect(),pad=7;
+  const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left-pad)/Math.max(1,rect.width-2*pad)));
+  slider.value=Math.round(fraction*theater.duration);
+  slider.oninput();
+ }
+ slider.oninput=()=>{
+  const at=Number(slider.value);
+  $('#theater-position').textContent=personalClock(at)+' / '+personalClock(theater.duration);
+  slider.style.setProperty('--played',100*at/theater.duration+'%');
+  if(cinemaActive())cinemaHud(personalClock(at)+' / '+personalClock(theater.duration));
+ };
+ slider.onchange=()=>{if(pointer===null)seekTheater(Number(slider.value));};
+ slider.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||slider.disabled)return;
+  e.preventDefault();pointer=e.pointerId;slider.setPointerCapture(pointer);
+  slider.classList.add('scrubbing');clearTimeout(cinemaState.hide);preview(e);
+ };
+ slider.onpointermove=e=>{if(e.pointerId===pointer)preview(e);};
+ function finish(e){
+  if(e.pointerId!==pointer)return;
+  if(e.type==='pointerup')preview(e);
+  pointer=null;slider.classList.remove('scrubbing');
+  if(e.type==='pointerup')seekTheater(Number(slider.value));else paintTheater();
+  if(cinemaActive())cinemaReveal();
+ }
+ slider.onpointerup=slider.onpointercancel=slider.onlostpointercapture=finish;
+}
 function receiveTheaterState(value){
  if(route!=='theater'||value.token!==theater.token)return;
+ // Ignore earlier ticks and earlier completions until the latest request settles.
+ if(theater.pendingSeek&&!value.error){
+  const pending=theater.pendingSeek;
+  if(value.seekSerial!=null){
+   if(value.seekSerial!==pending.serial)return;
+  }else if(Math.abs(value.position-pending.at)>1500&&performance.now()-pending.start<5000)return;
+ }
+ if(value.error||!value.seeking)theater.pendingSeek=null;
  Object.assign(theater,{position:value.position,duration:value.duration,ready:value.ready,
-  playing:value.playing,wantsPlay:value.desired,error:value.error,width:value.width,height:value.height});
+  playing:value.playing,wantsPlay:value.desired,error:value.error,width:value.width,height:value.height,buffering:value.buffering});
+ if(value.status==='rateUnavailable'){
+  theater.rate=1;
+  saveTheaterSettings();
+  if($('.c-speed'))$('.c-speed').textContent='1×';
+  if($('#theater-rate')){
+   $('#theater-rate').value='1';
+   if(cinemaActive())cinemaRefreshSettings();
+  }
+  toast('当前视频不支持此倍速，已切换到正常速度。');
+ }
+ if(!value.seeking)updateTheaterEpisode(value.status==='ended');
  paintTheater();
 }
 
+function advanceTheaterEpisode(){
+ if(theater.advancing||!hasNextAnimeEpisode())return;
+ theater.advancing=true;
+ const token=theater.token;
+ toggleTheater(false);
+ Promise.resolve(playNextAnimeEpisode()).catch(error=>toast(error.message))
+  .finally(()=>{if(token===theater.token)theater.advancing=false;});
+}
+
+function updateTheaterEpisode(ended){
+ const state=theater;
+ if(!state.ready||state.tab!=='screen'||state.loop||state.ended||state.advancing)return;
+ const anime=state.active?.kind==='anime';
+ if(anime&&state.skipOpening&&state.duration>0){
+  state.skipOpening=false;
+  if(state.opening>0&&state.opening*1000<state.duration)seekTheater(state.opening*1000);
+ }
+ const skipCredits=anime&&state.ending>0&&state.playing&&state.duration>state.ending*1000
+  &&state.position>=state.duration-state.ending*1000;
+ if(!ended&&!skipCredits)return;
+ if(skipCredits&&!ended)toggleTheater(false);
+ state.ended=true;
+ saveTheaterPosition();
+ if(anime&&state.autoNext&&(state.foreground||cinema.background||theater.pip))advanceTheaterEpisode();
+}
+
 function theaterControls(){
- const tools=`<button class="small-link" data-theater-action="loop">单句循环</button>
+ const anime=theater.active.kind==='anime';
+ if(anime)return cinemaControls();
+ const tools=`<button class="small-link" data-theater-action="previous">上一句</button>
+   <button class="small-link" data-theater-action="next">下一句</button>
+   <button class="small-link" data-theater-action="loop">单句循环</button>
    <button class="small-link" data-theater-action="ab">设 A 点</button>
    <button class="small-link" data-theater-action="capture">截本句卡</button>
    <label class="theater-rate">倍速 <select id="theater-rate" aria-label="播放倍速">
-    ${[.5,.75,1,1.25,1.5,2].map(rate=>`<option value="${rate}" ${rate===(theater.rate||1)?'selected':''}>${rate}×</option>`).join('')}
-   </select></label>`;
+    ${theaterRates.map(rate=>`<option value="${rate}" ${rate===(theater.rate||1)?'selected':''}>${rate}×</option>`).join('')}
+   </select></label>
+   <label class="theater-rate">画面 <select id="theater-fit" aria-label="画面比例">
+    ${['16:9','4:3','21:9'].map(v=>`<option value="${v}" ${theater.fit===v?'selected':''}>${v}</option>`).join('')}
+    <option value="contain" ${theater.fit==='contain'?'selected':''}>原比例</option>
+    <option value="fill" ${theater.fit==='fill'?'selected':''}>拉伸铺满</option>
+   </select></label>
+   `;
  return `<div class="theater-transport">
-  <div class="row wrap"><button class="small-link" data-theater-action="previous">上一句</button>
+  <div class="row wrap theater-playbar">
+   <button class="small-link" data-theater-action="jump" data-value="-10" aria-label="后退 10 秒">−10s</button>
    <button class="btn" data-theater-action="toggle">播放</button>
-   <button class="small-link" data-theater-action="next">下一句</button>
-   ${theater.fullscreen?`<details class="theater-playback-tools"><summary>播放选项</summary>
+   <button class="small-link" data-theater-action="jump" data-value="10" aria-label="前进 10 秒">+10s</button>
+   ${theater.fullscreen?`<details class="theater-playback-tools"><summary aria-label="播放选项">播放选项</summary>
     <div class="row wrap">${tools}</div></details>`:tools}</div>
   <div class="theater-position"><input type="range" min="0" max="${theater.duration||1}" value="${theater.position}" id="theater-seek" aria-label="播放进度">
     <time id="theater-position">${personalClock(theater.position)} / ${personalClock(theater.duration)}</time></div>
@@ -196,9 +308,6 @@ function theaterTrackButtons(){
   <button class="small-link" data-theater-action="pick" data-value="secondary">导入副字幕</button>
   <button class="small-link" data-theater-action="translation">副字幕 · ${{show:'显示',blur:'遮罩',hide:'隐藏'}[state.translation]}</button>
  </div>
- ${state.tracks.length?`<div class="row wrap">${state.tracks.map((track,index)=>
-  `<span class="theater-track"><span data-user-copy>${esc(track.label)}</span><button class="small-link" data-theater-action="remote-subtitle" data-value="main:${index}">主轨</button>
-  <button class="small-link" data-theater-action="remote-subtitle" data-value="secondary:${index}">副轨</button></span>`).join('')}</div>`:''}
  <div class="theater-offsets">
   <label>主字幕偏移 · 秒 <input id="theater-offset" type="number" step=".1" min="-300" max="300" value="${state.offset/1000}"></label>
   <label>副字幕偏移 · 秒 <input id="theater-secondary-offset" type="number" step=".1" min="-300" max="300" value="${state.secondaryOffset/1000}"></label>
@@ -206,6 +315,7 @@ function theaterTrackButtons(){
 }
 
 function toggleTheaterFullscreen(){
+ cinemaState.drawer=false;
  if(!theater.fullscreen)theater.windowedScroll=window.scrollY;
  theater.fullscreen=!theater.fullscreen;
  renderTheater();
@@ -217,29 +327,33 @@ function renderTheater(){
  theaterResize?.disconnect();
  const state=theater;
  const visual=state.active&&state.tab==='screen';
- if(visual&&!state.token){openTheaterItem(state.active,state.position);return;}
+ const anime=visual&&state.active.kind==='anime';
+ if(visual&&!state.token){openTheaterItem(state.active,state.ended?0:state.position);return;}
+ document.body.classList.toggle('watching-anime',!!anime);
  document.body.classList.toggle('theater-native',!!visual&&theaterNative());
  document.documentElement.classList.toggle('theater-underlay',!!visual&&theaterNative());
  document.body.classList.toggle('theater-immersive',!!visual&&state.fullscreen);
  $('#main').innerHTML=`<section class="theater-room">
-   <header class="theater-header">
+   ${anime||state.tab==='sources'?'':`<header class="theater-header">
      <button class="icon-btn" data-action="app-back" aria-label="返回">${icon('back',20)}</button>
-     <h1>${state.tab==='sources'?'在线片源':state.tab==='library'?'我的片库':'放映'}</h1>
+     <h1>${state.tab==='sources'?'番剧':state.tab==='library'?'我的片库':'放映'}</h1>
      ${state.tab==='library'?`<small>${state.library.length} 部</small>`:''}
-   </header>
+   </header>`}
    ${state.tab==='sources'?'<div id="theater-source-panel"></div>':state.tab==='library'||!visual?theaterLibraryMarkup():
-    `<section aria-label="视频播放">
-     <div class="theater-film-head row between wrap"><h2 data-user-copy>${esc(state.active.title)}</h2>
-      <div class="row wrap"><button class="small-link" data-theater-action="panel" aria-pressed="${state.panel}">台词栏</button>
-       <button class="small-link" data-theater-action="fullscreen">${state.fullscreen?'退出全屏':'全屏'}</button></div>
+    `<section aria-label="视频播放" class="${anime?'cinema-screen':''}">
+     <div class="theater-film-head row between wrap" data-anime="${anime}">
+      ${anime?`<button class="icon-btn" data-action="app-back" aria-label="返回选集">${icon('back',20)}</button>`:''}
+      <h2 data-user-copy>${esc(state.active.title)}</h2>
+      ${anime?cinemaHeader():`<div class="row wrap"><button class="small-link" data-theater-action="panel" aria-pressed="${state.panel}">台词栏</button>
+       <button class="small-link" data-theater-action="fullscreen">${state.fullscreen?'退出全屏':'全屏'}</button></div>`}
      </div>
      <div class="theater-columns" data-rail="${state.panel&&!state.fullscreen}">
-      <div class="theater-player">
-       <div id="theater-stage"><div id="theater-overlay" class="theater-subtitles" data-translation="${state.translation}"></div></div>
+      <div class="theater-player" data-anime="${state.active.kind==='anime'}">
+       <div id="theater-stage"><div id="cinema-danmaku"></div><output id="cinema-hud" hidden></output><p id="theater-note" class="sub" role="status"></p><div id="theater-overlay" class="theater-subtitles" data-translation="${state.translation}"></div></div>
        ${theaterControls()}
-       <p id="theater-note" class="sub" role="status"></p>
-       ${theaterTrackButtons()}
+       ${anime?'':theaterTrackButtons()}
       </div>
+      ${anime?cinemaSidebar():''}
       ${state.panel&&!state.fullscreen?`<aside class="theater-rail"><div class="row between"><h3>台词</h3>
        <button class="small-link" data-theater-action="marked" aria-pressed="${state.onlyMarked}">只看标星</button></div>
        <input type="search" id="theater-search" aria-label="搜索台词" placeholder="搜索台词" value="${esc(state.query)}">
@@ -250,10 +364,9 @@ function renderTheater(){
  syncRoomNavigation();
  if(state.tab==='sources')return renderTheaterSources();
  if(!visual){if(theaterNative()&&!state.library.length&&!state.libraryPainted){state.libraryPainted=true;loadTheaterLibrary();}return;}
+ if(anime)cinemaBind();
  if(state.video)$('#theater-stage').prepend(state.video);
- const seek=$('#theater-seek');
- seek.oninput=()=>{$('#theater-position').textContent=personalClock(Number(seek.value))+' / '+personalClock(state.duration);};
- seek.onchange=()=>seekTheater(Number(seek.value));
+ bindTheaterSeek($('#theater-seek'));
  const search=$('#theater-search');
  if(search)search.oninput=()=>{state.query=search.value;state.page=0;renderTheaterTranscript();};
  state.layout='';state.overlayKey='';
@@ -266,7 +379,7 @@ function theaterLibraryMarkup(){
  return theater.library.length?`<div class="theater-library">${theater.library.map((item,index)=>`<article class="theater-library-row">
   <button class="small-link" data-theater-action="open" data-value="${index}" data-user-copy>${esc(item.title)}</button>
   <button class="small-link" data-theater-action="remove" data-value="${index}" aria-label="移出片库">移出</button></article>`).join('')}</div>`:
- '<section class="empty theater-empty"><h2>片库</h2><p>导入本机视频，或从「来源」选择一部影片。</p></section>';
+ '<section class="empty theater-empty"><h2>片库</h2><p>导入本机视频，或到「番剧」选集播放。</p></section>';
 }
 
 function layoutTheater(){
@@ -275,12 +388,17 @@ function layoutTheater(){
  const r=stage.getBoundingClientRect(),scale=devicePixelRatio||1;
 
  // Keep the decoded frame in the stage even with vertical or ultrawide source material.
- const ratio=theater.width>0&&theater.height>0?theater.width/theater.height:16/9;
+ const ratio=({'16:9':16/9,'4:3':4/3,'21:9':21/9})[theater.fit]|| (theater.fit==='fill'&&r.height>0?r.width/r.height:theater.width>0&&theater.height>0?theater.width/theater.height:16/9);
  const width=Math.min(r.width,r.height*ratio),height=Math.min(r.height,r.width/ratio);
  const data={x:Math.round((r.left+(r.width-width)/2)*scale),y:Math.round((r.top+(r.height-height)/2)*scale),
   width:Math.round(width*scale),height:Math.round(height*scale)};
  const key=JSON.stringify(data);
- if(key!==theater.layout){theater.layout=key;theaterSend('layout',data);}
+ if(key!==theater.layout){
+  theater.layout=key;
+  stage.style.setProperty('--film-x',(r.width-width)/2+'px');
+  stage.style.setProperty('--film-y',(r.height-height)/2+'px');
+  theaterSend('layout',data);
+ }
 }
 
 function currentTheaterCue(){
@@ -291,6 +409,7 @@ function paintTheater(){
  const view=$('#theater-overlay');
  if(route!=='theater'||!view)return;
  const state=theater;
+ if(state.active?.kind==='anime')cinemaTick();
  const index=currentTheaterCue(),cue=state.main[index];
  const secondary=state.secondary[theaterCueIndex(state.secondary,state.position-state.secondaryOffset)];
  const text=secondary?.text||cue?.translation||'';
@@ -302,23 +421,31 @@ function paintTheater(){
    ${text&&state.translation!=='hide'?`<div class="theater-secondary" data-user-copy tabindex="${state.translation==='blur'?'0':'-1'}">${esc(text)}</div>`:''}`;
  }
  const button=$('[data-theater-action=toggle]');
- button.textContent=state.playing?'暂停':'播放';
- button.disabled=!state.ready;
+ const label=state.error?'重试':state.ended?'重播':state.wantsPlay?'暂停':'播放';
+ if(button.classList.contains('c-play')){
+  if(button.getAttribute('aria-label')!==label){
+   button.setAttribute('aria-label',label);button.title=label;
+   button.innerHTML=cinemaIcon(state.error||state.ended?'refresh':state.wantsPlay?'pause':'play',24);
+  }
+ }else button.textContent=label;
+ button.disabled=!state.ready&&!state.error;
+ for(const jump of document.querySelectorAll('[data-theater-action=jump]'))jump.disabled=!state.ready||!state.duration;
  const slider=$('#theater-seek');
  slider.max=state.duration||1;
- slider.disabled=!state.ready;
- if(document.activeElement!==slider){
-  slider.value=state.position;
-  $('#theater-position').textContent=personalClock(state.position)+' / '+personalClock(state.duration);
+ slider.disabled=!state.ready||!state.duration;
+ if(!slider.classList.contains('scrubbing')){
+  slider.style.setProperty('--played',state.duration?100*state.position/state.duration+'%':'0%');
+  slider.value=state.duration?state.position:0;
+  $('#theater-position').textContent=personalClock(state.position)+' / '+(state.duration?personalClock(state.duration):'--:--');
  }
  for(const control of document.querySelectorAll('[data-theater-action=previous],[data-theater-action=next],[data-theater-action=loop],[data-theater-action=capture]'))
   control.disabled=!state.ready||!state.main.length;
  const single=$('[data-theater-action=loop]'),ab=$('[data-theater-action=ab]');
- single.setAttribute('aria-pressed',String(state.loopMode==='single'));
- ab.disabled=!state.ready;
+ single?.setAttribute('aria-pressed',String(state.loopMode==='single'));
+ if(ab){ab.disabled=!state.ready;
  ab.setAttribute('aria-pressed',String(state.loopMode==='ab'));
- ab.textContent=state.loopMode==='ab'?'取消 A–B':state.abStart===null?'设 A 点':'设 B 点';
- $('#theater-note').textContent=state.error||(!state.ready?'正在打开视频…':'');
+ ab.textContent=state.loopMode==='ab'?'取消 A–B':state.abStart===null?'设 A 点':'设 B 点';}
+ $('#theater-note').textContent=(state.error&&!cinema.errors?'播放失败，请重试或切换线路。':state.error)||(!state.ready?'正在打开视频…':state.pendingSeek?'正在定位 '+personalClock(state.pendingSeek.at):state.buffering&&state.wantsPlay?'正在缓冲…':'');
  const list=$('#theater-transcript');
  if(list&&state.lastPaintedCue!==index){
   list.querySelector('[aria-current=true]')?.removeAttribute('aria-current');
@@ -370,15 +497,21 @@ function setTheaterLoop(loop,mode){
 }
 
 function seekTheater(at){
- if(!theater.ready)return;
+ if(!theater.ready||!theater.duration)return;
+ theater.ended=false;
  theater.position=Math.max(0,Math.min(Math.round(at),theater.duration));
- if(theaterNative())theaterSend('seek',{at:theater.position});
+ if(theaterNative()){
+  const serial=theater.seekSerial=(theater.seekSerial||0)+1;
+  theater.pendingSeek={serial,at:theater.position,start:performance.now()};
+  theaterSend('seek',{at:theater.position,serial});
+ }
  else if(theater.video)theater.video.currentTime=theater.position/1000;
  paintTheater();
 }
 
 function toggleTheater(value=!theater.wantsPlay){
  if(!theater.ready)return;
+ if(value&&theater.ended){theater.ended=false;seekTheater(0);}
  theater.wantsPlay=value;
  if(theaterNative())theaterSend('play',{value});
  else syncTheaterPlayback();
@@ -468,17 +601,13 @@ async function pickTheaterFile(kind){
    const token=theater.token;
    const result=await theaterRequest('pick',{kind});
    if(result.cancelled)return;
-   if(kind==='plugin'){
-    if(route==='theater')showTheaterPluginTrust(result);
-    else theaterSend('pluginDiscard',{ticket:result.ticket});
-   }else if(kind==='video'){
+   if(kind==='video'){
     if(!theater.library.some(row=>row.id===result.id))theater.library.push(result);
     if(route==='theater')openTheaterItem(result);
    }else if(route==='theater'&&theater.active)await applyTheaterSubtitles(kind,result.text,token);
   }catch(error){toast(error.message);}
   return;
  }
- if(kind==='plugin')return toast('插件请在 Android 应用中导入。');
  const input=$('#theater-file');
  if(!input)return;
  const token=theater.token;
@@ -495,24 +624,23 @@ async function pickTheaterFile(kind){
 }
 
 function backTheater(){
+ if(theater.tab==='screen'&&theater.active?.kind==='anime'&&cinemaClosePane())return true;
  if(theater.fullscreen){toggleTheaterFullscreen();return true;}
- if(theater.tab==='sources'&&theaterSources.selected){
-  if(theaterSources.stack.length){
-   theaterSources.stack.pop();theaterSources.offset=0;readTheaterSource();
-  }else{
-   theaterSources.serial++;theaterSources.selected=null;theaterSources.busy=false;renderTheaterSources();
-  }
-  return true;
- }
+ if(theater.tab==='sources')return backAnimeSources();
+ if(theater.tab==='screen'&&theater.active?.kind==='anime'){showTheaterTab('sources');return true;}
  if(theater.tab!=='library'){showTheaterTab('library');return true;}
  return false;
 }
 
 function showTheaterTab(tab){
  if(!['screen','library','sources'].includes(tab))return;
- if(tab!=='screen'&&theater.active){
-  toggleTheater(false);saveTheaterPosition();
-  if(theaterNative())theaterSend('layout',{width:0,height:0});
+ if(tab==='screen'&&!theater.active)tab='sources';
+ if(tab!=='screen'&&theater.active&&theater.tab==='screen'){
+  if(theater.active.kind==='anime')leaveTheater();
+  else{
+   toggleTheater(false);saveTheaterPosition();
+   if(theaterNative())theaterSend('layout',{width:0,height:0});
+  }
  }
  theater.tab=tab;theater.fullscreen=false;
  renderTheater();
@@ -539,7 +667,9 @@ document.addEventListener('click',event=>{
     }catch(error){toast(error.message);}
    });
   }
-  case 'toggle':return toggleTheater();
+  case 'toggle':return state.error?openTheaterItem(state.active):toggleTheater();
+  case 'jump':return seekTheater(state.position+index*1000);
+  case 'next-episode':return advanceTheaterEpisode();
   case 'panel':state.panel=!state.panel;return renderTheater();
   case 'fullscreen':return toggleTheaterFullscreen();
   case 'previous':return launchTheaterCue(Math.max(0,(currentTheaterCue()===-1?state.selected:currentTheaterCue())-1),true);
@@ -575,23 +705,30 @@ document.addEventListener('click',event=>{
   }
   case 'capture':return theaterLookup(currentTheaterCue()>=0?currentTheaterCue():Math.max(0,state.selected));
   case 'mine':return mineTheaterCue();
-  case 'remote-subtitle':{
-   const [kind,i]=value.split(':');
-   const track=state.tracks[Number(i)],token=state.token;
-   if(!track)return;
-   theaterRequest('subtitle',{id:state.active.id,key:track.key})
-    .then(result=>applyTheaterSubtitles(kind,result.text,token)).catch(error=>toast(error.message));
-   return;
-  }
  }
 });
 
+function setTheaterDisplay(key,value){
+ if(key==='rate'){
+  theater.rate=Number(value);saveTheaterSettings();
+  if($('.c-speed'))$('.c-speed').textContent=theater.rate+'×';
+  if(theater.tab==='screen')cinemaRate(theater.rate);
+ }else if(key==='fit'){
+  theater.fit=value;
+  if(theater.video)theater.video.style.objectFit=theater.fit==='fill'?'fill':'contain';
+  layoutTheater();saveTheaterSettings();
+ }
+}
 document.addEventListener('change',event=>{
  const id=event.target.id;
- if(id==='theater-rate'){
-  theater.rate=Number(event.target.value);
-  if(theaterNative())theaterSend('rate',{rate:theater.rate});
-  else if(theater.video)theater.video.playbackRate=theater.rate;
+ if(id==='theater-rate'||id==='theater-fit')setTheaterDisplay(id.slice(8),event.target.value);
+ if(id==='theater-opening'||id==='theater-ending'){
+  const field=id==='theater-opening'?'opening':'ending';
+  theater[field]=theaterSeconds(event.target.value);
+  event.target.value=theater[field];saveTheaterSettings();
+ }
+ if(id==='theater-auto-next'){
+  theater.autoNext=event.target.checked;saveTheaterSettings();
  }
  if(id==='theater-offset'||id==='theater-secondary-offset'){
   const field=id==='theater-offset'?'offset':'secondaryOffset';

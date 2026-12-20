@@ -12,7 +12,6 @@ addInterfaceCopy(`
 放映|Screen|上映
 片库|Video library|映像ライブラリ
 导入视频|Import video|動画をインポート
-导入视频插件|Import video plugin|動画プラグインをインポート
 台词栏|Transcript|セリフ欄
 搜索台词|Search dialogue|セリフを検索
 导入主字幕|Import primary subtitles|主字幕をインポート

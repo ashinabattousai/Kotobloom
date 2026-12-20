@@ -146,7 +146,7 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   });
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>nav('books'));
-  await page.getByRole('button',{name:'在线小说书源',exact:true}).click();
+  await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
   await page.getByText('添加公开书源',{exact:true}).click();
   await page.getByRole('button',{name:'添加 维基文库 · 英语'}).click();
   await page.locator('[data-novel=opds]').filter({hasText:'维基文库 · 英语'}).waitFor();
@@ -167,14 +167,12 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   assert.equal(await page.evaluate(()=>novelFixture.calls.find(call=>call.action==='approve').data.hosts),'cdn.example.test');
   await page.locator('[data-novel=check]').click();
   await page.getByText('已验证 · 热门与搜索',{exact:true}).waitFor();
-  await page.locator('[data-novel=aggregate]').click();
-  await page.locator('#novel-aggregate-form input').fill('雨');
-  await page.locator('#novel-aggregate-form button').click();
-  await page.locator('#novel-aggregate-results').getByRole('button',{name:'雨の日'}).waitFor();
-  await page.locator('[data-novel=back]').click();
+  await page.locator('[data-action=book-shelf-tab][data-value=shelf]').click();
+  await page.locator('#book-shelf-search').fill('雨');
+  await page.getByRole('heading',{name:'雨の日'}).waitFor();
+  await page.locator('#book-shelf-search').fill('');
+  await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
   await page.locator('[data-novel=plugin]').click();
-  await page.locator('#novel-search-form input').fill('雨');
-  await page.locator('#novel-search-form button').click();
   await page.getByRole('button',{name:'雨の日'}).click();
   await page.locator('[data-novel=shelf]').click();
   const dockRows=await page.locator('.archive-dock button').evaluateAll(buttons=>[...new Set(buttons.map(button=>button.offsetTop))]);

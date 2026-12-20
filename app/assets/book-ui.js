@@ -5,7 +5,7 @@ const bookAutoHide=matchMedia('(max-width:839px) and (pointer:coarse)');
 const bookSegmentCache=new Map();
 let currentBook = null;
 let bookSourceVisit = null;
-let bookReturnRoute = 'books';
+let bookReturnRoute = 'books', shelfReturn=null;
 const bookGrammarRules=[
  ['なくてはならない','なくてはなら(?:ない|なかった)','必须；不得不。なくては接动词否定形式，ならない表示不能不做。'],
  ['なければならない','なければなら(?:ない|なかった)','必须；不得不。动词ない形去い后接ければならない。'],
@@ -122,7 +122,11 @@ function rememberBook() {
 function openBook(page = null, book = currentBook, position = null) {
   book ??= readingBooks[0];
   if(!grammarReady)return afterResources(loadGrammarResources,()=>openBook(page,book,position),'语法资料读取失败，请重试。');
-  if(route==='books')archiveSelection.shelf=book.id;
+  if(route==='books'){
+    archiveSelection.shelf=book.id;
+    const anchor=[...document.querySelectorAll('#book-shelf-list [data-value]')].find(el=>el.dataset.value===book.id);
+    shelfReturn={id:book.id,y:scrollY,top:scrollY>60?anchor?.getBoundingClientRect().top:null};
+  }
   closeBookPeek(false);
   if(route!=='book'&&!bookSourceVisit)bookReturnRoute=route==='words'?'words':'books';
   if (route==='book' && book!==currentBook) {
@@ -165,6 +169,14 @@ function openBookSource(card,loadedBook=null) {
 }
 function closeBook() {
   nav(bookSourceVisit?'words':bookReturnRoute);
+  const saved=shelfReturn;
+  shelfReturn=null;
+  if(route==='books' && saved)requestAnimationFrame(()=>{
+    if(route!=='books')return;
+    const anchor=[...document.querySelectorAll('#book-shelf-list [data-value]')].find(el=>el.dataset.value===saved.id);
+    const y=anchor&&saved.top!=null?scrollY+anchor.getBoundingClientRect().top-saved.top:saved.y;
+    scrollTo(0,Math.max(0,y));
+  });
 }
 function bookTokenHTML(s,i,p) {
  if(['标点','符号','空白'].includes(s.pos))return esc(s.text);
@@ -601,8 +613,7 @@ window.BookReader={
     if (closeBookPeek()) return true;
     if (route==='book') { closeBook(); return true; }
    if (route==='books'&&bookShelfTab==='discover') {
-     if(archiveSearchOpen)toggleArchiveSearch(false);
-     else selectBookShelf('shelf');
+     selectBookShelf('shelf');
      return true;
    }
     return false;

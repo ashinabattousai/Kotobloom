@@ -1,1 +1,0 @@
-{"schema": 1, "id": "cn.w3school.kotobloom.video", "kind": "video", "name": "W3School 中文站 · 公开视频", "version": "1.0.0", "capabilities": ["home", "search", "detail", "streams"], "permissions": ["network"], "network": {"domains": ["www.w3school.com.cn"], "methods": ["GET"]}}

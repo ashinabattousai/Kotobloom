@@ -95,11 +95,17 @@ function addNovelShelf(book){
  if(ids.length>=100)return toast('书架已添加 100 本在线作品。');
  if(updateLearning({onlineBooks:[...ids,id],onlineBookInfo:{...state.onlineBookInfo,[id]:novelMetadata(book)}})){
   toast('已加入书架');
-  renderBookSources();
+  if(sourceRoom.view?.inline)refreshOnlineShelf();
+  paintSources();
  }
 }
 
 function paintSources(){
+ const room=sourceRoom,host=$('#shelf-detail');
+ if(room.view?.inline&&host){
+  host.innerHTML=room.error?'<p role="alert">'+esc(room.error)+'</p>':room.view.book?novelDetailMarkup(room.view.book):'<p role="status">正在读取章节…</p>';
+  return;
+ }
  if(route==='books'&&bookShelfTab==='sources')renderBookSources();
 }
 
@@ -118,6 +124,7 @@ function sourceRoomHome(){
 }
 
 function openNovelDetail(id){
+ if(route==='books'&&bookShelfTab==='shelf')return shelfNovelDialog(()=>getNovelBook(id));
  const room=sourceRoom;
  const serial=++room.revision;
  room.view={kind:'detail',id,fromShelf:route==='books'&&bookShelfTab==='shelf'};room.chaptersPage=0;room.selected=new Set();room.error='';room.busy=true;
@@ -236,73 +243,155 @@ async function checkNovelSource(source){
  },status=>sourceRoom.checks.set(key,status));
 }
 
-let combinedTimer,combinedRevision=0;
-function queueSourceBooks(){
- clearTimeout(combinedTimer);
- const host=$('#combined-books'),query=bookSearch.trim(),version=++combinedRevision;
- if(!host)return;
- host.replaceChildren();
- if(!query||!novelAvailable())return;
- combinedTimer=setTimeout(async()=>{
-   const current=()=>version===combinedRevision&&host.isConnected;
-   try{
-     const catalog=sourceRoom.catalog||await novelRequest('sources');
-     if(!current())return;
-     sourceRoom.catalog=catalog;
-     const view={kind:'aggregate',query,rows:[]};
-     host.onclick=e=>{
-       const button=e.target.closest('[data-novel=aggregate-detail]');
-       if(!button)return;
-       e.stopPropagation();
-       const row=view.rows[Number(button.dataset.value)];
-       const item=row?.items?.[Number(button.dataset.item)];
-       if(!item)return;
-       sourceRoom.view=view;
-       selectBookShelf('sources');
-       loadNovelDetail(row.source,item);
-     };
-     await searchNovelSources(view,query,{host,current});
-   }catch{if(current())host.textContent=localeText('书源加载失败','Sources unavailable','書籍ソースを読み込めません');}
- },320);
+// One search session owns all providers. A new query invalidates late replies.
+let shelfSession;
+const shelfKey=text=>bookHira(text||'').toLowerCase().replace(/\s+/g,'');
+function endShelfSearch(){
+ clearTimeout(shelfSession?.timer);
+ shelfSession=null;
 }
-
-async function searchNovelSources(view,query,inline=null){
- const room=sourceRoom,revision=++room.revision;
- view.query=query;
- view.rows=room.catalog.plugins.map(source=>({source,items:null,error:''}));
- room.error='';
- const current=()=>inline?inline.current():room.revision===revision&&room.view===view&&route==='books'&&bookShelfTab==='sources';
- const paintResults=()=>{
-  const results=inline?.host||$('#novel-aggregate-results');
-  if(current()&&results)results.innerHTML=novelAggregateResults(view);
- };
- paintResults();
- let next=0;
- const run=async()=>{
-  while(current()&&next<view.rows.length){
-   const row=view.rows[next++];
-   try{
-    const result=await novelRequest('search',{id:row.source.id,page:1,query},15000);
-    row.items=Array.isArray(result.items)?result.items:[];
-   }catch(error){row.error=error.message;}
-   paintResults();
+function requestShelfSearch(){
+ const query=shelfSearch.trim();
+ bookSearch=query;
+ if(!query)return clearShelfSearch();
+ if(shelfSession?.query!==query){
+  endShelfSearch();
+  const session=shelfSession={query,rows:[],pending:novelAvailable(),errors:0,more:[],hits:[]};
+  if(session.pending)session.timer=setTimeout(()=>loadShelfSources(session),320);
+ }
+ loadOnlineCatalog();
+ queueLiveCatalog();
+ refreshOnlineShelf();
+}
+async function loadShelfSources(session,continuation=false){
+ const current=()=>session===shelfSession&&route==='books'&&bookShelfTab==='shelf';
+ if(!current()){if(session===shelfSession)endShelfSearch();return;}
+ session.pending=true;
+ try{
+  if(!continuation){
+   const catalog=sourceRoom.catalog||await novelRequest('sources');
+   if(!current())return;
+   sourceRoom.catalog=catalog;
+   session.rows=[...catalog.plugins.map(source=>({source,page:1,items:[]})),
+    ...catalog.opds.map(source=>({source,queue:[''],seen:new Set(),items:[]}))];
   }
+  const jobs=continuation?session.more.splice(0):[...session.rows];
+  async function worker(){
+   while(current()&&jobs.length){
+    const row=jobs.shift(),id=row.source.id;
+    try{
+     if(row.queue){
+      // OPDS 1.2 feeds may only expose navigation. Read a bounded batch,
+      // retaining the frontier for the same "more" button as other providers.
+      for(let i=0;i<5&&row.queue.length&&current();i++){
+       const href=row.queue.shift();
+       if(row.seen.has(href))continue;
+       row.seen.add(href);
+       const feed=await novelRequest('opdsBrowse',{id,href},12000);
+       if(feed.next)row.queue.push(feed.next);
+       for(const item of feed.items||[]){
+        if(item.kind==='folder')row.queue.push(item.href);
+        else if(item.kind==='epub'&&shelfMatches(item,session.query))row.items.push(item);
+       }
+      }
+      if(row.queue.length)session.more.push(row);
+     }else{
+      const value=await novelRequest('search',{id,page:row.page,query:session.query},15000);
+      const paths=new Set(row.items.map(i=>i.path));
+      const batch=(value.items||[]).filter(item=>item.title&&item.path&&!paths.has(item.path));
+      row.items.push(...batch);
+      if(batch.length&&value.hasNext!==false){row.page++;session.more.push(row);}
+     }
+    }catch{session.errors++;}
+    if(current())refreshOnlineShelf();
+   }
+  }
+  await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));
+ }catch{session.errors++;}
+ finally{
+  session.pending=false;
+  if(current())refreshOnlineShelf();
+ }
+}
+function shelfMatches(book,query){
+ const q=shelfKey(query);
+ return [book.title,book.author,book.authorReading,book.kind].some(value=>shelfKey(value).includes(q));
+}
+function renderShelfMatches(list,works,query){
+ const session=shelfSession;
+ if(!session||session.query!==query)return;
+ const live=liveCatalogResult?.query===query?liveCatalogResult:null;
+ const names=new Map(),rows=[];
+ function add(item,type,source){
+  const title=shelfKey(item.title),author=shelfKey(item.author);
+  if(!title)return;
+  const known=names.get(title)||new Set();
+  if(known.size&&(!author||known.has('')||known.has(author)))return;
+  names.set(title,known.add(author));
+  rows.push({item,type,source});
+ }
+ for(const book of works)if(shelfMatches(book,query))add(book,'owned');
+ for(const book of onlineCatalog||[])if(shelfMatches(book,query))add(book,'online');
+ if(live?.books&&session.lastPage!==live){
+  session.lastPage=live;
+  session.catalog=[...(live.offset?session.catalog||[]:[]),...live.books];
+ }
+ for(const book of session.catalog||[])add(book,'online');
+ for(const row of session.rows)for(const item of row.items)add(item,row.queue?'epub':'novel',row.source);
+ session.hits=rows;
+ const pending=session.pending||(!live&&liveCatalogEnabled())||(!onlineCatalog&&!catalogError);
+ const more=live&&live.offset+18<live.count;
+ const issue=live?.error||session.errors||catalogError;
+ list.innerHTML='<div class="archive-result-list">'+rows.map(({item,type},index)=>{
+  if(type==='owned')return archiveRow(item,false);
+  const data=type==='online'?'data-action="add-online-book" data-value="'+esc(item.id)+'"':'data-shelf-result="'+index+'"';
+  return `<article class="discover-book unified-match">${onlineCover({...item,cover:'indigo',author:item.author||''})}
+   <div class="discover-book-details"><h2 data-user-copy>${esc(item.title)}</h2>
+    ${item.author?`<p class="sub" data-user-copy>${esc(item.author)}</p>`:''}
+    <button class="small-link" ${data}>${type==='novel'?'查看章节':'加入书架'}</button></div></article>`;
+ }).join('')+'</div>'+
+ (pending?'<p role="status" class="sub">正在搜索…</p>':!rows.length?'<p role="status" class="sub">没有找到匹配的作品。</p>':'')+
+ (issue?'<p class="sub">部分书目暂时无法读取。<button class="small-link" data-retry-shelf>重试</button></p>':'')+
+ (!pending&&(more||session.more.length)?'<button class="small-link" data-more-shelf>更多作品</button>':'');
+ list.onclick=async event=>{
+  const button=event.target.closest('button');
+  if(!button||session!==shelfSession)return;
+  if(button.hasAttribute('data-retry-shelf')){
+   endShelfSearch();catalogError=false;requestShelfSearch();return;
+  }
+  if(button.hasAttribute('data-more-shelf')){
+   button.disabled=true;
+   if(more)queueLiveCatalog(live.offset+18,true);
+   if(session.more.length)loadShelfSources(session,true);
+   return;
+  }
+  const hit=rows[button.dataset.shelfResult];
+  if(!hit)return;
+  const {item,source,type}=hit;
+  if(type==='novel')return shelfNovelDialog(()=>novelRequest('detail',{id:source.id,path:item.path}));
+  if(state.localBooks.length>=40)return toast('本地书架已满。');
+  button.disabled=true;
+  try{
+   const value=await novelRequest('opdsImport',{id:source.id,href:item.href,title:item.title});
+   if(state.localBooks.some(existing=>existing.id===value.id))toast('这本书已在书架上。');
+   else receiveLocalBook(value);
+  }catch(error){toast(error.message);}
+  finally{button.disabled=false;}
  };
- await Promise.all(Array.from({length:Math.min(3,view.rows.length)},run));
 }
 
-function novelAggregateResults(view){
- return view.rows.map((row,i)=>`<section><h3 data-user-copy>${esc(row.source.name)}</h3>
-    ${row.items?.length?`<ul class="source-list">${row.items.map((item,j)=>`<li><button class="source-title" data-novel="aggregate-detail" data-value="${i}" data-item="${j}"><strong data-user-copy>${esc(item.title)}</strong></button></li>`).join('')}</ul>`:
-    `<p class="sub">${esc(row.error||(row.items?'暂无匹配结果':'正在搜索…'))}</p>`}</section>`).join('');
+function shelfNovelDialog(load){
+ const room=sourceRoom;
+ room.view={kind:'detail',inline:true};
+ room.chaptersPage=0;room.selected=new Set();
+ dialog('<div class="reading-sources" id="shelf-detail"></div>');
+ $('#modal').addEventListener('close',()=>{
+  if(!room.view?.inline)return;
+  room.revision++;room.busy=false;room.error='';room.view=null;
+ },{once:true});
+ return sourceRoomTask(load,book=>{novelBooks.set(book.id,book);room.view.book=book;});
 }
 
-function novelAggregateMarkup(view){
- return `<h2>搜索已启用小说源</h2><form id="novel-aggregate-form" class="source-search">
-   <input name="query" type="search" value="${esc(view.query)}" aria-label="搜索小说" placeholder="书名或关键词" maxlength="100" required>
-   <button class="btn" type="submit">搜索</button></form>
-   <div id="novel-aggregate-results">${novelAggregateResults(view)}</div>`;
-}
 
 function sourceListMarkup(catalog){
  const index=sourceRoom.index;
@@ -311,7 +400,6 @@ function sourceListMarkup(catalog){
  const offset=sourceRoom.indexPage*24;
  return `<div class="source-actions row wrap">
    <button class="btn" type="button" data-novel="pick">导入 LNReader .js</button>
-   ${catalog.plugins.length?'<button class="btn secondary" type="button" data-novel="aggregate">搜索已启用小说源</button>':''}
   </div>
   <details class="source-settings" ${sourceRoom.openForm==='public'?'open':''}><summary>添加公开书源</summary><div class="row wrap">
    ${publicNovelPresets.filter(([,host])=>!catalog.plugins.some(row=>row.host===host))
@@ -385,10 +473,6 @@ function novelDetailMarkup(book){
 
 function novelBrowseMarkup(view){
  return `<h2 data-user-copy>${esc(view.source.name)}</h2>
-  <form id="novel-search-form" class="source-search">
-   <input name="query" type="search" value="${esc(view.query)}" aria-label="搜索小说" placeholder="搜索小说" maxlength="100">
-   <button class="btn" type="submit">搜索</button>
-  </form>
   <ul class="source-list">${(view.items||[]).map((item,i)=>`<li><button class="source-title" data-novel="detail" data-value="${i}"><strong data-user-copy>${esc(item.title)}</strong></button></li>`).join('')}</ul>
   ${!sourceRoom.busy&&!sourceRoom.error&&!view.items?.length?'<p class="sub">暂无作品。可返回书源列表检查登录，或试试其他关键词。</p>':''}
   ${sourcePager('ln',view.page-1,!!view.items?.length)}`;
@@ -412,7 +496,7 @@ function renderBookSources(){
  if(!novelAvailable())content='<p class="sub">自定义书源可在 Android 应用中使用。</p>';
  else if(view?.kind==='detail')content=view.book?novelDetailMarkup(view.book):'';
  else if(view?.kind==='ln')content=novelBrowseMarkup(view);
- else if(view?.kind==='aggregate')content=novelAggregateMarkup(view);
+
  else if(view?.kind==='opds')content=opdsBrowseMarkup(view);
  else if(room.catalog)content=sourceListMarkup(room.catalog);
  $('#main').innerHTML=`<div class="reading-library reading-sources">
@@ -447,9 +531,10 @@ function sourceBack(){
 
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-novel]');
- if(!button||button.disabled||route!=='books'||bookShelfTab!=='sources')return;
+ if(!button||button.disabled||route!=='books'||(bookShelfTab!=='sources'&&!button.closest('#shelf-detail')))return;
  const {novel:action,value}=button.dataset;
  const number=Number(value),room=sourceRoom,view=room.view,book=view?.book,source=room.catalog?.plugins[number];
+ if(view?.inline&&(action==='resume'||action==='read'))closeDialog();
  switch(action){
   case 'back':return sourceBack();
   case 'retry':return refreshBookSources();
@@ -464,12 +549,6 @@ document.addEventListener('click',event=>{
   case 'index-page':room.indexPage+=number;return paintSources();
   case 'plugin':return browseNovelSource(source);
   case 'check':if(source&&!room.busy)return checkNovelSource(source);return;
-  case 'aggregate':room.view={kind:'aggregate',query:'',rows:[]};return paintSources();
-  case 'aggregate-detail':{
-   const row=view?.rows?.[number],item=row?.items?.[Number(button.dataset.item)];
-   if(item)return loadNovelDetail(row.source,item);
-   return;
-  }
   case 'remove':return confirmDialog('移除插件？','已缓存的章节仍可在书架打开。',()=>sourceRoomTask(
    ()=>novelRequest('remove',{id:source.id}),value=>{room.catalog=value;}));
   case 'web-login':return novelRequest('webLogin',{id:source.id}).then(result=>{
@@ -523,17 +602,9 @@ document.addEventListener('change',event=>{
 });
 
 document.addEventListener('submit',event=>{
- if(event.target.id==='novel-aggregate-form'){
-  event.preventDefault();
-  const query=String(new FormData(event.target).get('query')||'').trim();
-  if(query&&sourceRoom.view?.kind==='aggregate')searchNovelSources(sourceRoom.view,query);
-  return;
- }
  const form=event.target,room=sourceRoom;
  if(route!=='books'||bookShelfTab!=='sources')return;
- if(form.id==='novel-search-form'){
-  event.preventDefault();browseNovelSource(room.view.source,form.elements.query.value.trim());
- }else if(form.id==='novel-index-filter'){
+ if(form.id==='novel-index-filter'){
   event.preventDefault();room.indexQuery=form.elements.query.value;room.indexPage=0;paintSources();
  }else if(form.id==='novel-opds-form'||form.id==='novel-index-form'){
   event.preventDefault();

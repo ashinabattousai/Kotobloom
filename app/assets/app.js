@@ -429,12 +429,11 @@ window.appBack=()=>{
  if(window.closeRhineTools?.())return true;
  if(route==='books'){
    if(bookShelfTab==='discover'){
-     if(archiveSearchOpen)toggleArchiveSearch(false);
-     else selectBookShelf('shelf');
+     selectBookShelf('shelf');
      return true;
    }
-   if(bookShelfTab==='shelf'&&(shelfSearchOpen||shelfSearch)){
-     shelfSearchOpen=false;shelfSearch='';renderBooks();return true;
+   if(bookShelfTab==='shelf'&&shelfSearch){
+     clearShelfSearch();return true;
    }
  }
  if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='library')return recordMode(['lyrics','focus','practicePlay'].includes(recordRoom.mode)?'play':'library');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};

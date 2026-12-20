@@ -40,6 +40,57 @@ public class MainActivity extends PageActivity {
     private PersonalListening personalListening;
     private CardMediaStore cardMedia;
     private StudyVideoHost theater;
+    private boolean theaterAutoPip,cinemaWindowChanged;
+    private float originalBrightness,originalRefresh;
+    private void resetCinemaWindow(){
+        theaterAutoPip=false;
+        theater.configure(false,1);
+        if(!cinemaWindowChanged)return;
+        android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+        lp.screenBrightness=originalBrightness;
+        lp.preferredRefreshRate=originalRefresh;
+        getWindow().setAttributes(lp);
+        cinemaWindowChanged=false;
+    }
+    private void cinemaWindow(JSONObject input){
+        theaterAutoPip=input.optBoolean("autoPip");
+        theater.configure(input.optBoolean("background"),(float)input.optDouble("volume",1));
+        android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();
+        if(!cinemaWindowChanged){
+            originalBrightness=lp.screenBrightness;
+            originalRefresh=lp.preferredRefreshRate;
+            cinemaWindowChanged=true;
+        }
+        float brightness=(float)input.optDouble("brightness",-1);
+        lp.screenBrightness=brightness<0?originalBrightness:Math.min(1,brightness);
+        int hz=input.optInt("hz");
+        lp.preferredRefreshRate=hz==60||hz==90||hz==120?hz:originalRefresh;
+        getWindow().setAttributes(lp);
+    }
+    private void theaterPip(){
+        if(!theater.canFloat()){messageCinema("请先播放番剧。");return;}
+        try{
+            if(getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+                &&enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                    .setAspectRatio(new android.util.Rational(16,9)).build()))return;
+        }catch(RuntimeException ignored){}
+        messageCinema("小窗不可用，请检查系统画中画权限。");
+    }
+    private void messageCinema(String text){
+        android.widget.Toast.makeText(this,text,android.widget.Toast.LENGTH_SHORT).show();
+    }
+    @Override protected void onUserLeaveHint(){
+        super.onUserLeaveHint();
+        if(theaterAutoPip&&theater.canFloat()&&theaterPick==null&&!isInPictureInPictureMode())theaterPip();
+    }
+    @Override public void onPictureInPictureModeChanged(boolean active,android.content.res.Configuration config){
+        super.onPictureInPictureModeChanged(active,config);
+        if(theater==null||web==null)return;
+        theater.foreground(active||studyForeground);
+        web.evaluateJavascript("window.cinemaPipChanged&&window.cinemaPipChanged("+active+")",null);
+    }
+    private AnimeSources anime;
+    private final ExecutorService animeNetwork=Executors.newFixedThreadPool(5);
     private VideoSources videoSources;
     private final ExecutorService videoFiles=Executors.newSingleThreadExecutor();
     private static final int THEATER_PICKER=44;
@@ -115,7 +166,7 @@ public class MainActivity extends PageActivity {
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private SharedPreferences prefs;
     private WebViewInsets viewportInsets;
-    private boolean theaterUnderlay;
+    private boolean theaterUnderlay, windowDark;
 
     protected final boolean startupDark() {
         String mode = prefs.getString("appearanceTheme", "system");
@@ -140,6 +191,7 @@ public class MainActivity extends PageActivity {
     protected void onTapeThemeChanged(String tape) {}
 
     private void applyWindowTheme(boolean dark) {
+        windowDark=dark;
         onTapeThemeChanged(startupTapeTheme());
         int color = startupColor(dark);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
@@ -161,7 +213,7 @@ public class MainActivity extends PageActivity {
     private void setTheaterUnderlay(boolean visible) {
         if (theaterUnderlay == visible) return;
         theaterUnderlay = visible;
-        web.setBackgroundColor(visible ? Color.TRANSPARENT : startupColor(startupDark()));
+        web.setBackgroundColor(visible ? Color.TRANSPARENT : startupColor(windowDark));
     }
 
     @Override public void onCreate(Bundle b){
@@ -199,11 +251,9 @@ public class MainActivity extends PageActivity {
         FrameLayout root = new FrameLayout(this);
         web=new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
+        anime=new AnimeSources(this);
         theater=new StudyVideoHost(this,root,this::event);
-        videoSources=new VideoSources(this,new VideoSources.Vault(){
-            public String read() throws Exception{return readSecret("theater-servers","{}");}
-            public void write(String value) throws Exception{writeSecret("theater-servers",value);}
-        });
+        videoSources=new VideoSources(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         viewportInsets = new WebViewInsets(root, web);
         applyWindowTheme(startupDark());
@@ -224,6 +274,7 @@ public class MainActivity extends PageActivity {
                 String path=req.getUrl().getPath();if(path==null||path.equals("/"))path="/index.html";
                 if(path.contains(".."))return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
                 try{
+                    if(path.startsWith("/anime-cover/"))return new WebResourceResponse("image/jpeg",null,new ByteArrayInputStream(anime.cover(path.substring(12))));
                     if(path.matches("/book-tokenizer/dict/[a-z_]+\\.dat\\.gz")){
                         String asset=path.substring(1,path.length()-3)+".xz";
                         WebResourceResponse dictionary=new WebResourceResponse("application/octet-stream",null,
@@ -288,7 +339,7 @@ public class MainActivity extends PageActivity {
     protected boolean hasEmbeddedRhine(){return false;}
     protected void setRhinePanel(int top,boolean dark){}
     protected void prepareRhineAudio(){music.command("pause","",0);prepareAudio(AudioSource.MUSIC);}
-    protected void restorePageTheme(){applyWindowTheme(startupDark());}
+    protected void restorePageTheme(){applyWindowTheme(windowDark);}
     protected void event(String name,Object value){String json=value instanceof JSONObject?value.toString():JSONObject.quote(String.valueOf(value));runOnUiThread(()->{if(!destroyed)web.evaluateJavascript("window.NativeEvent&&window.NativeEvent("+JSONObject.quote(name)+","+json+")",null);});}
     private JSONObject obj(String... pairs){JSONObject o=new JSONObject();try{for(int i=0;i<pairs.length;i+=2)o.put(pairs[i],pairs[i+1]);}catch(Exception ignored){}return o;}
     private javax.crypto.SecretKey key() throws Exception {
@@ -1084,22 +1135,35 @@ public class MainActivity extends PageActivity {
                 return;
             }
             case "leave":runOnUiThread(()->{
-                theater.leave();
+                anime.cancel();theater.leave();resetCinemaWindow();
                 setTheaterUnderlay(false);
             });return;
             case "play":runOnUiThread(()->{if(theater.matches(token)){if(input.optBoolean("value"))prepareAudio(AudioSource.THEATER);theater.play(input.optBoolean("value"));}});return;
+            case "cinema":runOnUiThread(()->{if(theater.matches(token))cinemaWindow(input);});return;
+            case "cinemaPip":runOnUiThread(()->{if(theater.matches(token))theaterPip();});return;
             case "lookup":runOnUiThread(()->{if(theater.matches(token))theater.lookup(input.optBoolean("value"));});return;
-            case "seek":runOnUiThread(()->{if(theater.matches(token))theater.seek(input.optInt("at"));});return;
+            case "seek":runOnUiThread(()->{if(theater.matches(token))theater.seek(input.optInt("at"),input.optInt("serial"));});return;
             case "rate":runOnUiThread(()->{if(theater.matches(token))theater.rate((float)input.optDouble("rate",1));});return;
             case "loop":runOnUiThread(()->{if(theater.matches(token))theater.singleLoop(input.optInt("start"),input.optInt("end"));});return;
             case "open":runOnUiThread(()->{
                 String id=input.optString("id");
                 listeningRoom.stopFollower();
                 prepareAudio(AudioSource.THEATER);
-                theater.open(id,token,input.optInt("at"),()->videoSources.play(id));
+                anime.cancel();
+                if(!id.startsWith("anime-"))resetCinemaWindow();
+                theater.open(id,token,input.optInt("at"),()->id.startsWith("anime-")?anime.play(id):videoSources.play(id));
             });return;
             case "pick":runOnUiThread(()->pickTheater(input.optString("kind"),token));return;
             default:break;
+        }
+        if(action.startsWith("anime")){
+            if(!submitNetwork(animeNetwork,()->{
+                try{theaterReply(action,token,anime.command(action,input),null);}
+                catch(java.net.SocketTimeoutException e){theaterReply(action,token,null,"片源连接超时。");}
+                catch(IOException e){theaterReply(action,token,null,e.getMessage()==null?"无法连接片源。":e.getMessage());}
+                catch(Exception e){theaterReply(action,token,null,"片源数据格式不匹配。");}
+            }))theaterReply(action,token,null,"片源正忙。");
+            return;
         }
         if(!submitNetwork(videoFiles,()->{
             try{
@@ -1109,16 +1173,8 @@ public class MainActivity extends PageActivity {
                     case "remove":
                         videoSources.forget(input.getString("id"));
                         data=new JSONObject().put("items",videoSources.library());break;
-                    case "catalog":data=videoSources.catalog();break;
-                    case "setup":data=videoSources.setup(input);break;
-                    case "removeServer":data=videoSources.removeServer(input.getString("id"));break;
-                    case "browseServer":data=videoSources.browseServer(input);break;
-                    case "playRemote":data=videoSources.playRemote(input);break;
-                    case "subtitles":data=new JSONObject().put("tracks",videoSources.subtitles(input.getString("id")));break;
-                    case "subtitle":data=new JSONObject().put("text",videoSources.subtitle(input.getString("id"),input.getString("key")));break;
                     default:
-                        if(!action.startsWith("plugin"))return;
-                        data=videoSources.pluginCommand(action,input);
+                        throw new IOException("该来源已停用。");
                 }
                 theaterReply(action,token,data,null);
             }catch(IOException error){theaterReply(action,token,null,error.getMessage());}
@@ -1136,7 +1192,7 @@ public class MainActivity extends PageActivity {
 
     private void pickTheater(String kind,String token){
         if(theaterPick!=null){theaterReply("pick",token,null,"请先完成上次文件选择。");return;}
-        if(!Arrays.asList("video","main","secondary","plugin").contains(kind))return;
+        if(!Arrays.asList("video","main","secondary","comments").contains(kind))return;
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                 .setType(kind.equals("video")?"video/*":"*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         if(kind.equals("video"))intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -1162,8 +1218,7 @@ public class MainActivity extends PageActivity {
                 if(kind.equals("video")){
                     getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     value=videoSources.addLocal(uri);
-                }else if(kind.equals("plugin"))value=videoSources.inspectPlugin(uri);
-                else value=new JSONObject().put("text",VideoSources.readSubtitle(getContentResolver().openInputStream(uri)));
+                }else value=new JSONObject().put("text",VideoSources.readSubtitle(getContentResolver().openInputStream(uri)));
 
                 theaterReply("pick",token,value,null);
             }catch(IOException error){theaterReply("pick",token,null,error.getMessage());}
@@ -1388,7 +1443,7 @@ public class MainActivity extends PageActivity {
         });
     }
     @Override protected void onResume(){super.onResume();theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){theater.foreground(false);music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onPause(){theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

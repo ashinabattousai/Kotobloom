@@ -29,12 +29,13 @@ def sha(file):
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def manifest(file):
+def manifest(file, theater=False):
+    package = "com.kotobloom.app.theaterpreview" if theater else PACKAGE
     tree = ET.parse(file)
     root = tree.getroot()
     if root.get("package") != RHINE:
         raise ValueError("Unexpected Rhine package")
-    root.set("package", PACKAGE)
+    root.set("package", package)
     upstream_app = root.find("application")
     host = ET.parse(APP / "AndroidManifest.xml").getroot()
     for element in root.iter():
@@ -44,9 +45,9 @@ def manifest(file):
         for key in ("authorities", "permission", "readPermission", "writePermission"):
             value = element.get(A + key, "")
             if value.startswith(RHINE + "."):
-                element.set(A + key, PACKAGE + value[len(RHINE):])
+                element.set(A + key, package + value[len(RHINE):])
         if element.tag in ("permission", "uses-permission") and name.startswith(RHINE + "."):
-            element.set(A + "name", PACKAGE + name[len(RHINE):])
+            element.set(A + "name", package + name[len(RHINE):])
     entry = upstream_app.find(f"activity/[@{A}name='{RHINE}.MainActivity']")
     for intent in entry.findall("intent-filter"):
         entry.remove(intent)
@@ -56,7 +57,7 @@ def manifest(file):
         if not any(p.get(A + "name") == permission.get(A + "name") for p in root.findall(permission.tag)):
             root.insert(0, permission)
     root.find("queries").extend(host.find("queries"))
-    upstream_app.set(A + "label", "放課後テープ · Rhine")
+    upstream_app.set(A + "label", "放課後テープ" if theater else "放課後テープ · Rhine")
     upstream_app.set(A + "icon", "@mipmap/kotobloom_launcher")
     upstream_app.set(A + "networkSecurityConfig", "@xml/network_security")
     upstream_app.set(A + "usesCleartextTraffic", "false")
@@ -65,11 +66,12 @@ def manifest(file):
             component.set(A + "name", "com.kotobloom.app.RhineActivity")
             component.set(A + "theme", "@style/AppTheme")
             component.set(A + "configChanges", entry.get(A + "configChanges"))
-            component.set(A + "screenOrientation", "portrait")
+            if not theater:
+                component.set(A + "screenOrientation", "portrait")
             component.set(A + "enableOnBackInvokedCallback", "true")
         value = component.get(A + "authorities")
         if value:
-            component.set(A + "authorities", value.replace("com.kotobloom.app.", PACKAGE + "."))
+            component.set(A + "authorities", value.replace("com.kotobloom.app.", package + "."))
         upstream_app.append(component)
     if len(upstream_app.findall(f".//category/[@{A}name='android.intent.category.LAUNCHER']")) != 1:
         raise ValueError("Expected one Kotobloom launcher")
@@ -157,9 +159,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("artifact", "apktool", "shell", "sdk", "signing", "work", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--flutter-library", required=True, type=Path)
-    parser.add_argument("--renderer", required=True, type=Path)
+    parser.add_argument("--flutter-library", type=Path)
+    parser.add_argument("--renderer", type=Path)
+    parser.add_argument("--record-library", type=Path, help="Rebuilt GLES renderer for the wide layout")
+    parser.add_argument("--theater-base", type=Path, help="Reuse the verified 799871 music binaries in Theater Preview")
     args = parser.parse_args()
+    if args.theater_base:
+        if not args.record_library:
+            parser.error("--theater-base requires --record-library")
+        if sha(args.theater_base) != "84009970c11a45601ca07905861ea709517b529c95d2a1ffdbc0551185de6ae0":
+            raise ValueError("Expected Kotobloom-Rhine-Native-799871.apk")
+    elif not args.flutter_library or not args.renderer:
+        parser.error("Supply both --flutter-library and --renderer, or --theater-base")
     if sha(args.artifact) != "12697ed01368429bbc74c51175c8ba291f2843e6cf300c1f57719a0db002221d":
         raise ValueError("Unexpected upstream build SHA-256")
     if sha(args.apktool) != "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423":
@@ -181,13 +192,23 @@ def main():
                 shutil.copyfileobj(src, dst)
         decoded = stage / "decoded"
         run("java", "-jar", args.apktool, "d", "-s", "--no-assets", "-p", stage / "framework", "-o", decoded, upstream)
-        manifest(decoded / "AndroidManifest.xml")
+        if args.theater_base:
+            args.renderer = stage / "renderer"
+            (args.renderer / "record").mkdir(parents=True)
+            args.flutter_library = stage / "app.so"
+            with ZipFile(args.theater_base) as base:
+                args.flutter_library.write_bytes(base.read("lib/arm64-v8a/libapp.so"))
+                shutil.copyfile(args.record_library, args.renderer / "librecord.so")
+                for name in base.namelist():
+                    if re.fullmatch(r"assets/record/[\w-]+\.bin", name):
+                        (args.renderer / "record" / Path(name).name).write_bytes(base.read(name))
+        manifest(decoded / "AndroidManifest.xml", bool(args.theater_base))
         add_android_resources(decoded / "res")
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", VERSION_CODE,
-            "--version-name", VERSION_NAME, "-I", platform,
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799873 if args.theater_base else VERSION_CODE,
+            "--version-name", "0.799.873" if args.theater_base else VERSION_NAME, "-I", platform,
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")
