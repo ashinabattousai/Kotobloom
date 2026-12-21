@@ -101,7 +101,7 @@ async function animeQuery(r,keyword,source){
  }else{
   url=search?animeTemplate(r.searchURL,params,true):animeUrl(source,r.baseURL);
  }
- const {text}=await theaterRequest('animeFetch',{name:r.name,url,body});
+ const {text}=await theaterRequest('animeFetch',{name:r.name,url,body,directory:!search});
  if(!text)throw Error('站点未返回内容');
  if(!api&&/captcha-form|cf-challenge|cf-chl-|<title>Just a moment/i.test(text))throw Error('站点要求验证，请换源');
  try{return api?animeParseApi(r,JSON.parse(text),search,source):animeParseHtml(r,text,search);}
@@ -120,7 +120,10 @@ async function animeSearch(query){
  const rules=names.map(name=>anime.rules.find(r=>r.name===name)).filter(Boolean);
  Object.assign(anime,{view:'results',detail:null,query,results:[],pending:rules.length,notice:rules.length?'':'请先在片源中启用规则。'});
  animeRender();
- await Promise.all(rules.map(async rule=>{
+ // Leave a network slot free for the selected series. Stop dispatching
+ // provider searches as soon as the user leaves these results.
+ let cursor=0;
+ async function searchOne(rule){
   const row={rule,items:[],error:''};
   try{row.items=(await animeQuery(rule,query)).slice(0,40);}
   catch(e){row.error=e.message;}
@@ -130,28 +133,37 @@ async function animeSearch(query){
    const list=document.getElementById('anime-results');
    if(list)list.innerHTML=animeResults();
   }
+ }
+ await Promise.all(Array.from({length:Math.min(rules.length,4)},async()=>{
+  while(serial===anime.serial&&cursor<rules.length)await searchOne(rules[cursor++]);
  }));
 }
+// Keep one successful directory in memory for quick resumes. Explicit detail
+// requests always refresh, and a replaced rule cannot match by identity.
+let lastDirectory;
 async function animeDetail(detail,resume){
  const serial=++anime.serial;
  window.scrollTo({top:0,behavior:'instant'});
- Object.assign(anime,{detail,view:'detail',notice:'正在获取分集…',roads:[],road:0,pending:0});
+ Object.assign(anime,{detail,view:'detail',notice:'',fetching:serial,roads:[],road:0,pending:0});
  animeRender();
  try{
   const rule=anime.rules.find(r=>r.name===detail.name);
   if(!rule||!anime.enabled.includes(detail.name))throw Error('请在片源中启用 '+detail.name+'。');
-  const roads=await animeQuery(rule,null,detail.source);
+  const recent=resume&&!cinema.privateMode&&lastDirectory?.rule===rule&&
+    lastDirectory.source===detail.source&&performance.now()-lastDirectory.time<180000;
+  const roads=recent?lastDirectory.roads:await animeQuery(rule,null,detail.source);
   if(serial!==anime.serial)return;
   if(!roads.length)throw Error('没有可用分集，请更新规则或换源。');
+  if(!recent&&!cinema.privateMode)lastDirectory={rule,source:detail.source,roads,time:performance.now()};
   const chosen=roads.findIndex(r=>r.name===resume?.road);
   anime.road=chosen>=0?chosen:Math.max(0,roads.findIndex(r=>r.episodes[0]?.direct));
   anime.roads=roads;anime.notice='';
   if(resume&&chosen>=0){
    const i=roads[chosen].episodes.findIndex(ep=>ep.label===resume.label);
-   if(i>=0)await animePlay(i);
+   if(i>=0){anime.fetching=0;await animePlay(i);}
   }
  }catch(e){if(serial===anime.serial)anime.notice=e.message;}
- if(serial===anime.serial)animeRender();
+ if(serial===anime.serial){anime.fetching=0;animeRender();}
 }
 async function animePlay(index,session=null){
  const {detail,roads,road}=session||anime;
@@ -167,7 +179,7 @@ async function animePlay(index,session=null){
   Object.assign(anime,{detail,roads,road,view:'detail',notice:''});
   if(cinema.autoFull&&theater.tab!=='screen')theater.fullscreen=true;
   await openTheaterItem(record);
- }catch(e){toast(e.message);}
+ }catch(e){if(serial===anime.serial){lastDirectory=null;animeRender();toast(e.message);}}
 }
 function hasNextAnimeEpisode(){
  const c=anime.current;
@@ -257,6 +269,7 @@ function animeRuleList(){
 function animeEpisodes(){
  const d=anime.detail,selected=anime.roads[anime.road];
  const recent=anime.history.find(h=>h.detail.name===d.name&&h.detail.source===d.source);
+ if(anime.fetching===anime.serial)return cinemaIntro(d.title,d.name,'正在获取分集','anime');
  return `<div class="an-heading"><h2>${esc(d.title)}</h2><div class="an-lines">${animeButton('save-show',anime.favorites.some(x=>x.title===d.title)?'已追番':'＋ 追番')}${animeButton('switch','换源')}</div></div>
  <p class="an-note">${esc(d.name)}${selected?' · '+selected.episodes.length+' 集':''}${recent?' · 上次看到 '+esc(recent.label):''}</p>
  <div class="an-lines">${anime.roads.map((row,i)=>animeButton('road',row.name,i,i===anime.road)).join('')}</div>
@@ -285,19 +298,32 @@ function toggleAnimeFollow(d){
  anime.favorites=exists?anime.favorites.filter(x=>x.title!==d.title):[d,...anime.favorites];
  animeStore('favorites',anime.favorites);toast(exists?'已取消追番':'已加入追番');
 }
+function loadAnimeRules(){
+ if(!anime.loading)anime.loading=theaterRequest('animeRules').then(({rules,index})=>{
+  anime.rules=rules;anime.index=index;anime.initialized=true;
+ }).finally(()=>anime.loading=null);
+ return anime.loading;
+}
+// Only read the local provider catalog. Network requests begin on entering the room.
+window.addEventListener('load',()=>window.requestIdleCallback?.(()=>{
+ if(theaterNative()&&!anime.initialized)loadAnimeRules().catch(()=>{});
+}));
 function renderTheaterSources(){
  const target=document.getElementById('theater-source-panel');
  if(!target)return;
  if(!theaterNative()){target.innerHTML='<p class="sub">请在 Android 放映室中下载规则和播放番剧。</p>';return;}
- if(!anime.initialized&&!anime.loading){
-  anime.loading=true;
-  theaterRequest('animeRules').then(({rules,index})=>{
-   anime.rules=rules;anime.index=index;anime.initialized=true;
-   if(!anime.days.flat().some(i=>i.score!=null)||!anime.days.length||!anime.days.flat().some(i=>i.cover)||Date.now()-animeRead('calendarTime',0)>21600000)animeCalendar();
-   animeRender();
-  }).catch(()=>{target.innerHTML='片源读取失败。'+animeButton('retry','重试');}).finally(()=>anime.loading=false);
+ if(!anime.initialized){
+  target.innerHTML=cinemaIntro('放映室','','正在读取片源');
+  loadAnimeRules().then(animeRender).catch(()=>{
+   if(target.isConnected)target.innerHTML='片源读取失败。'+animeButton('retry','重试');
+  });
+  return;
  }
- if(!anime.initialized){target.textContent='正在读取片源…';return;}
+ if(!anime.checkedCalendar){
+  anime.checkedCalendar=true;
+  const days=anime.days.flat();
+  if(!days.some(i=>i.score!=null)||!days.some(i=>i.cover)||Date.now()-animeRead('calendarTime',0)>21600000)animeCalendar();
+ }
  const mode=anime.view;
  const content=mode==='rules'?animeRuleList():mode==='detail'?animeEpisodes():mode==='results'?`<section id="anime-results">${animeResults()}</section>`:
   mode==='settings'?`<section class="an-settings"><div class="an-heading"><h2>放映室设置</h2></div>${cinemaSettings()}</section>`:
@@ -310,6 +336,8 @@ function renderTheaterSources(){
  <div class="an-links">${animeButton('rules','片源管理','',mode==='rules')}<button data-anime="settings" aria-label="放映室设置" aria-pressed="${mode==='settings'}">${icon('settings',20)}设置</button></div></header>
  ${mode!=='home'?`<div class="an-return">${animeButton('back',mode==='detail'&&anime.results.length?'‹ 返回结果':'‹ 返回新番')}</div>`:''}
  ${anime.notice?`<p class="an-note" role="status">${esc(anime.notice)}</p>`:''}${content}`;
+ const intro=target.querySelector('.c-intro');
+ if(intro)cinemaWatchWait(intro,performance.now());
 }
 document.addEventListener('submit',e=>{
  if(e.target.id!=='anime-search')return;

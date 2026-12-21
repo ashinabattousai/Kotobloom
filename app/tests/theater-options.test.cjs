@@ -52,6 +52,43 @@ test('screening room layouts, saved preferences, keyboard, privacy and timed com
   });
   await p.waitForFunction(()=>theater.ready);
   assert.ok(await p.evaluate(()=>{saveTheaterPosition();return anime.history.length===0}));
+  // A ready player may still be seeking to the saved position before it draws.
+  const phase=phase=>p.evaluate(phase=>NativeEvent('theaterState',{token:theater.token,phase,
+   playing:true,ready:true,desired:true,position:500,duration:600000,width:1600,height:900,error:''}),phase);
+  const intro=p.locator('#theater-stage .c-intro');
+  await p.evaluate(()=>theater.openedAt=performance.now()-8000);
+  for(const [name,text] of [['connecting','正在连接片源'],['preparing','正在读取视频'],['resuming','正在恢复进度'],['buffering','正在缓冲画面']]){
+   await phase(name);
+   assert.equal(await intro.isVisible(),true);
+   assert.equal(await intro.locator('.c-loading span').textContent(),text);
+  }
+  assert.equal(await intro.locator('[data-cinema=switch]').isVisible(),true);
+  assert.match(await intro.locator('time').textContent(),/\d+ s/);
+  const artwork=new Set();
+  for(const [width,height] of [[360,740],[800,1120],[1120,800]]){
+   await p.setViewportSize({width,height});
+   for(const theme of ['clubroom','original','after-school','studio']){
+    const data=await p.evaluate(async theme=>{
+     document.body.dataset.tapeTheme=theme;
+     await new Promise(requestAnimationFrame);layoutTheater();
+     const image=getComputedStyle(document.querySelector('.c-intro')).backgroundImage;
+     const src=image.match(/url\("([^"]+)"\)/)[1],preview=new Image();
+     preview.src=src;await preview.decode();
+     return [src,document.documentElement.scrollWidth<=innerWidth,
+       getComputedStyle(document.querySelector('.c-scenery')).clipPath.startsWith('polygon(')];
+    },theme);
+    artwork.add(data[0]);assert.deepEqual(data.slice(1),[true,true]);
+   }
+  }
+  assert.equal(artwork.size,4);
+  await phase('');assert.equal(await intro.isVisible(),false);
+  await p.evaluate(()=>NativeEvent('theaterState',{token:theater.token,status:'error',ready:false,
+   position:500,duration:600000,error:'线路暂时不可用'}));
+  assert.equal(await intro.locator('.c-loading span').textContent(),'线路暂时不可用');
+  await click('[data-cinema=retry]');
+  await p.waitForFunction(()=>theater.ready&&!theater.error);
+  assert.equal(await p.evaluate(()=>commands.filter(c=>c.action==='open').at(-1).data.reuse),false);
+  assert.equal(await intro.isVisible(),false);
   await p.keyboard.press('ArrowRight');
   assert.ok(await p.evaluate(()=>commands.some(c=>c.action==='seek'&&c.data.at===20500)));
   const seek=p.locator('#theater-seek'),box=await seek.boundingBox();

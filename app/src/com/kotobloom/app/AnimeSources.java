@@ -17,6 +17,14 @@ final class AnimeSources {
     private final Activity activity;
     private final String ua;
     private final AnimeResolver resolver;
+    // Compressed images only. Returning from Rhine should not download a whole day again.
+    private final android.util.LruCache<String,byte[]> covers=new android.util.LruCache<String,byte[]>(4*1024*1024){
+        @Override protected int sizeOf(String key,byte[] bytes){return bytes.length;}
+    };
+    // Only the single playback preparation executor accesses this one-shot entry.
+    private String lastKey;
+    private VideoSources.Playable lastStream;
+    private long expires;
     private final Map<String,JSONObject> builtins=new LinkedHashMap<>();
     private final Map<String,JSONObject> episodes=Collections.synchronizedMap(new LinkedHashMap<String,JSONObject>(){
         protected boolean removeEldestEntry(Map.Entry<String,JSONObject> entry){return size()>32;}
@@ -109,8 +117,12 @@ final class AnimeSources {
     byte[] cover(String path)throws IOException{
         if(!path.matches("/pic/cover/[a-z]/[a-zA-Z0-9/_-]+\\.(jpg|png|webp)"))throw new IOException();
         // Same public artwork mirror as Kazumi. Only the fixed Bangumi cover path is sent.
-        try{return request("https://wsrv.nl/?url=lain.bgm.tv"+path,"","","",1500000);}
-        catch(IOException e){return request("https://lain.bgm.tv"+path,"","","",1500000);}
+        byte[] image=covers.get(path);
+        if(image!=null)return image;
+        try{image=request("https://wsrv.nl/?url=lain.bgm.tv"+path,"","","",1500000);}
+        catch(IOException e){image=request("https://lain.bgm.tv"+path,"","","",1500000);}
+        if(image.length>0)covers.put(path,image);
+        return image;
     }
 
     JSONObject command(String action,JSONObject input)throws Exception{
@@ -183,13 +195,27 @@ final class AnimeSources {
         }
     }
 
-    VideoSources.Playable play(String id)throws Exception{
+    VideoSources.Playable play(String id,boolean reuse)throws Exception{
         JSONObject item=episodes.get(id);
         if(item==null)throw new IOException("请重新选集。");
         JSONObject rule=find(item.getString("name"));
         String url=item.getString("url");
         remote(url);
-        if(!item.optBoolean("direct"))return resolver.resolve(url,rule);
+        VideoSources.Playable cached=lastStream;
+        lastStream=null;
+        if(!item.optBoolean("direct")){
+            String key=id+"\n"+url+"\n"+rule.toString();
+            if(reuse&&cached!=null&&key.equals(lastKey)&&android.os.SystemClock.elapsedRealtime()<expires){
+                remote(cached.streamUrl);
+                return cached;
+            }
+            VideoSources.Playable stream=resolver.resolve(url,rule);
+            if(reuse){
+                lastKey=key;lastStream=stream;
+                expires=android.os.SystemClock.elapsedRealtime()+90000;
+            }else lastKey=null;
+            return stream;
+        }
         Map<String,String> headers=new HashMap<>();
         String ref=rule.optString("referer"),agent=rule.optString("userAgent");
         headers.put("Referer",ref.isEmpty()?rule.getString("baseURL"):ref);

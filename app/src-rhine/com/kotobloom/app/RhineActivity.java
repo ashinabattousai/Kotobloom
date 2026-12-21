@@ -34,6 +34,7 @@ public final class RhineActivity extends MainActivity {
     private boolean resumed;
     private boolean failed;
     private boolean ready;
+    private int lastTint;
     private boolean islandAllowed;
     private final Runnable open = this::showPlayer;
     private final Runnable timeout = () -> {
@@ -53,6 +54,7 @@ public final class RhineActivity extends MainActivity {
         boolean entering = panelTop < 0 && top >= 0;
         String tape = startupTapeTheme();
         boolean themeChanged = this.dark != dark || !tape.equals(panelTape);
+        if (!themeChanged && top == panelTop && top < 0) return;
         if (entering) {
             enteredAt = SystemClock.uptimeMillis();
             Log.i("RecordGL", "Enter ns=" + System.nanoTime());
@@ -153,8 +155,7 @@ public final class RhineActivity extends MainActivity {
             placePanel();
             surface.activate(true);
             ui.postDelayed(timeout, STARTUP_TIMEOUT_MS);
-            // Submit the native surface before loading the separate playback controls.
-            panel.postOnAnimation(this::attachControls);
+            // showFrame schedules the Flutter window after the native scene has painted.
         } catch (RuntimeException | LinkageError error) {
             fail(error);
         }
@@ -211,8 +212,11 @@ public final class RhineActivity extends MainActivity {
         }
         surface.theme(dark, panelTape);
         int tint = transportColor();
-        transportTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+        if (tint != lastTint) {
+            lastTint = tint;
+            transportTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{tint & 0x00ffffff, tint, tint}));
+        }
         setRecordUnderlay(true);
         surface.setVisibility(View.VISIBLE);
         panel.setVisibility(View.VISIBLE);
@@ -229,6 +233,7 @@ public final class RhineActivity extends MainActivity {
         ready = true;
         ui.removeCallbacks(timeout);
         event("rhineSurfaceReady", "");
+        panel.postOnAnimation(this::attachControls);
         Log.i("KotobloomRhine", "GL callback handled on main thread in "
                 + (SystemClock.uptimeMillis() - enteredAt) + " ms");
     }
@@ -265,8 +270,8 @@ public final class RhineActivity extends MainActivity {
             ui.removeCallbacks(timeout);
             ui.postDelayed(timeout, STARTUP_TIMEOUT_MS);
         }
-        if (player == null) panel.postOnAnimation(this::attachControls);
-        else resumePlayer();
+        if (player != null) resumePlayer();
+        else if (ready) panel.postOnAnimation(this::attachControls);
     }
 
     @Override protected void onPause() {

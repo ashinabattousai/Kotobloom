@@ -134,11 +134,11 @@ final class AnimeResolver {
             settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
             settings.setUserAgentString(headers.get("User-Agent"));
-            settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+            settings.setLoadsImagesAutomatically(false);
             CookieManager.getInstance().setAcceptThirdPartyCookies(view,false);
             view.setWebViewClient(this);
             view.loadUrl(episode,new HashMap<>(headers));
-            ui.postDelayed(scan,450);
+            ui.postDelayed(scan,200);
         }
 
         void scan(){
@@ -149,7 +149,7 @@ final class AnimeResolver {
                     Object found=new JSONTokener(raw).nextValue();
                     if(found instanceof String&&https((String)found))accept((String)found,null);
                 }catch(org.json.JSONException ignored){}
-                if(!result.isDone())ui.postDelayed(scan,600);
+                if(!result.isDone())ui.postDelayed(scan,350);
             });
         }
 

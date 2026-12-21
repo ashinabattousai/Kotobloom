@@ -207,8 +207,8 @@ def main():
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799881 if args.theater_base else VERSION_CODE,
-            "--version-name", "0.799.881" if args.theater_base else VERSION_NAME, "-I", platform,
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799882 if args.theater_base else VERSION_CODE,
+            "--version-name", "0.799.882" if args.theater_base else VERSION_NAME, "-I", platform,
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")

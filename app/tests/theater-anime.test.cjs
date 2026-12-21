@@ -48,12 +48,37 @@ test('anime rule catalog, concurrent results, XPath scoping, route and episode s
   await click('play','0');
   await page.waitForFunction(()=>theater.tab==='screen');
   assert.equal(await page.evaluate(()=>testCommands.find(c=>c.action==='animePrepare').data.url),'https://example.org/c.mp4');
+  const directoryRequests=()=>page.evaluate(()=>testCommands.filter(c=>c.action==='animeFetch').length);
+  const before=await directoryRequests();
+  const resume=async()=>page.evaluate(async()=>{
+   const record=theater.active;
+   backTheater();
+   await animeDetail(record.detail,record);
+  });
+  await resume();
+  assert.equal(await directoryRequests(),before);
+  await page.evaluate(()=>{lastDirectory.time-=181000;});
+  await resume();
+  assert.equal(await directoryRequests(),before+1);
+  await page.evaluate(()=>{cinema.privateMode=true;});
+  await resume();
+  assert.equal(await directoryRequests(),before+2);
   await page.evaluate(()=>backTheater());
   await page.setViewportSize({width:375,height:800});
   await click('back');
   await click('back');
   await click('rules');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.ok(await page.evaluate(()=>testCommands.some(c=>c.action==='animeFetch'&&c.data.directory)));
+  const started=await page.evaluate(async()=>{
+   anime.enabled=anime.rules.slice(0,12).map(r=>r.name);
+   const before=testCommands.length;
+   const search=animeSearch('新番');
+   backAnimeSources();
+   await search;
+   return testCommands.slice(before).filter(c=>c.action==='animeFetch').length;
+  });
+  assert.ok(started>0&&started<=4,'obsolete searches must not start another batch');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
