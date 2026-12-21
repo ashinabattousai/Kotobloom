@@ -289,7 +289,7 @@ function renderRhineRoom(){
   const main=document.getElementById('main');
   if(!main.querySelector('#rhine-panel')){
     rhineChromeObserver.disconnect();
-    main.innerHTML='<div id="rhine-panel" role="status">'+(rhineSurfaceReady?'':'正在打开唱片库…')+'</div>';
+    main.innerHTML='<div id="rhine-panel" role="status">'+(rhineSurfaceReady?'':'<span class="rh-loading"><i></i>正在打开唱片室</span>')+'</div>';
     rhineChromeObserver.observe(document.getElementById('app-sections'));
     rhineChromeObserver.observe(document.getElementById('header'));
   }

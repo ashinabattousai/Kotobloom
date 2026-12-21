@@ -92,7 +92,8 @@ public class MainActivity extends PageActivity {
         web.evaluateJavascript("window.cinemaPipChanged&&window.cinemaPipChanged("+active+")",null);
     }
     private AnimeSources anime;
-    private final ExecutorService animeNetwork=Executors.newFixedThreadPool(5);
+    private final ExecutorService animeNetwork=Executors.newFixedThreadPool(4);
+    private final ExecutorService animeDirectory=Executors.newSingleThreadExecutor();
     private VideoSources videoSources;
     private final ExecutorService videoFiles=Executors.newSingleThreadExecutor();
     private static final int THEATER_PICKER=44;
@@ -1188,13 +1189,16 @@ public class MainActivity extends PageActivity {
                 prepareAudio(AudioSource.THEATER);
                 anime.cancel();
                 if(!id.startsWith("anime-"))resetCinemaWindow();
-                theater.open(id,token,input.optInt("at"),()->id.startsWith("anime-")?anime.play(id):videoSources.play(id));
+                theater.open(id,token,input.optInt("at"),()->id.startsWith("anime-")?anime.play(id,input.optBoolean("reuse")):videoSources.play(id));
             });return;
             case "pick":runOnUiThread(()->pickTheater(input.optString("kind"),token));return;
             default:break;
         }
         if(action.startsWith("anime")){
-            if(!submitNetwork(animeNetwork,()->{
+            // A selected show and local commands must not queue behind provider searches.
+            boolean local=action.equals("animePrepare")||action.equals("animeRules");
+            boolean directory=action.equals("animeFetch")&&input.optBoolean("directory");
+            if(!submitNetwork(local?videoFiles:directory?animeDirectory:animeNetwork,()->{
                 try{theaterReply(action,token,anime.command(action,input),null);}
                 catch(java.net.SocketTimeoutException e){theaterReply(action,token,null,"片源连接超时。");}
                 catch(IOException e){theaterReply(action,token,null,e.getMessage()==null?"无法连接片源。":e.getMessage());}
@@ -1487,5 +1491,5 @@ public class MainActivity extends PageActivity {
     @Override protected void onResume(){super.onResume();readerWindow.foreground(true);theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
     @Override protected void onPause(){readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
-    @Override protected void onDestroy(){destroyed=true;readerWindow.leave();if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;readerWindow.leave();if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();animeDirectory.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

@@ -69,6 +69,8 @@
   stopPageMotion();
   // The rail already animates selection. Keep fixed controls anchored during a room change.
   if(sectionChanged)return;
+  // Neither SurfaceView participates in a transform on the web content.
+  if((from==='theater'&&to==='rhine')||(from==='rhine'&&to==='theater'))return;
   if(reduced.matches||from===to||document.body.classList.contains('keyboard-open')||
      (to==='lookup'&&window.Android?.startupInsets))return;
   const main=document.querySelector('#main');if(!main)return;

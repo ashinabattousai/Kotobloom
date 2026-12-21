@@ -99,6 +99,34 @@ function cinemaIcon(name,size=20){
  const fill=['play','pause','next','skip'].includes(name);
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${fill?1:1.8}"><path d="${cinemaPaths[name]}"/></svg>`;
 }
+function cinemaWatchWait(intro,start){
+ const clock=intro.querySelector('.c-loading time');
+ function update(){
+  if(!intro.isConnected||intro.hidden||intro.dataset.phase==='error')return;
+  const seconds=Math.floor((performance.now()-start)/1000);
+  if(seconds>=6){
+   intro.classList.add('c-slow');
+   clock.textContent=seconds+' s';
+  }
+  setTimeout(update,1000);
+ }
+ update();
+}
+function cinemaIntro(title,detail,status,context='cinema'){
+ return `<div class="c-intro" role="status" data-motion="${cinema.motion}">
+  <div class="c-slate"><div class="c-tape" aria-hidden="true"><i></i><i></i></div>
+  <strong>${esc(title)}</strong><small>${esc(detail)}</small>
+  <div class="c-response">
+   <div class="c-loading"><i></i><span>${esc(status)}</span><time aria-hidden="true"></time></div>
+   ${context==='cinema'?`<button data-cinema="retry">${cinemaIcon('refresh',16)}重试</button>`:''}
+   <button data-${context}="switch">${cinemaIcon('swap',16)}换源</button>
+  </div></div>
+ </div>`;
+}
+function cinemaFollow(){
+ const on=anime.favorites.some(x=>x.title===theater.active.detail?.title);
+ return `<button data-cinema="follow" aria-pressed="${on}"><svg width="17" height="17" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21 3 12C-2 5 7 0 12 6 17 0 26 5 21 12Z"/></svg>${on?'已追番':'追番'}</button>`;
+}
 function cinemaHeader(){
  return `<button data-cinema="pip" aria-label="小窗" title="画中画">${cinemaIcon('pip',22)}</button>
  <button data-theater-action="panel" aria-label="台词栏" title="台词栏" aria-pressed="${theater.panel}">${cinemaIcon('lines',22)}</button>
@@ -116,7 +144,8 @@ function cinemaControls(){
  <button data-cinema="quick" data-key="rate" class="c-speed" aria-label="播放倍速" aria-haspopup="true" aria-expanded="false">${theater.rate}×</button>
  <button data-cinema="quick" data-key="fit" aria-label="画面比例" title="画面比例" aria-expanded="false">${cinemaIcon('ratio',22)}</button>
  <button data-theater-action="fullscreen" aria-label="${full?'退出全屏':'全屏'}" title="${full?'退出全屏':'全屏'}">${cinemaIcon(full?'shrink':'expand',24)}</button></div>
- <div class="c-quick" hidden></div><small class="c-info"></small></div>`;
+ <div class="c-quick" hidden></div><small class="c-info"></small></div>
+ ${full||!theater.active.detail?'':`<div class="c-credit"><i aria-hidden="true"></i><b>${esc(theater.active.road||theater.active.detail.name)}</b><span class="c-stamp"></span>${cinemaFollow()}</div>`}`;
 }
 function cinemaDismissQuick(){
  const menu=$('.c-quick');if(!menu||menu.hidden)return false;
@@ -149,8 +178,8 @@ function cinemaQuick(button,key){
 function cinemaEpisodeList(){
  const c=anime.current;if(!c)return '<p>暂无可选分集</p>';
  const i=cinemaState.road,r=c.roads[i]||c.roads[0];
- return `<div class="c-source"><strong>${esc(c.detail.name)}</strong><button data-cinema="switch">${cinemaIcon("swap",17)}换源</button></div>
- <div class="c-lines">${c.roads.map((line,n)=>`<button data-cinema="road" data-key="${n}" aria-pressed="${n===i}">${esc(line.name)}</button>`).join('')}</div>
+ return `<div class="c-source"><div><small>片源 · 共 ${r.episodes.length} 集</small><strong>${esc(c.detail.name)}</strong></div></div>
+ <div class="c-lines">${c.roads.map((line,n)=>`<button data-cinema="road" data-key="${n}" aria-pressed="${n===i}">${esc(line.name)}</button>`).join('')}<button data-cinema="switch">${cinemaIcon("swap",17)}换源</button></div>
  <div class="c-episodes">${r.episodes.map((ep,n)=>`<button data-cinema="episode" data-key="${n}" aria-pressed="${c.road===i&&c.index===n}">${esc(ep.label)}</button>`).join('')}</div>
  ${c.roads[c.road].episodes[c.index].direct&&/\.mp4([?#]|$)/i.test(c.roads[c.road].episodes[c.index].url)?'<button data-cinema="download">${icon("download",18)}下载当前集 MP4</button>':''}`;
 }
@@ -201,6 +230,26 @@ function cinemaHud(msg){
 }
 function cinemaTick(){
  const c=cinemaState,info=$('.c-info');
+ const intro=$('#theater-stage .c-intro');
+ if(intro){
+  const phase=theater.error?'error':theater.phase||(!theater.ready?'connecting':'');
+  if(intro.dataset.phase!==phase){
+   const begin=!intro.dataset.phase;
+   intro.dataset.phase=phase;intro.hidden=!phase;
+   if(phase==='error'){
+    intro.querySelector('.c-loading span').textContent=cinema.errors?theater.error:'播放失败，请重试或切换线路。';
+   }else if(phase){
+    if(begin)cinemaWatchWait(intro,theater.openedAt);
+    intro.querySelector('.c-loading span').textContent=
+    ({connecting:'正在连接片源',preparing:'正在读取视频',resuming:'正在恢复进度',buffering:'正在缓冲画面'})[phase]||'正在准备播放';
+   }
+  }
+ }
+ const stamp=$('.c-stamp');
+ if(stamp){
+  const meta=theater.width&&theater.height?theater.width+' × '+theater.height:'';
+  if(stamp.textContent!==meta)stamp.textContent=meta;
+ }
  if(info)info.textContent=cinema.diagnostics?[(anime.current?.detail.name||''),theater.width+' × '+theater.height,theater.buffering?'缓冲中':theater.playing?'播放中':'已暂停'].join(' · '):'';
  const state=theater.error?'出错':theater.buffering?'缓冲中':theater.playing?'播放中':theater.ready?'已暂停':'正在加载';
  if(c.status!==state){c.status=state;cinemaLog(state);cinemaReveal();}
@@ -324,7 +373,7 @@ document.addEventListener('change',e=>{
  if(route!=='theater')return;
  const el=e.target,k=el.dataset.option;
  if(k&&Object.hasOwn(cinemaDefaults,k)){
-  if(k==='privateMode'&&el.checked&&theater.token)saveTheaterPosition();
+  if(k==='privateMode'&&el.checked){lastDirectory=null;if(theater.token)saveTheaterPosition();}
   let value=el.type==='checkbox'?el.checked:typeof cinemaDefaults[k]==='number'?Number(el.value):el.value;
   if(el.type==='number'){value=Math.min(+el.max,Math.max(+el.min,Math.round(value)));el.value=value;}
   cinema[k]=value;
@@ -359,6 +408,9 @@ document.addEventListener('click',async e=>{
   case 'close':return cinemaClosePane();
   case 'road':c.road=Number(key);return cinemaPane('episodes');
   case 'episode':return animePlay(Number(key),{...anime.current,road:c.road});
+  case 'follow':
+   toggleAnimeFollow(theater.active.detail);button.outerHTML=cinemaFollow();return;
+  case 'retry':if(cinemaActive()&&theater.error)return openTheaterItem(theater.active);return;
   case 'switch':showTheaterTab('sources');anime.scope='';return animeSearch(anime.query||anime.detail.title);
   case 'skip':return seekTheater(theater.position+cinema.skip*1000);
   case 'pip':return theaterSend('cinemaPip');
@@ -378,7 +430,7 @@ document.addEventListener('click',async e=>{
    }catch{toast('请使用有效的弹幕 XML 或 JSON 文件。');}
    return;
   }
-  case 'clear':return confirmDialog('清空最近观看？','仅清除放映室中的最近观看列表，单集进度和追番保留。',()=>{anime.history=[];animeStore('recent',[]);toast('已清空最近观看。');});
+  case 'clear':return confirmDialog('清空最近观看？','仅清除放映室中的最近观看列表，单集进度和追番保留。',()=>{lastDirectory=null;anime.history=[];animeStore('recent',[]);toast('已清空最近观看。');});
   case 'reset':return confirmDialog('恢复默认设置？','保留追番、片源、历史记录和弹幕屏蔽词。',()=>{
    Object.assign(cinema,cinemaDefaults,{blocked:cinema.blocked});
    Object.assign(theater,{rate:1,fit:'contain',opening:0,ending:0,autoNext:true});

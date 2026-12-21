@@ -35,7 +35,13 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
     private final Runnable streamTimeout=()->fail("片源连接超时，请重试或更换线路。");
     private final Runnable seekTimeout=()->fail("定位超时，请重试或更换线路。");
     private int seekSerial, seekTarget;
-    private boolean buffering;
+    private boolean buffering,rendered;
+    private long openedAt;
+    private int firstPosition=-1;
+
+    private void timing(String phase){
+        if(id.startsWith("anime-"))android.util.Log.i("TheaterPerf",phase+" "+(android.os.SystemClock.elapsedRealtime()-openedAt)+" ms");
+    }
     private MediaPlayer player;
     private VideoSources.Playable source;
     private volatile String token="";
@@ -93,6 +99,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
         closePlayer();
         id=nextId;token=nextToken;cachedPosition=start;queuedSeek=Math.max(0,start);
         desired=false;lookup=false;error="";duration=0;loopStart=loopEnd=-1;
+        openedAt=android.os.SystemClock.elapsedRealtime();
         publish("loading");
         preparation.execute(()->{
             if(!nextToken.equals(token))return;
@@ -109,6 +116,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
                 if(destroyed||!nextToken.equals(token))return;
                 if(loaded==null){fail(failed);return;}
                 source=loaded;
+                timing("resolved");publish("preparing");
                 startIfPossible();
             });
         });
@@ -194,6 +202,9 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
             next.setOnVideoSizeChangedListener((p,w,h)->{if(p==player)publish("geometry");});
             next.setOnInfoListener((p,what,extra)->{
                 if(p!=player)return false;
+                if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START&&!rendered&&!seekPending){
+                    rendered=true;timing("frame");publish("frame");
+                }
                 if(what==MediaPlayer.MEDIA_INFO_BUFFERING_START||what==MediaPlayer.MEDIA_INFO_BUFFERING_END){
                     buffering=what==MediaPlayer.MEDIA_INFO_BUFFERING_START;
                     if(ready)publish("state");
@@ -203,7 +214,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
             next.setOnPreparedListener(p->{
                 if(p!=player)return;
                 ui.removeCallbacks(streamTimeout);
-                ready=true;duration=Math.max(0,p.getDuration());
+                timing("prepared");ready=true;duration=Math.max(0,p.getDuration());
                 p.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT);
                 if(queuedSeek>0&&duration>0)performSeek();else{queuedSeek=-1;reconcile();}
                 publish("ready");
@@ -241,7 +252,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
     private void performSeek(){
         if(!ready||queuedSeek<0)return;
         int next=Math.min(Math.max(0,duration-1),queuedSeek);
-        queuedSeek=-1;seekPending=true;seekTarget=next;
+        queuedSeek=-1;seekPending=true;seekTarget=next;firstPosition=-1;
         ui.removeCallbacks(tick);
         ui.postDelayed(seekTimeout,20000);
         try{
@@ -294,8 +305,17 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
 
     private void publish(String status){
         try{
+            // Some decoders never signal VIDEO_RENDERING_START. Drop the curtain
+            // once playback is running, even if the device omits that event.
+            if(!rendered&&ready&&!seekPending&&playing()&&!buffering){
+                int cursor=position();
+                if(firstPosition<0)firstPosition=cursor;
+                else if(cursor-firstPosition>900)rendered=true;
+            }
+            String phase=rendered||!error.isEmpty()?"":source==null?"connecting":!ready?"preparing":
+                    seekPending?"resuming":desired?"buffering":"";
             events.emit("theaterState",new JSONObject().put("token",token).put("id",id)
-                    .put("status",status).put("buffering",buffering).put("ready",ready).put("playing",playing())
+                    .put("phase",phase).put("status",status).put("buffering",buffering).put("ready",ready).put("playing",playing())
                     .put("seekSerial",seekSerial).put("seeking",seekPending)
                     .put("desired",desired).put("position",seekPending?seekTarget:position()).put("duration",duration).put("error",error)
                     .put("width",ready?player.getVideoWidth():0).put("height",ready?player.getVideoHeight():0));
@@ -314,7 +334,7 @@ final class StudyVideoHost implements SurfaceHolder.Callback {
         ui.removeCallbacks(streamTimeout);
         ui.removeCallbacks(seekTimeout);
         seekSerial=0;
-        ready=seekPending=buffering=false;queuedSeek=-1;
+        firstPosition=-1;rendered=ready=seekPending=buffering=false;queuedSeek=-1;
         if(waiting!=null){Capture request=waiting;waiting=null;request.finish(null,null);}
         MediaPlayer previousPlayer=player;
         VideoSources.Playable previousSource=source;

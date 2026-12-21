@@ -103,6 +103,9 @@ async function loadTheaterLibrary(){
 }
 
 function leaveTheater(){
+ if(theater.tab==='sources'&&anime.fetching===anime.serial){
+  anime.serial++;anime.fetching=0;anime.view='home';
+ }
  cinemaStop();
  saveTheaterPosition();
  if(theaterNative())theaterSend('leave');
@@ -116,6 +119,7 @@ function leaveTheater(){
 
 async function openTheaterItem(record,at=null){
  const navigate=route!=='theater';
+ const reuse=!cinema.privateMode&&!theater.error;
  saveTheaterPosition();
  if(theater.video){theater.video.pause();theater.video.removeAttribute('src');theater.video.load();theater.video=null;}
  cinemaStop();
@@ -125,7 +129,7 @@ async function openTheaterItem(record,at=null){
  theater.active=record;theater.token='video-'+(++theaterSerial);
  const token=theater.token;
  Object.assign(theater,{ready:false,playing:false,wantsPlay:false,position:0,duration:0,width:0,height:0,
-  ended:false,buffering:false,skipOpening:false,advancing:false,
+  ended:false,buffering:false,phase:anime?'connecting':'',openedAt:performance.now(),skipOpening:false,advancing:false,
   main:[],secondary:[],offset:0,secondaryOffset:0,marked:[],selected:-1,loop:null,loopMode:'',abStart:null,
   tab:'screen',pendingLookup:null,error:'',page:0,query:'',onlyMarked:false,savedAt:Date.now(),dirtyTracks:false});
  if(navigate)nav('theater');else renderTheater();
@@ -137,9 +141,9 @@ async function openTheaterItem(record,at=null){
  for(const key of ['main','secondary','offset','secondaryOffset','marked']){
   if(saved?.[key]!==undefined)theater[key]=saved[key];
  }
- renderTheater();
+ if(!anime||theater.main.length||theater.secondary.length||theater.marked.length||theater.offset||theater.secondaryOffset)renderTheater();
  if(theaterNative()){
-  theaterSend('open',{id:record.id,at:theater.position},token);
+  theaterSend('open',{id:record.id,at:theater.position,reuse},token);
   theaterSend('rate',{rate:theater.rate||1},token);
   cinemaApply();
   if(anime)theaterSend('play',{value:true},token);
@@ -230,7 +234,8 @@ function receiveTheaterState(value){
   }else if(Math.abs(value.position-pending.at)>1500&&performance.now()-pending.start<5000)return;
  }
  if(value.error||!value.seeking)theater.pendingSeek=null;
- Object.assign(theater,{position:value.position,duration:value.duration,ready:value.ready,
+ if(value.error&&theater.active?.kind==='anime')lastDirectory=null;
+ Object.assign(theater,{phase:value.phase||'',position:value.position,duration:value.duration,ready:value.ready,
   playing:value.playing,wantsPlay:value.desired,error:value.error,width:value.width,height:value.height,buffering:value.buffering});
  if(value.status==='rateUnavailable'){
   theater.rate=1;
@@ -341,15 +346,16 @@ function renderTheater(){
    </header>`}
    ${state.tab==='sources'?'<div id="theater-source-panel"></div>':state.tab==='library'||!visual?theaterLibraryMarkup():
     `<section aria-label="视频播放" class="${anime?'cinema-screen':''}">
+     ${anime?'<div class="c-scenery" aria-hidden="true"></div>':''}
      <div class="theater-film-head row between wrap" data-anime="${anime}">
       ${anime?`<button class="icon-btn" data-action="app-back" aria-label="返回选集">${icon('back',20)}</button>`:''}
-      <h2 data-user-copy>${esc(state.active.title)}</h2>
+      <h2 data-user-copy>${anime&&state.active.label?`${esc(state.active.detail.title)} <span>${esc(state.active.label)}</span>`:esc(state.active.title)}</h2>
       ${anime?cinemaHeader():`<div class="row wrap"><button class="small-link" data-theater-action="panel" aria-pressed="${state.panel}">台词栏</button>
        <button class="small-link" data-theater-action="fullscreen">${state.fullscreen?'退出全屏':'全屏'}</button></div>`}
      </div>
      <div class="theater-columns" data-rail="${state.panel&&!state.fullscreen}">
       <div class="theater-player" data-anime="${state.active.kind==='anime'}">
-       <div id="theater-stage"><div id="cinema-danmaku"></div><output id="cinema-hud" hidden></output><p id="theater-note" class="sub" role="status"></p><div id="theater-overlay" class="theater-subtitles" data-translation="${state.translation}"></div></div>
+       <div id="theater-stage">${anime?cinemaIntro(state.active.detail?.title||state.active.title,[state.active.label,state.active.detail?.name].filter(Boolean).join(' · '),'正在连接片源'):''}<div id="cinema-danmaku"></div><output id="cinema-hud" hidden></output><p id="theater-note" class="sub" role="status"></p><div id="theater-overlay" class="theater-subtitles" data-translation="${state.translation}"></div></div>
        ${theaterControls()}
        ${anime?'':theaterTrackButtons()}
       </div>
@@ -395,6 +401,20 @@ function layoutTheater(){
  const key=JSON.stringify(data);
  if(key!==theater.layout){
   theater.layout=key;
+  // Leave a transparent window for the native SurfaceView.
+  const art=$('.c-scenery');
+  if(art&&!theater.fullscreen){
+   const box=art.getBoundingClientRect();
+   const l=r.left-box.left,t=r.top-box.top,b=t+r.height,end=l+r.width;
+   const radius=parseFloat(getComputedStyle(stage).borderTopLeftRadius)||0;
+   const corner=(x,dir)=>Array.from({length:9},(_,i)=>{
+    const angle=(dir>0?i:8-i)*Math.PI/16;
+    return [x+dir*radius*(1-Math.cos(angle)),t+radius*(1-Math.sin(angle))];
+   });
+   const hole=[...corner(l,1),...corner(end,-1),[end,b],[l,b],[l,t+radius]];
+   const clip=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${hole.map(([x,y])=>x+'px '+y+'px').join(',')})`;
+   if(art.dataset.clip!==clip){art.dataset.clip=clip;art.style.clipPath=clip;}
+  }
   stage.style.setProperty('--film-x',(r.width-width)/2+'px');
   stage.style.setProperty('--film-y',(r.height-height)/2+'px');
   theaterSend('layout',data);
@@ -421,11 +441,11 @@ function paintTheater(){
    ${text&&state.translation!=='hide'?`<div class="theater-secondary" data-user-copy tabindex="${state.translation==='blur'?'0':'-1'}">${esc(text)}</div>`:''}`;
  }
  const button=$('[data-theater-action=toggle]');
- const label=state.error?'重试':state.ended?'重播':state.wantsPlay?'暂停':'播放';
+ const label=state.error?'重试':state.ended?'重播':state.ready&&state.wantsPlay?'暂停':'播放';
  if(button.classList.contains('c-play')){
   if(button.getAttribute('aria-label')!==label){
    button.setAttribute('aria-label',label);button.title=label;
-   button.innerHTML=cinemaIcon(state.error||state.ended?'refresh':state.wantsPlay?'pause':'play',24);
+   button.innerHTML=cinemaIcon(state.error||state.ended?'refresh':state.ready&&state.wantsPlay?'pause':'play',24);
   }
  }else button.textContent=label;
  button.disabled=!state.ready&&!state.error;
@@ -436,7 +456,8 @@ function paintTheater(){
  if(!slider.classList.contains('scrubbing')){
   slider.style.setProperty('--played',state.duration?100*state.position/state.duration+'%':'0%');
   slider.value=state.duration?state.position:0;
-  $('#theater-position').textContent=personalClock(state.position)+' / '+(state.duration?personalClock(state.duration):'--:--');
+  const clock=$('#theater-position'),time=personalClock(state.position)+' / '+(state.duration?personalClock(state.duration):'--:--');
+  if(clock.textContent!==time)clock.textContent=time;
  }
  for(const control of document.querySelectorAll('[data-theater-action=previous],[data-theater-action=next],[data-theater-action=loop],[data-theater-action=capture]'))
   control.disabled=!state.ready||!state.main.length;
@@ -445,7 +466,10 @@ function paintTheater(){
  if(ab){ab.disabled=!state.ready;
  ab.setAttribute('aria-pressed',String(state.loopMode==='ab'));
  ab.textContent=state.loopMode==='ab'?'取消 A–B':state.abStart===null?'设 A 点':'设 B 点';}
- $('#theater-note').textContent=(state.error&&!cinema.errors?'播放失败，请重试或切换线路。':state.error)||(!state.ready?'正在打开视频…':state.pendingSeek?'正在定位 '+personalClock(state.pendingSeek.at):state.buffering&&state.wantsPlay?'正在缓冲…':'');
+ const note=$('#theater-note');
+ const message=(state.error&&!cinema.errors?'播放失败，请重试或切换线路。':state.error)||(!state.ready?'正在打开视频…':state.pendingSeek?'正在定位 '+personalClock(state.pendingSeek.at):state.buffering&&state.wantsPlay?'正在缓冲…':'');
+ const visibleMessage=state.active?.kind==='anime'&&(state.error||state.phase)?'':message;
+ if(note.textContent!==visibleMessage)note.textContent=visibleMessage;
  const list=$('#theater-transcript');
  if(list&&state.lastPaintedCue!==index){
   list.querySelector('[aria-current=true]')?.removeAttribute('aria-current');
