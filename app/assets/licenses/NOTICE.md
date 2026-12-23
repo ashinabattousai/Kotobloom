@@ -121,6 +121,10 @@ From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/strong-squid-82
 
 MIT License, Copyright (c) https://youtu.be/S6T6hrc8cQo, Galahhad (Galahad)
 
+Qyin Liquid Glass 3.0.1 — https://github.com/Qyin24/qyin-liquid-glass
+
+The spring and continuous gesture handling in glass-motion.js are adapted from Qyin Liquid Glass. Copyright (c) 2026 Qyin24. MIT license included in qyin-liquid-glass.txt.
+
 From Uiverse.io by chase2k25 - https://uiverse.io/chase2k25/slimy-chipmunk-97
 
 MIT License, Copyright (c) chase2k25 (chandu.exe)

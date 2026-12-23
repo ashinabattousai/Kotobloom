@@ -6,12 +6,13 @@ function cassetteArt(){
 
 const roomViews={
  theater:[['sources','番剧','search'],['screen','放映','play'],['library','片库','tape'],['import','本地文件','plus']],
- record:[['library','曲库','star'],['player','正在播放','play'],['practice','我的歌单','tape'],['online','在线音源','search']],
+ record:[['library','曲库','star'],['player','正在播放','play'],['practice','我的歌单','tape']],
  music:[['playing','正在听','play'],['shelf','磁带架','tape'],['saved','收藏句','star'],['import','导入','plus']],
  games:[['overview','总览','home'],['library','游戏库','gamepad'],['trophies','成就','star'],['accounts','账号与同步','settings']]
 };
 let musicView='playing',gameView='overview';
 function syncRoomNavigation(){
+ GlassMotion.update();
  const dock=document.querySelector('.glass-dock');
  const section=document.body.dataset.section;
  let menu=dock.querySelector('.room-nav');
@@ -22,7 +23,7 @@ function syncRoomNavigation(){
   dock.prepend(menu);
  }
  const group=route==='theater'?'theater':route==='music'?'record':section;
- const views=group==='record'&&!recordCanOnline()?roomViews.record.filter(([id])=>id!=='online'):roomViews[group];
+ const views=roomViews[group];
  const active=group==='theater'?theater.tab:group==='record'?({play:'player',lyrics:'player',focus:'player',practicePlay:'practice'}[recordRoom.mode]||recordRoom.mode):group==='games'?gameView:musicView;
  menu.hidden=!views;
  if(!views)return;

@@ -91,3 +91,28 @@ test('theater ships only anime rules and local video support',()=>{
  assert.deepEqual(media,music.map(d=>d+'.kotoplug').sort());
  assert.doesNotMatch(fs.readFileSync(path.join(root,'app/assets/theater-ui.js'),'utf8'),/pluginPreset|browseServer/);
 });
+
+test('offline source registration matches bundled identities and grants only declared network access',()=>{
+ const java=file=>fs.readFileSync(path.join(root,'app/src/com/kotobloom/app',file+'.java'),'utf8');
+ const books=java('LnReaderBridge'),music=java('MusicPluginStore');
+ const novelUi=fs.readFileSync(path.join(root,'app/assets/book-sources.js'),'utf8');
+ const installed=[...books.matchAll(/bundledBook\(plugins,(.*?)\);/g)].map(m=>JSON.parse('['+m[1]+']'));
+ assert.deepEqual(installed.map(row=>row[0]+'.js').sort(),fs.readdirSync(assets).filter(s=>s.endsWith('.js')).sort());
+ for(const [file,id,,host,version,...extra] of installed){
+  const script=fs.readFileSync(path.join(assets,file+'.js'),'utf8');
+  assert.ok(script.includes(id)&&script.includes(version),file);
+  assert.ok(novelUi.includes("['"+file+"','"+host+"'"),host);
+  assert.ok(script.includes('https://'+host),host);
+  for(const domain of extra)assert.ok(script.includes('https://'+domain),domain);
+ }
+ const feeds=[...books.matchAll(/bundledOpds\(feeds,"([^"]+)","([^"]+)"\);/g)];
+ assert.equal(feeds.length,3);
+ for(const [,name,url] of feeds)assert.ok(novelUi.includes("{name:'"+name+"',url:'"+url+"'}"),name);
+ const bundles=JSON.parse('['+music.match(/for\(String name:new String\[\]\{([^}]+)\}/)[1]+']');
+ assert.deepEqual(bundles.map(key=>key+'.kotoplug').sort(),fs.readdirSync(assets).filter(s=>s.endsWith('.kotoplug')).sort());
+ for(const key of bundles){
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'sources',key,'manifest.json'),'utf8'));
+  assert.deepEqual(manifest.permissions,['network']);
+  assert.deepEqual(manifest.network.methods,['GET']);
+ }
+});

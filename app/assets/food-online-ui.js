@@ -163,14 +163,14 @@ function foodSearchRow(food, action, detail, label='') {
     '<small>'+detail+'</small></span></button>';
 }
 
-function showFoodKeySettings(origin) {
+function showFoodKeySettings() {
   const configured=Android.hasFoodKey();
   foodDialog('<h2>USDA API 密钥</h2><p class="sub">'+(configured?'已在此设备配置私人密钥。':'当前使用有请求限额的公开试用额度。')+
     '</p><form id="food-key-form"><label for="food-key">API 密钥</label><input type="password" id="food-key" maxlength="128" autocomplete="new-password" required>'+
     '<p class="sub">密钥加密保存在这台设备，由 Android 发送到 USDA。</p><output role="status"></output><div class="actions"><button class="btn" type="submit">保存密钥</button>'+
     (configured?'<button class="btn secondary" type="button" id="food-key-clear">使用公开额度</button>':'')+
-    '<button class="btn secondary" type="button" id="food-key-back">返回搜索</button></div></form>');
-  const back=()=>drawFoodPicker(selectedMeal,origin.query,origin);
+    '<button class="btn secondary" type="button" id="food-key-back">完成</button></div></form>');
+  const back=()=>closeDialog();
   const form=$('#food-key-form');
   const saveKey=key=>{
     const error=Android.saveFoodKey(key);
@@ -227,7 +227,7 @@ function receiveFoodPack(result) {
   if(published?.dataset.available==='true')published.textContent=hasOfflineFoodPack()?'下载并更新':'一键下载并安装';
 }
 
-function showFoodPackSettings(origin) {
+function showFoodPackSettings() {
   const publicDownload=typeof Android.checkPublishedFoodPack==='function'&&typeof Android.downloadPublishedFoodPack==='function';
   foodDialog('<h2>离线食物库</h2><div id="food-pack-panel">'+
     '<p class="sub">装好后，手动搜索和 AI 速记可以离线查食物。</p>'+
@@ -238,7 +238,7 @@ function showFoodPackSettings(origin) {
       '<button class="btn" type="submit" id="food-pack-download">下载并安装</button></form></details>':'')+
     '<p class="sub" role="status"></p><div class="actions"><button class="btn" type="button" id="food-pack-install"></button>'+
     '<button class="btn secondary" type="button" id="food-pack-remove">移除数据包</button>'+
-    '<button class="small-link" type="button" id="food-pack-back">返回搜索</button></div></div>');
+    '<button class="small-link" type="button" id="food-pack-back">完成</button></div></div>');
   const choose=$('#food-pack-install'), remove=$('#food-pack-remove');
   choose.onclick=()=>{
     choose.disabled=true;
@@ -259,7 +259,7 @@ function showFoodPackSettings(origin) {
     Android.downloadFoodPack(address.href);
   };
   remove.onclick=()=>{if(confirm('移除下载的离线食物库？已经保存的饮食记录会保留。'))Android.removeFoodPack();};
-  $('#food-pack-back').onclick=()=>drawFoodPicker(selectedMeal,origin.query,origin);
+  $('#food-pack-back').onclick=()=>closeDialog();
   receiveFoodPack(Android.isInstallingFoodPack()?{bytes:0}:{});
   if(publicDownload){
     const published=$('#food-pack-published');
@@ -284,8 +284,6 @@ function mountFoodPicker(query='', initial=null) {
     '<details class="food-search-more"><summary>更多方式</summary>'+
     '<div class="food-source-links"><button class="small-link" data-action="food-manual">手填食物或包装标签</button>'+
     '<button class="small-link" id="food-recipe">按配方估算</button>'+
-    '<button class="small-link" id="food-pack-settings" hidden>管理离线食物库</button>'+
-    '<button class="small-link" id="food-key-settings" hidden>设置 USDA 密钥</button>'+
     '<button class="small-link" id="food-open-off">Open Food Facts</button>'+
     '<button class="small-link" id="food-open-usda">USDA 食品资料</button>'+
     '<button class="small-link" id="food-open-tfda">台湾食品营养资料</button>'+
@@ -424,12 +422,6 @@ function mountFoodPicker(query='', initial=null) {
     if(box.childElementCount<visible&&(packMore||remoteSources.length))void search(generation,true);
   };
   $('#food-recipe').onclick=()=>showRecipeBuilder(available,currentFoodPickerState());
-  const key=$('#food-key-settings'),packageButton=$('#food-pack-settings');
-  key.hidden=!native||typeof Android.saveFoodKey!=='function'||typeof Android.hasFoodKey!=='function';
-  key.onclick=()=>showFoodKeySettings(currentFoodPickerState());
-  packageButton.hidden=!canInstallFoodPack();
-  if(!packageButton.hidden)packageButton.textContent='管理离线食物库 · '+(hasOfflineFoodPack()?'已安装':'未安装');
-  packageButton.onclick=()=>showFoodPackSettings(currentFoodPickerState());
   for(const [id,kind] of [['off','off'],['usda','usda'],['tfda','tfda'],['japan','mext']])
     $('#food-open-'+id).onclick=()=>openFoodDatabase(FoodOnline.links[kind]);
   update();

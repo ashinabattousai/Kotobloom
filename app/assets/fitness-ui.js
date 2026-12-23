@@ -80,7 +80,6 @@ function fitnessMarkup(day,energy,intake,goal,sessions){
     <div class="fitness-head">
       <h2 id="fitness-title"><span class="fitness-title-icon">${icon('dumbbell',20)}</span>${localeText('能量与训练','Energy & training','エネルギーと運動')}</h2>
       <div class="fitness-utility">
-        ${fitnessCaptureButton()}
         ${fbutton('fitness-profile',localeText('身体档案','Body profile','身体情報'),'','ghost')}
         ${fbutton('fitness-week',localeText('近 7 日','Last 7 days','直近7日'),'','ghost')}
       </div>

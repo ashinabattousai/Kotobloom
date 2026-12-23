@@ -62,10 +62,6 @@ function availableWebPicks(){
  return webPicks.filter(row=>!webRejected.has(row[6])&&(!webSources||webSources.some(s=>webCanSearch(s)&&webSourceFits(s,row[6]))))
   .map(([title,author,kind,,,,bid])=>({title,author,kind,bid}));
 }
-function webNext(book){
- const next=availableWebPicks().filter(b=>b.bid!==book.bid).slice(0,6);
- return next.length?`<div class="edition-head"><h2>接下来读</h2><button class="small-link" data-action="book-shelf-tab" data-value="discover">去发现 →</button></div>${discoveryGrid(next)}`:'';
-}
 function webExplore(all=false){
  const books=availableWebPicks();
  if(!books.length)return '<p class="sub">暂无可完整阅读的作品。</p>';

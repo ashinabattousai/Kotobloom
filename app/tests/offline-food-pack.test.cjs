@@ -50,9 +50,9 @@ test('optional food pack feeds both the picker and quick capture through the off
       };
     });
     await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
-    await page.locator('[data-action=nav][data-value=food-diary]').first().click();
-    await page.locator('[data-action=food-add][data-value=lunch]').click();
-    await page.getByText('更多方式',{exact:true}).click();
+    await page.evaluate(()=>nav('settings'));
+    await page.locator('#source-hub-open').click();
+    await page.locator('[data-source-tab=food]').click();
     await page.getByRole('button',{name:'管理离线食物库'}).click();
     await page.getByText('公开数据包暂未提供。').waitFor();
     await page.evaluate(()=>{window.packReleaseAvailable=true;});
@@ -66,7 +66,9 @@ test('optional food pack feeds both the picker and quick capture through the off
     await page.locator('#food-pack-url').fill('https://downloads.example.org/kotobloom.kfood');
     await page.getByRole('button',{name:'下载并安装',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.packDownload),'https://downloads.example.org/kotobloom.kfood');
-    await page.getByRole('button',{name:'返回搜索'}).click();
+    await page.locator('#food-pack-back').click();
+    await page.locator('label[for=section-food-diary]').click();
+    await page.locator('[data-action=food-add][data-value=lunch]').click();
     await page.locator('#food-find').fill('油条');
     const row=page.locator('#food-results [data-value=pc-china-011409]');
     await row.waitFor();

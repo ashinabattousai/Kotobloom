@@ -108,10 +108,31 @@ function bookPageSegments(page,book=currentBook){
   }result.push(segments);
  }bookSegmentCache.set(key,result);if(bookSegmentCache.size>12)bookSegmentCache.delete(bookSegmentCache.keys().next().value);return result;
 }
+// The scrolling reader lays out paragraphs in document order. Cache only
+// for the lifetime of the chapter markup, never across chapter replacement.
+const chapterNodes=new WeakMap();
+function bookParagraphNodes(paper){
+  if(!paper)return [];
+  let nodes=chapterNodes.get(paper);
+  if(!nodes?.length||!paper.contains(nodes[0])){
+    nodes=paper.querySelectorAll('[data-book-paragraph]');
+    chapterNodes.set(paper,nodes);
+  }
+  return nodes;
+}
+function bookScrollAnchor(fallback=false){
+  const nodes=bookParagraphNodes($('.book-prose'));
+  let lo=0,hi=nodes.length;
+  while(lo<hi){
+    const mid=(lo+hi)>>>1;
+    if(nodes[mid].getBoundingClientRect().bottom>100)hi=mid;
+    else lo=mid+1;
+  }
+  return nodes[lo]||(fallback?nodes[nodes.length-1]:null);
+}
 function bookOnscreenPosition() {
   if(readerPrefsNow.mode&&readerPrefsNow.mode!=='scroll')return readerVisible();
-  const nodes = [...document.querySelectorAll('[data-book-paragraph]')];
-  const node = nodes.find(element=>element.getBoundingClientRect().bottom>100) || nodes[nodes.length-1];
+  const node=bookScrollAnchor(true);
   return {page:bookPage,paragraph:Number(node?.dataset.bookParagraph)||0,
     offset:node?Math.max(-100,Math.min(3000,-node.getBoundingClientRect().top)):0};
 }
@@ -420,7 +441,7 @@ function closeBookPeek(focus=true){
  const {anchor,originalScrollY}=bookPeek;
  const pageAnchor=readerPrefsNow.mode!=='scroll'&&anchor?.isConnected?anchor:null;
  const keep=readerPrefsNow.mode==='scroll'&&anchor?.isConnected&&$('#book-peek')?.classList.contains('book-peek-side');
- const line=keep?[...document.querySelectorAll('[data-book-paragraph]')].find(el=>el.getBoundingClientRect().bottom>100):null;
+ const line=keep?bookScrollAnchor():null;
  const top=line?.getBoundingClientRect().top;
  bookPeek=null;
  bookOnlineSerial++;

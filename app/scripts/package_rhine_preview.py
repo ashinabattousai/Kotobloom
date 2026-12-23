@@ -195,9 +195,10 @@ def main():
         if args.theater_base:
             args.renderer = stage / "renderer"
             (args.renderer / "record").mkdir(parents=True)
-            args.flutter_library = stage / "app.so"
             with ZipFile(args.theater_base) as base:
-                args.flutter_library.write_bytes(base.read("lib/arm64-v8a/libapp.so"))
+                if not args.flutter_library:
+                    args.flutter_library = stage / "app.so"
+                    args.flutter_library.write_bytes(base.read("lib/arm64-v8a/libapp.so"))
                 shutil.copyfile(args.record_library, args.renderer / "librecord.so")
                 for name in base.namelist():
                     if re.fullmatch(r"assets/record/[\w-]+\.bin", name):
@@ -207,8 +208,8 @@ def main():
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799882 if args.theater_base else VERSION_CODE,
-            "--version-name", "0.799.882" if args.theater_base else VERSION_NAME, "-I", platform,
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799887 if args.theater_base else VERSION_CODE,
+            "--version-name", "0.799.887" if args.theater_base else VERSION_NAME, "-I", platform,
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")

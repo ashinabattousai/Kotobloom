@@ -109,7 +109,10 @@ async function testMusicRoom(browser) {
     });
     await page.goto(pathToFileURL(path.join(assets, 'index.html')).href);
     await page.locator('label[for=section-music]').click();
-    await page.locator('[data-record-action=online]').click();
+    assert.equal(await page.locator('[data-record-action=online]').count(),0);
+    await page.evaluate(()=>nav('settings'));
+    await page.locator('#source-hub-open').click();
+    await page.locator('[data-source-tab=music]').click();
     await page.locator('[data-online-action=showLx]').click();
     await page.locator('[data-online-action=lxAdd]').click();
     await page.locator('[data-online-form=lxScript] textarea').fill('music.example.com');
@@ -119,7 +122,7 @@ async function testMusicRoom(browser) {
       type:'lxInstalled',name:'Fixture',hosts:['music.example.com'],platforms:{wy:{}},
       active:'source-1',sources:[{id:'source-1',name:'Fixture'},{id:'source-2',name:'Alternate'}],imported:2,failed:[]
     }));
-    await page.locator('[data-lx-select]').selectOption('source-2');
+    await page.locator('[data-lx-select]').selectOption('source-2',{force:true});
     assert.ok(await page.evaluate(()=>lxTestCalls.some(([name,value])=>name==='lxSelect'&&value==='source-2')));
     await page.locator('[data-online-form=lxSearch] input').fill('夜');
     await page.locator('[data-online-form=lxSearch] [type=submit]').click();

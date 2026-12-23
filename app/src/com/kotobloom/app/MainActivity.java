@@ -188,7 +188,7 @@ public class MainActivity extends PageActivity {
             case "clubroom": return dark ? 0xff201814 : 0xfff6efe6;
             case "after-school": return dark ? 0xff181a2c : 0xffedf0fa;
             case "original": return dark ? 0xff0f1720 : 0xffeef3f9;
-            default: return dark ? 0xff0f1f1e : 0xffeaf5f3;
+            default: return dark ? 0xff101729 : 0xffeef5ff;
         }
     }
 
@@ -357,6 +357,7 @@ public class MainActivity extends PageActivity {
     protected void playRhineSong(String id){}
     protected boolean hasEmbeddedRhine(){return false;}
     protected void setRhinePanel(int top,boolean dark){}
+    protected void prepareRecordControls(boolean night){}
     protected void prepareRhineAudio(){music.command("pause","",0);prepareAudio(AudioSource.MUSIC);}
     protected void restorePageTheme(){applyWindowTheme(windowDark);}
     protected void event(String name,Object value){String json=value instanceof JSONObject?value.toString():JSONObject.quote(String.valueOf(value));runOnUiThread(()->{if(!destroyed)web.evaluateJavascript("window.NativeEvent&&window.NativeEvent("+JSONObject.quote(name)+","+json+")",null);});}
@@ -433,6 +434,9 @@ public class MainActivity extends PageActivity {
         }
         @JavascriptInterface public void setRhineIslandAllowed(boolean allowed){
             runOnUiThread(()->{if(!destroyed)MainActivity.this.setRhineIslandAllowed(allowed);});
+        }
+        @JavascriptInterface public void prepareRecordControls(boolean night){
+            runOnUiThread(()->{if(!destroyed)MainActivity.this.prepareRecordControls(night);});
         }
         @JavascriptInterface public void setRhinePanel(int top,boolean dark){
             runOnUiThread(()->{if(!destroyed)MainActivity.this.setRhinePanel(top,dark);});
@@ -1196,7 +1200,7 @@ public class MainActivity extends PageActivity {
         }
         if(action.startsWith("anime")){
             // A selected show and local commands must not queue behind provider searches.
-            boolean local=action.equals("animePrepare")||action.equals("animeRules");
+            boolean local=action.equals("animePrepare")||action.equals("animeRules")||action.startsWith("animeDownload");
             boolean directory=action.equals("animeFetch")&&input.optBoolean("directory");
             if(!submitNetwork(local?videoFiles:directory?animeDirectory:animeNetwork,()->{
                 try{theaterReply(action,token,anime.command(action,input),null);}

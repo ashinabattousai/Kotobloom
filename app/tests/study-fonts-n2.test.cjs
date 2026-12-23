@@ -68,6 +68,7 @@ const server=http.createServer((request,response)=>{
    await page.evaluate(()=>document.fonts.ready);
    assert.ok((await actualFont('.book-token')).some(font=>font.isCustomFont));
    await click('book-back');
+   await page.locator('label[for=section-home]').click();
    await click('nav','words');
    await page.locator('.dock-search').click();
    await page.locator('#lookup-input').fill('あれこれ');

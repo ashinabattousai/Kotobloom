@@ -19,7 +19,8 @@
   const ordered=floatingPlayers.filter(([name,node])=>!node.hidden&&(name!=='speech'||node.hasAttribute('data-playing')))
    .sort((a,b)=>Number(b[1].hasAttribute('data-playing'))-Number(a[1].hasAttribute('data-playing'))
     || (lastPlayed.get(b[1])||0)-(lastPlayed.get(a[1])||0));
-  body.dataset.floatingPlayer=unavailable?'none':ordered[0]?.[0]||'none';
+  const active=unavailable?'none':ordered[0]?.[0]||'none';
+  if(body.dataset.floatingPlayer!==active)body.dataset.floatingPlayer=active;
  }
  const playerObserver=new MutationObserver(records=>{
   for(const record of records){
@@ -77,7 +78,7 @@
   const tabSwitch=tabs.includes(from)&&tabs.includes(to)&&!this.back;
   const direction=tabSwitch?'translateY(8px)':this.back?'translateX(-12px)':'translateX(12px)';
   // Transforming an ancestor would change the containing block of fixed controls.
-  const pinned='.reader-player,.book-toolbar,.book-peek,.composer';
+  const pinned='.reader-player,.book-toolbar,.book-peek,.composer,.archive-dock,.reader-wall,.reader-edge,.reader-info,.book-top';
   const children=[...main.children].filter(el=>!el.matches(pinned)&&!el.querySelector(pinned));
   children.forEach((child,index)=>{
    const animation=child.animate(
@@ -91,7 +92,7 @@
  const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return closeFloatingDisclosures(null,true)||back();}finally{AppMotion.back=false;}};
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;const el=e.target.closest('button,a[href],summary');
-  if(!el||el.disabled||el.closest('#nav,.archive-stage'))return;
+  if(!el||el.disabled||el.closest('#nav,.fluid-rail,.archive-stage'))return;
   release();pressed=el;start={x:e.clientX,y:e.clientY};
   if(!reduced.matches)pressAnimation=el.animate([{scale:'1'},{scale:'.975'}],{duration:90,fill:'forwards',easing:'ease-out'});
  },{passive:true});

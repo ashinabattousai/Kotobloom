@@ -129,9 +129,9 @@ EDITS = {
         "style: const TextStyle(color: Color(0xFFE6E1DA), fontSize: 16),":
             "style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16),",
         "Colors.black\n                : const Color(0xFFEFEDE4)":
-            "const Color(0xFF0F1F1E)\n                : const Color(0xFFEAF5F3)",
-        "Color(0xFF131C18)": "Color(0xFF0F1F1E)",
-        "Color(0xFFEEECE4)": "Color(0xFFEAF5F3)",
+            "const Color(0xFF101C32)\n                : const Color(0xFFEEF3FF)",
+        "Color(0xFF131C18)": "Color(0xFF101C32)",
+        "Color(0xFFEEECE4)": "Color(0xFFEEF3FF)",
     },
     "lib/hud/portrait/portrait_canvas.dart": {
         "class PortraitCanvas {": """class PortraitCanvas {
@@ -146,7 +146,7 @@ EDITS = {
     'clubroom' => dark ? 0xff321d16 : 0xfffff2d9,
     'after-school' => dark ? 0xff251e40 : 0xfffff0ff,
     'original' => dark ? 0xff112741 : 0xffedf8ff,
-    _ => dark ? 0xff0b2a35 : 0xffe5fbff,
+    _ => dark ? 0xff101c32 : 0xffeef3ff,
   };
   static List<Object?> rgb(int value) => <Object?>[
     ((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1,
@@ -155,7 +155,7 @@ EDITS = {
     'clubroom' => dark ? 0xffdb9e : 0xa04d21,
     'after-school' => dark ? 0xffcdf6 : 0x8742ab,
     'original' => dark ? 0xb6ddff : 0x1767b3,
-    _ => dark ? 0x89f5fa : 0x006a77,
+    _ => dark ? 0xa7dfff : 0x2857ad,
   });
 """,
         "muted = dark ? <Object?>[.63, .68, .60, 1] : <Object?>[.404, .431, .388, 1];":
@@ -458,11 +458,11 @@ def apply_kotobloom_covers(checkout, edited):
 def install_record_renderer(checkout, edited):
     """Keep upstream catalog, audio, HUD and pointer ownership, replace platform scene."""
     app = checkout / "lib/basic/basic_app.dart"
-    text = edited[app].replace("backgroundColor: const Color(0xFF0F1F1E),",
+    text = edited[app].replace("backgroundColor: const Color(0xFF101C32),",
                                "backgroundColor: Colors.transparent,")
     start = text.index("          ListenableBuilder(", text.index("return Scaffold("))
     end = text.index("          LayoutBuilder(", start)
-    assert "0xFF0F1F1E" in text[start:end]
+    assert "0xFF101C32" in text[start:end]
     text = text[:start] + text[end:]
     anchor = "    final BasicArtCache? artCache = _controller.artCache;"
     assert text.count(anchor)==1
@@ -942,6 +942,8 @@ void main() {
     for file in [song]:
         for zh,(en,ja) in strings.items():
             edited[file] = edited[file].replace("'"+zh+"'",f"PortraitCanvas.label('{zh}','{en}','{ja}')")
+    from polish_rhine import apply_room_ui
+    apply_room_ui(checkout, edited, pinned_text)
     for file, text in edited.items():
         file.write_text(text, encoding="utf-8", newline="\n")
 

@@ -102,8 +102,8 @@ body[data-theme] #choice-sheet[data-route=food-diary] { background:var(--panel-r
 .cycle-chart path { stroke-width: 1.6; fill: none; }
 .cycle-axis { stroke: currentColor; opacity: .25; }
 .cycle-target { stroke: currentColor; opacity: .65; }
-.cycle-actual { stroke: var(--accent, #287a62); }
-.cycle-dots { fill: var(--accent, #287a62); }
+.cycle-actual { stroke: var(--accent); }
+.cycle-dots { fill: var(--accent); }
 
 
 .food-local-filters { display:flex; flex-wrap:wrap; gap:4px 8px; margin-top:8px; }

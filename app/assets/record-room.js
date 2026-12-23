@@ -25,7 +25,7 @@ const recordCompact=matchMedia('(orientation: landscape) and (max-height: 500px)
 const recordReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const recordCover=id=>'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
 const recordSong=()=>recordRoom.catalog.get(recordRoom.track);
-const sirenShelf={rows:null,loading:false,pending:'',error:''};
+
 
 function recordButton(action,label,glyph,additional=''){
  return '<button type="button" class="record-icon '+additional+'" data-record-action="'+action+'" aria-label="'+label+'" title="'+label+'">'+glyph+'</button>';
@@ -69,10 +69,6 @@ function renderRecordRoom(){
     <div class="library-mast">
      <div class="archive-scene" aria-hidden="true"></div>
      <div class="archive-caption"><h2>我的曲库</h2><span class="library-total"></span></div>
-     <div class="archive-sources" role="group" aria-label="曲库来源">
-      <button type="button" data-record-action="localShelf">我的曲库</button>
-      ${recordCanOnline()&&Android.musicOnlineVersion()>=4?'<button type="button" data-record-action="sirenShelf">塞壬唱片</button>':''}
-     </div>
     </div>
     <div class="record-filters">
      <input type="search" enterkeyhint="search" maxlength="100" autocomplete="off" aria-label="搜索本地歌曲" placeholder="搜索歌曲、歌手或专辑" value="${esc(room.query)}">
@@ -393,25 +389,10 @@ function renderRecordList(){
  const room=recordRoom, view=room.view;
  if(!view?.list.isConnected)return;
  const q=room.query.trim().toLocaleLowerCase();
- const siren=room.filter==='siren';
- view.library.dataset.source=siren?'siren':'local';
- const mast=view.library.querySelector('.library-mast');
- mast.querySelector('h2').textContent=siren?'塞壬唱片':'我的曲库';
- mast.querySelector('.library-total').textContent=siren?(sirenShelf.rows?sirenShelf.rows.length+' 首':'在线曲库'):room.catalog.size+' 首';
- for(const button of mast.querySelectorAll('button'))button.setAttribute('aria-pressed',String((button.dataset.recordAction==='sirenShelf')===siren));
- view.library.querySelector('.record-filters').hidden=!siren&&!room.catalog.size;
+ view.library.dataset.source='local';
+ view.library.querySelector('.library-total').textContent=room.catalog.size+' 首';
+ view.library.querySelector('.record-filters').hidden=!room.catalog.size;
  syncRhineScene();
- if(siren){
-  view.library.querySelector('.album-browser').hidden=true;
-  const heading=view.library.querySelector('.track-list-heading');
-  const rows=(sirenShelf.rows||[]).filter(song=>!q||(song.title+' '+song.artist).toLocaleLowerCase().includes(q));
-  heading.hidden=!sirenShelf.rows;
-  heading.querySelector('h3').textContent=q?'搜索结果':'全部曲目';
-  heading.querySelector('span').textContent=rows.length+' 首';
-  view.list.innerHTML=rows.slice(0,room.count).map(song=>`<div class="record-entry"><button type="button" class="record-entry-main" data-record-action="sirenTrack" data-record-id="${esc(song.cid)}"><span><strong data-user-copy>${esc(song.title)}</strong><small>${esc(song.artist)}</small></span><span aria-hidden="true">${sirenShelf.pending===song.cid?'…':'↗'}</span></button></div>`).join('')+(rows.length>room.count?'<button class="record-more" data-record-action="more">显示更多</button>':'');
-  if(!rows.length)view.list.innerHTML=sirenShelf.error?'<button class="record-import" data-record-action="sirenShelf">重新加载曲库</button>':'<p class="record-list-empty" role="status">'+(sirenShelf.loading?'正在读取塞壬曲库…':'没有匹配的歌曲。')+'</p>';
-  return;
- }
  const source=recordLibrarySongs(q), shown=source.slice(0,room.count);
  renderAlbumBrowser();
  const heading=view.library.querySelector('.track-list-heading');
@@ -855,18 +836,6 @@ document.addEventListener('click',event=>{
  const room=recordRoom;
  if(!['loopA','loopB','loopClear','loopLine','roman'].includes(action))button.closest('.record-menu')?.removeAttribute('open');
  switch(action){
-  case 'localShelf':
-  case 'sirenShelf':{
-   room.filter=action==='sirenShelf'?'siren':'all';room.group='';room.query='';room.count=72;
-   room.view.library.querySelector('input[type=search]').value='';
-   if(room.filter==='siren'&&!sirenShelf.rows&&!sirenShelf.loading){
-    sirenShelf.loading=true;sirenShelf.error='';recordCommand('sirenCatalog');
-   }
-   updateRecordMode();break;
-  }
-  case 'sirenTrack':
-   if(sirenShelf.pending===id)break;
-   sirenShelf.pending=id;renderRecordList();recordCommand('sirenResolve',id);break;
   case 'player': recordMode('play');break;
   case 'library': recordMode('library'); break;
   case 'online': recordMode('online');recordCommand('onlineStatus');break;

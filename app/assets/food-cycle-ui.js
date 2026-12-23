@@ -10,20 +10,96 @@ function saveCyclePlan(plan){
   return updateFoodDiary({...state.foodDiary,cyclePlans:next});
 }
 
+// Energy totals are independent. Only matching, complete dates contribute to the difference.
+function energyRangeTotals(start,end){
+  const diary=state.foodDiary;
+  const group=items=>{
+    const map=new Map();
+    for(const item of items){
+      if(item.day<start||item.day>end)continue;
+      if(!map.has(item.day))map.set(item.day,[]);
+      map.get(item.day).push(item);
+    }
+    return map;
+  };
+  const meals=group(diary.entries),sessions=group(diary.workouts);
+  const marked=new Set((diary.cyclePlans||[]).flatMap(plan=>plan.completedDays));
+  const result={days:CyclePlans.daysInclusive(start,end),intake:0,intakeDays:0,burn:0,burnDays:0,comparable:0,difference:0};
+  const cursor=calendarDate(start);
+  for(let i=0;i<result.days;i++,cursor.setDate(cursor.getDate()+1)){
+    const day=Core.day(cursor),entries=meals.get(day)||[];
+    const {values,missing}=FoodDiary.totals(entries);
+    if(entries.some(entry=>entry.food.kcal!=null)){
+      result.intake+=values.kcal;
+      result.intakeDays++;
+    }
+    const energy=fitnessForDay(day,sessions.get(day)||[]);
+    if(energy.total==null||(energy.mode!=='tdee'&&energy.sessionBurns.includes(null)))continue;
+    result.burn+=energy.total;
+    result.burnDays++;
+    if(!entries.length||missing.has('kcal'))continue;
+    if(!marked.has(day)&&new Set(entries.map(entry=>entry.meal)).size<2)continue;
+    result.difference+=energy.total-values.kcal;
+    result.comparable++;
+  }
+  return result;
+}
+
+function updateEnergyRange({start,end}){
+  const report=$('.energy-range-report');
+  const date=$('.energy-range-selection');
+  const totals=energyRangeTotals(start,end||start);
+  const count=n=>localeText(n+' 天',n+(n===1?' day':' days'),n+' 日');
+  date.textContent=end?start+' – '+end+' · '+count(totals.days):
+    start+' · '+localeText('再选一天，可跨月','Choose the other date','もう1日選択');
+  const metric=(key,label,n,value)=>`<div><dt>${label}<small>${count(n)}</small></dt><dd data-energy="${key}">${n?cal(value):'—'}</dd></div>`;
+  const delta=Math.round(totals.difference);
+  const balance=!totals.comparable?localeText('热量差','Balance','熱量差'):
+    delta<0?localeText('预计热量盈余','Est. surplus','推定余剰量'):
+    delta>0?localeText('预计热量缺口','Est. deficit','推定不足量'):localeText('热量平衡','Balanced','均衡');
+  report.innerHTML=`<dl>
+    ${metric('intake',localeText('已记摄入','Logged intake','記録済み摂取量'),totals.intakeDays,totals.intake)}
+    ${metric('burn',localeText('预计消耗','Est. burn','推定消費量'),totals.burnDays,totals.burn)}
+    ${metric('difference',balance,totals.comparable,Math.abs(delta))}
+    </dl><p class="sub">${localeText('摄入合计只算已知热量。热量差只算能估计消耗、热量无缺项且已记两餐或标记完成的日期。','Intake includes known values. Balance counts days with estimated burn, no missing calories and two logged meals or a completion mark.','摂取量は記録済みの熱量の合計です。差は消費を推定でき、熱量の欠損がなく、2食以上または完了の記録がある日で計算します。')}</p>
+    <p class="sub">${localeText('全天消耗按当时的身体档案和运动记录估计。','Daily burn uses the body profile and workouts for each date.','各日の身体情報と運動記録から消費量を推定します。')}</p>`;
+}
+
+function showEnergyRange(){
+  const today=Core.day(),selected=foodDate();
+  calendarFocus=selected>today?today:selected;
+  const first=calendarDate(calendarFocus);
+  first.setDate(first.getDate()-6);
+  const range={start:Core.day(first),end:calendarFocus};
+  const history=state.foodDiary.cyclePlans?.length;
+  dialog(`<div class="food-calendar energy-range">
+    <div class="energy-range-head">
+      <h2>${localeText('区间统计','Date range','期間集計')}</h2>
+      <p class="energy-range-selection" aria-live="polite"></p>
+    </div>
+    <div class="food-calendar-body"></div>
+    <div class="energy-range-summary">
+      <div class="energy-range-report" aria-live="polite"></div>
+      <p class="sub">${localeText('依次点选两个日期，点同一天两次可看单日。','Choose two dates or tap one twice for a single day.','2つの日付を選択。同じ日を2回タップすると1日分を表示します。')}</p>
+      ${history?'<button type="button" class="small-link" data-energy-history>'+localeText('历史周期计划','Previous plans','過去のプラン')+'</button>':''}
+    </div>
+  </div>`);
+  if(history)$('[data-energy-history]').onclick=showCyclePlans;
+  updateEnergyRange(range);
+  bindFoodCalendar(range);
+}
+
 function showCyclePlans(){
-  const plans=[...(state.foodDiary.cyclePlans||[])].sort((a,b)=>b.updatedAt-a.updatedAt);
-  dialog(`<h2>周期计划</h2>${plans.length?`<ul class="food-meal-entries">${plans.map(plan=>`<li><button type="button" class="food-row" data-cycle-open="${esc(plan.id)}"><span><strong>${esc(plan.title)}</strong><small>${plan.startDate} 至 ${plan.endDate}</small></span><span>${cycleLabels[plan.status]}</span></button></li>`).join('')}</ul>`:'<p>为一段日期设定每日摄入目标。</p>'}<button type="button" class="btn" id="cycle-new">新建周期</button>`);
-  $('#cycle-new').onclick=()=>editCyclePlan();
+  const plans=[...state.foodDiary.cyclePlans].sort((a,b)=>b.updatedAt-a.updatedAt);
+  dialog(`<h2>历史周期计划</h2><ul class="food-meal-entries">${plans.map(plan=>`<li><button type="button" class="food-row" data-cycle-open="${esc(plan.id)}"><span><strong>${esc(plan.title)}</strong><small>${plan.startDate} 至 ${plan.endDate}</small></span><span>${cycleLabels[plan.status]}</span></button></li>`).join('')}</ul>
+    <button type="button" class="btn secondary" id="energy-range-back">返回区间统计</button>`);
+  $('#energy-range-back').onclick=showEnergyRange;
   for(const button of $('#modal').querySelectorAll('[data-cycle-open]'))button.onclick=()=>showCyclePlan(plans.find(plan=>plan.id===button.dataset.cycleOpen));
 }
 
-function editCyclePlan(existing){
-  const day=foodDate();
-  const plan=existing||{id:newFoodId('cycle'),startDate:day,endDate:day,goal:'custom',status:'active',
-    energyMode:Fitness.effective(state.foodDiary.profiles,day)?.energyMode||'routine-plus-training',
-    timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone};
+function editCyclePlan(plan){
   const weekdays=['日','一','二','三','四','五','六'];
-  dialog(`<h2>${existing?'编辑周期':'新建周期'}</h2><form id="cycle-plan-form" class="fitness-form">
+  dialog(`<h2>编辑周期</h2><form id="cycle-plan-form" class="fitness-form">
     <label>名称 <input name="title" maxlength="80" value="${esc(plan.title||'')}" required></label>
     <div class="fitness-fields"><label>开始日期 <input type="date" name="startDate" value="${plan.startDate}" required></label>
     <label>结束日期 <input type="date" name="endDate" value="${plan.endDate}" required></label>

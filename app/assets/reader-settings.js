@@ -82,8 +82,16 @@ function readerSettingsPage(tab){
  if(tab==='页面')html+='<button class="btn secondary" data-reader-do="picture">选择背景图片</button>';
  if(tab==='操作')html+='<button class="btn secondary" data-reader-do="find">查找本章文字</button>';
  if(tab==='方案')html=`<p class="sub">在本机保存排版与操作偏好。分享的设置不包含背景图片。</p><div class="reader-profiles">${Object.keys(readerProfiles()).map((n,i)=>`<div class="reader-line"><button data-reader-do="load" data-index="${i}">${esc(n)}</button><button data-reader-do="delete" data-index="${i}">删除</button></div>`).join('')}</div>
- <input id="reader-name" maxlength="30" placeholder="方案名称"><button class="btn" data-reader-do="save">保存方案</button>
- <details><summary>导入与导出</summary><textarea id="reader-json" aria-label="设置文本">${esc(JSON.stringify(p))}</textarea><button class="btn secondary" data-reader-do="import">应用设置文本</button></details>
+ <div class="reader-save"><input id="reader-name" maxlength="30" aria-label="方案名称" placeholder="方案名称"><button class="btn" data-reader-do="save">保存方案</button></div>
+ <div class="reader-transfer">
+  <button class="btn secondary" data-reader-do="export">复制当前设置</button>
+  <button class="btn secondary" data-reader-do="paste" aria-expanded="false" aria-controls="reader-transfer-box">导入设置</button>
+ </div>
+ <div id="reader-transfer-box" hidden>
+  <label for="reader-json">粘贴从另一台设备复制的阅读设置</label>
+  <textarea id="reader-json" rows="4" spellcheck="false" placeholder="在这里粘贴设置文本"></textarea>
+  <button class="btn" data-reader-do="import">应用设置</button>
+ </div>
  <button class="small-link" data-reader-do="reset">恢复默认</button>`;
  box.querySelector('.reader-controls').innerHTML=html;
  box.querySelector('.reader-controls').scrollTop=0;
@@ -125,6 +133,27 @@ function readerAcceptCover(result){
 }
 function readerAction(el){
  const action=el.dataset.readerDo,profiles=readerProfiles(),name=Object.keys(profiles)[Number(el.dataset.index)];
+ if(action==='paste'||action==='export'){
+  const box=$('#reader-transfer-box'),field=$('#reader-json');
+  const toggle=$('[data-reader-do=paste]');
+  if(action==='paste'){
+   box.hidden=!box.hidden;
+   toggle.setAttribute('aria-expanded',String(!box.hidden));
+   if(!box.hidden)field.focus();
+  }else{
+   const text=JSON.stringify(activeBookAppearance());
+   const manual=()=>{
+    if(!box.isConnected)return;
+    box.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    field.value=text;field.focus();field.select();
+    toast('已选中设置文本，请长按复制');
+   };
+   if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>toast('已复制阅读设置'),manual);
+   else manual();
+  }
+  return;
+ }
  if(action==='picture'){
   if(!window.Android?.pickCover)return toast('请在安卓端选择图片');
   readerPictureToken=String(Date.now()).slice(-12);

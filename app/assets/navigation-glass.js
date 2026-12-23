@@ -1,6 +1,13 @@
 /* Draw the glass rims above the compositor’s refracted page backdrop. */
 (() => {
   'use strict';
+  // Embedded WebView composes over a native video/record surface. Keep the
+  // small SVG displacement lens, avoid five extra WebGL surfaces and
+  // synchronous layout reads for every change of the spring position.
+  if(window.Android?.startupInsets){
+    document.documentElement.classList.add('embedded-glass');
+    return;
+  }
   const scene=document.querySelector('.ambient-scene');
   const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
   const vertex = `#version 300 es
@@ -142,13 +149,14 @@
       gl.uniform2f(uniforms.size,rect.width,rect.height);
       gl.uniform2f(uniforms.pointer,px,py);
       const {edgeWidth,edgeOpacity}=window.LiquidGlass.optics;
-      gl.uniform2f(uniforms.rim,edgeWidth,host.id==='app-sections'?0:edgeOpacity);
-      const rgb=parseInt(style.getPropertyValue('--scene-flash').trim().slice(1),16)||0x85e6cc;
+      gl.uniform2f(uniforms.rim,edgeWidth,host.id==='app-sections'?edgeOpacity*.72:edgeOpacity);
+      const rgb=parseInt(style.getPropertyValue('--scene-flash').trim().slice(1),16)||0x85baff;
       gl.uniform3f(uniforms.edgeTint,(rgb>>16)/255,((rgb>>8)&255)/255,(rgb&255)/255);
       gl.uniform1f(uniforms.scale,scale);
       gl.uniform1f(uniforms.dark,Number(theme==='dark'));
-      gl.uniform1f(uniforms.panelRadius,host.id==='app-sections'?0:Math.min(radius,rect.width/2,rect.height/2));
-      gl.uniform1i(uniforms.lensCount,markers.length);
+      gl.uniform1f(uniforms.panelRadius,host.matches('#nav,.fluid-rail')?0:Math.min(radius,rect.width/2,rect.height/2));
+      // The shared water surface already paints the selector's rim.
+      gl.uniform1i(uniforms.lensCount,host.matches('#nav,.fluid-rail')?0:markers.length);
       gl.uniform4fv(uniforms['lenses[0]'],lenses);
       gl.drawArrays(gl.TRIANGLES,0,3);
       host.dataset.optics = 'webgl2';

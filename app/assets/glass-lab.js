@@ -17,9 +17,14 @@ let pointer=[-.45,.65];
 for(const control of controls){
   const value=document.createElement('span');
   control.after(value);
-  const display=()=>control.step==='0.01'?Number(control.value).toFixed(2):control.value+'px';
+  const display=()=>control.id==='edge-opacity'?Math.round(100*control.value)+'%':
+    control.id==='morph'?Number(control.value).toFixed(2)+'×':control.value+' px';
   value.textContent=display();
-  control.addEventListener('input',()=>{value.textContent=display();pulse();});
+  control.addEventListener('input',()=>{
+    value.textContent=display();
+    control.style.setProperty('--fill',100*(control.value-control.min)/(control.max-control.min)+'%');
+    pulse();
+  });
 }
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function pulse(){

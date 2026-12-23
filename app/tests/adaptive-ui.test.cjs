@@ -27,7 +27,7 @@ const server=http.createServer((q,r)=>fs.readFile(path.join(root,q.url==='/'?'in
  }}
  if(failures.length)console.log(JSON.stringify(failures.slice(0,8)));
  // A short window must keep expanded sheets, provider forms and word details reachable.
- await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');
+ await p.setViewportSize({width:390,height:380});await p.evaluate(()=>{state.theme='light';nav('settings')});await p.locator('#source-hub-open').click();await p.locator('[data-action=provider-add]').first().click();await scaleText(1.3,'#modal *');await inspect('large text provider form');
  const dialog=p.locator('#modal'),close=dialog.locator('.modal-close');
  await dialog.evaluate(el=>{el.scrollTop=el.scrollHeight;});
  const dialogBox=await dialog.boundingBox(),closeBox=await close.boundingBox();

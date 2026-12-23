@@ -17,7 +17,7 @@ function renderRecordOnline(){
  if(renderRhineSources())return;
  const target=recordRoom.view?.online, online=recordOnline;
  const practice=recordRoom.mode==='practice';
- if(!target?.isConnected||!(practice||recordRoom.mode==='online'))return;
+ if(!target?.isConnected)return;
  if(practice){
   const list=online.playlists.find(item=>item.id===online.selected);
   let content='';
@@ -38,8 +38,54 @@ function renderRecordOnline(){
    <p class="record-source-status" role="status">${esc(online.message)}</p>${content}`;
   return;
  }
- if(online.source==='plugins'&&recordCanPlugins()){renderMusicPlugins(target);return;}
- if(online.source==='lx'&&recordCanLx()){renderLxSource(target);return;}
+}
+
+// Repository index only. Downloading, selecting a script and granting hosts are separate user actions.
+const lxCandidates=[
+ ["幻音 v3", "huanyin", "可优先试"],
+ ["溯音 v1", "suyin", "可优先试"],
+ ["长青 SVIP v1.3.0", "changqing", "含明文 HTTP 字符串"],
+ ["非常刀 v5", "feichangdao", "含明文 HTTP 字符串"],
+ ["DouBao 11.11", "doubao", "仅核对上游文件"],
+ ["fish_music v1.10.0", "fish", "文件超过 512 KiB，当前版无法导入"],
+ ["HelloWorld 260925", "helloworld", "含明文 HTTP 字符串"],
+ ["HYWmusic v1.3.2", "hyw", "授权域名待复核"],
+ ["杰翔聚合 v2.4.8", "jiexiang", "仅核对上游文件"],
+ ["全豆要聚合 9.7", "qdy", "仅核对上游文件"],
+ ["轻量音源 v2.1.0", "qingliang", "含明文 HTTP 字符串"],
+ ["星海 v3.2.23", "xinghai", "含明文 HTTP 字符串"],
+ ["星澜聚合 v4.0.2", "xinglan", "含明文 HTTP 字符串"],
+ ["野花 v1", "flower", "混淆，接口及域名需实测"],
+ ["野草 v1", "grass", "混淆，接口及域名需实测"],
+ ["Huibq v1.2.0", "huibq", "另有作者直链"],
+ ["聚合 API 接口 CF v3", "juhe", "运行待测"],
+ ["ikun v22", "archive/ikun", "已归档"],
+ ["六音 v1.2.1", "archive/sixyin", "已归档"],
+ ["玉宁熙 Pro v1.2.5", "yuningxi", "版本来自脚本头"]
+];
+function lxSourceIndex(){
+ return '<details class="lx-candidates"><summary>外部脚本链接 · '+lxCandidates.length+' 条</summary>'
+   +'<p class="sub">这些链接来自仓库索引，未安装。请核对下载的脚本，再导入并授权域名。</p>'
+   +'<select aria-label="选择洛雪脚本">'+lxCandidates.map(([name,slug,note])=>
+     '<option value="https://raw.githubusercontent.com/pdone/lx-music-source/main/'+slug+'/latest.js">'+esc(name)+' · '+esc(note)+'</option>').join('')+'</select>'
+   +'<input aria-label="脚本下载链接" readonly value="https://raw.githubusercontent.com/pdone/lx-music-source/main/'+lxCandidates[0][1]+'/latest.js">'
+   +'<button type="button">复制链接</button></details>';
+}
+
+function bindLxSourceIndex(host){
+ const box=host.querySelector('.lx-candidates');
+ if(!box)return;
+ const url=box.querySelector('input'),select=box.querySelector('select');
+ select.onchange=()=>{url.value=select.value;};
+ url.onclick=()=>url.select();
+ box.querySelector('button').onclick=async()=>{
+  try{await navigator.clipboard.writeText(url.value);toast('已复制脚本链接');}
+  catch{url.focus();url.select();toast('请长按复制选中的链接');}
+ };
+}
+
+function recordServerTools(){
+ const online=recordOnline;
  const live=!!online.settings.server;
  const profiles=online.settings.profiles||[];
  const snapshot=online.settings.snapshot;
@@ -49,34 +95,7 @@ function renderRecordOnline(){
   ${recordSourceButton('addServer','添加服务器')}${recordSourceButton('refreshSnapshot','刷新曲库快照')}
   ${snapshot?.count?`<small data-user-copy>${snapshot.count} 首 · ${esc(new Date(snapshot.time).toLocaleString())}</small>`:''}
  </div>`:'';
- target.innerHTML=`<div class="record-source-title"><h2>在线音源</h2><div>${recordCanPlugins()?recordSourceButton('showPlugins','自定义音源'):''}${recordCanLx()?recordSourceButton('showLx','洛雪音源'):''}${recordSourceButton('setup',live?'音源设置':'连接 Navidrome')}${recordSourceButton('cache','缓存设置')}</div></div>
-  ${serverTools}
-  ${live?`<form class="record-source-search" data-online-form="search"><input name="query" type="search" maxlength="150" value="${esc(online.query)}" placeholder="搜索在线歌曲" aria-label="搜索在线歌曲"><button type="submit">搜索</button><button type="button" data-online-action="lists">服务器歌单</button></form>`:
-  '<div class="record-source-placeholder"><p>连接 Navidrome 后，可搜索歌曲、流式播放并导入服务器歌单。</p><button type="button" data-online-action="setup">添加音源</button></div>'}
-  <p class="record-source-status" role="status">${esc(online.message)}</p>
-  <div class="record-online-tracks">
-  ${online.lists.map(item=>`<button type="button" data-online-action="previewList" data-online-id="${esc(item.id)}"><span class="record-list-mark" aria-hidden="true">♬</span><span data-user-copy><strong>${esc(item.name)}</strong><small>${item.count}</small></span><span>导入</span></button>`).join('')}
-  ${online.search.map(track=>`<button type="button" data-online-action="playSearch" data-online-id="${esc(track.id)}"><span class="record-list-mark" aria-hidden="true">♪</span><span data-user-copy><strong>${esc(track.title)}</strong><small>${esc(track.artist||track.album)}</small></span><time>${track.duration?recordClock(track.duration):''}</time></button>`).join('')}
-  </div>`;
-}
-
-function renderLxSource(target){
- const online=recordOnline, source=online.lx;
- const platformNames={kw:'酷我',kg:'酷狗',tx:'QQ 音乐',wy:'网易云',mg:'咪咕'};
- const platforms=Object.keys(source.platforms||{}).map(key=>platformNames[key]||key).join(' · ');
- target.innerHTML=`<div class="record-source-title"><h2>洛雪音源</h2><div>
-  ${recordSourceButton('showNavidrome','Navidrome')}${recordCanPlugins()?recordSourceButton('showPlugins','自定义音源'):''}${source.name?recordSourceButton('lxSetup','音源设置'):''}${recordSourceButton('lxAdd','导入音源')}${recordSourceButton('cache','缓存设置')}
- </div></div>
- ${source.sources?.length>1?`<label class="record-lx-switch">当前音源<select data-lx-select>${source.sources.map(item=>
-  `<option value="${esc(item.id)}" ${item.id===source.active?'selected':''}>${esc(item.name)}</option>`).join('')}</select></label>`:''}
- ${source.name?`<p data-user-copy><strong>${esc(source.name)}</strong><small> · ${esc(platforms)}</small></p>`:
- '<p class="record-source-placeholder">歌单会通过 GD音乐台（music.gdstudio.xyz）在线播放，也可以选择自己的洛雪音源。</p>'}
- <form class="record-source-search" data-online-form="lxSearch">
-  <input name="query" type="search" maxlength="150" value="${esc(online.lxQuery)}" placeholder="搜索已导入的洛雪歌曲" aria-label="搜索已导入的洛雪歌曲">
-  <button type="submit">搜索</button><button type="button" data-online-action="import">导入歌单</button>
- </form>
- <p class="record-source-status" role="status">${esc(online.message)}</p>
- <div class="record-online-tracks">${online.lxRows.map(track=>`<button type="button" data-online-action="lxPlay" data-online-id="${esc(track.id)}"><span class="record-list-mark" aria-hidden="true">♪</span><span data-user-copy><strong>${esc(track.title)}</strong><small>${esc(track.artist||track.album)}</small></span><time>${track.duration?recordClock(track.duration):''}</time></button>`).join('')}</div>`;
+ return recordSourceButton('setup',live?'音源设置':'连接 Navidrome')+serverTools;
 }
 
 function lxSourceDialog(add=false){
@@ -136,17 +155,6 @@ function recordOnlineEvent(data){
  if(receiveRecordPluginEvent(data))return;
  const state=recordOnline;
  switch(data.type){
-  case 'sirenCatalog':
-   sirenShelf.rows=data.items;sirenShelf.loading=false;sirenShelf.error='';
-   if(route==='music'&&recordRoom.mode==='library')renderRecordList();
-   break;
-  case 'sirenReady':
-   if(sirenShelf.pending!==data.cid)break;
-   sirenShelf.pending='';
-   if(route==='music'&&recordRoom.mode==='library'&&recordRoom.filter==='siren'){
-    recordCommand('sirenPlay',data.id);recordMode('play');
-   }
-   break;
   case 'lxSettings':
    state.lx=data;renderRecordOnline();break;
   case 'lxHostsSaved':
@@ -196,7 +204,7 @@ function recordOnlineEvent(data){
   case 'imported':
    if($('#modal').open)closeDialog();
    state.selected=data.id;state.message='';
-   if(route==='rhine'){toast('歌单已加入唱片室。');break;}
+   if(route==='rhine'||(route==='settings'&&Android.hasEmbeddedRhine?.())){toast('歌单已加入唱片室。');break;}
    if(route!=='music')nav('music',false,true);
    recordMode('practice');toast('歌单已导入歌词练习。');break;
   case 'cache':
@@ -207,10 +215,6 @@ function recordOnlineEvent(data){
    if(recordRoom.track===data.id&&route==='music'){renderRecordStage();updateRecordControls();}
    syncRecordMini();break;
   case 'error': {
-   if(data.scope==='siren'){
-    sirenShelf.loading=false;sirenShelf.pending='';sirenShelf.error=data.message;
-    if(route==='music'&&recordRoom.mode==='library')renderRecordList();
-   }
    const dialogStatus=$('.record-dialog-status');
    if(dialogStatus&&$('#modal').open)dialogStatus.textContent=data.message;else toast(data.message);
    recordStatus('');
@@ -296,8 +300,9 @@ document.addEventListener('click',event=>{
    closeDialog();recordCommand('pause');recordCommand('lxForget');break;
   case 'pickLxList':recordCommand('lxPickList',id);break;
   case 'lxPlay':
-   if(route==='rhine'){playRhineSource('rhineLxPlay',id);break;}
+   if(route==='rhine'||(route==='settings'&&Android.hasEmbeddedRhine?.())){playRhineSource('rhineLxPlay',id);break;}
    if(!recordOnline.lx.name){lxSourceDialog();break;}
+   if(route==='settings')nav('music');
    recordMode('play');recordCommand('lxPlay',id);break;
   case 'setup':sourceDialog();break;
   case 'addServer':sourceDialog(true);break;
@@ -309,14 +314,20 @@ document.addEventListener('click',event=>{
   case 'clearCache': recordCommand('musicCacheClear');break;
   case 'lists':
   case 'browseLists':
-   if(route==='rhine'){recordStatus('正在读取歌单…');recordCommand('onlineLists');break;}
-   if(!recordOnline.settings.server){if($('#modal').open)closeDialog();sourceDialog();break;}
    if($('#modal').open)closeDialog();
-   if(route!=='music')nav('music',false,true);
-   recordOnline.source='navidrome';recordMode('online');recordStatus('正在读取歌单…');recordCommand('onlineLists');break;
+   recordOnline.source='navidrome';
+   if(!$('#source-hub-music')){
+    if(route!=='settings')nav('settings');
+    showSourceSection('music');
+    recordOnline.source='navidrome';
+   }
+   renderRecordOnline();
+   if(!recordOnline.settings.server){sourceDialog();break;}
+   recordStatus('正在读取歌单…');recordCommand('onlineLists');break;
   case 'previewList': recordStatus('正在读取歌单…');recordCommand('onlinePreview',id);break;
   case 'playSearch':
-   if(route==='rhine'){playRhineSource('rhineOnlinePlay',id);break;}
+   if(route==='rhine'||(route==='settings'&&Android.hasEmbeddedRhine?.())){playRhineSource('rhineOnlinePlay',id);break;}
+   if(route==='settings')nav('music');
    recordMode('play');recordCommand('onlinePlay',id);break;
   case 'file':closeDialog();recordCommand('playlistFile');break;
   case 'import':playlistDialog();break;

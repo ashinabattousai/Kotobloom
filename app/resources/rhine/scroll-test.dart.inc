@@ -18,7 +18,7 @@ void main() {
       await tester.pump(const Duration(milliseconds:400));
       await tester.pump(const Duration(seconds:2));
 
-      await tester.tapAt(const Offset(220,22));
+      await tester.tapAt(const Offset(58,24));
       await tester.pump();
       await tester.pump(const Duration(milliseconds:500));
       await tester.pump();

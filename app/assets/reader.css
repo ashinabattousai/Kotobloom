@@ -35,10 +35,16 @@ body[data-route=book] .book-chrome-hidden :is(.book-toolbar,.book-top){visibilit
 /* Common controls share the paper palette, including secondary dialogs.
    A custom ink colour must never make the controls unreadable. */
 body[data-route=book] {
- --rs-surface:#f7faf9;--rs-ink:#18352f;--rs-dim:#48645c;--rs-key:#216256;--rs-on:#fff;
- --rs-system:#e2ece9;--rs-scheme:light;
+ --rs-surface:#f8fbff;--rs-ink:#142a4b;--rs-dim:#405675;--rs-key:#1658ad;--rs-on:#fff;
+ --rs-system:#e2ecfb;--rs-scheme:light;
 }
-body[data-route=book][data-theme=dark]{--rs-system:#253230}
+body[data-route=book][data-theme=dark]{--rs-system:var(--panel)}
+/* Resolve the theme tokens on the body, before the dialogs scope their own ink. */
+body[data-route=book][data-book-paper=""]{
+ --rs-surface:var(--panel);--rs-ink:var(--ink);--rs-dim:var(--muted);
+ --rs-key:var(--accent);--rs-on:var(--on-action);
+}
+body[data-route=book][data-theme=dark][data-book-paper=""]{--rs-scheme:dark}
 body[data-route=book][data-book-paper=paper] {
  --rs-surface:#fffef9;--rs-ink:#242922;--rs-dim:#585e56;--rs-key:#365765;
 }
@@ -46,14 +52,14 @@ body[data-route=book][data-book-paper=sepia] {
  --rs-surface:#fcf4e5;--rs-ink:#3a2b20;--rs-dim:#705945;--rs-key:#80532f;
 }
 body[data-route=book][data-book-paper=sage] {
- --rs-surface:#f2f6ec;--rs-ink:#203927;--rs-dim:#4b624d;--rs-key:#346346;
+ --rs-surface:#f2f6ec;--rs-ink:#203927;--rs-dim:#4b624d;--rs-key:#295384;
 }
 body[data-route=book][data-book-paper=custom] {
  --rs-surface:color-mix(in srgb,var(--reader-swatch) 24%,white);
  --rs-ink:#242526;--rs-dim:#505456;--rs-key:#373e41;
 }
-body[data-route=book]:is([data-book-paper=night],[data-theme=dark][data-book-paper=""],[data-book-paper=custom].reader-dark-paper) {
- --rs-surface:#242726;--rs-ink:#f0f1eb;--rs-dim:#b5bbb6;--rs-key:#c7d8ce;--rs-on:#192720;--rs-scheme:dark;
+body[data-route=book]:is([data-book-paper=night],[data-book-paper=custom].reader-dark-paper) {
+ --rs-surface:#242726;--rs-ink:#f0f1eb;--rs-dim:#b5bbb6;--rs-key:#addeff;--rs-on:#11233a;--rs-scheme:dark;
 }
 body[data-route=book] :is(#modal:has(#reader-settings,#reader-query,.book-chapters),#choice-sheet[data-route=book],#book-peek,.book-translation){
  --ink:var(--rs-ink);--muted:var(--rs-dim);--accent:var(--rs-key);
@@ -229,3 +235,22 @@ body[data-route=book] #main .book-token-saved{text-decoration-color:var(--rs-key
 #modal:has(.book-chapters) .book-chapter small{color:var(--muted)}
 #modal:has(.book-chapters) #book-page-input{background:var(--rs-wash);color:var(--ink)}
 #modal:has(.book-chapters) .btn:not(.secondary){background:var(--rs-key);color:var(--rs-on)}
+
+/* The crease is local to the reading area, below toolbars and touch targets. */
+.reader-fold{
+ position:fixed;pointer-events:none;width:clamp(40px,10vw,110px);z-index:2;
+ background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--rs-ink) 18%,transparent) 40%,
+  color-mix(in srgb,var(--archive-reading) 92%,transparent) 44%,#fff5 52%,transparent);
+}
+#reader-settings .reader-save,#reader-settings .reader-transfer{
+ display:flex;align-items:center;gap:10px;margin-top:14px
+}
+#reader-settings .reader-save input{flex:1;min-width:0;margin:0}
+#reader-settings .reader-save .btn,#reader-settings .reader-transfer .btn{margin:0;padding:10px 14px;min-height:48px;white-space:nowrap}
+#reader-settings .reader-transfer .btn{flex:1;white-space:normal}
+#reader-settings .reader-transfer .btn[aria-expanded=true]{background:var(--accent-soft);color:var(--accent)}
+#reader-settings #reader-transfer-box{margin-top:12px}
+#reader-settings #reader-transfer-box label{display:block;color:var(--muted);margin-bottom:8px;font-size:14px}
+#reader-settings #reader-json{width:100%;padding:12px;border-radius:12px;resize:vertical;overflow-wrap:anywhere}
+#reader-settings :is(#reader-json,#reader-name)::placeholder{color:var(--muted);opacity:1}
+#reader-settings [data-reader-do=reset]{margin-top:10px;min-height:44px}

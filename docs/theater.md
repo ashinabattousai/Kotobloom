@@ -20,11 +20,13 @@
 - 弹幕支持在播放中导入本集 XML 或 JSON，切集后清空。可设字号、不透明度、区域、持续时间、行高、偏移、显示类型、跟随倍速和屏蔽词。未接入在线弹幕服务。
 - 更多包含隐身模式、详细错误、仅 Wi-Fi 下载、播放信息、临时事件日志、清空最近观看和恢复默认设置。隐身时不读取或保存单集进度与字幕记录，已有历史和追番保留。
 
-有可用的 MP4 直链时，「选集」中提供「下载当前集 MP4」，交给 Android 系统下载管理器处理。尚不支持分段 HLS 离线缓存。在线播放受站点、地区、网络、验证要求和系统解码能力影响。请仅观看有权访问的内容。
+有可用的 MP4 直链时，「选集」中提供「下载当前集 MP4」，交给 Android 系统下载管理器处理。可在放映室的「我的下载」查看任务。Android 10 及以上保存到公共 Download 目录，Android 9 使用应用专属的 Downloads 目录。尚不支持分段 HLS 离线缓存。在线播放受站点、地区、网络、验证要求和系统解码能力影响。请仅观看有权访问的内容。
 
 ## 片源管理
 
-「刷新目录」从 [KazumiRules](https://github.com/Predidit/KazumiRules) 读取 [index.json](https://raw.githubusercontent.com/Predidit/KazumiRules/main/index.json)，GitHub 不可用时尝试 GitCode 镜像。「规则链接」可查看并复制每个 JSON 地址。下载只保存规则，不缓存视频。随包快照来自 941fec2769c2d8a035cf8a347f2d0ce9fd17ea30，包含 15 条规则，默认开启 giriGiriLove、blbl、DM84 和 7sefun。授权见 [MIT 许可](../app/assets/licenses/KazumiRules.txt)。[仓库中的规则](../sources/anime/)按片源分文件保存。放映室只提供番剧与本地文件，升级保留设备已有数据。
+从右上角「设置 → 全部设置 → 源设置 → 放映室」进入。
+
+「刷新目录」从 [KazumiRules](https://github.com/Predidit/KazumiRules) 读取 [index.json](https://raw.githubusercontent.com/Predidit/KazumiRules/main/index.json)，GitHub 不可用时尝试 GitCode 镜像。「规则链接」可查看并复制每个 JSON 地址。下载只保存规则，不缓存视频。随包快照来自 941fec2769c2d8a035cf8a347f2d0ce9fd17ea30，包含 15 条规则，首次使用默认开启随包规则，保留用户已保存的开关。授权见 [MIT 许可](../app/assets/licenses/KazumiRules.txt)。[仓库中的规则](../sources/anime/)按片源分文件保存。放映室只提供番剧与本地文件，升级保留设备已有数据。
 
 搜索词发给已选片源。新番排期通过 api.bgmapi.com 和 api.bgm.tv 读取。公开封面经 wsrv.nl 加载，失败时尝试 lain.bgm.tv。应用不向封面服务发送观看记录。网页解析使用单独的 WebView，未接入主界面的 Android 桥。只支持 HTTPS，不处理交互验证或受保护的媒体。
 
@@ -36,13 +38,27 @@
 
 ## 主分支合并版构建
 
-合并版为 0.799.882，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+当前源码构建本地合并预览版 0.799.887，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
 
-在 Windows 上使用 PowerShell 7、JDK 21、Node 20、Python 3.11+、Android SDK 36、Build Tools 35.0.0、NDK 28.2.13676358 和 Apktool 3.0.3。先准备 [Rhine 构建说明](rhine-native-preview.md) 中固定的上游归档及本地保存的 799871 原始安装包。脚本校验输入摘要，复用已验证的 Flutter 代码与唱片模型，重新编译 Android 主程序和 GLES 渲染器。示例从仓库根目录运行。
+顶部五栏、学习导航、阅读频道与书架排列、影音切换和源设置共用水滴选择器。四套主题共用一张无色透明纹理，按浅色和深色模式分别调整高光强度，源文件为 `app/scripts/water-lens.cjs`。使用 Node 20.15 及以上运行 `node app/scripts/water-lens.cjs` 可重新生成。生成时会检查每个形变阶段的边缘是否留有透明空间。修改后运行 `node app/scripts/test.cjs section-drag.test.cjs navigation-glass.test.cjs glass-touch.test.cjs reader-position.test.cjs`，再用真机检查连续拖动和来回切换。
+
+如果上次打开的是唱片室，首页连续空闲 1.35 秒后会尝试预先初始化本地播放控件。内存紧张或用户已开始操作时跳过。唱片架在进入页面时启动，离开栏目后停止绘制。中央唱片和同排最近的六个盒子保留完整模型。其余唱片盒按镜头范围筛选，以低面数外壳显示。WebView 在空闲时按当前主题缓存五个天空渐变。
+
+在 Windows 上使用 PowerShell 7、JDK 21、Node 20、Python 3.11+、Android SDK 36、Build Tools 35.0.0、NDK 28.2.13676358 和 Apktool 3.0.3。先准备 [Rhine 构建说明](rhine-native-preview.md) 中固定的上游归档及本地保存的 799871 原始安装包。脚本校验输入摘要，复用已验证的唱片模型和新构建的 Flutter 控件，重新编译 Android 主程序和 GLES 渲染器。示例从仓库根目录运行。
+
+先准备 Rhine 源码在 `45cd22a14000e791533b07f04ee3ddcf6a9f6ce2` 的独立 Git 工作副本。脚本会修改这个副本。将环境变量 `RHINE_CHECKOUT` 指向该目录，使用 Flutter 3.47.8 和上游锁定的依赖。已缓存依赖的环境可在 pub get 时增加 --offline。
 
 ~~~powershell
+$rhine = (Resolve-Path $env:RHINE_CHECKOUT).Path
+$bundle = Join-Path $env:TEMP 'record-blue'
+python app/scripts/localize_rhine.py $rhine
+Push-Location $rhine
+try {
+    flutter pub get --enforce-lockfile
+    flutter assemble --output=$bundle -dTargetFile=lib/main.dart -dTargetPlatform=android-arm64 -dBuildMode=release -dAndroidArchs=android-arm64 android_aot_bundle_release_android-arm64
+} finally { Pop-Location }
 python sources/build-packages.py --check-presets
-./app/build-theater.ps1 -Sdk $env:ANDROID_HOME -Ndk "$env:ANDROID_HOME/ndk/28.2.13676358" -Artifact ./inputs/rhine-android/rhine-45cd22a-android.zip -Apktool ./inputs/apktool_3.0.3.jar -Base ./outputs/Kotobloom-Rhine-Native-799871.apk -SigningDirectory <本地预览签名目录>
+./app/build-theater.ps1 -Sdk $env:ANDROID_HOME -Ndk "$env:ANDROID_HOME/ndk/28.2.13676358" -Artifact ./inputs/rhine-android/rhine-45cd22a-android.zip -Apktool ./inputs/apktool_3.0.3.jar -Base ./outputs/Kotobloom-Rhine-Native-799871.apk -SigningDirectory <本地预览签名目录> -FlutterLibrary "$bundle/arm64-v8a/app.so"
 ~~~
 
 默认输出为 outputs/Kotobloom-Theater.apk。单独调用 app/build.ps1 -TheaterPreview 只生成使用基础唱片室的轻量包。运行以下命令检查规则、播放和字幕交互。

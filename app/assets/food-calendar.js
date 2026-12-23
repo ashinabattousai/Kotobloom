@@ -24,17 +24,33 @@ function openFoodCalendar() {
     </div>
     <div class="food-calendar-body"></div>
   </div>`);
+  bindFoodCalendar();
+}
+
+function bindFoodCalendar(range=null) {
   const calendar=$('.food-calendar');
   calendar.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
     if(button.dataset.calendarMonth){
+      if(range&&button.getAttribute('aria-disabled')==='true')return;
       moveCalendarMonth(Number(button.dataset.calendarMonth));
-      renderFoodCalendar();
+      renderFoodCalendar(range);
       calendar.querySelector(`[data-calendar-month="${button.dataset.calendarMonth}"]`).focus({preventScroll:true});
       return;
     }
     if(button.dataset.calendarDay){
+      if(range){
+        const day=button.dataset.calendarDay;
+        if(day>Core.day())return;
+        calendarFocus=day;
+        if(range.end){range.start=day;range.end='';}
+        else [range.start,range.end]=[range.start,day].sort();
+        updateEnergyRange(range);
+        renderFoodCalendar(range);
+        calendar.querySelector('.food-calendar-day[tabindex="0"]').focus({preventScroll:true});
+        return;
+      }
       foodDay=button.dataset.calendarDay;
       closeDialog();
       renderFoodDiary();
@@ -55,10 +71,11 @@ function openFoodCalendar() {
       calendarFocus=Core.day(next);
     }else return;
     event.preventDefault();
-    renderFoodCalendar();
+    if(range&&calendarFocus>Core.day())calendarFocus=Core.day();
+    renderFoodCalendar(range);
     calendar.querySelector('.food-calendar-day[tabindex="0"]').focus();
   };
-  renderFoodCalendar();
+  renderFoodCalendar(range);
   calendar.querySelector('.food-calendar-day[tabindex="0"]').focus({preventScroll:true});
 }
 
@@ -72,7 +89,7 @@ function moveCalendarMonth(step) {
   calendarFocus=Core.day(next);
 }
 
-function renderFoodCalendar() {
+function renderFoodCalendar(range) {
   const selected=foodDate(), today=Core.day();
   const month=calendarDate(calendarFocus);
   month.setDate(1);
@@ -85,15 +102,19 @@ function renderFoodCalendar() {
   const workoutDays=new Set(state.foodDiary.workouts.map(entry=>entry.day));
   const last=new Date(month);
   last.setMonth(last.getMonth()+1,0);
-  const cells=Math.ceil((lead+last.getDate())/7)*7;
+  // Keep the range picker in place between taps, even when switching months.
+  const cells=range?42:Math.ceil((lead+last.getDate())/7)*7;
   const days=Array.from({length:cells},(_,offset)=>{
     const date=new Date(first);
     date.setDate(first.getDate()+offset);
     const key=Core.day(date), food=foodDays.has(key), workout=workoutDays.has(key);
     const activities=[food&&localeText('有饮食记录','food recorded','食事記録あり'),
       workout&&localeText('有运动记录','workout recorded','運動記録あり')].filter(Boolean);
+    const pressed=range?key>=range.start&&key<=(range.end||range.start):key===selected;
+    const endpoint=range&&(key===range.start||key===range.end);
     return `<button type="button" class="food-calendar-day" data-calendar-day="${key}" ${key===today?'aria-current="date"':''}
-      data-outside="${date.getMonth()!==month.getMonth()}" aria-pressed="${key===selected}"
+      data-outside="${date.getMonth()!==month.getMonth()}" aria-pressed="${pressed}"
+      ${endpoint?'data-endpoint':''} ${range&&key>today?'aria-disabled="true"':''}
       aria-label="${esc([key,...activities].join(' · '))}" tabindex="${key===calendarFocus?0:-1}">${date.getDate()}
       <span class="food-calendar-marks" aria-hidden="true">${food?'<i class="calendar-food"></i>':''}${workout?'<i class="calendar-workout"></i>':''}</span></button>`;
   });
@@ -108,6 +129,7 @@ function renderFoodCalendar() {
       </div>
       <div class="food-calendar-grid" role="group" aria-label="${localeText('日期','Dates','日付')}"></div>`;
   }
+  if(range)content.querySelector('[data-calendar-month="1"]').setAttribute('aria-disabled',String(calendarFocus.slice(0,7)>=today.slice(0,7)));
   const title=content.querySelector('.food-calendar-month');
   if(title.textContent!==monthLabel)title.textContent=monthLabel;
   content.querySelector('.food-calendar-grid').innerHTML=week.map(day=>'<span aria-hidden="true">'+day+'</span>').join('')+days.join('');

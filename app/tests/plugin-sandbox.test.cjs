@@ -74,15 +74,11 @@ async function exerciseRoom(browser){
   });
   await page.goto(pathToFileURL(path.join(assets,'index.html')).href);
   await page.evaluate(()=>nav('music'));
-  await page.locator('[data-record-action=sirenShelf]').click();
-  await page.evaluate(()=>NativeEvent('musicOnline',{type:'sirenCatalog',items:[{cid:'697679',title:'午夜钟敲十三下',artist:'塞壬唱片'}]}));
-  await page.locator('[data-record-action=sirenTrack]').click();
-  assert.equal(await page.evaluate(()=>calls.at(-1).action),'sirenResolve');
-  await page.locator('[data-record-action=localShelf]').click();
-  await page.evaluate(()=>NativeEvent('musicOnline',{type:'sirenReady',cid:'697679',id:'late-result'}));
-  assert.equal(await page.evaluate(()=>calls.some(call=>call.action==='sirenPlay')),false);
+  assert.equal(await page.locator('[data-record-action=sirenShelf],[data-record-action=sirenTrack],[data-record-action=online]').count(),0);
   assert.equal(await page.locator('#section-music').isChecked(),true);
-  await page.locator('[data-record-action=online]').click();
+  await page.evaluate(()=>nav('settings'));
+  await page.locator('#source-hub-open').click();
+  await page.locator('[data-source-tab=music]').click();
   await page.locator('[data-online-action=showPlugins]').first().click();
   const event=data=>page.evaluate(value=>NativeEvent('musicOnline',value),data);
   await event({type:'pluginInspect',...fixture,ticket:'preview'});
@@ -117,6 +113,7 @@ async function exerciseRoom(browser){
   assert.equal(await page.locator('#plugin-qr-status').innerText(),'已登录。');
   await page.locator('#modal [data-action=close]').first().click();
   await page.evaluate(()=>{
+   nav('music');
    const id='11111111-1111-1111-1111-111111111111';
    NativeEvent('musicCatalog',{songs:[{id,title:'月の夜',duration:150000,artist:'测试',kind:'plugin'}]});
    NativeEvent('musicPlayback',{id,duration:150000,position:1000,playing:false,loading:false,repeat:0,queue:[id]});

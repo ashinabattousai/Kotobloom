@@ -30,11 +30,28 @@ final class RecordSurface extends GLSurfaceView implements GLSurfaceView.Rendere
         firstFrame = ready;
         failed = failure;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        // A tab switch hides the rack, it need not destroy the EGL surface.
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            setSurfaceLifecycle(SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT);
+        }
         setEGLContextClientVersion(3);
         setEGLConfigChooser(8,8,8,8,24,0);
         setPreserveEGLContextOnPause(true);
         setRenderer(this);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
+    }
+
+    // Only the 3D underlay uses a bounded render target. Coordinates for
+    // picking are normalized and the controls and lyrics remain native size.
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+        super.onSizeChanged(w,h,oldW,oldH);
+        if (w<=0 || h<=0) return;
+        double ratio=Math.sqrt(3200000.0 / ((double) w*h));
+        if (ratio<1.0) {
+            getHolder().setFixedSize((int)Math.round(w*ratio), (int)Math.round(h*ratio));
+        } else if ((long)oldW*oldH>3200000L) {
+            getHolder().setSizeFromLayout();
+        }
     }
 
     void theme(boolean night, String tape) {
@@ -49,8 +66,17 @@ final class RecordSurface extends GLSurfaceView implements GLSurfaceView.Rendere
         if (visible == active) return;
         active = visible;
         removeCallbacks(wake);
-        if (visible) { onResume(); requestRender(); }
-        else onPause();
+        if (visible) requestRender();
+    }
+
+    private boolean hostPaused;
+    void pauseHost() {
+        activate(false);
+        if (!hostPaused) { hostPaused = true; onPause(); }
+    }
+
+    void resumeHost() {
+        if (hostPaused) { hostPaused = false; onResume(); }
     }
 
     @Override public void onSurfaceCreated(GL10 unused, EGLConfig config) {

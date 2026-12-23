@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Artifact,
     [Parameter(Mandatory)][string]$Apktool,
     [Parameter(Mandatory)][string]$SigningDirectory,
+    [Parameter(Mandatory)][string]$FlutterLibrary,
     [string]$Base = (Join-Path $PSScriptRoot '../outputs/Kotobloom-Rhine-Native-799871.apk'),
     [string]$Python = 'python',
     [string]$Work = (Join-Path ([IO.Path]::GetTempPath()) 'kotobloom-theater-rhine'),
@@ -18,6 +19,7 @@ New-Item -ItemType Directory -Path $Work,(Split-Path -Parent ([IO.Path]::GetFull
 if ($LASTEXITCODE) { throw 'Record GLES build failed' }
 & (Join-Path $PSScriptRoot 'build.ps1') -Sdk $Sdk -MusicPreview -EmbeddedRhine -Work (Join-Path $Work 'shell') -Output $shell -SigningDirectory $SigningDirectory
 if ($LASTEXITCODE) { throw 'Android host build failed' }
-& $Python (Join-Path $PSScriptRoot 'scripts/package_rhine_preview.py') --theater-base $Base --record-library $renderer --artifact $Artifact --apktool $Apktool --sdk $Sdk --shell $shell --work $Work --signing $SigningDirectory --output $Output
+$flutterArgs = @('--flutter-library', (Resolve-Path -LiteralPath $FlutterLibrary).Path)
+& $Python (Join-Path $PSScriptRoot 'scripts/package_rhine_preview.py') --theater-base $Base --record-library $renderer --artifact $Artifact --apktool $Apktool --sdk $Sdk --shell $shell --work $Work --signing $SigningDirectory --output $Output @flutterArgs
 if ($LASTEXITCODE) { throw 'Theater and Rhine packaging failed' }
 Write-Output "APK: $Output"

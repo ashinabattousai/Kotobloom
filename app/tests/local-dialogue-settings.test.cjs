@@ -63,6 +63,7 @@ const {chromium} = require('playwright');
     assert.deepEqual(await page.evaluate(()=>calls.filter(call=>['online','chat'].includes(call.method))),[]);
 
     await click('nav','settings');
+    await page.locator('#source-hub-open').click();
     assert.equal(await page.locator('.speech-advanced').evaluate(element=>element.open),false);
     await choose('#speech-speed','0.8×');
     await click('preview-speech','en');
@@ -84,6 +85,7 @@ const {chromium} = require('playwright');
     });
     await page.reload();
     await click('nav','settings');
+    await page.locator('#source-hub-open').click();
     assert.equal(await page.locator('.speech-advanced').evaluate(element=>element.open),false);
     assert.equal(await page.locator('#speech-speed').inputValue(),'0.8');
     assert.equal(await page.locator('#speech-shadow-language').inputValue(),'ja');
