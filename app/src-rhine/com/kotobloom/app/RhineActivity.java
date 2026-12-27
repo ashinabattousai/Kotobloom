@@ -22,7 +22,7 @@ public final class RhineActivity extends MainActivity {
     private static final String PLAYER = "rhine";
     private static final long STARTUP_TIMEOUT_MS = 12000;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private FrameLayout panel;
+    private RecordPanel panel;
     private RecordSurface surface;
     private View transportTint;
     private long enteredAt;
@@ -141,6 +141,11 @@ public final class RhineActivity extends MainActivity {
         }
     }
 
+    @Override protected void pauseRhineForExamples() {
+        // The island can be hidden on the settings page while playback continues.
+        if (musicBridge != null) musicBridge.requestPause();
+    }
+
     private void onNowPlaying(String title, String artist, boolean playing) {
         ui.post(() -> {
             if (isFinishing() || isDestroyed() || failed) return;
@@ -164,6 +169,8 @@ public final class RhineActivity extends MainActivity {
 
     private int transportColor() {
         switch (panelTape) {
+            case "p5r": return dark ? 0x48a60018 : 0x44ff5364;
+            case "p3r": return dark ? 0x4b003ca9 : 0x4866eeff;
             case "clubroom": return dark ? 0x23542e16 : 0x32ffd5a0;
             case "after-school": return dark ? 0x25382b68 : 0x37e3bbff;
             case "original": return dark ? 0x20294363 : 0x36badcff;
@@ -174,7 +181,7 @@ public final class RhineActivity extends MainActivity {
     private void showPlayer() {
         if (panelTop < 0 || !resumed || panel != null || failed || isDestroyed()) return;
         try {
-            panel = new FrameLayout(this);
+            panel = new RecordPanel(this);
             surface = new RecordSurface(this, dark, this::showFrame,
                     () -> fail(new IllegalStateException("Record GL surface failed")));
             // Only the scene goes behind the WebView. Flutter must receive
@@ -228,6 +235,7 @@ public final class RhineActivity extends MainActivity {
     }
 
     private void placePanel() {
+        panel.theme(panelTape);
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) panel.getLayoutParams();
         WindowInsets insets = pageRoot().getRootWindowInsets();
         int bottom = 0;

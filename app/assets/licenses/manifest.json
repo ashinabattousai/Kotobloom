@@ -10,6 +10,27 @@
       "sha256": "8b826519227d20a3a4c288e7be0cf723b5d4fcfc29dcc07f0693b857d93dd37e"
     },
     {
+      "path": "fonts/anton.ttf",
+      "provider": "Anton Project Authors",
+      "license": "OFL-1.1",
+      "url": "https://fonts.gstatic.com/s/anton/v27/1Ptgg87LROyAm0K0.ttf",
+      "sha256": "fd9301f2837c99df2be07cc7f0be66e9470f5354d8fcf1606027c67fcd637a53"
+    },
+    {
+      "path": "fonts/bangers.ttf",
+      "provider": "Bangers Project Authors",
+      "license": "OFL-1.1",
+      "url": "https://fonts.gstatic.com/s/bangers/v25/FeVQS0BTqb0h60ACL5k.ttf",
+      "sha256": "a5ad3f06658ecd92705c3499cf000ff5b0c0c6f49641f7b3a6531dcee4bdb4c0"
+    },
+    {
+      "path": "fonts/barlowcondensed.ttf",
+      "provider": "Barlow Project Authors",
+      "license": "OFL-1.1",
+      "url": "https://fonts.gstatic.com/s/barlowcondensed/v13/HTxyL3I-JCGChYJ8VI-L6OO_au7B6xTrW3bWvA.ttf",
+      "sha256": "75338266e60b15dfc5ac0bae8b78fdc5535ea50703ed73c14dc598498ffe8173"
+    },
+    {
       "path": "food-catalog-extra.js",
       "provider": "MEXT",
       "license": "MEXT attribution terms",
@@ -74,6 +95,20 @@
       "license": "CC BY-SA 4.0 and MIT",
       "url": "https://github.com/evanclan/OpenJLPT",
       "sha256": "2d2f3ae87be2c2bc748eef8294d87876272414d53cbf0552d688644595e83abe"
+    },
+    {
+      "path": "media/scene-p3r.svg",
+      "provider": "Delapouite, Game-icons.net and Kotobloom",
+      "license": "CC BY 3.0, see NOTICE.md",
+      "url": "https://game-icons.net/1x1/delapouite/headphones.html",
+      "sha256": "8ea476a9f1199de9410103e461779d280edf68f9446fd8ec2472b135af5c21ce"
+    },
+    {
+      "path": "media/scene-p5r.svg",
+      "provider": "Delapouite, Game-icons.net and Kotobloom",
+      "license": "CC BY 3.0, see NOTICE.md",
+      "url": "https://game-icons.net/1x1/delapouite/carnival-mask.html",
+      "sha256": "8d8f23f6e8f32660aa12e8ad72891bba9f249e6b656dfe207a3dfa5378193e37"
     },
     {
       "path": "pitch-accent-data.js",

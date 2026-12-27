@@ -56,7 +56,7 @@ final class RecordSurface extends GLSurfaceView implements GLSurfaceView.Rendere
 
     void theme(boolean night, String tape) {
         int index = "clubroom".equals(tape) ? 1 : "after-school".equals(tape) ? 2 :
-                "original".equals(tape) ? 3 : 0;
+                "original".equals(tape) ? 3 : "p5r".equals(tape) ? 4 : "p3r".equals(tape) ? 5 : 0;
         publishTheme((index << 1) | (night ? 1 : 0));
         dark = night;
         if (active) requestRender();

@@ -116,7 +116,8 @@
     function draw() {
       pending = 0;
       if (document.hidden) return;
-      if (transparency.matches || document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
+      if (PersonaUI.enabled(document.body.dataset.tapeTheme) || transparency.matches ||
+          document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
         delete host.dataset.optics;
         return;
       }

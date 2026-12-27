@@ -101,6 +101,17 @@ addInterfaceCopy(`
 耳机试听室|Studio|試聴室
 部室练习本|Clubroom|部室ノート
 原有配色|Original palette|元の配色
+女神异闻录 5 皇家版|Persona 5 Royal|ペルソナ５ ザ・ロイヤル
+女神异闻录 3 Reload|Persona 3 Reload|ペルソナ３ リロード
+主题壁纸|Theme wallpaper|テーマの壁紙
+自选图片优先显示，恢复默认封面后可使用主题壁纸。|A custom cover is active. Reset it to use the theme wallpaper.|選択した画像が優先されます。テーマの壁紙に戻すには表紙をリセットしてください。
+Joker 与亚森|Joker & Arsène|ジョーカーとアルセーヌ
+佐仓双叶|Futaba Sakura|佐倉双葉
+新岛真|Makoto Niijima|新島真
+结城理|Makoto Yuki|結城理
+埃癸斯|Aigis|アイギス
+特别课外活动部|S.E.E.S.|特別課外活動部
+月光馆学园|Gekkoukan High|月光館学園
 初音未来 · 电子音轨|Miku · Electronic tracks|初音ミク・電子音
 显示主题|Color scheme|配色
 玻璃与透明度|Glass and transparency|ガラスと透明度

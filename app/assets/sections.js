@@ -39,6 +39,7 @@ function warmSkies(){
  for(const sky of scene.querySelectorAll('.sky-textured')){
   sky.classList.remove('sky-textured');sky.replaceChildren();
  }
+ if(PersonaUI.enabled(document.body.dataset.tapeTheme))return;
  const build=()=>{
   if(epoch!==skyEpoch||document.hidden)return;
   const probes=appSections.map(([id])=>{
@@ -93,6 +94,10 @@ function setSky(section){
  if(sky?.dataset.time===section)return;
  const old=scene.querySelector('.sky-old');
  if(old){old.getAnimations().forEach(animation=>animation.cancel());old.remove();}
+ if(sky&&PersonaUI.enabled(document.body.dataset.tapeTheme)){
+  sky.dataset.time=section;
+  return;
+ }
  const next=document.createElement('div');
  next.className='sky-now';next.dataset.time=section;
  applySkyTexture(next);
@@ -103,13 +108,75 @@ function setSky(section){
  const transition=sky.animate([{opacity:1},{opacity:0}],{duration:window.Android?.startupInsets?220:440,easing:'cubic-bezier(.26,.68,.28,1)'});
  transition.onfinish=()=>sky.remove();
 }
+// Each radio retains its full localized name, even when only the glyph is visible.
+const sectionSymbols=[
+'M3 9.5 12 5l9 4.5L12 14z M6 11v5c3 3 9 3 12 0v-5 M21 10v6',
+'M12 6c-3-2-7-2.5-10-1v14c3-1.5 7-1 10 1 3-2 7-2.5 10-1V5c-3-1.5-7-1-10 1v14 M18 5v6l-1.8-1.4L14.5 11V5',
+'M3 11h18c-.2 5-3.5 8-9 8s-8.8-3-9-8Z M8 20h8 M8 8c2-2-1.5-2 1-4 M13 8c2-2-1.5-2 1-4 M18 8l3-4',
+'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z M10 8.5l5.5 3.5-5.5 3.5Z',
+'M7 6h10c3 0 4.2 4.4 5 10 .5 3.7-2.5 4.2-4.4 2L15 15H9l-2.6 3C4.5 20.2 1.5 19.7 2 16c.8-5.6 2-10 5-10Z M6 11h4 M8 9v4 M15 12h.1 M17.5 10h.1'];
+// The embedded WebView sits over a native player. Sample the local illustration
+// only at the two beveled edges instead of filtering that composite every frame.
+function mountSectionReflections(bar){
+ if(!window.Android?.startupInsets)return;
+ const image=new Image(),strip=document.createElement('canvas');
+ strip.className='section-reflection';strip.setAttribute('aria-hidden','true');
+ let pending=false,last='';
+ function refresh(){
+  if(pending)return;
+  pending=true;
+  const redraw=()=>{
+   pending=false;
+   if(PersonaUI.enabled(document.body.dataset.tapeTheme)){strip.remove();last='';return;}
+   const scene=document.querySelector('.ambient-scene');
+   const box=bar.getBoundingClientRect();
+   if(!scene||!box.width||!box.height||document.body.classList.contains('reduce-transparency'))return;
+   const art=getComputedStyle(scene,'::before');
+   const src=art.backgroundImage.match(/^url\(["']?([^"']+)["']?\)$/)?.[1];
+   if(!src||!Number(art.opacity)){strip.remove();last='';return;}
+   if(image.src!==src){strip.remove();last='';image.src=src;return;}
+   if(!image.naturalWidth)return;
+   const bounds=scene.getBoundingClientRect();
+   const scale=image.naturalWidth/Math.max(bounds.width*1.8,innerHeight*1.55);
+   const w=Math.round(box.width),h=Math.round(box.height);
+   const key=[box.x,box.y,w,h,scale,src].join(':');
+   if(last===key)return;
+   const ctx=strip.getContext('2d');
+   if(!ctx)return;
+   strip.width=w;strip.height=h;
+   const x=(box.left-bounds.left)*scale,y=box.top-bounds.top;
+   for(let i=0;i<9;i++){
+    const bend=19*(1-i/9)**2;
+    for(const edge of [0,1]){
+     const row=edge?h-i-1:i;
+     const sample=y+row+(edge?-bend:bend);
+     ctx.drawImage(image,x,sample*scale,w*scale,scale,0,row,w,1);
+    }
+   }
+   last=key;
+   if(!strip.isConnected)bar.prepend(strip);
+  };
+  if(window.requestIdleCallback)requestIdleCallback(redraw,{timeout:900});else setTimeout(redraw,120);
+ }
+ image.onload=refresh;
+ new ResizeObserver(refresh).observe(bar);
+ let solid=document.body.classList.contains('reduce-transparency');
+ new MutationObserver(records=>{
+  const wasSolid=solid;
+  solid=document.body.classList.contains('reduce-transparency');
+  if(!solid&&(wasSolid||records.some(r=>r.attributeName!=='class')))refresh();
+ }).observe(document.body,{attributes:true,attributeFilter:['data-tape-theme','data-theme','class']});
+ window.addEventListener('resize',refresh);
+ refresh();
+}
 function syncSections() {
   const bar = document.getElementById('app-sections');
   if (!bar.firstElementChild) {
-    bar.innerHTML = appSections.map(([id,label]) =>
-      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}">${label}</label>`
+    bar.innerHTML = appSections.map(([id,label],i) =>
+      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}"><span class="section-pair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${sectionSymbols[i]}"/></svg><span class="section-caption">${label}</span></span></label>`
     ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
     topGlass=GlassMotion.mount(bar,true);
+    mountSectionReflections(bar);
     bar.style.setProperty('--section-count',appSections.length);
     bar.addEventListener('change',event=>{
       const next=event.target.value;

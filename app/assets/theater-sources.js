@@ -314,7 +314,7 @@ window.addEventListener('load',()=>window.requestIdleCallback?.(()=>{
 function renderTheaterSources(){
  const target=document.getElementById('theater-source-panel');
  if(!target)return;
- if(!theaterNative()){target.innerHTML='<p class="sub">请在 Android 放映室中下载规则和播放番剧。</p>';return;}
+ if(!theaterNative()){target.innerHTML=theater.demo?.shelf()||'<p class="sub">请在 Android 放映室中下载规则和播放番剧。</p>';return;}
  if(!anime.initialized){
   target.innerHTML=cinemaIntro('放映室','','正在读取片源');
   loadAnimeRules().then(animeRender).catch(()=>{

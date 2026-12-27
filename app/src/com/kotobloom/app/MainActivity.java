@@ -185,6 +185,8 @@ public class MainActivity extends PageActivity {
 
     private int startupColor(boolean dark) {
         switch (startupTapeTheme()) {
+            case "p5r": return dark ? 0xff0b0709 : 0xfffff7f1;
+            case "p3r": return dark ? 0xff06123c : 0xffe4f8ff;
             case "clubroom": return dark ? 0xff201814 : 0xfff6efe6;
             case "after-school": return dark ? 0xff181a2c : 0xffedf0fa;
             case "original": return dark ? 0xff0f1720 : 0xffeef3f9;
@@ -351,6 +353,7 @@ public class MainActivity extends PageActivity {
     protected WebView pageView(){return web;}
     protected void setRhineIslandAllowed(boolean allowed){}
     protected void rhineControl(String command){}
+    protected void pauseRhineForExamples(){}
     protected void playerAppearanceChanged(){}
     protected FrameLayout pageRoot(){return (FrameLayout)web.getParent();}
     protected MusicLibraryBridge musicLibrary(){return music;}
@@ -385,7 +388,7 @@ public class MainActivity extends PageActivity {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
         if(!prefs.edit().putString(field,encrypted).commit())throw new Exception("保存失败，请检查存储空间");
     }
-    private enum AudioSource { MUSIC, PERSONAL, ONLINE_SPEECH, SYSTEM_SPEECH, LOCAL_CLIP, THEATER, RECORDING }
+    private enum AudioSource { MUSIC, PERSONAL, ONLINE_SPEECH, SYSTEM_SPEECH, LOCAL_CLIP, THEATER, RECORDING, EXAMPLES }
 
     private void prepareAudio(AudioSource source) {
         if (source != AudioSource.MUSIC) music.command("pause", "", 0);
@@ -396,7 +399,17 @@ public class MainActivity extends PageActivity {
         if (source != AudioSource.THEATER) theater.play(false);
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
+    private final MediaExamples mediaExamples = new MediaExamples();
     private class Bridge {
+        @JavascriptInterface public void previewMediaExamples(String theme, boolean dark) {
+            if (destroyed || (!"p5r".equals(theme) && !"p3r".equals(theme))) return;
+            runOnUiThread(() -> {
+                if (destroyed || !studyForeground) return;
+                prepareAudio(AudioSource.EXAMPLES);
+                pauseRhineForExamples();
+                mediaExamples.show(MainActivity.this, theme, dark);
+            });
+        }
         @JavascriptInterface public void readerWindow(String raw){
             if(destroyed||raw==null||raw.length()>4096)return;
             final JSONObject options;
@@ -593,7 +606,8 @@ public class MainActivity extends PageActivity {
         @JavascriptInterface public String startupTapeTheme() { return MainActivity.this.startupTapeTheme(); }
         @JavascriptInterface public void setTheme(boolean dark, String mode, String tape) {
             if (("studio".equals(tape) || "clubroom".equals(tape) ||
-                    "after-school".equals(tape) || "original".equals(tape)) && !tape.equals(startupTapeTheme())) {
+                    "after-school".equals(tape) || "original".equals(tape) ||
+                    "p5r".equals(tape) || "p3r".equals(tape)) && !tape.equals(startupTapeTheme())) {
                 prefs.edit().putString("appearanceTape", tape).apply();
             }
             if (mode.equals("dark") || mode.equals("light") || mode.equals("system")) {
@@ -1493,7 +1507,7 @@ public class MainActivity extends PageActivity {
         });
     }
     @Override protected void onResume(){super.onResume();readerWindow.foreground(true);theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onPause(){mediaExamples.close();readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
     @Override protected void onDestroy(){destroyed=true;readerWindow.leave();if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();animeDirectory.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

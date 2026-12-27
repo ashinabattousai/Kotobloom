@@ -5,6 +5,7 @@ const GlassMotion=(()=>{
  'use strict';
  const embedded=!!window.Android?.startupInsets;
  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const reduced=()=>motion.matches||document.body.classList.contains('reduce-transparency');
  const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
  // Glass Lab B. Position has almost critical damping while the skin can
  // contract and rebound independently after the centre reaches a label.
@@ -70,13 +71,39 @@ const GlassMotion=(()=>{
   bar.classList.add('fluid-rail');
   // A 1-cell optical window samples only the five captions. A backdrop
   // filter here would read back the video, WebView and the entire sky.
+  const pairs=primary?items().map(node=>node.querySelector('.section-pair')):[];
+  const focus=pairs.length>0&&pairs.every(Boolean);
+  const captions=focus?pairs.map(pair=>pair.querySelector('.section-caption')):[];
+  // Compensate for the caption's own width when folded. No glyph measurement
+  // or flex reflow is needed while the spring crosses a slot.
+  function pairFrame(i,x){
+   const delta=clamp(i-x,-1,1),open=clamp(1-Math.abs(delta)*1.4,0,1);
+   const fold=+(1-open).toFixed(3);
+   const shift=+delta.toFixed(3);
+   const transform='translateX(calc('+50*fold+'% - var(--glyph-half) * '+fold+' + var(--spread) * '+shift+'))';
+   return {transform,opacity:1-fold};
+  }
+  function paintPairs(){
+   for(const [i,pair] of pairs.entries()){
+    const {transform,opacity}=pairFrame(i,pos.x);
+    if(pair._focusTransform!==transform){
+     pair.style.transform=transform;
+     pair._focusTransform=transform;
+    }
+    if(captions[i].style.opacity!==String(opacity))captions[i].style.opacity=opacity;
+   }
+  }
   let sample;
   if(primary&&!embedded){
    const aperture=document.createElement('span');
    aperture.className='drop-aperture';
    sample=document.createElement('span');
    sample.className='drop-sample';
-   for(const item of items())sample.append(document.createElement('span'));
+   for(const item of items()){
+    const cell=document.createElement('span');
+    if(focus)cell.append(item.querySelector('svg').cloneNode(true));
+    sample.append(cell);
+   }
    const field=document.createElement('span');
    field.className='drop-field';
    field.append(sample);aperture.append(field);lens.append(aperture);
@@ -102,7 +129,7 @@ const GlassMotion=(()=>{
    return true;
   }
   function paint(){
-   const q=motion.matches?0:press.x;
+   const q=reduced()?0:press.x;
    let x=pos.x*100;
    if(!primary&&rects.length>1){
     const i=clamp(Math.floor(pos.x),0,rects.length-2);
@@ -116,14 +143,17 @@ const GlassMotion=(()=>{
    const [sx,sy]=deform(lens,pos.v,q,vertical);
    lens.style.setProperty('transform',(vertical?'translateY(':'translateX(')+offset+') scale('+sx+','+sy+')','important');
    const power=clamp(q,0,1);
+   if(focus){
+    paintPairs();
+    PersonaUI.track(pos.x,power);
+   }
    if(sample){
     // Counter-scale around the optical centre. The centre magnifies gently
     // while the curved normal field compresses the text at either lip.
     // With clear glass the original letters remain visible. Only substitute
     // the refracted glyph when it fits completely inside the moving lens.
     const index=Math.round(pos.x);
-    const show=hold&&power>.88&&Math.abs(pos.x-index)<.07&&Math.abs(pos.v)<.55&&
-      !document.body.classList.contains('reduce-transparency');
+    const show=hold&&!PersonaUI.enabled(document.body.dataset.tapeTheme)&&power>.88&&Math.abs(pos.x-index)<.07&&Math.abs(pos.v)<.55;
     sample.style.visibility=show?'visible':'hidden';
     for(const [i,node] of nodes.entries()){
      const opacity=show&&index===i?'0':'';
@@ -147,7 +177,8 @@ const GlassMotion=(()=>{
   let coast=null;
   function interrupt(){
    if(!coast)return;
-   const {animation,states}=coast;
+   const {animation,states,companions}=coast;
+   for(const companion of companions)companion.cancel();
    const i=clamp(Math.round((animation.currentTime||0)/12),0,states.length-1);
    [pos.x,pos.v,press.x,press.v]=states[i];
    animation.cancel();coast=null;
@@ -178,14 +209,23 @@ const GlassMotion=(()=>{
    lens.style.setProperty('--water-column','50%');
    lens.style.setProperty('--caustic','50%');
    lens.style.setProperty('--bow','0deg');
-   const animation=lens.animate(keys,{duration:(keys.length-1)*12,fill:'both'});
-   coast={animation,states};
+   const timing={duration:(keys.length-1)*12,fill:'both'};
+   const animation=lens.animate(keys,timing);
+   const companions=focus?PersonaUI.coast(states,timing):[];
+   if(focus)for(const [i,pair] of pairs.entries()){
+    const frames=states.map(([x])=>pairFrame(i,x));
+    if(frames.some(f=>f.transform!==frames[0].transform)){
+     companions.push(pair.animate(frames.map(({transform})=>({transform})),timing));
+     companions.push(captions[i].animate(frames.map(({opacity})=>({opacity})),timing));
+    }
+   }
+   coast={animation,states,companions};
    animation.onfinish=()=>{if(coast?.animation===animation)settle();};
   }
   function frame(now){
    raf=0;
    if(!bar.isConnected){if(tracking===api)tracking=null;return;}
-   if(motion.matches||document.hidden){settle();return;}
+   if(reduced()||document.hidden){settle();return;}
    if(primary&&!hold&&document.documentElement.classList.contains('embedded-glass')){
     releaseMotion(now);return;
    }
@@ -205,8 +245,8 @@ const GlassMotion=(()=>{
    else {prev=0;bar.dataset.drop=hold?'held':'idle';}
   }
   function wake(){
+   if(reduced()||document.hidden){settle();return;}
    if(coast)return;
-   if(motion.matches||document.hidden){settle();return;}
    const phase=hold?'tracking':'return';
    if(bar.dataset.drop!==phase)bar.dataset.drop=phase;
    if(!raf)raf=requestAnimationFrame(frame);
@@ -236,7 +276,7 @@ const GlassMotion=(()=>{
    press.t=1;
    const now=performance.now();
    releaseAfter=now+74;
-   if(primary&&!motion.matches&&!document.hidden&&document.documentElement.classList.contains('embedded-glass')){
+   if(primary&&!reduced()&&!document.hidden&&document.documentElement.classList.contains('embedded-glass')){
     cancelAnimationFrame(raf);raf=0;
     releaseMotion(now);
    }else wake();
@@ -255,7 +295,8 @@ const GlassMotion=(()=>{
    interrupt();
    const p=vertical?e.clientY:e.clientX,t=(p-start)/stride;
    const near=nearest(p),pick=Math.abs(t-pos.x)<.51?pos.x:near;
-   hold={id:e.pointerId,p,offset:t-pick,box:bar.getBoundingClientRect()};
+   hold={id:e.pointerId,p,offset:t-pick,box:bar.getBoundingClientRect(),
+    tap:focus&&e.pointerType==='touch'?e.target.closest('label')?.control:null};
    tracking=api;dragged=false;
    syncCaptions();
    pos.t=pick;press.t=1;wake();
@@ -265,6 +306,7 @@ const GlassMotion=(()=>{
    const p=vertical?e.clientY:e.clientX,delta=p-hold.p;
    if(!dragged&&Math.abs(delta)<5)return;
    if(!dragged){dragged=true;bar.setPointerCapture(e.pointerId);}
+   if(reduced())return;
    const t=(p-start)/stride-hold.offset*Math.max(0,1-Math.abs(delta)*2/stride);
    const max=nodes.length-1-(nodes.at(-1).dataset.roomView==='import'?1:0);
    const bound=clamp(t,0,max);
@@ -276,14 +318,17 @@ const GlassMotion=(()=>{
    const r=hold.box;
    const valid=e?.type==='pointerup'&&(vertical?e.clientX>=r.left-58&&e.clientX<=r.right+58:e.clientY>=r.top-58&&e.clientY<=r.bottom+58);
    const pick=valid?nearest(vertical?e.clientY:e.clientX):rest;
+   const tap=hold.tap;
    tracking=hold=null;
    const cap=.55+6.8*Math.abs(pick-pos.x);
    pos.v=cap*Math.tanh(pos.v/cap);pos.t=pick;
    releaseAfter=performance.now()+(dragged?0:88);
    if(dragged&&valid&&pick!==rest)(nodes[pick].control||nodes[pick]).click();
+   // Some WebViews omit a compatibility click on the tap after a swipe.
+   if(!dragged&&valid&&tap&&!tap.checked)tap.click();
    queueMicrotask(()=>{if(bar.isConnected){pos.t=rest;wake();}});
   }
-  const api={sync,move,up,resize(){if(geometry()){rest=Math.max(0,active());settle();}}};
+  const api={sync,move,up,settle,resize(){if(geometry()){rest=Math.max(0,active());settle();}}};
   instances.set(bar,api);
   bar.addEventListener('pointerdown',down);
   bar.addEventListener('lostpointercapture',e=>{if(e.target===bar)up(e);});
@@ -294,6 +339,14 @@ const GlassMotion=(()=>{
   else sync();
   return api;
  }
+ // Compositor releases have no frame callback to observe a preference change.
+ function stopIfReduced(){
+  if(reduced()||document.hidden)document.querySelectorAll('.fluid-rail:not([data-drop=idle])')
+   .forEach(el=>instances.get(el)?.settle());
+ }
+ new MutationObserver(stopIfReduced).observe(document.body,{attributes:true,attributeFilter:['data-glass']});
+ motion.addEventListener('change',stopIfReduced);
+ document.addEventListener('visibilitychange',stopIfReduced);
  window.addEventListener('pointermove',e=>tracking?.move(e),{passive:true});
  for(const name of ['pointerup','pointercancel'])window.addEventListener(name,e=>tracking?.up(e));
  for(const name of ['resize','blur','pagehide'])window.addEventListener(name,()=>{

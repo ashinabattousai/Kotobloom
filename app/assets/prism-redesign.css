@@ -267,10 +267,10 @@ body.reduce-transparency #app-sections {
 }
 
 .section-glider {
-  top: 4px !important;
-  bottom: 4px !important;
-  left: 4px !important;
-  width: calc((100% - 8px) / var(--section-count)) !important;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--section-count));
   border-radius: var(--radius-pill);
   background: var(--section-selected-bg) !important;
   box-shadow: none !important;

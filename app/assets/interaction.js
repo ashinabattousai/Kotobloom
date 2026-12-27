@@ -69,6 +69,7 @@
  window.AppMotion={back:false,navigate(from,to,sectionChanged){
   stopPageMotion();
   // The rail already animates selection. Keep fixed controls anchored during a room change.
+  if(!reduced.matches&&from!==to&&PersonaUI.transition(from,to,sectionChanged,pageAnimations))return;
   if(sectionChanged)return;
   // Neither SurfaceView participates in a transform on the web content.
   if((from==='theater'&&to==='rhine')||(from==='rhine'&&to==='theater'))return;
@@ -92,7 +93,7 @@
  const back=window.appBack;window.appBack=()=>{AppMotion.back=true;try{return closeFloatingDisclosures(null,true)||back();}finally{AppMotion.back=false;}};
  document.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;const el=e.target.closest('button,a[href],summary');
-  if(!el||el.disabled||el.closest('#nav,.fluid-rail,.archive-stage'))return;
+  if(!el||el.disabled||el.closest('#nav,.fluid-rail,.archive-stage')||PersonaUI.handles(el))return;
   release();pressed=el;start={x:e.clientX,y:e.clientY};
   if(!reduced.matches)pressAnimation=el.animate([{scale:'1'},{scale:'.975'}],{duration:90,fill:'forwards',easing:'ease-out'});
  },{passive:true});
@@ -104,4 +105,9 @@
   if(document.body.classList.contains('keyboard-open'))stopPageMotion();
  });
  reduced.addEventListener('change',()=>{stopPageMotion();release();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPageMotion()});
+ document.addEventListener('DOMContentLoaded',()=>{
+  if(!reduced.matches&&document.body.dataset.route==='home'&&PersonaUI.enabled(document.body.dataset.tapeTheme))
+    PersonaUI.transition(null,'home',false,pageAnimations);
+ },{once:true});
 })();

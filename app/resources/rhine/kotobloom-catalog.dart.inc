@@ -126,7 +126,6 @@ extension KotobloomCatalog on BasicController {
         }
         _savedListsJson = encodedLists;
       }
-      _kotobloomRaw = raw;
       if (catalogChanged) {
         final existing = _directory;
         final previous = _selection;
@@ -169,10 +168,14 @@ extension KotobloomCatalog on BasicController {
       for (final entry in commands) {
         final seq = entry['commandRevision'] as int;
         if (_disposed || seq <= _commandRevision) continue;
+        // A pause is idempotent. Acknowledge it only on success so a
+        // transient failure can be retried on the next catalog refresh.
+        if (entry['command'] == 'pause') await pause();
         _commandRevision = seq;
         if (entry['command'] == 'toggle') await togglePlay();
         if (entry['command'] == 'next') await next();
       }
+      _kotobloomRaw = raw;
       if (!_disposed) await _syncNowPlayingToHost(client);
     } on Object {
       // A restarting host can be temporarily unavailable. Keep the last catalog.

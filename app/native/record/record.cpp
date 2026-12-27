@@ -280,8 +280,9 @@ struct Renderer {
         glViewport(0,0,w,h);
         // Same tape colours as the Android header and the Flutter transport.
         constexpr int palettes[][3]={{0xeef3ff,0x101c32,0x578ff2},{0xfff2d9,0x321d16,0xf4ad60},
-            {0xfff0ff,0x251e40,0xd697ef},{0xedf8ff,0x112741,0x68b4fc}};
-        const int* palette=palettes[clamp(theme.load()>>1,0,3)];
+            {0xfff0ff,0x251e40,0xd697ef},{0xedf8ff,0x112741,0x68b4fc},
+            {0xfff7f1,0x0b0709,0xe60012},{0xe4f8ff,0x06123c,0x00ccff}};
+        const int* palette=palettes[clamp(theme.load()>>1,0,5)];
         auto colour=[](int rgb)->V{return V{float(rgb>>16),float(rgb>>8&255),float(rgb&255)}*(1.f/255);};
         V paper=colour(palette[dark?1:0]);
         vector3("paper",paper);vector3("accent",colour(palette[2]));

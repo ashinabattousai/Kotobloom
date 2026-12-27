@@ -5,7 +5,10 @@ const recordRoom={
  loading:false, repeat:0, shuffle:false, sleepRemaining:0, sleepAfterTrack:false, rate:1, a:-1, b:-1, mode:'library', lines:[], active:-1, frame:0,
  count:72, query:'', filter:'all', group:'', sort:'added', preview:null, view:null, lastError:''
 };
-const recordsAvailable=()=>typeof Android!=='undefined'&&typeof Android.musicCommand==='function';
+// The standalone web preview can supply an in-memory catalogue. Android
+// always uses its own room and never looks up the preview's sample files.
+const recordBackend=()=>typeof Android!=='undefined'?Android:recordRoom.demo;
+const recordsAvailable=()=>typeof recordBackend()?.musicCommand==='function';
 const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停止','Stop after this track','この曲の終了後に停止'):
  room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
   'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
@@ -15,7 +18,7 @@ const roomPlaybackActions=new Set(['toggle','play','playFavorite','playOrdered',
 const recordCommand=(action,value='',at=0)=>{
  if(lanView.mode==='guest'&&roomPlaybackActions.has(action))return toast('当前由房主控制播放。');
  if(action==='next'||action==='previous')recordRoom.turnDirection=action==='previous'?-1:1;
- Android.musicCommand(action,value,Math.round(at));
+ recordBackend().musicCommand(action,value,Math.round(at));
 };
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
@@ -23,7 +26,7 @@ const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoo
 const recordWide=matchMedia('(min-width: 600px)');
 const recordCompact=matchMedia('(orientation: landscape) and (max-height: 500px)');
 const recordReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const recordCover=id=>'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
+const recordCover=id=>recordRoom.demo?.cover(id)||'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
 const recordSong=()=>recordRoom.catalog.get(recordRoom.track);
 
 
@@ -360,7 +363,7 @@ let rhineSceneModule;
 let activeRhineScene = {};
 function syncRhineScene() {
  const {mode, view} = recordRoom;
- if (route !== 'music' || !view?.root.isConnected || location.protocol === 'file:') return;
+ if (route !== 'music' || !view?.root.isConnected || recordRoom.demo || location.protocol === 'file:') return;
  const detail = (mode === 'play' || mode === 'lyrics') && recordWide.matches;
  const host = mode === 'library' ? view.library.querySelector('.archive-scene') :
   detail ? view.stage.querySelector('.record-case-scene') : null;

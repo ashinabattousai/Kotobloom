@@ -280,3 +280,79 @@ body[data-theme] :is(#record-mini,#music-mini,#rhine-live,.quick-tools summary,.
  background:linear-gradient(100deg,var(--scene-paper) 2%,color-mix(in srgb,var(--scene-paper) 87%,transparent) 37%,color-mix(in srgb,var(--scene-paper) 67%,transparent) 54%,transparent 72%),
  linear-gradient(var(--scene-shade),var(--scene-shade)),var(--scene) right var(--scene-position)/cover no-repeat;
 }
+
+/* Focus rail. Only the contents move, so a drag always has five equal targets. */
+body[data-theme] .app>#app-sections.fluid-rail {
+ --end:clamp(20px,7vw,30px);
+ --spread:clamp(13px,4.5vw,19px);
+ --glyph-half:clamp(9px,2.8vw,12px);
+ --focus-glint:#ffffffbc;
+ --focus-haze:#ffffff29;
+ --focus-shadow:#16365c19;
+ width:min(400px,calc(100% - 26px));
+ padding:5px var(--end);
+}
+@media(min-width:761px){
+ body[data-theme] .app>#app-sections.fluid-rail {width:min(39%,400px);--end:clamp(20px,2.9vw,30px);--spread:clamp(12px,1.8vw,19px);--glyph-half:clamp(9px,1.2vw,12px)}
+}
+body[data-theme=dark] .app>#app-sections.fluid-rail {
+ --focus-glint:#e0ecff6b;--focus-haze:#d2ebff13;--focus-shadow:#08153613;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .app>#app-sections.fluid-rail {
+ --water-pane:color-mix(in srgb,var(--scene-paper) calc(3% + var(--glass-veil,.32)*28%),transparent);
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .app>#app-sections.fluid-rail::before {
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:
+  radial-gradient(ellipse 29% 10% at 18% 0%,var(--focus-glint),transparent),
+  radial-gradient(ellipse 24% 9% at 78% 100%,var(--focus-glint),transparent),
+  linear-gradient(174deg,var(--focus-haze),transparent 68%);
+ box-shadow:inset 0 1px 1px var(--focus-glint),inset 0 -1px 1px var(--focus-glint),
+  inset 1px 0 2px var(--focus-haze),inset -1px 0 3px var(--focus-haze),0 4px 8px -2px var(--focus-shadow)!important;
+}
+#app-sections.fluid-rail label {
+ min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;
+ color:var(--ink);font-size:15px;letter-spacing:0;
+}
+#app-sections label:first-of-type::after,#app-sections label:last-of-type::after {
+ content:"";position:absolute;top:0;bottom:0;width:var(--end);
+}
+#app-sections label:first-of-type::after {right:100%}
+#app-sections label:last-of-type::after {left:100%}
+#app-sections .section-pair,#app-sections .drop-sample>span {
+ display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:8px;
+}
+#app-sections .section-pair {pointer-events:none;flex:none}
+#app-sections :is(.section-pair,.drop-sample) svg {
+ width:calc(var(--glyph-half)*2);height:calc(var(--glyph-half)*2);flex:none;
+}
+#app-sections input:checked+label svg {stroke-width:2}
+#app-sections .section-caption {opacity:0}
+#app-sections .drop-sample>span::before {order:1}
+#app-sections.fluid-rail .section-glider {
+ top:5px!important;bottom:5px!important;left:var(--end)!important;
+ width:calc((100% - 2 * var(--end)) / var(--section-count))!important;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) #app-sections.fluid-rail>.section-glider::after {
+ inset:-12% -32%;opacity:clamp(.45,calc(.38 + var(--glass-alpha,.54)),1);
+}
+body.reduce-transparency #app-sections.fluid-rail>.section-glider {
+ background:none!important;box-shadow:none!important;
+}
+body.reduce-transparency #app-sections.fluid-rail>.section-glider::before {
+ content:"";position:absolute;inset:0 -20%;background:var(--section-selected-bg);border-radius:99px;
+}
+body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections.fluid-rail label {font-size:12px}
+body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections .section-pair {gap:4px}
+@media(max-width:385px),(min-width:761px) and (max-width:1000px){
+ #app-sections.fluid-rail label {font-size:13px}
+ #app-sections .section-pair {gap:5px}
+ body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections.fluid-rail label {font-size:10px}
+}
+
+#app-sections .section-reflection {
+ position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;
+ opacity:.32;mask-image:linear-gradient(transparent,#000 4%,transparent 16% 84%,#000 96%,transparent);
+}
+body[data-theme=dark] #app-sections .section-reflection {opacity:.18}
+body.reduce-transparency #app-sections .section-reflection {display:none}

@@ -38,9 +38,9 @@
 
 ## 主分支合并版构建
 
-当前源码构建本地合并预览版 0.799.887，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+当前源码构建本地合并预览版 0.799.891，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
 
-顶部五栏、学习导航、阅读频道与书架排列、影音切换和源设置共用水滴选择器。四套主题共用一张无色透明纹理，按浅色和深色模式分别调整高光强度，源文件为 `app/scripts/water-lens.cjs`。使用 Node 20.15 及以上运行 `node app/scripts/water-lens.cjs` 可重新生成。生成时会检查每个形变阶段的边缘是否留有透明空间。修改后运行 `node app/scripts/test.cjs section-drag.test.cjs navigation-glass.test.cjs glass-touch.test.cjs reader-position.test.cjs`，再用真机检查连续拖动和来回切换。
+顶部五栏、学习导航、阅读频道与书架排列、影音切换和源设置共用水滴选择器。原有四套主题共用一张无色透明纹理，按浅色和深色模式分别调整高光强度，源文件为 `app/scripts/water-lens.cjs`。使用 Node 20.15 及以上运行 `node app/scripts/water-lens.cjs` 可重新生成。生成时会检查每个形变阶段的边缘是否留有透明空间。修改后运行 `node app/scripts/test.cjs section-drag.test.cjs navigation-glass.test.cjs glass-touch.test.cjs reader-position.test.cjs`，再用真机检查连续拖动和来回切换。
 
 如果上次打开的是唱片室，首页连续空闲 1.35 秒后会尝试预先初始化本地播放控件。内存紧张或用户已开始操作时跳过。唱片架在进入页面时启动，离开栏目后停止绘制。中央唱片和同排最近的六个盒子保留完整模型。其余唱片盒按镜头范围筛选，以低面数外壳显示。WebView 在空闲时按当前主题缓存五个天空渐变。
 
@@ -55,11 +55,30 @@ python app/scripts/localize_rhine.py $rhine
 Push-Location $rhine
 try {
     flutter pub get --enforce-lockfile
-    flutter assemble --output=$bundle -dTargetFile=lib/main.dart -dTargetPlatform=android-arm64 -dBuildMode=release -dAndroidArchs=android-arm64 android_aot_bundle_release_android-arm64
+    flutter assemble "--output=$bundle" "-dTargetFile=lib/main.dart" -dTargetPlatform=android-arm64 -dBuildMode=release -dAndroidArchs=android-arm64 android_aot_bundle_release_android-arm64
 } finally { Pop-Location }
 python sources/build-packages.py --check-presets
 ./app/build-theater.ps1 -Sdk $env:ANDROID_HOME -Ndk "$env:ANDROID_HOME/ndk/28.2.13676358" -Artifact ./inputs/rhine-android/rhine-45cd22a-android.zip -Apktool ./inputs/apktool_3.0.3.jar -Base ./outputs/Kotobloom-Rhine-Native-799871.apk -SigningDirectory <本地预览签名目录> -FlutterLibrary "$bundle/arm64-v8a/app.so"
 ~~~
+
+P5R 和 P3R 使用各自的界面动效和同一套拖动、松手与取消逻辑。请用本版脚本重新构建 Flutter 组件，以便原生唱片室识别新增的两个主题编号。可在「全部设置 → 界面外观 → 动漫主题」选择主题。系统开启减少动态效果时，切页和触点特效会关闭。
+
+个人设备上的本地壁纸是可选项。普通构建不包含这些文件。将个人使用的 JPEG 静态壁纸放在 `inputs/personal-wallpapers/` 下，文件名为 `p5-time.jpg`、`p5-joker.jpg`、`p5-futaba.jpg`、`p5-makoto.jpg`、`p3-hero.jpg`、`p3-aigis.jpg`、`p3-party.jpg`、`p3-school.jpg`。在上述构建命令末尾增加 `-PersonalWallpapers ./inputs/personal-wallpapers`。壁纸来源见 [NOTICE](../app/assets/licenses/NOTICE.md)，请勿发布带有个人壁纸的安装包。每套主题独立保存选择，用户自选封面优先显示。
+
+### 本地影音示例
+
+预览页使用项目自带的六段英日语朗读和两段配有双语字幕的短片，不连接在线片源。运行以下命令生成短片和网页，再执行回归测试。生成器使用 Playwright 和 FFmpeg，已验证 Node 20.20.2、Playwright 1.62.1 与 FFmpeg 9.0.2。可通过 `CHROME_PATH` 指定 Chrome 路径。
+
+~~~powershell
+node app/scripts/persona-preview/render.cjs
+node app/scripts/preview_persona.cjs outputs/Kotobloom-891.html --media-examples
+node --test app/tests/persona-theme.test.cjs app/tests/persona-media.test.cjs app/tests/rhine-examples.test.cjs
+python app/tests/persona-packaging.test.py
+~~~
+
+打开预览页，点顶部「影音示例」或「影音」进入唱片室，点「放映室」选片。媒体文件位于 `inputs/preview-media/`，预览页依赖项目相对路径。省略 `--media-examples` 可预览普通构建。如果已准备上述个人壁纸，可另加 `--personal-wallpapers`。
+
+制作带有示例的安装包时，在上述构建命令末尾增加 `-MediaExamples ./inputs/preview-media` 即可，壁纸参数独立可选。切换至 P5R 或 P3R 后，在「全部设置 → 界面外观 → 动漫主题」点「体验影音示例」。打开独立的本地 WebView 时会请求暂停原播放器。原生唱片室通过约两秒一次的本地轮询接收指令，停播可能略有延迟。点击「退出示例」或按系统返回键关闭。示例不向正式曲库、片库和播放历史写入内容。它使用网页播放控件，原生唱片室及实际性能需另行在 Android 设备上验证。
 
 默认输出为 outputs/Kotobloom-Theater.apk。单独调用 app/build.ps1 -TheaterPreview 只生成使用基础唱片室的轻量包。运行以下命令检查规则、播放和字幕交互。
 

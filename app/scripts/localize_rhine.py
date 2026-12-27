@@ -143,6 +143,8 @@ EDITS = {
   static String label(String zh, String en, String ja) =>
       language == 'zh' ? zh : language == 'ja' ? ja : en;
   static int paperRgb(bool dark) => switch (tape) {
+    'p5r' => dark ? 0xff0b0709 : 0xfffff7f1,
+    'p3r' => dark ? 0xff06123c : 0xffe4f8ff,
     'clubroom' => dark ? 0xff321d16 : 0xfffff2d9,
     'after-school' => dark ? 0xff251e40 : 0xfffff0ff,
     'original' => dark ? 0xff112741 : 0xffedf8ff,
@@ -152,6 +154,8 @@ EDITS = {
     ((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1,
   ];
   List<Object?> get highlight => rgb(switch (tape) {
+    'p5r' => dark ? 0xff5362 : 0xc5001a,
+    'p3r' => dark ? 0x85faff : 0x0047c5,
     'clubroom' => dark ? 0xffdb9e : 0xa04d21,
     'after-school' => dark ? 0xffcdf6 : 0x8742ab,
     'original' => dark ? 0xb6ddff : 0x1767b3,
@@ -469,7 +473,7 @@ def install_record_renderer(checkout, edited):
     edited[app] = text.replace(anchor, """    if (_ownsController && _ownsAudio) {
       final theme = recordInitialTheme();
       if (theme != null) {
-        PortraitCanvas.tape = const ['studio','clubroom','after-school','original'][theme >> 1];
+        PortraitCanvas.tape = const ['studio','clubroom','after-school','original','p5r','p3r'][theme >> 1];
         _controller.setDark(theme.isOdd);
       }
     }

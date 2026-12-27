@@ -69,8 +69,9 @@ function positionToast(){
  }
  notice.style.setProperty('--toast-bottom',Math.max(0,Math.min(bottom,innerHeight-safeTop-height-8))+'px');
 }
-function toast(message){
+function toast(message,kind=''){
  const notice=$('#toast');
+ if(kind==='checkin')notice.dataset.kind='checkin';else delete notice.dataset.kind;
  notice.textContent=message;
  notice.classList.add('show');
  positionToast();
@@ -80,7 +81,7 @@ function toast(message){
  toastTimer=setTimeout(()=>{
   notice.classList.remove('show');
   toastResize.disconnect();
- },5500);
+ },kind==='checkin'&&PersonaUI.enabled(document.body.dataset.tapeTheme)?2400:5500);
 }
 function writeLearning(next) {
  try {
@@ -165,7 +166,10 @@ function nav(to, restoring=false, studyTrack=false){
 function applyAppearance(){
  applyStudyFonts();
  const tape=state.tapeTheme||'studio';
- if(document.body.dataset.tapeTheme!==tape)document.body.dataset.tapeTheme=tape;
+ if(document.body.dataset.tapeTheme!==tape){
+  document.body.dataset.tapeTheme=tape;
+ }
+ PersonaUI.scene(tape);
  window.applyTheme?.();
  const solid=state.appearance==='solid';
  if(document.body.dataset.glass!==state.appearance){

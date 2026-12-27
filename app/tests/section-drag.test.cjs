@@ -100,6 +100,47 @@ test('the embedded rail hands the return to the compositor and supports interrup
  }finally{await browser.close();}
 });
 
+test('solid rails stop a running release, keep drag selection and never stretch',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+ try{
+  const page=await browser.newPage({viewport:{width:1120,height:800}});
+  await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+  await page.waitForSelector('body:not(.app-booting)');
+  const bar=page.locator('#app-sections');
+  const lens=bar.locator('.section-glider');
+  const snapped=async id=>{
+   const target=await bar.locator('label[for=section-'+id+']').boundingBox();
+   const at=await lens.boundingBox();
+   assert.equal(await bar.getAttribute('data-drop'),'idle');
+   assert.equal(await lens.evaluate(el=>el.getAnimations().length),0);
+   assert.equal(await lens.evaluate(el=>el.style.getPropertyValue('--pressure')),'0.00');
+   assert.ok(Math.abs(at.x-target.x)<1&&Math.abs(at.width-target.width)<1);
+  };
+  const inFlight=await page.evaluate(()=>{
+   document.documentElement.classList.add('embedded-glass');
+   nav('games');
+   const started=document.querySelector('#app-sections').dataset.drop;
+   state.appearance='solid';applyAppearance();
+   return started;
+  });
+  assert.equal(inFlight,'coasting');
+  await snapped('games');
+  for(const embedded of [true,false]){
+   await page.evaluate(on=>document.documentElement.classList.toggle('embedded-glass',on),embedded);
+   const from=embedded?'games':'home',to=embedded?'home':'games';
+   const labels=id=>bar.locator('label[for=section-'+id+']').boundingBox();
+   const a=await labels(from),b=await labels(to);
+   await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
+   await page.mouse.down();
+   await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:4});
+   await snapped(from);
+   await page.mouse.up();
+   assert.equal(await page.locator('body').getAttribute('data-section'),to);
+   await snapped(to);
+  }
+ }finally{await browser.close();}
+});
+
 test('Water B follows visible selectors in both layouts and all eight palettes',async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
@@ -167,6 +208,7 @@ test('Android reuses sky bitmaps and never paints a coloured drop interior',asyn
  }});
   await page.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
   await page.waitForSelector('.sky-now.sky-textured canvas',{timeout:4000});
+  await page.waitForSelector('#app-sections .section-reflection',{timeout:4000});
   const result=await page.evaluate(()=>{
    const original=document.querySelector('.sky-now canvas');
    for(const to of ['books','rhine','books','home'])nav(to);
@@ -195,4 +237,38 @@ test('all water poses are colorless with a transparent centre and gutter',()=>{
       (Math.abs(x%cell-cell/2)<16&&Math.abs(y%row-row/2)<8))assert.equal(pixels[i+3],0);
   }
  }
+});
+
+test('focus rail expands the nearest name without moving the five tap targets',async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
+ try{
+  const p=await browser.newPage({viewport:{width:1120,height:800},hasTouch:true});
+  await p.goto(pathToFileURL(path.resolve(__dirname,'../assets/index.html')).href);
+  await p.waitForSelector('body:not(.app-booting)');
+  const rail=p.locator('#app-sections');
+  assert.equal(await rail.locator('label svg').count(),5);
+  const open=()=>rail.evaluate(el=>[...el.querySelectorAll('.section-caption')].filter(n=>Number(getComputedStyle(n).opacity)>.9).map(n=>n.textContent));
+  await p.evaluate(()=>document.documentElement.classList.add('embedded-glass'));
+  for(const width of [1120,320]){
+   await p.setViewportSize({width,height:800});
+   const labels=rail.locator('label');
+   const slots=()=>labels.evaluateAll(nodes=>nodes.map(n=>[n.offsetLeft,n.offsetWidth]));
+   const initial=await slots();
+   for(const i of [4,0,1]){
+    const icon=await labels.nth(i).locator('svg').boundingBox();
+    await p.touchscreen.tap(icon.x+icon.width/2,icon.y+icon.height/2);
+    await p.waitForFunction(i=>document.querySelector('#app-sections').dataset.drop==='idle'&&
+      document.querySelectorAll('#app-sections input')[i].checked,i,{timeout:3500});
+    assert.deepEqual(await open(),[['学习','阅读','饮食','影音','游戏'][i]]);
+    assert.deepEqual(await slots(),initial);
+   }
+  }
+  const box=await rail.locator('label').nth(3).boundingBox();
+  await p.mouse.move(box.x+box.width/2,box.y+box.height/2);
+  await p.mouse.down();
+  await p.waitForFunction(()=>document.querySelector('#app-sections').dataset.drop==='held');
+  assert.deepEqual(await open(),['影音']);
+  assert.equal(await p.locator('#section-books').isChecked(),true);
+  await p.mouse.up();
+ }finally{await browser.close();}
 });
