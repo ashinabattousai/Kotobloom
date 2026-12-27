@@ -146,14 +146,16 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   });
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.evaluate(()=>nav('books'));
-  await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
-  await page.getByText('添加公开书源',{exact:true}).click();
-  await page.getByRole('button',{name:'添加 维基文库 · 英语'}).click();
+  await page.evaluate(()=>nav('settings'));
+  await page.locator('#source-hub-open').click();
+  await page.locator('[data-source-tab=reading]').click();
+  await page.getByRole('button',{name:'维基文库 · 英语'}).click();
   await page.locator('[data-novel=opds]').filter({hasText:'维基文库 · 英语'}).waitFor();
   assert.deepEqual(await page.evaluate(()=>novelFixture.calls.filter(call=>call.action.startsWith('opds'))),[
    {action:'opdsSave',data:{name:'维基文库 · 英语',url:'https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml'}}
   ]);
-  await page.getByText('社区插件索引',{exact:true}).click();
+  await page.locator('[data-source-network]').click();
+  await page.locator('#novel-format').selectOption('index');
   await page.locator('#novel-community-index').click();
   await page.getByRole('button',{name:/社区目录样本/}).waitFor();
   assert.match(await page.evaluate(()=>novelFixture.calls.find(call=>call.action==='index').data.url),/raw\.githubusercontent\.com\/LNReader\/lnreader-plugins\/plugins\/v3\.0\.0/);
@@ -167,16 +169,17 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   assert.equal(await page.evaluate(()=>novelFixture.calls.find(call=>call.action==='approve').data.hosts),'cdn.example.test');
   await page.locator('[data-novel=check]').click();
   await page.getByText('已验证 · 热门与搜索',{exact:true}).waitFor();
-  await page.locator('[data-action=book-shelf-tab][data-value=shelf]').click();
+  await page.evaluate(()=>enterReadingSection());
   await page.locator('#book-shelf-search').fill('雨');
   await page.getByRole('heading',{name:'雨の日'}).waitFor();
   await page.locator('#book-shelf-search').fill('');
-  await page.locator('[data-action=book-shelf-tab][data-value=sources]').click();
+  await page.evaluate(()=>nav('settings'));
+  await page.locator('#source-hub-open').click();
+  await page.locator('[data-source-tab=reading]').click();
   await page.locator('[data-novel=plugin]').click();
   await page.getByRole('button',{name:'雨の日'}).click();
   await page.locator('[data-novel=shelf]').click();
-  const dockRows=await page.locator('.archive-dock button').evaluateAll(buttons=>[...new Set(buttons.map(button=>button.offsetTop))]);
-  assert.equal(dockRows.length,1);
+  assert.equal(await page.locator('#source-hub-books').isVisible(),true);
   if(process.env.KOTOBLOOM_LN_SCREENSHOT)await page.screenshot({path:process.env.KOTOBLOOM_LN_SCREENSHOT});
   assert.equal(await page.evaluate(()=>novelFixture.calls.some(call=>call.action==='chapter')),false);
   assert.ok(await page.evaluate(()=>state.onlineBooks.includes(novelFixture.id)));
@@ -197,6 +200,9 @@ test('book sources browse, defer downloading on shelf add, prefetch, then read c
   await page.waitForFunction(()=>novelFixture.chapters.every(chapter=>chapter.cached));
   await page.locator('[data-novel=back]').click();
   await page.locator('[data-novel=back]').click();
+  await page.evaluate(()=>nav('settings'));
+  await page.locator('#source-hub-open').click();
+  await page.locator('[data-source-tab=reading]').click();
   await page.locator('[data-novel=opds]').click();
   await page.getByRole('button',{name:'目录 A'}).click();
   await page.getByRole('button',{name:'図書室'}).click();

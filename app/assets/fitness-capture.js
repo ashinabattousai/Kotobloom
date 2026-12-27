@@ -1,13 +1,9 @@
-/* From Uiverse.io by LightAndy1 - https://uiverse.io/LightAndy1/wise-emu-13
-   MIT License, Copyright (c) Tsiangana (Tsiangana Zau), LightAndy1 (LightAndy) */
 'use strict';
 
 function fitnessCaptureButton(){
   const label=localeText('AI 速记','AI log','AI 記録');
-  return `<span class="fit-capture-slot"><button type="button" class="fit-capture-button" data-action="fitness-capture" aria-label="${label}" aria-haspopup="dialog">
-    <span class="fit-capture-tip" aria-hidden="true">${label}</span><span class="fit-capture-ring"><span class="fit-capture-icon">
-    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 16 16"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019c.308-.42.582-.863.818-1.329a.05.05 0 0 0-.01-.059.051.051 0 0 0-.018-.011 8.875 8.875 0 0 1-1.248-.595.05.05 0 0 1-.02-.066.051.051 0 0 1 .015-.019c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.085 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.03.052.052 0 0 0 .003.041c.24.465.515.909.817 1.329a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019Zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612Zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612Z"/></svg>
-    </span></span></button></span>`;
+  return `<button type="button" class="fit-capture-button" data-action="fitness-capture" aria-haspopup="dialog">
+    ${icon('spark',19)}${label}</button>`;
 }
 
 function captureMessages(note,replaying=false,day=foodDate(),today=Core.day()){
@@ -439,17 +435,22 @@ function showFitnessCapture(draftNote=''){
   const day=foodDate(),label=localeText('AI 速记','AI log','AI 記録');
   const canReview=dateWorkouts(day).length>0;
   foodDialog(`<form id="fit-capture-form" class="fit-capture-form">
-    <h2>${label}</h2><p class="sub">${esc(day)} · ${localeText('运动与饮食','Training and meals','運動と食事')}</p>
+    <h2>${icon('spark',21)}${label}</h2>
+    <p class="capture-date">${icon('calendar',16)}${esc(day)}</p>
+    <div class="capture-examples">${['早餐','午餐','晚餐','运动'].map((name,i)=>`<button type="button" data-capture-prefix="${i}">${localeText(name,['Breakfast','Lunch','Dinner','Exercise'][i],['朝食','昼食','夕食','運動'][i])}</button>`).join('')}</div>
     <label for="fit-capture-note">${localeText('练了什么，吃了什么？','What did you do and eat?','運動と食事の内容は？')}</label>
     <textarea id="fit-capture-note" rows="4" maxlength="3500" required placeholder="${localeText('例如：慢跑 30 分钟，深蹲 3 组，每组 12 次。午餐吃了 150 克米饭和两个鸡蛋。','For example: I jogged for 30 min and did 3 sets of 12 squats. Lunch was 150 g of rice and two eggs.','例：30分ジョギングし、スクワットを12回ずつ3セット。昼はご飯150gと卵2個。')}"></textarea>
-    <details class="capture-lookup"><summary>查食物库</summary>
+    <details class="capture-lookup"><summary>${icon('search',17)}${localeText('从食物库插入','Insert from food library','食品一覧から挿入')}</summary>
     <div class="row"><input id="capture-query" type="search" maxlength="80" placeholder="食物名称" aria-label="食物名称">
     <button type="button" class="btn secondary" id="capture-find">搜索</button></div>
     <div id="capture-matches" aria-live="polite"></div></details>
-    <div class="capture-examples">${['早餐','午餐','晚餐','运动'].map((name,i)=>`<button type="button" data-capture-prefix="${i}">${localeText(name,['Breakfast','Lunch','Dinner','Exercise'][i],['朝食','昼食','夕食','運動'][i])}</button>`).join('')}</div>
-    <p class="sub">${localeText('未写日期时记入所选日期。也可以写「昨天」或「12月5日 19:30」。','Uses the selected date unless you write another, such as yesterday or 2026-12-05 19:30.','日付の記載がなければ選択中の日付に記録します。「昨日」や「12月5日 19:30」も使えます。')}</p>
+    <p class="sub">${localeText('默认记在所选日期，也可以写「昨天」。预览和记录会将内容发送至已选 AI 服务。','Defaults to this date unless you specify another. Preview and log send this text to your selected AI service.','日付の指定がない場合は選択日に記録します。プレビューと記録では入力内容を選択した AI に送信します。')}</p>
     <p role="status" class="fit-capture-status sub"></p>
-    <div class="actions"><button type="button" class="btn ghost" data-action="close">${localeText('取消','Cancel','キャンセル')}</button>${canReview?`<button type="button" class="btn secondary" data-fit-review>${localeText('复核所选日期的运动','Review workouts for this date','選択日の運動を確認')}</button>`:''}<button type="submit" class="btn">${localeText('整理并记录','Log entries','記録に追加')}</button><button type="button" class="btn secondary" data-fit-preview>先预览</button></div></form>`);
+    ${canReview?`<button type="button" class="small-link" data-fit-review>${localeText('复核所选日期的运动','Review workouts for this date','選択日の運動を確認')}</button>`:''}
+    <div class="actions">
+      <button type="button" class="btn secondary" data-fit-preview>${localeText('先预览','Preview','プレビュー')}</button>
+      <button type="submit" class="btn">${localeText('整理并记录','Log entries','記録に追加')}</button>
+    </div></form>`);
   const form=$('#fit-capture-form'),input=form.querySelector('textarea'),button=form.querySelector('[type=submit]'),status=form.querySelector('[role=status]');
   const reviewButton=form.querySelector('[data-fit-review]');
   const previewButton=form.querySelector('[data-fit-preview]');
@@ -515,18 +516,20 @@ function showFitnessCapture(draftNote=''){
   let replay=null;
   const active=()=>form.isConnected&&$('#modal').open;
   if(reviewButton)reviewButton.onclick=()=>{
-    if(replay){closeDialog();showFitnessCapture();return;}
+    if(replay){closeDialog();showFitnessCapture(replay.note);return;}
     const workouts=dateWorkouts(day),lines=workouts.map(replayWorkoutLine);
     if(lines.join('\n').length>3500||workouts.length>100){
       status.textContent='所选日期的运动记录太多，无法一次复核。';
       return;
     }
-    replay={workouts,lines};
+    replay={workouts,lines,note:input.value};
     input.value=lines.join('\n');input.readOnly=true;
     reviewButton.textContent='返回速记';
     previewButton.remove();
+    form.querySelector('.capture-examples').remove();
+    form.querySelector('.capture-lookup').remove();
     button.textContent='复核并更新估算';
-    status.textContent='会把下方运动内容发给当前 AI 服务，核对后更新原记录。';
+    status.textContent='会把以上运动内容发给当前 AI 服务，核对后更新原记录。';
   };
   form.onsubmit=event=>{event.preventDefault();submitCapture(false);};
   previewButton.onclick=()=>{if(!replay&&form.reportValidity())submitCapture(true);};

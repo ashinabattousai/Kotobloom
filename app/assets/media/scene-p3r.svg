@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="1440" height="840">
+<!-- Headphones and jack plug adapted from Delapouite, game-icons.net, CC BY 3.0. -->
+<defs>
+ <linearGradient id="sea" x1=".48" y1="1" x2=".78" y2="0"><stop stop-color="#07134b"/><stop offset=".47" stop-color="#002bb9"/><stop offset=".84" stop-color="#007afa"/><stop offset="1" stop-color="#00e6ff"/></linearGradient>
+ <linearGradient id="glass" x2=".33" y2="1"><stop stop-color="#a6ffff"/><stop offset="1" stop-color="#00dcff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="metal" x2=".86" y2=".55"><stop stop-color="#9ffeff"/><stop offset=".4" stop-color="white"/><stop offset=".76" stop-color="#ecfcff"/><stop offset="1" stop-color="#94cfff"/></linearGradient>
+ <path id="phones" d="M256 51c-54.994 0-107.32 25.053-148.22 66.826l16.525 8.264C163.22 88.012 210.558 65 256 65c45.45 0 92.803 22.997 131.725 61.074l16.496-8.248C363.32 76.053 310.995 51 256 51zM95.178 131.652C54.13 180.022 27.215 246.514 25.195 321h14.022c2.225-70.647 30.325-133.29 69.992-178.906.695-.8 1.403-1.583 2.106-2.373l-16.138-8.068zm321.644 0l-16.107 8.055c.692.778 1.39 1.548 2.076 2.336C442.46 187.646 470.56 250.29 472.784 321h14.022c-2.02-74.486-28.935-140.978-69.983-189.348zM128.042 262.8c-3.485-.013-6.98 1.078-7.042 3.415V458c0 4 14 4 14 0V266c0-2.074-3.473-3.19-6.96-3.2zm255.917 0c-3.487.01-6.96 1.126-6.96 3.2v192c0 4 14 4 14 0V266.215c-.06-2.337-3.557-3.428-7.04-3.416zM103 275.73c-15.623 2.393-25.644 11.16-33.133 24.64C61.022 316.294 57 339 57 362s4.022 45.707 12.867 61.63c7.49 13.48 17.51 22.247 33.133 24.64V275.73zm306 0v172.54c15.623-2.393 25.644-11.16 33.133-24.64C450.978 407.706 455 385 455 362s-4.022-45.707-12.867-61.63c-7.49-13.48-17.51-22.247-33.133-24.64zM25 339v46h14v-46H25zm448 0v46h14v-46h-14z"/>
+ <path id="jack" d="M406.089 25l-7.504 22.51 14.764 14.763 22.51-7.503V25zm-29.113 26.354l-9.9 9.9 32.529 32.53 9.9-9.901zM354.349 73.98l-43.842 43.844 32.527 32.528 43.844-43.842zm-56.569 56.57l-32.529 32.528 32.53 32.53 32.527-32.53zm-56.568 33.94l-127.898 127.9-8.885 26.65 37.39 37.39 26.649-8.885 127.9-127.899zm172.22 140.47c-15.712-.182-32.101 3.876-48.947 10.47-38.503 15.071-79.972 43.684-120.955 71.744-40.982 28.06-81.503 55.562-115.634 68.5-17.066 6.469-32.346 9.213-45.063 7.424-12.717-1.79-23.226-7.591-32.74-20.45-2.186-2.954-2.233-6.994.928-14.197 3.16-7.203 9.496-15.948 16.576-23.982 9.554-10.843 20.15-20.342 26.11-25.446L80.932 366.25c-6.525 5.638-17.096 15.26-26.84 26.32C46.334 401.376 39 411.052 34.54 421.22c-4.46 10.166-6.082 22.447 1.084 32.133 11.935 16.13 27.625 25.165 44.701 27.568 17.077 2.403 35.185-1.305 53.95-8.418 37.53-14.226 78.436-42.415 119.423-70.479 40.988-28.063 82.028-56.008 117.348-69.834 17.66-6.912 33.746-10.223 47.43-8.962 13.683 1.26 25.137 6.61 35.58 18.666 10.647 12.29 11.662 30.245 5.558 52.644-6.103 22.4-19.359 47.936-34.41 71.668-6.132 9.67-12.54 19.006-18.865 27.797h22.037a567.751 567.751 0 0 0 12.027-18.156c15.598-24.593 29.667-51.22 36.577-76.576 6.91-25.358 6.628-50.753-9.319-69.163-13.168-15.201-29.804-23.17-47.535-24.802a83.568 83.568 0 0 0-6.693-.344zM94.135 334.198l-9.9 9.9 32.527 32.528 9.9-9.9z"/>
+ <g id="air"><circle r="12" fill="#5dffff" fill-opacity=".12" stroke="#95f7ff" stroke-width=".9"/><path d="M-8-4Q-3-12 4-8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>
+</defs>
+<style>
+ #ground:target ~ .piece,#ground:target ~ .details,
+ #piece:target ~ .ground,#piece:target ~ .details,
+ #details:target ~ .ground,#details:target ~ .piece{display:none}
+</style>
+<g id="ground"/><g id="piece"/><g id="details"/>
+<g class="ground">
+<path fill="url(#sea)" d="M0 0h960v560H0z"/>
+<path fill="#031a77" d="M0 0h640L301 560H0z" opacity=".76"/>
+<path fill="url(#glass)" opacity=".32" d="M622 0h338v71L377 459ZM565 0h40L325 387ZM940 0h20v195L654 403Z"/>
+<path fill="#6dfdff" d="M315 0h645v21l-93 14-47-8-35 13-101 3-34 18-66-6 88-9 18-11 74-7-2-9-83 3-42 13-108-2 72-12 7-7-97 3-27 13-83-3Z" opacity=".72"/>
+<path fill="#fff" opacity=".8" d="m699 14 87-6 77 3-27 6-38-3-35 5Zm116 38 78-17 53-2-44 12-37 1Zm-259 6 78-17-11 7Z"/>
+<g fill="none" stroke="#b7ffff" transform="translate(720 264) rotate(-23)">
+ <circle r="201" opacity=".5"/><circle r="193" opacity=".46" stroke-width="5" stroke-dasharray="1 10"/>
+ <circle r="163" stroke="#19edff" stroke-width="24" opacity=".5" stroke-dasharray="242 390"/>
+ <circle r="222" stroke-dasharray="240 80 8 32 243 24 6 80" opacity=".68"/>
+</g>
+<path fill="#00eaff" opacity=".58" d="m462 523 498-418v60Zm240 21 258-225v49Z"/>
+</g>
+<g class="piece">
+<path fill="none" stroke="#ccffff" stroke-width="4" d="M668 396C705 480 609 546 516 497C428 450 469 396 519 421C569 445 556 534 723 515S851 396 941 388"/>
+<g transform="translate(720 250) rotate(28) scale(.668) translate(-256 -256)">
+ <use href="#phones" fill="#00134b" stroke="#00134b" stroke-width="32" stroke-linejoin="round"/>
+ <use href="#phones" fill="url(#metal)" stroke="white" stroke-width="2"/>
+</g>
+<use href="#jack" transform="translate(898 367) rotate(20) scale(.129)" fill="white"/>
+</g>
+<g class="details">
+<use href="#air" transform="translate(509 153) scale(0.54)"/><use href="#air" transform="translate(568 103) scale(0.85)"/><use href="#air" transform="translate(848 380) scale(0.61)"/><use href="#air" transform="translate(427 340) scale(0.37)"/><use href="#air" transform="translate(603 397) scale(1.14)"/><use href="#air" transform="translate(902 172) scale(0.73)"/><use href="#air" transform="translate(544 234) scale(0.31)"/><use href="#air" transform="translate(609 92) scale(0.32)"/><use href="#air" transform="translate(749 63) scale(0.7)"/><use href="#air" transform="translate(865 467) scale(1.18)"/><use href="#air" transform="translate(593 373) scale(0.41)"/><use href="#air" transform="translate(900 204) scale(0.24)"/><use href="#air" transform="translate(411 120) scale(1.15)"/><use href="#air" transform="translate(573 156) scale(0.26)"/><use href="#air" transform="translate(727 423) scale(0.61)"/><use href="#air" transform="translate(640 70) scale(0.28)"/>
+<path fill="#fff" d="m489 351 58-53-34 56-19 7Zm383-182 58-69-21 61ZM642 477l40-22-31 38Z" opacity=".94"/>
+<path fill="#0ae7ff" d="m465 233 22-14 21 29Zm423 102 72-40v14Zm-45 111 53-25-30 39Z"/>
+</g>
+</svg>

@@ -86,13 +86,11 @@ async function loadWebResults(session,more=false){
  finally{session.pending=false;if(valid())refreshOnlineShelf();}
 }
 function renderWebSources(){
- $('#main').innerHTML=`<div class="reading-library reading-sources web-sources"><header class="archive-header">
- <button class="archive-icon" data-action="book-shelf-tab" data-value="shelf" aria-label="返回书架">${icon('back',21)}</button><h1>网文书源</h1></header>
- <section id="web-source-body" class="source-body">正在读取书源…</section>${bookArchiveDock()}</div>`;
  const body=$('#web-source-body');
+ if(!body)return;
  webCatalog().then(sources=>{
   if(!body.isConnected)return;
-  body.innerHTML=`<div class="web-section"><strong>来自「阅读」</strong><small>仅显示全本开放的作品</small></div>
+  body.innerHTML=`<div class="web-section"><strong>网文书源</strong><small>共 ${sources.length} 个 · 仅显示全本开放的作品</small></div>
    ${sources.map(s=>`<label class="web-source"><span><b>${esc(s.name)}</b><small>${esc(s.base.replace(/^https:\/\//,'').replace(/\/$/,''))}</small></span>
    <input type="checkbox" data-web-source="${esc(s.id)}" ${webCanSearch(s)?'checked':''}></label>`).join('')}`;
  }).catch(()=>{body.textContent='网文书源清单暂时不可用。'});
@@ -101,7 +99,7 @@ document.addEventListener('change',e=>{
  const id=e.target.dataset.webSource;if(!id)return;
  webPreferences.disabled=webPreferences.disabled.filter(v=>v!==id);
  if(!e.target.checked)webPreferences.disabled.push(id);
- saveWebPreferences();renderWebSources();
+ saveWebPreferences();
 });
 document.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button||route!=='books')return;

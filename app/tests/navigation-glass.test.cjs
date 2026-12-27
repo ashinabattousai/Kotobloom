@@ -30,6 +30,8 @@ test('normal application navigation renders optical rails and recovers after con
     await page.locator('label[for=section-home]').click();
     await aurora.waitFor();
 
+    // On route changes CSS paints first, then the new hero acquires its optical filter.
+    await page.waitForFunction(()=>document.querySelector('.home-study')?.style.getPropertyValue('--liquid-refraction'));
     // A test-only colour boundary exposes displacement in the compositor.
     const fixture=await page.addStyleTag({content:
       '.ambient-scene{background:linear-gradient(180deg,#627cde 0px 43px,#8be6bd 43px)!important}.ambient-scene>*{visibility:hidden!important}'});
@@ -53,6 +55,7 @@ test('normal application navigation renders optical rails and recovers after con
     ).querySelectorAll('feDisplacementMap'),bend=>Number(bend.getAttribute('scale'))));
     assert.equal(scales.length,3);
     assert.ok(scales[0]>scales[1]&&scales[1]>scales[2]);
+    await page.waitForFunction(()=>document.querySelector('#app-sections').dataset.drop==='idle');
     const bent=await rail.screenshot();
     assert.deepEqual(await rail.screenshot(),bent,'idle rail stays stable');
     await setStrength(0);
@@ -152,7 +155,7 @@ test('normal application navigation renders optical rails and recovers after con
   } finally {await browser.close();}
 });
 
-test('every theme tints both glass selectors in light and dark mode',async()=>{
+test('themes tint the rails while the moving water stays clear in light and dark mode',async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
   try {
     const page=await browser.newPage({viewport:{width:360,height:780}});
@@ -168,14 +171,16 @@ test('every theme tints both glass selectors in light and dark mode',async()=>{
           state.tapeTheme=tape;
           nav('home');
           const top=getComputedStyle(document.querySelector('#app-sections'));
+          const dock=getComputedStyle(document.querySelector('#nav'));
           const thumb=getComputedStyle(document.querySelector('.liquid-thumb'),'::before');
           const slider=getComputedStyle(document.querySelector('#app-sections .section-glider'));
           const outlines=[top,slider].some(style=>style.boxShadow!=='none'||
             (parseFloat(style.borderTopWidth)>0&&style.borderTopColor!=='rgba(0, 0, 0, 0)'));
-          return [top.getPropertyValue('--section-selected-bg'),thumb.backgroundColor,outlines];
+          return [top.backgroundColor,dock.backgroundColor,outlines,thumb.backgroundColor];
         });
       },mode);
       assert.ok(samples.every(row=>!row[2]),mode+' top rail has a visible border or inset shadow');
+      assert.ok(samples.every(row=>row[3]==='rgba(0, 0, 0, 0)'),'no tint on water');
       for(const index of [0,1]){
         assert.equal(new Set(samples.map(row=>row[index])).size,4,mode+' '+JSON.stringify(samples));
       }

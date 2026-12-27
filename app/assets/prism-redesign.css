@@ -267,18 +267,18 @@ body.reduce-transparency #app-sections {
 }
 
 .section-glider {
-  top: 4px !important;
-  bottom: 4px !important;
-  left: 4px !important;
-  width: calc((100% - 8px) / var(--section-count)) !important;
-  border-radius: var(--radius-pill) !important;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--section-count));
+  border-radius: var(--radius-pill);
   background: var(--section-selected-bg) !important;
   box-shadow: none !important;
   transition: transform 0.36s var(--ease-fluid);
 }
 
 #app-sections {
-  --section-selected-bg: #e9fffa;
+  --section-selected-bg: #d4eaff;
   --section-selected-ink: #142638;
 }
 

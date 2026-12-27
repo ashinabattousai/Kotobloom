@@ -63,6 +63,7 @@ function theaterRecordDb(){
 }
 
 async function theaterRecord(id,value){
+ if(theater.demo)return theater.demo.position(id,value);
  try{
   const db=await theaterRecordDb();
   return await new Promise((resolve,reject)=>{
@@ -382,6 +383,7 @@ function renderTheater(){
 }
 
 function theaterLibraryMarkup(){
+ if(theater.demo)return theater.demo.shelf();
  return theater.library.length?`<div class="theater-library">${theater.library.map((item,index)=>`<article class="theater-library-row">
   <button class="small-link" data-theater-action="open" data-value="${index}" data-user-copy>${esc(item.title)}</button>
   <button class="small-link" data-theater-action="remove" data-value="${index}" aria-label="移出片库">移出</button></article>`).join('')}</div>`:
@@ -658,7 +660,7 @@ function backTheater(){
 
 function showTheaterTab(tab){
  if(!['screen','library','sources'].includes(tab))return;
- if(tab==='screen'&&!theater.active)tab='sources';
+ if(tab==='screen'&&!theater.active)tab=theater.demo?'library':'sources';
  if(tab!=='screen'&&theater.active&&theater.tab==='screen'){
   if(theater.active.kind==='anime')leaveTheater();
   else{

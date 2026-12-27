@@ -175,13 +175,74 @@ function cinemaQuick(button,key){
   if(checked)menu.scrollTop=Math.max(0,checked.offsetTop-7-Math.floor(rows/2)*44);
  }
 }
+function cinemaDownloadPanel(){
+ return `<section class="c-download-panel" aria-label="放映室下载">
+ <div class="c-download-head"><strong>我的下载</strong>
+ <button data-cinema="download-open">系统下载</button>
+ <button data-cinema="download-refresh" aria-label="刷新下载进度">${cinemaIcon('refresh',17)}</button></div>
+ <small class="c-download-folder">正在读取下载记录…</small>
+ <div class="c-download-list"></div></section>`;
+}
+function cinemaDownloadRow(item){
+ const mb=n=>(n/1048576).toFixed(1)+' MB';
+ const total=item.total>0,bytes=Math.max(0,item.bytes);
+ const size=total?Math.min(100,Math.floor(bytes*100/item.total))+'% · '+mb(item.total):bytes?mb(bytes):'';
+ return `<div class="c-download-item">
+ <div><strong>${esc(item.title||'番剧')}</strong>
+ <small>${esc(item.status)}${size?' · '+size:''}</small>
+ ${item.active?`<progress aria-label="下载进度" ${total?`value="${bytes}" max="${item.total}"`:''}></progress>`:''}</div>
+ ${item.ready?`<button data-cinema="download-open" data-key="${item.id}">${cinemaIcon('play',14)}打开</button>`:''}</div>`;
+}
+// Only refresh while the user is looking at a list with unfinished transfers.
+let cinemaDownloadTimer,cinemaDownloadSerial=0;
+async function cinemaRefreshDownloads(){
+ clearTimeout(cinemaDownloadTimer);
+ const panel=$('.c-download-panel'),serial=++cinemaDownloadSerial;
+ if(!panel||panel.closest('[hidden]')||document.hidden||route!=='theater')return;
+ const folder=panel.querySelector('.c-download-folder'),list=panel.querySelector('.c-download-list');
+ try{
+  const result=await theaterRequest('animeDownloads');
+  if(serial!==cinemaDownloadSerial||!panel.isConnected)return;
+  folder.textContent='保存位置 · '+result.folder;
+  const rows=result.items;
+  if(rows.length){
+   const active=rows.filter(row=>row.active);
+   const ordered=active.concat(rows.filter(row=>!row.active));
+   const html=ordered.map(cinemaDownloadRow).join('');
+   if(list.lastDownloadMarkup!==html){
+    list.lastDownloadMarkup=html;
+    const focused=list.querySelector(':focus')?.dataset.key;
+    list.innerHTML=html;
+    if(focused)list.querySelector('[data-key="'+focused+'"]')?.focus({preventScroll:true});
+   }
+   if(active.length)cinemaDownloadTimer=setTimeout(cinemaRefreshDownloads,2000);
+  }else{
+   list.lastDownloadMarkup='';
+   list.innerHTML='<p>暂无下载记录。支持 MP4 直链的分集可在选集页下载。</p>';
+  }
+ }catch(e){
+  if(panel.isConnected&&serial===cinemaDownloadSerial)folder.textContent='下载记录读取失败，请刷新或查看系统下载。';
+ }
+}
+document.addEventListener('visibilitychange',()=>{if($('.c-download-panel'))cinemaRefreshDownloads();});
+function cinemaShowDownloads(open){
+ const btn=$('[data-cinema=downloads]'),slot=$('.c-download-slot');
+ if(!slot||!btn)return;
+ btn.setAttribute('aria-expanded',String(open));
+ slot.innerHTML=open?cinemaDownloadPanel():'';
+ if(open)cinemaRefreshDownloads();
+}
 function cinemaEpisodeList(){
  const c=anime.current;if(!c)return '<p>暂无可选分集</p>';
- const i=cinemaState.road,r=c.roads[i]||c.roads[0];
+ const i=cinemaState.road,r=c.roads[i]||c.roads[0],playing=c.roads[c.road].episodes[c.index];
+ const canDownload=playing.direct&&/\.mp4([?#]|$)/i.test(playing.url);
  return `<div class="c-source"><div><small>片源 · 共 ${r.episodes.length} 集</small><strong>${esc(c.detail.name)}</strong></div></div>
  <div class="c-lines">${c.roads.map((line,n)=>`<button data-cinema="road" data-key="${n}" aria-pressed="${n===i}">${esc(line.name)}</button>`).join('')}<button data-cinema="switch">${cinemaIcon("swap",17)}换源</button></div>
- <div class="c-episodes">${r.episodes.map((ep,n)=>`<button data-cinema="episode" data-key="${n}" aria-pressed="${c.road===i&&c.index===n}">${esc(ep.label)}</button>`).join('')}</div>
- ${c.roads[c.road].episodes[c.index].direct&&/\.mp4([?#]|$)/i.test(c.roads[c.road].episodes[c.index].url)?'<button data-cinema="download">${icon("download",18)}下载当前集 MP4</button>':''}`;
+ <div class="c-download-tools">
+ ${canDownload?`<button data-cinema="download">${icon('download',18)}下载当前集 MP4</button>`:''}
+ <button data-cinema="downloads" aria-expanded="false">${canDownload?'我的下载':icon('download',18)+'我的下载'}</button></div>
+ <div class="c-download-slot"></div>
+ <div class="c-episodes">${r.episodes.map((ep,n)=>`<button data-cinema="episode" data-key="${n}" aria-pressed="${c.road===i&&c.index===n}">${esc(ep.label)}</button>`).join('')}</div>`;
 }
 function cinemaSidebar(){
  const pane=cinemaState.pane;
@@ -414,9 +475,20 @@ document.addEventListener('click',async e=>{
   case 'switch':showTheaterTab('sources');anime.scope='';return animeSearch(anime.query||anime.detail.title);
   case 'skip':return seekTheater(theater.position+cinema.skip*1000);
   case 'pip':return theaterSend('cinemaPip');
-  case 'download':
-   try{await theaterRequest('animeDownload',{id:theater.active.id,title:theater.active.title,wifi:cinema.wifi});toast('已加入系统下载队列。');}
+  case 'downloads':return cinemaShowDownloads(button.getAttribute('aria-expanded')!=='true');
+  case 'download-refresh':return cinemaRefreshDownloads();
+  case 'download-open':
+   try{await theaterRequest('animeDownloadOpen',key?{id:Number(key)}:{});}
    catch(err){toast(err.message);}return;
+  case 'download':{
+   button.disabled=true;
+   try{
+    await theaterRequest('animeDownload',{id:theater.active.id,title:theater.active.title,wifi:cinema.wifi});
+    if(button.isConnected)cinemaShowDownloads(true);
+    else toast('已加入放映室的“我的下载”。');
+   }catch(err){toast(err.message);}
+   finally{button.disabled=false;}return;
+  }
   case 'import':{
    const token=theater.token;
    try{

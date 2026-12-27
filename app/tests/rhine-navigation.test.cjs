@@ -75,8 +75,11 @@ test('the embedded player follows the shared section navigation', async () => {
    const papers=['studio','clubroom','after-school','original'].map(theme=>{
     body.dataset.tapeTheme=theme;
     const style=getComputedStyle(body);
-    if(getComputedStyle(document.querySelector('#app-sections')).backgroundImage!=='none')
-      throw new Error('Unexpected stripe across section bar in '+theme);
+    const bar=document.querySelector('#app-sections');
+    if(getComputedStyle(bar).backgroundImage!=='none'||!getComputedStyle(document.querySelector('.sky-now[data-time=music]')).backgroundImage.includes('linear-gradient'))
+      throw new Error('Expected gradient on the sky only in '+theme);
+    if([...bar.querySelectorAll('label')].some(label=>getComputedStyle(label,'::before').content!=='none'))
+      throw new Error('Stationary tab impressions in '+theme);
     return [style.getPropertyValue('--gallery-paper').trim(), style.getPropertyValue('--scene-paper').trim()];
    });
    body.dataset.tapeTheme=before;
@@ -90,7 +93,8 @@ test('the embedded player follows the shared section navigation', async () => {
   await page.locator('#header .quick-tools summary').click();
   await page.waitForTimeout(100);
   assert.ok(await page.evaluate(()=>rhineCalls.at(-1).top>0 && rhineCalls.at(-1).top/devicePixelRatio>=document.querySelector('.quick-panel').getBoundingClientRect().bottom-1),'quick menu should leave the record visible');
-  await page.getByRole('button',{name:'在线音源',exact:true}).click();
+  await page.locator('#header .quick-tools summary').click();
+  await page.evaluate(()=>NativeEvent('rhineSources',''));
   assert.equal(await page.locator('body').getAttribute('data-route'),'rhine');
   const sources=page.locator('.rhine-source-sheet');
   assert.equal(await sources.getByRole('button',{name:'导入歌单'}).isVisible(),true);
@@ -109,13 +113,14 @@ test('the embedded player follows the shared section navigation', async () => {
   assert.deepEqual(await page.evaluate(()=>musicCalls.filter(c=>c.action==='remove')),
       [{action:'remove',id:'local-test'}]);
   await page.evaluate(()=>NativeEvent('musicCatalog',{songs:[{id:'online',kind:'lx',title:'在线测试'}]}));
-  await page.locator('#header .quick-tools summary').click();
-  await page.getByRole('button',{name:'在线音源',exact:true}).click();
+  await page.evaluate(()=>nav('settings'));
+  await page.locator('#source-hub-open').click();
+  await page.locator('[data-source-tab=music]').click();
   assert.equal(await manage.count(),0);
   await sources.getByRole('button',{name:'Navidrome',exact:true}).click();
   assert.equal(await sources.getByRole('button',{name:'连接 Navidrome'}).isVisible(),true);
   await sources.getByRole('button',{name:'自定义音源'}).click();
-  assert.equal(await sources.getByRole('button',{name:'导入插件'}).isVisible(),true);
+  assert.equal(await sources.getByRole('button',{name:'本地导入 .kotoplug'}).isVisible(),true);
   await sources.getByRole('button',{name:'洛雪音源'}).click();
   assert.equal(await sources.getByRole('button',{name:'导入音源'}).isVisible(),true);
   await page.evaluate(()=>NativeEvent('musicOnline',{

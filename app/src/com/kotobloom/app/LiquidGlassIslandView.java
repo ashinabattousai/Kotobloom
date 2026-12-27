@@ -125,6 +125,8 @@ final class LiquidGlassIslandView extends FrameLayout {
     void applyTapeTheme(String tape) {
         int flash,shade;
         switch (tape) {
+            case "p5r": flash=0xffff5362; shade=0xff18080e; break;
+            case "p3r": flash=0xff85faff; shade=0xff092575; break;
             case "clubroom": flash=0xffffdb9e; shade=0xff60351e; break;
             case "after-school": flash=0xffffcdf6; shade=0xff493063; break;
             case "original": flash=0xffb6ddff; shade=0xff1a446b; break;

@@ -24,7 +24,7 @@ output { display:block; margin-top:.75rem; color:#c1c8e1; }
 
 #optics {min-width:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;border:1px solid #575f83;border-radius:1rem}
 #optics label {display:grid;grid-template-columns:6.4rem minmax(0,1fr) 3.4rem;align-items:center}
-#optics input {min-width:0;width:100%;accent-color:#71efcf}
+#optics input {min-width:0;width:100%;accent-color:#9dd5ff}
 #optics span {text-align:end;font-variant-numeric:tabular-nums}
 
 .stage {touch-action:pan-y}
@@ -37,11 +37,26 @@ output { display:block; margin-top:.75rem; color:#c1c8e1; }
 
 body.editor {margin:0;padding:0;background:transparent;color:CanvasText;font:14px/1.4 system-ui}
 .editor :is(h1,p,output,nav,legend) {display:none}
-.editor .stage {position:sticky;top:0;z-index:1;height:102px;margin:0;border-radius:16px;overflow:hidden}
+.editor .stage {position:sticky;top:0;z-index:1;height:clamp(90px,27vh,128px);margin:0;border:0;border-radius:16px;overflow:hidden}
 .editor #optics {margin:8px 0 0;display:grid;grid-template-columns:1fr;gap:0;padding:0;border:0;min-width:0}
 .editor #optics label {display:grid;grid-template-columns:7em minmax(0,1fr) 4em;align-items:center;min-height:42px;gap:5px;font-size:13px}
-.editor #optics input {width:100%;min-width:0;accent-color:#108b93}
+.editor #optics input {width:100%;min-width:0;accent-color:var(--accent,#1658ad)}
 .editor #optics span {text-align:right;font-variant-numeric:tabular-nums}
 
 :root:has(body.editor) {background:transparent}
 .editor #optics span {color:inherit}
+
+.editor #optics {padding:0 12px 6px;margin:4px 0 0;color:var(--ink,CanvasText)}
+.editor #optics label {grid-template-columns:minmax(5.4em,auto) minmax(0,1fr) 4em;min-height:48px;gap:8px}
+.editor #optics label+label {border-top:1px solid var(--line-strong,#8882)}
+.editor #optics input {
+ appearance:none;height:42px;margin:0;border:0;cursor:pointer;accent-color:var(--accent);
+ background:linear-gradient(to right,var(--accent) var(--fill,50%),var(--line-strong) var(--fill,50%)) center/100% 6px no-repeat;
+}
+.editor #optics input::-webkit-slider-thumb {
+ appearance:none;width:22px;height:22px;border-radius:50%;background:var(--scene-paper,#fff);
+ border:3px solid var(--accent,#437295);box-shadow:0 2px 6px #15284335;
+}
+.editor #optics span {color:var(--accent);font-size:12px;font-weight:600}
+.editor label:focus-within {color:var(--accent)}
+@media(max-width:310px){.editor #optics {padding-inline:6px}.editor #optics label{font-size:12px;gap:4px}}

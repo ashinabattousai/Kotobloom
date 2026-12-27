@@ -44,7 +44,7 @@ function receiveOnlineBookCatalog(value) {
   liveCatalogPending = null;
   if (request.query===bookSearch.trim()&&request.kana===discoverKana) {
     liveCatalogResult = {...value,query:request.query,kana:request.kana,offset:request.offset};
-    if (route==='books') refreshOnlineShelf();
+    if (route==='books'&&!webMode&&(bookShelfTab==='discover'||shelfSearch)) refreshOnlineShelf();
   }
   runLiveCatalog();
 }
@@ -102,9 +102,10 @@ function updateOnlineShelf(id, added) {
 }
 
 function onlineCover(book) {
+  const lang=book.web?'zh-CN':'ja';
   return `<span class="online-cover" data-binding="${esc(book.cover)}" aria-hidden="true">
-    <span class="online-cover-title" lang="ja">${esc(book.title)}</span>
-    <span class="online-cover-author" lang="ja">${esc(book.author)}</span>
+    <span class="online-cover-title" lang="${lang}">${esc(book.title)}</span>
+    <span class="online-cover-author" lang="${lang}">${esc(book.author)}</span>
   </span>`;
 }
 
@@ -113,8 +114,8 @@ function onlineShelfRow(book) {
   const page = record?.updatedAt ? Math.min(book.pages||Infinity, record.page + 1) : 0;
   return `<article class="online-shelf-item">
     <button class="book-shelf-row online-shelf-open" data-action="open-online-book" data-value="${book.id}" ${openingBook===book.id?'disabled aria-busy="true"':''}>
-      ${book.web?editionJacket(book):onlineCover(book)}<span><strong lang="ja">${esc(book.title)}</strong>
-      <small lang="ja">${esc(book.author)}</small>
+      ${onlineCover(book)}<span lang="${book.web?'zh-CN':'ja'}"><strong>${esc(book.title)}</strong>
+      <small>${esc(book.author)}</small>
       <small>${openingBook===book.id?'正在读取正文…':page?`已读至第 ${page}${book.pages?` / ${book.pages}`:''} ${book.id.startsWith('ln-')?'章':'页'}`:esc(book.source)}</small>
       ${page&&book.pages?`<progress class="book-progress" value="${page}" max="${book.pages}" aria-label="阅读进度"></progress>`:''}</span>
     </button>
@@ -173,11 +174,6 @@ function refreshOnlineShelf() {
     const filters=document.querySelector('.shelf-library-filters');
     filters.hidden=!!query||total<2&&!shelfStatus;
     list.closest('.reading-library').dataset.shelfCount=String(total);
-    const recent=$('#recent-shelf'),head=$('.archive-section-head');
-    if(webMode&&total===1&&!query&&archiveMode()==='archive'){
-      recent.before(head);
-      countLabel.textContent='我的书架';
-    }else if(head.nextElementSibling===recent)recent.after(head);
     if(query){
       if(activeArchive)stopArchiveAnimation(activeArchive);
       archiveResize.disconnect();activeArchive=null;
@@ -207,20 +203,20 @@ function refreshOnlineShelf() {
     const showcase=archiveMode()==='archive'&&works.length>0;
     featured.hidden=!showcase;
     if(showcase){
-      const recent=[...works].sort(byRead).slice(0,10);
+      const recent=(shelfSort==='title'?[...works].sort(byRead):works).slice(0,10);
       renderArchiveCollection(featured,recent,false);
-      list.innerHTML=webMode&&total===1?webNext(works[0]):'<div class="shelf-grid">'+works.map(coverTile).join('')+'</div>';
+      renderShelfGrid(list,works);
     }else{
       if(activeArchive?.container===featured) stopArchiveAnimation(activeArchive);
       featured.replaceChildren();
       renderArchiveCollection(list,works,false);
     }
     if(resume)resume.hidden=showcase;
-    if(webMode&&!total){
-      list.innerHTML=webExplore();
-      $('.archive-section-head').hidden=true;
-      filters.hidden=true;
-    }else if(!works.length)list.innerHTML=total?'<p class="sub">没有符合条件的读物。</p>':`<div class="shelf-empty"><i aria-hidden="true">▯ ▯ ▯</i><h3>书架还是空的</h3><button class="btn" data-action="book-shelf-tab" data-value="discover">发现读物</button>${typeof window.Android?.pickLocalBook==='function'?'<button class="small-link" data-action="import-local-book">从设备导入</button>':''}</div>`;
+    if(!works.length)list.innerHTML=total?'<p class="sub">没有符合条件的读物。</p>':
+      `<div class="shelf-empty">${icon('book',35)}<h3>书架还是空的</h3>
+       <p class="sub">搜索书名，或在发现页选一本喜欢的作品加入书架。</p>
+       <button class="btn" data-action="book-shelf-tab" data-value="discover">发现读物</button>
+       ${!webMode&&typeof window.Android?.pickLocalBook==='function'?'<button class="small-link" data-action="import-local-book">从设备导入</button>':''}</div>`;
   }
   const modes = $('.archive-view-controls');
   if (modes) {
@@ -228,6 +224,7 @@ function refreshOnlineShelf() {
     for (const option of modes.querySelectorAll('button')) {
       option.setAttribute('aria-pressed',String(option.dataset.value===archiveMode()));
     }
+    if(!modes.hidden)GlassMotion.update();
   }
   const results = $('#discover-book-results');
   if(webMode)return;
@@ -275,14 +272,14 @@ function bookArchiveDock(){
  return `<nav class="archive-dock" aria-label="小说导航">
   <button data-action="book-shelf-tab" data-value="discover" aria-pressed="${bookShelfTab==='discover'}">${icon('home',21)}<span>发现</span></button>
   <button data-action="book-shelf-tab" data-value="shelf" aria-pressed="${bookShelfTab==='shelf'}">${icon('book',21)}<span>书架</span></button>
-  ${novelAvailable()?`<button data-action="book-shelf-tab" data-value="sources" aria-pressed="${bookShelfTab==='sources'}">${icon('settings',21)}<span>书源</span></button>`:''}
  </nav>`;
 }
 
 const localBookFormats=()=>window.Android?.supportsLocalPdf?.()?'TXT / EPUB / PDF':'TXT / EPUB';
 
 function renderBooks() {
-  if(bookShelfTab==='sources')return webMode?renderWebSources():renderBookSources();
+  if(bookShelfTab==='sources')return renderBookSources();
+  if(state.readerPrefs?.wallpaper)prepareReaderWallpaper();
   const discovering = bookShelfTab === 'discover';
   $('#main').innerHTML = `<div class="reading-library ${webMode?'web-library':''}">
     <header class="archive-header">
@@ -293,7 +290,7 @@ function renderBooks() {
       </div>
     </header>
     <div class="shelf-query">${icon('search',20)}
-      <input id="book-shelf-search" type="search" placeholder="${webMode?'搜索网文书名或作者':'搜索书名、作者或关键词'}" aria-label="${webMode?'搜索网文':'搜索全部书籍'}" maxlength="100" enterkeyhint="search" value="${esc(shelfSearch)}">
+      <input id="book-shelf-search" type="search" placeholder="搜索书名、作者或关键词" aria-label="${webMode?'搜索网文':'搜索全部书籍'}" maxlength="100" enterkeyhint="search" value="${esc(shelfSearch)}">
     </div>
     <p class="error online-books-status" id="online-books-status" role="status"></p>
     ${discovering?`<div id="discover-matches" hidden></div><section id="discover-browse"><div id="discover-lead"></div>`:
@@ -322,13 +319,14 @@ function renderBooks() {
       '<section class="bookshelf" id="book-shelf-list" aria-label="按最近阅读排序"></section>'}
     ${bookArchiveDock()}
   </div>`;
-  if(webMode&&!webSources&&novelAvailable()){
+  GlassMotion.update();
+  if(webMode&&discovering&&!webSources&&novelAvailable()){
     const library=$('.reading-library');
     webCatalog().then(()=>{if(library.isConnected&&!shelfSearch)refreshOnlineShelf();}).catch(()=>{});
   }
   if(shelfSearch.trim())return requestShelfSearch();
   refreshOnlineShelf();
-  if (!webMode&&(discovering || onlineShelfIds().length)) loadOnlineCatalog();
+  if (!webMode&&(discovering||onlineShelfIds().some(id=>!state.onlineBookInfo?.[id]))) loadOnlineCatalog();
   if(discovering)queueLiveCatalog(0,true);
 }
 

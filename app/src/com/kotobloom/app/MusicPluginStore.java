@@ -18,6 +18,7 @@ final class MusicPluginStore {
     private static final Object LOCK=new Object();
     private static final String KEY_ALIAS="kotobloom.music-plugin.credentials";
     private final File root;
+    private final Context context;
     private final String kind;
     private final SharedPreferences trusted;
 
@@ -25,6 +26,7 @@ final class MusicPluginStore {
 
     MusicPluginStore(Context context,String kind){
         this.kind=kind;
+        this.context=context.getApplicationContext();
         String namespace=kind+"-plugins";
         root=new File(context.getFilesDir(),namespace);
         trusted=context.getSharedPreferences(namespace,Context.MODE_PRIVATE);
@@ -44,7 +46,26 @@ final class MusicPluginStore {
         }
     }
 
+    // Keep the migration marker out of the trusted plugin ID -> hash map.
+    private void ensureBundledMusic() throws Exception {
+        if(!"music".equals(kind))return;
+        synchronized(LOCK){
+            SharedPreferences seeds=context.getSharedPreferences("bundled-sources",Context.MODE_PRIVATE);
+            if(seeds.getBoolean("musicV1",false))return;
+            for(String name:new String[]{"incompetech","open-music","archive-audio"}){
+                byte[] bytes=MusicSource.bytes(context.getAssets().open("source-presets/"+name+".kotoplug"),MusicPluginPackage.LIMIT);
+                MusicPluginPackage pack=MusicPluginPackage.read(bytes);
+                if(trusted.contains(pack.id)||trusted.getAll().size()>=24)continue;
+                if(!pack.permissions.equals(Collections.singleton("network"))
+                        ||!pack.methods.equals(Collections.singleton("GET")))continue;
+                install(pack,bytes);
+            }
+            seeds.edit().putBoolean("musicV1",true).apply();
+        }
+    }
+
     JSONArray list() throws Exception {
+        ensureBundledMusic();
         JSONArray rows=new JSONArray();
         for(String id:new TreeSet<>(trusted.getAll().keySet())){
             try{rows.put(load(id).info());}

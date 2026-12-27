@@ -1,0 +1,181 @@
+/* Share the current scene's paper and action colors, without a second glass layer. */
+.food-page,
+#modal:has(.energy-range,.fit-capture-form) {
+  --diary-paper:color-mix(in srgb,var(--panel) 87%,var(--scene-paper));
+  --diary-tint:color-mix(in srgb,var(--scene-highlight) 9%,var(--diary-paper));
+  --diary-line:color-mix(in srgb,var(--ink) 15%,transparent);
+}
+.food-tools,.food-tools button {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.food-tools button {
+  justify-content:center;
+  flex-wrap:nowrap;
+  min-height:48px;
+  padding:8px 16px;
+  margin:0;
+  color:var(--ink);
+  border-radius:999px;
+  border:1px solid var(--diary-line);
+  background:var(--diary-paper);
+  font-size:.92rem;
+  font-weight:650;
+}
+#main .food-page .food-tools .fit-capture-button {
+  color:var(--on-action);
+  background:var(--action);
+  border-color:transparent;
+}
+.food-tools .fit-capture-button svg {color:inherit; flex:none}
+#main .food-heading {align-items:center}
+#main .food-page .food-training-entry,
+#main .food-page > .fitness-card {
+  border-radius:18px;
+  border:1px solid var(--diary-line);
+  background:color-mix(in srgb,var(--diary-paper) 86%,transparent);
+  box-shadow:none;
+  margin-block:0 18px;
+}
+body.reduce-transparency #main .food-page :is(.food-training-entry,.fitness-card) {background:var(--diary-paper)}
+#main .food-page .food-training-entry > summary {
+  background:transparent;
+  flex-wrap:wrap;
+  padding:6px 14px;
+  color:var(--ink);
+}
+#main .food-page .food-training-entry > summary > span {min-width:max-content}
+#main .food-page .food-training-entry > summary > span::before {color:var(--accent)}
+#main .food-page .food-training-entry > summary button {min-height:48px}
+#main .food-page .food-training-entry .fitness-card {
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  margin:0;
+  padding-block-start:0;
+}
+.food-training-entry .fitness-head {display:none}
+.food-training-entry .fitness-views {margin-top:4px}
+#main .food-page .fitness-views {
+  border:0;
+  background:color-mix(in srgb,var(--ink) 7%,transparent);
+  border-radius:16px;
+}
+#main .food-page .fitness-views .fitness-chip {
+  color:var(--muted);
+  background:transparent;
+  min-height:44px;
+  border-radius:13px;
+}
+#main .food-page .fitness-views .fitness-chip[aria-pressed=true] {
+  color:var(--ink);
+  background:var(--diary-paper);
+  box-shadow:0 2px 6px #16172114;
+}
+#main .food-page .fitness-balance {background:var(--diary-tint);border:0}
+#main .food-page .fitness-metrics > div {background:var(--diary-paper);border-color:var(--line)}
+#main .food-page :is(.intake-title,.intake-macro:not(.intake-macro-head),.food-meal-head h2,.intake-card,.food-date) {color:var(--ink)}
+#main .food-page .food-date {background:var(--diary-paper)}
+@media(max-width:650px) {
+  #main .food-page .food-tools {width:100%;justify-content:space-between}
+  #main .food-page .food-tools button {padding-inline:10px;gap:5px}
+  #main .food-page .food-tools .food-date {flex:1}
+  #main .food-page .food-training-entry {margin:0}
+  #main .food-page .food-training-entry > summary {padding:5px 8px;gap:4px;font-size:.9rem}
+}
+
+/* AI log */
+body[data-theme] #modal:has(#fit-capture-form) {
+  background:var(--diary-paper);
+  width:min(550px,calc(100% - 20px - var(--safe-left) - var(--safe-right)));
+}
+#modal:has(#fit-capture-form) .food-dialog-head {background:var(--diary-paper);padding-bottom:2px}
+#modal:has(#fit-capture-form) h2,
+#fit-capture-form :is(.capture-date,summary) {display:flex;align-items:center;gap:8px}
+#fit-capture-form .capture-date {font-size:.9rem;color:var(--muted);margin-bottom:6px}
+#modal:has(#fit-capture-form) h2 svg,#fit-capture-form svg {color:var(--accent)}
+#modal #fit-capture-form label {margin:2px 0 -3px}
+#modal #fit-capture-form textarea {
+  background:var(--panel-raised);
+  border:1px solid var(--diary-line);
+  margin:0;
+}
+#fit-capture-form textarea::placeholder {color:var(--muted);opacity:1}
+#modal #fit-capture-form .capture-examples button {
+  min-height:48px;
+  font-weight:600;
+  font-size:.9rem;
+  color:var(--ink);
+  background:var(--diary-tint);
+  border-radius:12px;
+}
+#modal #fit-capture-form .capture-examples button:active {background:var(--accent-soft)}
+#modal #fit-capture-form .capture-lookup,
+#modal #fit-capture-form .capture-lookup summary {padding:0;margin:0;background:none;color:var(--ink)}
+#fit-capture-form .capture-lookup summary::after {
+  content:"";
+  width:7px;
+  height:7px;
+  margin-inline:auto 7px;
+  transform:rotate(45deg);
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+}
+#fit-capture-form .capture-lookup[open] summary::after {transform:rotate(225deg)}
+#fit-capture-form .capture-lookup .row {display:grid;grid-template-columns:minmax(0,1fr) auto}
+#fit-capture-form .capture-lookup input {min-width:0}
+#fit-capture-form .fit-capture-status {color:var(--ink)}
+#modal #fit-capture-form .actions {margin-top:2px}
+#modal #fit-capture-form .actions .btn {min-height:48px;margin:0}
+#modal #fit-capture-form .actions .btn.secondary {flex:.65 1 auto}
+
+/* Range selection and report */
+body[data-theme] #modal:has(.energy-range) {background:var(--diary-paper);padding:16px}
+#modal .energy-range {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+#modal .energy-range-head {grid-column:1/-1;padding-inline-end:42px}
+#modal .energy-range-head h2 {margin:0 0 4px;font-size:1.25rem}
+#modal .energy-range p {margin:0;line-height:1.55}
+.energy-range-selection {color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums}
+#modal .energy-range .food-calendar-body {padding:0}
+#modal .energy-range .food-calendar-head {background:var(--diary-tint)}
+#modal .energy-range button[aria-disabled=true] {opacity:.4;cursor:default}
+#modal .energy-range .food-calendar-day[aria-pressed=true] {
+  background:var(--diary-tint);
+  border-color:transparent;
+  border-radius:6px;
+}
+#modal .energy-range .food-calendar-day[data-endpoint] {
+  color:var(--on-action);
+  background:var(--action);
+  border-radius:14px;
+}
+.energy-range [data-endpoint] .food-calendar-marks i {background:currentColor}
+.energy-range-summary {min-width:0;display:grid;align-content:start;gap:10px}
+.energy-range-report dl {margin:0 0 10px}
+.energy-range-report dl > div {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 8px;
+  padding:12px 0;
+  border-block-end:1px solid var(--diary-line);
+}
+.energy-range-report dt {font-weight:600;font-size:.91rem}
+.energy-range-report small {font-weight:400;margin-inline-start:6px;color:var(--muted)}
+.energy-range-report dd {margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.energy-range-report [data-energy=difference] {color:var(--accent)}
+#modal .energy-range-summary .sub {font-size:.84rem}
+#modal .energy-range-report p+p {margin-top:8px}
+@media(min-width:750px) {
+  body[data-theme] #modal:has(.energy-range) {width:min(820px,calc(100% - 32px - var(--safe-left) - var(--safe-right)));max-width:none;padding:24px}
+  #modal .energy-range {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px 26px}
+  .energy-range-summary {border-inline-start:1px solid var(--diary-line);padding-inline-start:24px}
+}
+@media(max-width:749px) {
+  #modal .energy-range .food-calendar-day {height:clamp(38px,5.5dvh,48px)}
+  .energy-range-report dl > div {padding-block:8px}
+  .energy-range-summary {gap:6px}
+}

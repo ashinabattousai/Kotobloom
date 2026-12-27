@@ -1,7 +1,12 @@
 package com.kotobloom.app;
 
 import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Environment;
 import android.webkit.WebSettings;
 import java.io.*;
 import java.net.*;
@@ -125,11 +130,55 @@ final class AnimeSources {
         return image;
     }
 
+    // Query only our own DownloadManager jobs. This also finds episodes saved by older builds.
+    private JSONObject downloads()throws Exception{
+        DownloadManager manager=activity.getSystemService(DownloadManager.class);
+        JSONArray items=new JSONArray();
+        String folder=android.os.Build.VERSION.SDK_INT>=29?"下载 / Download":
+            "Android/data/"+activity.getPackageName()+"/files/Download";
+        try(Cursor c=manager.query(new DownloadManager.Query())){
+            if(c==null)throw new IOException("无法读取系统下载记录。");
+            int id=c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID);
+            int title=c.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE);
+            int bytes=c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+            int total=c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+            int status=c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS);
+            int reason=c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON);
+            while(c.moveToNext()){
+                String label;boolean active=false,ready=false;
+                switch(c.getInt(status)){
+                    case DownloadManager.STATUS_RUNNING:label="下载中";active=true;break;
+                    case DownloadManager.STATUS_SUCCESSFUL:label="已完成";ready=true;break;
+                    case DownloadManager.STATUS_PAUSED:
+                        active=true;
+                        switch(c.getInt(reason)){
+                            case DownloadManager.PAUSED_QUEUED_FOR_WIFI:label="等待 Wi-Fi";break;
+                            case DownloadManager.PAUSED_WAITING_FOR_NETWORK:label="等待网络";break;
+                            default:label="已暂停，等待重试";
+                        }
+                        break;
+                    case DownloadManager.STATUS_FAILED:
+                        switch(c.getInt(reason)){
+                            case DownloadManager.ERROR_INSUFFICIENT_SPACE:label="下载失败，空间不足";break;
+                            case DownloadManager.ERROR_FILE_ALREADY_EXISTS:label="下载失败，已有同名文件";break;
+                            default:label="下载失败，请重新选集下载";
+                        }
+                        break;
+                    default:label="排队中";active=true;
+                }
+                items.put(new JSONObject().put("id",c.getLong(id)).put("title",c.getString(title))
+                    .put("status",label).put("ready",ready).put("active",active)
+                    .put("bytes",c.getLong(bytes)).put("total",c.getLong(total)));
+            }
+        }
+        return new JSONObject().put("folder",folder).put("items",items);
+    }
+
     JSONObject command(String action,JSONObject input)throws Exception{
         JSONObject out=new JSONObject();
         String name=input.optString("name");
         switch(action){
-            case "animeRules":return out.put("rules",rules()).put("index",new JSONArray(prefs.getString("index","[]")));
+            case "animeRules":return out.put("rules",rules()).put("bundled",new JSONArray(builtins.keySet())).put("index",new JSONArray(prefs.getString("index","[]")));
             case "animeCalendar":{
                 String agent="ashinabattousai/Kotobloom (Android; https://github.com/ashinabattousai/Kotobloom)";
                 byte[] bytes;
@@ -166,6 +215,21 @@ final class AnimeSources {
                 if(ref.isEmpty())ref=rule.getString("baseURL");
                 return out.put("text",new String(request(url,rule.optString("userAgent"),ref,input.optString("body"),3000000),StandardCharsets.UTF_8));
             }
+            case "animeDownloads":return downloads();
+            case "animeDownloadOpen":{
+                Intent intent;
+                if(input.has("id")){
+                    Uri file=activity.getSystemService(DownloadManager.class).getUriForDownloadedFile(input.getLong("id"));
+                    if(file==null)throw new IOException("文件尚未下载完成或已移除。");
+                    intent=new Intent(Intent.ACTION_VIEW).setDataAndType(file,"video/mp4")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                }else intent=new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+                try{activity.startActivity(intent);}
+                catch(android.content.ActivityNotFoundException|SecurityException e){
+                    throw new IOException(input.has("id")?"请用文件管理器打开已下载的视频。":"请在文件管理器中查看下载目录。");
+                }
+                return out;
+            }
             case "animeDownload":{
                 JSONObject item=episodes.get(input.getString("id"));
                 if(item==null||!item.optBoolean("direct"))throw new IOException("请重新选择可下载的 MP4 线路。");
@@ -175,15 +239,15 @@ final class AnimeSources {
                 String title=input.optString("title","番剧").replaceAll("[^\\p{L}\\p{N} ._-]","_");
                 if(title.length()>60)title=title.substring(0,60);
                 String agent=rule.optString("userAgent"),ref=rule.optString("referer");
-                android.app.DownloadManager.Request req=new android.app.DownloadManager.Request(android.net.Uri.parse(url.toString()))
+                DownloadManager.Request req=new DownloadManager.Request(Uri.parse(url.toString()))
                     .setTitle(title).setMimeType("video/mp4")
-                    .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                     .addRequestHeader("User-Agent",agent.isEmpty()?ua:agent)
                     .addRequestHeader("Referer",ref.isEmpty()?rule.getString("baseURL"):ref);
-                if(input.optBoolean("wifi",true))req.setAllowedNetworkTypes(android.app.DownloadManager.Request.NETWORK_WIFI);
-                if(android.os.Build.VERSION.SDK_INT>=29)req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,title+".mp4");
-                else req.setDestinationInExternalFilesDir(activity,android.os.Environment.DIRECTORY_DOWNLOADS,title+".mp4");
-                return out.put("download",activity.getSystemService(android.app.DownloadManager.class).enqueue(req));
+                if(input.optBoolean("wifi",true))req.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI);
+                if(android.os.Build.VERSION.SDK_INT>=29)req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,title+".mp4");
+                else req.setDestinationInExternalFilesDir(activity,Environment.DIRECTORY_DOWNLOADS,title+".mp4");
+                return out.put("download",activity.getSystemService(DownloadManager.class).enqueue(req));
             }
             case "animePrepare":{
                 find(name);

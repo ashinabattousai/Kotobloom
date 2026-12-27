@@ -54,6 +54,20 @@ struct Camera {
         V zoom=selected+V{0,1.85f,0}+up*(mix(-.202f,-.055f,wide)*span);
         aim=home*(1-detail)+zoom*detail;
     }
+    // Test the support points of the complete sleeve against the four
+    // homogeneous side planes of the vertex shader, before instancing.
+    bool visible(V at) const {
+        V p=at+V{0,1.85f,.04f}-aim;
+        float z=distance-p.dot(toward);
+        auto outside=[&](V axis,float limit){
+            V plane=axis+toward*limit;
+            float radius=2.51f*abs(plane.x)+1.86f*abs(plane.y)+.18f*abs(plane.z);
+            return p.dot(axis)-z*limit>radius;
+        };
+        V x=right*(2*distance/(span*aspect)),y=up*(2*distance/span);
+        return !outside(x,1+.16f*offset)&&!outside(x*(-1),1-.16f*offset)&&
+               !outside(y,1+.20f*offset)&&!outside(y*(-1),1-.20f*offset);
+    }
     // Same camera for picking and drawing. Intersect the real case bounds.
     float hit(V at,float x,float y,bool active,float yaw,float detail) const {
         V o=aim+toward*distance-at;
@@ -117,13 +131,37 @@ struct Mesh {
         uint32_t sizes[2];memcpy(sizes,raw,8);
         size_t bytes=size_t(sizes[0])*28;
         if(8+bytes+size_t(sizes[1])*4!=size_t(AAsset_getLength(f.get())))return false;
-        count=sizes[1];
+        return init(raw+8,bytes,raw+8+bytes,sizes[1]);
+    }
+    // Only the nearest sleeves expose the tiny latches. Use the same
+    // exterior dimensions, normals, lighting and printed surface elsewhere.
+    bool envelope(){
+        struct Vertex {V p,n; float part;};
+        Vertex vertices[24]; unsigned indices[36];
+        for(int side=0;side<6;side++){
+            int axis=side/2,a=(axis+1)%3,b=(axis+2)%3;
+            float sign=(side%2)?1.f:-1.f;
+            for(int i=0;i<4;i++){
+                float pos[3]={},normal[3]={};
+                normal[axis]=pos[axis]=sign;
+                pos[a]=(i&1)?1.f:-1.f;
+                pos[b]=(i&2)?1.f:-1.f;
+                vertices[side*4+i]={{2.5f*pos[0],1.85f*(pos[1]+1),.038f+.168f*pos[2]},
+                    {normal[0],normal[1],normal[2]},side==5?0.f:1.f};
+            }
+            const int order[]={0,1,2,2,1,3};
+            for(int i=0;i<6;i++)indices[side*6+i]=side*4+order[i];
+        }
+        return init(vertices,sizeof(vertices),indices,36);
+    }
+    bool init(const void* vertices,size_t bytes,const void* indices,GLsizei size){
+        count=size;
         GLuint vbo,ebo;
         glGenVertexArrays(1,&vao);glBindVertexArray(vao);
         glGenBuffers(1,&vbo);glBindBuffer(GL_ARRAY_BUFFER,vbo);
-        glBufferData(GL_ARRAY_BUFFER,bytes,raw+8,GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER,bytes,vertices,GL_STATIC_DRAW);
         glGenBuffers(1,&ebo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER,count*4,raw+8+bytes,GL_STATIC_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER,count*4,indices,GL_STATIC_DRAW);
         for(int i=0;i<3;i++){
             glEnableVertexAttribArray(i);
             glVertexAttribPointer(i,i==2?1:3,GL_FLOAT,GL_FALSE,28,reinterpret_cast<void*>(i*12L));
@@ -141,13 +179,13 @@ struct Mesh {
 };
 struct Renderer {
     GLuint program=0,artwork=0;
-    Mesh rack,hero;
+    Mesh rack,hero,distant;
     float detail=0,turn=0,spin=0,clock=0,angle=0,phase=0,lastRow=0;
     int image=-1,song=-1;
     Camera cam{};
     float pulseStart=-4,pulseRow=0;
     int previousFocus=-1;
-    vector<Card> cards;
+    vector<Card> cards,nearby;
     vector<Hit> pick;
     GLint loc(const char* name){return glGetUniformLocation(program,name);}
     void vector3(const char* name,V v){glUniform3f(loc(name),v.x,v.y,v.z);}
@@ -166,7 +204,7 @@ struct Renderer {
         GLint ok=0;glGetProgramiv(program,GL_LINK_STATUS,&ok);
         if(!ok)return false;
         glUseProgram(program);
-        if(!rack.load(am,"record/rack.bin"))return false;
+        if(!rack.load(am,"record/rack.bin")||!distant.envelope())return false;
         auto shell=asset(am,"record/archive-baked-surface.bin");
         auto field=asset(am,"record/archive-baked-light.bin");
         if(!shell || !field || AAsset_getLength(shell.get())!=4194304 || AAsset_getLength(field.get())!=1327104)return false;
@@ -178,7 +216,7 @@ struct Renderer {
         uint32_t black=0xff000000;
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,1,1,0,GL_RGBA,GL_UNSIGNED_BYTE,&black);
         glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
-        cards.reserve(225);pick.reserve(45);
+        cards.reserve(225);nearby.reserve(6);pick.reserve(45);
         return glGetError()==GL_NO_ERROR;
     }
     bool draw(AAssetManager* am,int w,int h,bool dark,float dt){
@@ -209,7 +247,7 @@ struct Renderer {
             previousFocus=focus;
         }
         V mainAt{};
-        cards.clear();pick.clear();
+        cards.clear();nearby.clear();pick.clear();
         if(abs(lastRow-s.row)>.0001f)lastMotion=clock;
         lastRow=s.row;
         for(int lane=-2;lane<=2;lane++) {
@@ -217,6 +255,7 @@ struct Renderer {
             for(int k=-21;k<=21;k++) {
                 float d=focus+k-s.row;
                 bool active=!k&&!lane;
+                if(!active && detail>=.999f)continue;
                 float breath=.075f*sinf(clock*.7854f+d*.30f-lane*.45f)+.027f*sinf(clock*.4833f-d*.17f+lane*.30f);
                 float y=-4.6f+wave(d)*strength+breath*.42f;
                 float age=clock-pulseStart;
@@ -234,15 +273,16 @@ struct Renderer {
                 V pos{lane*5.2f,y,d*.74f-2.17f};
                 if(active)mainAt=pos;
                 if(!lane)pick.push_back({pos,focus+k,active,turn,detail});
-                if(!active && detail<.999f)cards.push_back({pos,-ink});
+                if(!active)(!lane && abs(k)<=3 ? nearby : cards).push_back({pos,-ink});
             }
         }
         cam.set(float(w)/h,detail,turn,mainAt);
         glViewport(0,0,w,h);
         // Same tape colours as the Android header and the Flutter transport.
-        constexpr int palettes[][3]={{0xe5fbff,0x0b2a35,0x42ceda},{0xfff2d9,0x321d16,0xf4ad60},
-            {0xfff0ff,0x251e40,0xd697ef},{0xedf8ff,0x112741,0x68b4fc}};
-        const int* palette=palettes[clamp(theme.load()>>1,0,3)];
+        constexpr int palettes[][3]={{0xeef3ff,0x101c32,0x578ff2},{0xfff2d9,0x321d16,0xf4ad60},
+            {0xfff0ff,0x251e40,0xd697ef},{0xedf8ff,0x112741,0x68b4fc},
+            {0xfff7f1,0x0b0709,0xe60012},{0xe4f8ff,0x06123c,0x00ccff}};
+        const int* palette=palettes[clamp(theme.load()>>1,0,5)];
         auto colour=[](int rgb)->V{return V{float(rgb>>16),float(rgb>>8&255),float(rgb&255)}*(1.f/255);};
         V paper=colour(palette[dark?1:0]);
         vector3("paper",paper);vector3("accent",colour(palette[2]));
@@ -255,8 +295,12 @@ struct Renderer {
         glUniform1f(loc("yaw"),turn);glUniform1f(loc("angle"),angle);
         glUniform1f(loc("artReady"),s.song==image?1:0);
         Card actor{mainAt,1};
-        if(!cards.empty())rack.draw(cards.data(),cards.size());
         hero.draw(&actor,1);
+        if(!nearby.empty())rack.draw(nearby.data(),nearby.size());
+        cards.erase(remove_if(cards.begin(),cards.end(),[&](const Card& c){
+            return !cam.visible(c.at);
+        }),cards.end());
+        if(!cards.empty())distant.draw(cards.data(),cards.size());
         {
             lock_guard<mutex> guard(lockState);
             lastCamera=cam;
@@ -264,7 +308,9 @@ struct Renderer {
         }
         return glGetError()==GL_NO_ERROR;
     }
-    float lastMotion=0;
+    // A fresh scene has not been scrolled yet. Let the first Flutter layout
+    // share the GPU with the idle rack until there is real row movement.
+    float lastMotion=-1.f;
     int revision=-1;
     Cover upload;
 };

@@ -69,8 +69,9 @@ function positionToast(){
  }
  notice.style.setProperty('--toast-bottom',Math.max(0,Math.min(bottom,innerHeight-safeTop-height-8))+'px');
 }
-function toast(message){
+function toast(message,kind=''){
  const notice=$('#toast');
+ if(kind==='checkin')notice.dataset.kind='checkin';else delete notice.dataset.kind;
  notice.textContent=message;
  notice.classList.add('show');
  positionToast();
@@ -80,7 +81,7 @@ function toast(message){
  toastTimer=setTimeout(()=>{
   notice.classList.remove('show');
   toastResize.disconnect();
- },5500);
+ },kind==='checkin'&&PersonaUI.enabled(document.body.dataset.tapeTheme)?2400:5500);
 }
 function writeLearning(next) {
  try {
@@ -152,8 +153,9 @@ function nav(to, restoring=false, studyTrack=false){
  if(to!=='reader'&&to!=='settings'&&to!=='cover')reader=null;
  navigationVersion++;
  route=to;
+ const resetScroll=scrollY!==0||scrollX!==0;
  const rendered=render();
- window.scrollTo(0,0);
+ if(resetScroll)window.scrollTo(0,0);
  if(to==='lookup'){
   window.LiquidGlass?.morphSearch(searchOrigin);
  }
@@ -164,7 +166,10 @@ function nav(to, restoring=false, studyTrack=false){
 function applyAppearance(){
  applyStudyFonts();
  const tape=state.tapeTheme||'studio';
- if(document.body.dataset.tapeTheme!==tape)document.body.dataset.tapeTheme=tape;
+ if(document.body.dataset.tapeTheme!==tape){
+  document.body.dataset.tapeTheme=tape;
+ }
+ PersonaUI.scene(tape);
  window.applyTheme?.();
  const solid=state.appearance==='solid';
  if(document.body.dataset.glass!==state.appearance){
@@ -209,6 +214,7 @@ function render(){
  for(const b of $('#nav').querySelectorAll('button')){const active=b.dataset.value===activeRoute;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}
  const resources=prepareStudyRoute();
  if(resources){
+  syncRoomNavigation();
   $('#main').innerHTML=`<p class="sub" role="status">${resources.message}</p>`;
   syncTypingContext();
   syncStudyClock();
@@ -219,7 +225,7 @@ function render(){
   });
  }
  const ready=(routeViews[route]||renderStudyHome)();
- syncRoomNavigation();musicMini();syncRecordMini();syncTypingContext();syncStudyClock();window.LiquidGlass?.refresh();
+ syncRoomNavigation();musicMini();syncRecordMini();syncTypingContext();syncStudyClock();window.LiquidGlass?.schedule();
  return ready;
 }
 function heading(title){return `<h1 class="page-title">${esc(title)}</h1>`;}
@@ -281,10 +287,6 @@ function generateDialog(){if(generating)return toast('主题词卡正在生成�
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el||el.disabled)return;const a=el.dataset.action,v=el.dataset.value;
  if(a==='study-resources-retry')return render();
  if(a==='practice-detail-back')return closePracticeDetail();
- if(a==='record-sources'&&route==='rhine'&&recordCanOnline()){
-  $('.quick-tools').open=false;
-  return openRhineSources();
- }
  if(a==='rhine-manage-local'&&route==='rhine')return manageRhineLocal();
  if(a==='rhine-remove-local'&&route==='rhine')return removeRhineLocal(v);
  if(a==='rhine-import-audio'&&route==='rhine'){
@@ -378,7 +380,7 @@ function useRestoredLearning(imported) {
 }
 window.NativeEvent=(name,value)=>{
  if(name==='rhineSearch'&&route==='rhine'&&!$('#modal').open){openMusicSearch();return;}
- if(name==='rhineSources' && route==='rhine' && recordCanOnline() && !$('#modal').open){openRhineSources();return;}
+ if(name==='rhineSources' && route==='rhine' && !$('#modal').open){openRhineImports();return;}
  if(name==='rhineNow'){renderRhineIsland(value);return;}
  if(name==='rhineReturn'){nav('music');return;}
  if(name==='rhineSurfaceReady'){rhineSurfaceReady=true;document.querySelector('#rhine-panel')?.replaceChildren();return;}
@@ -433,7 +435,7 @@ window.appBack=()=>{
      clearShelfSearch();return true;
    }
  }
- if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='library')return recordMode(['lyrics','focus','practicePlay'].includes(recordRoom.mode)?'play':'library');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
+ if(collapseLessonPlayer())return true;if(window.BookReader?.back())return;if(route==='books'&&bookShelfTab==='sources'){if(!sourceBack())selectBookShelf('shelf');return;}if(route==='reader')return closeReader();if(route==='cover')return closeCoverEditor();if(route==='settings'&&window.backSourceHub?.())return true;if(route==='settings'){nav(settingsOrigin,true);window.scrollTo(0,settingsScroll);return;}if(route==='theater'&&backTheater())return;if(route===personalRoute)return backPersonalListening();if(route==='music'&&recordRoom.mode!=='library')return recordMode(['lyrics','focus','practicePlay'].includes(recordRoom.mode)?'play':'library');if(route==='skill-review'||route==='accent')return closePracticeDetail();if(route==='training'&&trainingSelected)return closeTrainingDetail();if(route==='words'&&review){const back=review.returnRoute||'words';review=null;return nav(back);}if(route==='words'&&!catalogOverview)return showLibraryOverview();if(route==='listen'){if(lessonId)return closeLesson();if(lessonHubFromLibrary)return nav('words');}if(dailyScene&&route==='home'){dailyScene=null;return nav('home');}if(route==='training')return nav(trainingReturnRoute);if(route==='lookup'||route==='typing'){const back=returnRoutes[route],position=returnScrolls[route];nav(back,true);window.scrollTo(0,position);return;}if(route!=='home')return nav('home');if(native)Android.minimize();};
 let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingClientRect();return e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom;};$('#modal').addEventListener('pointerdown',e=>{backdropDown=e.target===$('#modal')&&outsideModal(e);});$('#modal').addEventListener('click',e=>{if(backdropDown&&e.target===$('#modal')&&outsideModal(e))closeDialog();backdropDown=false;});$('#modal').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});
 render();initStudyLog();startCloudAccountSync();startAppUpdates();
 window.addEventListener('resize',syncLessonPlayer);

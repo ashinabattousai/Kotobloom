@@ -121,6 +121,10 @@ From Uiverse.io by Galahhad - https://uiverse.io/Galahhad/strong-squid-82
 
 MIT License, Copyright (c) https://youtu.be/S6T6hrc8cQo, Galahhad (Galahad)
 
+Qyin Liquid Glass 3.0.1 — https://github.com/Qyin24/qyin-liquid-glass
+
+The spring and continuous gesture handling in glass-motion.js are adapted from Qyin Liquid Glass. Copyright (c) 2026 Qyin24. MIT license included in qyin-liquid-glass.txt.
+
 From Uiverse.io by chase2k25 - https://uiverse.io/chase2k25/slimy-chipmunk-97
 
 MIT License, Copyright (c) chase2k25 (chandu.exe)
@@ -170,3 +174,10 @@ Reader lookup tables are extracted, reordered, filtered and compressed from the 
 - EDICT2, Electronic Dictionary Research and Development Group, https://www.edrdg.org/ (JMdict.txt, CC BY-SA 4.0). Chinese-Japanese reverse index from chinese-ja.json (chinese-ja-license.txt).
 - English synonyms and sense labels from Wordset by Wordset, Inc. and Princeton WordNet 3.0, https://github.com/wordset/wordset-dictionary (Wordset.txt, CC BY-SA 4.0).
 - General American IPA and OpenCC character conversion notices in reader-phonetics.txt.
+
+## Optional Persona 5 Royal and Persona 3 Reload interface themes
+These are unofficial interface themes. The game names identify the design references. The standard distribution includes only the interface resources listed below. An optional personal build can display local static wallpapers. Wallpaper art © ATLUS © SEGA. Keep personal files and builds private. For the wallpaper collections see [Persona 5](https://atlus.com/persona5/sacWAHRDkr7rZwWQ/), [Persona 5 Strikers](https://atlus.com/persona-5-strikers-digital-wallpaper-collection/) and [Persona 3 Reload](https://p-ch.jp/news/15777/). The interface licenses below do not cover these images.
+
+- Adapted palette, clipped edges and motion ideas from Osama Alyousef's Persona5 Design System (MIT), https://github.com/osalyousef/Persona5-Design-System/blob/d1d9821fc7bae850cba5702faf8728591c32c4ba/tokens.css and Varad Dorle's Persona Portfolio (MIT), https://github.com/varaddorle007/persona-portfolio/blob/58eaa35981a6a23738e793c9deadbd8abe3240b4/css/style.css. See persona-design-MIT.txt.
+- Carnival mask, Headphones and Jack plug by Delapouite (https://delapouite.com/) for Game-icons.net, licensed under CC BY 3.0, https://creativecommons.org/licenses/by/3.0/. The SVGs in media/scene-p5r.svg and media/scene-p3r.svg recolor, transform, outline and combine the icons with new backgrounds. Source files at https://github.com/game-icons/icons/tree/82d948812bfe3f269ef8f731dcdb07b08160edc4/delapouite.
+- Anton, Bangers and Barlow Condensed Black Italic distributed unmodified through Google Fonts under the SIL Open Font License 1.1. See fonts/anton-OFL.txt, fonts/bangers-OFL.txt and fonts/barlowcondensed-OFL.txt. Download URLs and hashes are in manifest.json.

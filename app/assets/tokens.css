@@ -38,9 +38,9 @@ body {
   --line: rgba(24, 46, 72, 0.09);
   --line-strong: rgba(24, 46, 72, 0.15);
 
-  --accent: #0b6bcb;
+  --accent: #0b69c7;
   --accent-soft: #e2eefc;
-  --action: #0b6bcb;
+  --action: #0b69c7;
   --on-action: #ffffff;
   --green: var(--accent);
   --lime: var(--accent-soft);
@@ -125,75 +125,75 @@ body[data-theme="dark"] {
   --wash-bottom: rgba(26, 78, 86, 0.28);
 }
 
-/* Studio — Hatsune Miku / Future Mint */
+/* Studio — Morning Blue */
 body[data-tape-theme="studio"] {
-  --bg: #eaf5f3;
-  --cover-a: #39c5bb;
+  --bg: #eef5ff;
+  --cover-a: #4d9af6;
   --cover-b: #ff7eb6;
-  --blob-1: #7ee6da;
+  --blob-1: #95d5ff;
   --blob-2: #c9b8ff;
   --blob-3: #ffb3d4;
   --blob-4: #9fdcff;
   --pop-accent: #b3417b;
-  --tint: #1e6e7847;
-  --surface: rgba(252, 255, 254, 0.97);
-  --surface-soft: rgba(220, 241, 236, 0.72);
-  --panel: #f7fcfa;
+  --tint: #224e8a38;
+  --surface: rgba(251, 253, 255, 0.97);
+  --surface-soft: rgba(222, 236, 255, 0.72);
+  --panel: #f7faff;
   --panel-raised: #ffffff;
   --card: rgba(255, 255, 255, 0.72);
   --stage-bg: rgba(255, 255, 255, 0.75);
-  --ink: #12332e;
-  --muted: #44625d;
-  --line: rgba(18, 58, 52, 0.09);
-  --line-strong: rgba(18, 58, 52, 0.15);
-  --accent: #096a5e;
-  --accent-soft: #dcf1ec;
-  --action: #096a5e;
+  --ink: #142a4b;
+  --muted: #405675;
+  --line: rgba(23, 55, 102, 0.09);
+  --line-strong: rgba(23, 55, 102, 0.15);
+  --accent: #1658ad;
+  --accent-soft: #deecff;
+  --action: #1658ad;
   --on-action: #ffffff;
-  --tool-bg: rgba(250, 255, 253, 0.56);
+  --tool-bg: rgba(249, 252, 255, 0.56);
   --lens-bg: rgba(255, 255, 255, 0.80);
-  --wash-left: rgba(138, 226, 210, 0.44);
+  --wash-left: rgba(136, 195, 255, 0.44);
   --wash-right: rgba(214, 194, 242, 0.38);
-  --wash-bottom: rgba(170, 232, 224, 0.32);
-  --cover-start: #cceee7;
+  --wash-bottom: rgba(181, 214, 255, 0.32);
+  --cover-start: #d2e8ff;
   --cover-end: #e2d5f4;
-  --cover-ink: #123833;
-  --cover-muted: #385b55;
+  --cover-ink: #172f53;
+  --cover-muted: #405676;
   --cover-detail: #a14d70;
 }
 body[data-tape-theme="studio"][data-theme="dark"] {
-  --bg: #0f1f1e;
-  --cover-a: #39c5bb;
+  --bg: #101729;
+  --cover-a: #4d9af6;
   --cover-b: #ff7eb6;
-  --blob-1: #0f6e7a;
-  --blob-2: #4b2c7a;
-  --blob-3: #7a2c5a;
+  --blob-1: #214d80;
+  --blob-2: #483972;
+  --blob-3: #623b64;
   --blob-4: #233970;
   --pop-accent: #ff9bc8;
   --tint: #0007;
-  --surface: rgba(24, 45, 43, 0.97);
-  --surface-soft: rgba(34, 60, 57, 0.72);
-  --panel: #172b29;
-  --panel-raised: #1f3835;
-  --card: rgba(23, 43, 41, 0.68);
-  --stage-bg: rgba(23, 43, 41, 0.72);
-  --ink: #ebf8f5;
-  --muted: #adc8c2;
-  --line: rgba(206, 246, 236, 0.10);
-  --line-strong: rgba(206, 246, 236, 0.17);
-  --accent: #7ce6d3;
-  --accent-soft: #1d443e;
-  --action: #7ce6d3;
-  --on-action: #0a2c26;
-  --tool-bg: rgba(24, 46, 44, 0.58);
-  --lens-bg: rgba(196, 255, 242, 0.14);
-  --wash-left: rgba(22, 92, 82, 0.40);
+  --surface: rgba(23, 32, 52, 0.97);
+  --surface-soft: rgba(38, 51, 77, 0.72);
+  --panel: #172238;
+  --panel-raised: #202f4a;
+  --card: rgba(23, 34, 56, 0.68);
+  --stage-bg: rgba(23, 34, 56, 0.72);
+  --ink: #edf4ff;
+  --muted: #b6c7e2;
+  --line: rgba(206, 222, 246, 0.10);
+  --line-strong: rgba(206, 222, 246, 0.17);
+  --accent: #9dd5ff;
+  --accent-soft: #223e60;
+  --action: #9dd5ff;
+  --on-action: #0b2338;
+  --tool-bg: rgba(24, 34, 57, 0.58);
+  --lens-bg: rgba(196, 220, 255, 0.14);
+  --wash-left: rgba(35, 71, 120, 0.40);
   --wash-right: rgba(68, 50, 104, 0.34);
-  --wash-bottom: rgba(20, 74, 70, 0.30);
-  --cover-start: #1a4b43;
+  --wash-bottom: rgba(37, 54, 97, 0.30);
+  --cover-start: #1b3c62;
   --cover-end: #383252;
-  --cover-ink: #effcf8;
-  --cover-muted: #cbe2dc;
+  --cover-ink: #edf5ff;
+  --cover-muted: #cedef1;
   --cover-detail: #f5b2ce;
 }
 
@@ -348,7 +348,7 @@ body {
   --foil: color-mix(in srgb, var(--panel-raised) 72%, transparent);
   --sheet: color-mix(in srgb, var(--panel) 66%, transparent);
   --frame: color-mix(in srgb, var(--panel-raised) 88%, white);
-  --pattern: radial-gradient(circle,#0a677a 1px,transparent 1.5px) 0 0/12px 12px,repeating-linear-gradient(4deg,transparent 0 9px,#447979 10px,transparent 11px 21px);
+  --pattern: radial-gradient(circle,#19529a 1px,transparent 1.5px) 0 0/12px 12px,repeating-linear-gradient(4deg,transparent 0 9px,#45658f 10px,transparent 11px 21px);
 }
 body[data-theme="dark"] { --frame: #ffffff38; }
 body[data-tape-theme=clubroom] { --pattern: repeating-linear-gradient(0deg,#88451e 0 1px,transparent 1px 12px),repeating-linear-gradient(90deg,#88451e 0 1px,transparent 1px 12px); }

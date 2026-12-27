@@ -12,20 +12,6 @@ function recordCanPlugins(){
  return recordCanOnline()&&Android.musicOnlineVersion()>=3;
 }
 
-function renderMusicPlugins(target){
- const state=musicPlugins;
- const active=state.items.find(item=>item.id===state.id);
- target.innerHTML=`<div class="record-source-title"><h2>自定义音源</h2><div>
-  ${recordSourceButton('showNavidrome','Navidrome')}${recordSourceButton('showLx','洛雪音源')}
-  ${recordSourceButton('pluginPick','导入插件')}</div></div>
-  <div class="row wrap">${publicMusicPresets.filter(([,id])=>!state.items.some(item=>item.id===id))
-    .map(([key,,name])=>recordSourceButton('pluginPreset','添加 '+name,key)).join('')}</div>
-  <p class="record-source-status" role="status">${esc(state.message)}</p>
-  ${state.items.length?`<div class="record-plugin-list">${state.items.map(pluginRow).join('')}</div>`:
-   '<p class="record-source-placeholder">选择自己信任的 .kotoplug 文件。</p>'}
-  ${active&&!active.unavailable?pluginResultsMarkup(active):''}`;
-}
-
 function pluginRow(source){
  const account=musicPlugins.account.get(source.id);
  return `<article class="record-plugin-row"><div><strong data-user-copy>${esc(source.name)}</strong>
@@ -67,7 +53,7 @@ function browseMusicPlugin(action,args={},page=1){
 }
 
 function showPluginTrust(info){
- if(route!=='rhine'&&(route!=='music'||recordRoom.mode!=='online')){recordCommand('pluginDiscard',info.ticket);return;}
+ if(!$('#source-hub-music')){recordCommand('pluginDiscard',info.ticket);return;}
  let approved=false;
  dialog(`<h2>确认音乐插件</h2><p data-user-copy><strong>${esc(info.name)}</strong> ${esc(info.version)}</p>
   <p class="sub">文件 SHA-256 校验通过</p>
@@ -239,7 +225,8 @@ document.addEventListener('click',event=>{
  const row=musicPlugins.itemsPage[Number(button.dataset.pluginResult)];
  if(!row)return;
  if(row.type==='song'){
-  if(route==='rhine')return playRhineSource('rhinePluginPlay',row.id);
+  if(route==='rhine'||(route==='settings'&&Android.hasEmbeddedRhine?.()))return playRhineSource('rhinePluginPlay',row.id);
+  if(route==='settings')nav('music');
   recordCommand('pluginPlay',row.id);recordMode('play');return;
  }
  if(row.type==='lyrics'){

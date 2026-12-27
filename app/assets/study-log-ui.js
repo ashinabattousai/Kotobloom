@@ -204,7 +204,7 @@ function initStudyLog() {
         for(let n=0;n<8;n++){const petal=document.createElement('i');petal.className='petal';petal.ariaHidden='true';petal.textContent='✦';petal.style.setProperty('--dx',Math.round(45*Math.cos(n*Math.PI/4))+'px');petal.style.setProperty('--dy',Math.round(40*Math.sin(n*Math.PI/4))+'px');stamp.append(petal);}
         setTimeout(()=>{stamp.querySelectorAll('.petal').forEach(node=>node.remove());stamp.classList.remove('celebrate');},680);
       }
-      toast('今日已打卡。');
+      toast(PersonaUI.enabled(state.tapeTheme)?'今日已打卡':'今日已打卡。','checkin');
     }
   });
 }

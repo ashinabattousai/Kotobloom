@@ -13,6 +13,8 @@ const archiveResize = new ResizeObserver(entries=>{
   if (!view?.stage.isConnected) return;
   for (const {target,contentRect} of entries) {
     if (target!==view.stage) continue;
+    if(view.measuredWidth===contentRect.width)continue;
+    view.measuredWidth=contentRect.width;
     view.pitch=11+Math.max(14,Math.min(18,contentRect.width*.043));
     view.coverWidth=Math.max(100,Math.min(128,contentRect.width*.32));
     view.bookHeight=(view.coverWidth-20)*166/118+54;
@@ -68,11 +70,29 @@ function coverTile(book){
   const action=findReadingBook(book.id)?'book-open':'open-online-book';
   const label=progress!==null?progress+'%':position?'读到第 '+position+(book.id.startsWith('ln-')?' 章':' 页'):'未读';
   const tile=`<button class="shelf-tile" data-action="${action}" data-value="${esc(book.id)}">
-    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${book.web ? editionJacket(book) : book.jacket ? shelfArt(book) : onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
+    <span class="shelf-jacket" style="--cloth:${tone};--motif:${motif}%">${book.jacket ? shelfArt(book) : onlineCover({...book,author:book.author||'',cover:archiveBinding(book)})}
     <small>${label}</small></span><strong data-user-copy>${esc(book.title)}</strong>
     <span data-user-copy>${esc(book.author||book.source||'')}</span></button>`;
   if (!book.id.startsWith("ln-")) return tile;
   return `<div class="shelf-novel">${tile}<button class="shelf-chapters" data-action="novel-shelf-detail" data-value="${esc(book.id)}" aria-label="${esc(book.title)} 章节与缓存">···</button></div>`;
+}
+
+// Paint the visible rows first. A new search or channel replaces the grid
+// node, so a pending batch cannot leak into another collection.
+function renderShelfGrid(container,books){
+  const grid=document.createElement('div');
+  grid.className='shelf-grid';
+  container.replaceChildren(grid);
+  let cursor=0;
+  const paint=()=>{
+    if(!grid.isConnected)return;
+    const batch=window.Android?.startupInsets?10:24;
+    const end=cursor===0&&shelfReturn?.y>60?books.length:cursor+batch;
+    grid.insertAdjacentHTML('beforeend',books.slice(cursor,end).map(coverTile).join(''));
+    cursor=end;
+    if(cursor<books.length)requestAnimationFrame(paint);
+  };
+  paint();
 }
 
 function renderArchiveCollection(container,books,discovering) {
@@ -82,7 +102,7 @@ function renderArchiveCollection(container,books,discovering) {
     if(current)stopArchiveAnimation(view);
     archiveResize.disconnect();
     activeArchive=null;
-    container.innerHTML='<div class="shelf-grid">'+books.map(coverTile).join('')+'</div>';
+    renderShelfGrid(container,books);
     return;
   }
   if (!books.length || archiveMode()==='list') {
@@ -113,7 +133,7 @@ function renderArchiveCollection(container,books,discovering) {
       <output aria-live="polite"></output>
       <button type="button" class="archive-icon" data-action="book-archive-step" data-value="1" aria-label="下一本">${icon('arrow',18)}</button>
     </div>
-    ${discovering||webMode?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">发现更多读物 →</button></header><div>${['夏目 漱石','太宰 治','宮沢 賢治'].map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="ja">${author}</button>`).join('')}</div></section>`}
+    ${discovering?'':`<section class="shelf-next"><header><h3>下一本读什么</h3><button class="small-link" data-action="book-shelf-tab" data-value="discover">发现更多读物 →</button></header><div>${(webMode?['西游记','第四嫌疑人','神异集']:['夏目 漱石','太宰 治','宮沢 賢治']).map(author=>`<button type="button" data-action="book-discover-author" data-value="${author}" lang="${webMode?'zh-CN':'ja'}">${author}</button>`).join('')}</div></section>`}
   </div>`;
   const stage=container.querySelector('.archive-stage'), deck=stage.firstElementChild;
   const parts=document.createElement('template');
@@ -190,16 +210,17 @@ function paintArchive(view,force=false) {
       node.id=book.id;node.book=book;
       element.dataset.binding=archiveBinding(book);
       element.style.setProperty('--cloth',bookCloth(book).tone);
+      node.spine.lang=node.title.lang=node.author.lang=book.web?'zh-CN':'ja';
       node.spine.textContent=book.title;
       element.querySelector('.shelf-no').textContent=String(archiveIndex(lane,view.books.length)+1).padStart(2,'0');
       const face=element.querySelector('.archive-volume-cover');
       face.querySelector('.shelf-art')?.remove();
-      if(book.web||book.jacket)face.insertAdjacentHTML('beforeend',book.web?editionJacket(book):shelfArt(book));
-      element.classList.toggle('illustrated',!!(book.web||book.jacket));
+      if(book.jacket)face.insertAdjacentHTML('beforeend',shelfArt(book));
+      element.classList.toggle('illustrated',!!book.jacket);
       node.title.textContent=book.title;
       node.author.textContent=book.author||'';
       const number=archiveIndex(lane,view.books.length)+1;
-      node.code.textContent=(book.web?'网文':'文庫')+'  /  '+String(number).padStart(3,'0');
+      node.code.textContent='文庫  /  '+String(number).padStart(3,'0');
     }
     const distance=lane-view.position;
     const weight=Math.abs(distance)<1.48 ? Math.cos(distance*Math.PI/2.96)**2 : 0;
@@ -396,8 +417,8 @@ function shelfCaption(book) {
   const meta=read?(part || ('第 '+page+(book.id.startsWith('ln-')?' 章':' 页'))):'未读';
   const action=findReadingBook(book.id)?'book-open':'open-online-book';
   return `<div class="edition-info">
-    <div class="edition-overline">KOTOBLOOM　/　${book.web?'网 文':'文 庫'}</div>
-    <h2 lang="ja">${esc(book.title)}</h2>
+    <div class="edition-overline">KOTOBLOOM　/　文 庫</div>
+    <h2 lang="${book.web?'zh-CN':'ja'}">${esc(book.title)}</h2>
     <p>${esc(book.author||book.source||'')}</p>
     <div class="edition-meta"><span>${esc(meta)}</span><span>${count&&read?Math.round(100*page/count)+'%':count?count+(book.web?' 章':' 页'):''}</span></div>
     <progress aria-label="阅读进度" value="${page}" max="${count||Math.max(1,page)}"></progress>

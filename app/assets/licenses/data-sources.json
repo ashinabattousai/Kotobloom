@@ -1,4 +1,9 @@
 {
+  "fonts/anton.ttf": {"provider":"Anton Project Authors","license":"OFL-1.1","url":"https://fonts.gstatic.com/s/anton/v27/1Ptgg87LROyAm0K0.ttf"},
+  "fonts/bangers.ttf": {"provider":"Bangers Project Authors","license":"OFL-1.1","url":"https://fonts.gstatic.com/s/bangers/v25/FeVQS0BTqb0h60ACL5k.ttf"},
+  "fonts/barlowcondensed.ttf": {"provider":"Barlow Project Authors","license":"OFL-1.1","url":"https://fonts.gstatic.com/s/barlowcondensed/v13/HTxyL3I-JCGChYJ8VI-L6OO_au7B6xTrW3bWvA.ttf"},
+  "media/scene-p5r.svg": {"provider":"Delapouite, Game-icons.net and Kotobloom","license":"CC BY 3.0, see NOTICE.md","url":"https://game-icons.net/1x1/delapouite/carnival-mask.html"},
+  "media/scene-p3r.svg": {"provider":"Delapouite, Game-icons.net and Kotobloom","license":"CC BY 3.0, see NOTICE.md","url":"https://game-icons.net/1x1/delapouite/headphones.html"},
   "context-card-data.js": {"provider": "Kotobloom", "license": "Project-authored", "url": "https://github.com/ashinabattousai/Kotobloom"},
   "training-data.js": {"provider": "Kotobloom training catalog", "license": "See training source metadata and NOTICE.md", "url": "https://github.com/ashinabattousai/Kotobloom"},
   "work-data.js": {"provider": "Kotobloom work exercises", "license": "Project-authored", "url": "https://github.com/ashinabattousai/Kotobloom"},

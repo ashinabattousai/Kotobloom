@@ -52,7 +52,8 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>nav('home'));
     await page.locator('.dock-search').click();
     await page.locator('.lookup-empty').waitFor();
-    assert.equal(await page.locator('#lookup-input').evaluate(node=>node===document.activeElement),true);
+    assert.equal(await page.locator('#lookup-input').evaluate(e=>e===document.activeElement),false,'Opening does not summon the keyboard');
+ await page.locator('#lookup-input').click();assert.equal(await page.locator('#lookup-input').evaluate(node=>node===document.activeElement),true);
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(files.includes('library-data.js'),false,'Focusing an empty lookup must leave time for the keyboard');
 

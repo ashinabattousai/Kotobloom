@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 APP = Path(__file__).resolve().parents[1]
 PACKAGE = "com.kotobloom.app.rhinepreview"
 VERSION_CODE = 799871
-VERSION_NAME = f"0.{VERSION_CODE // 1000}.{VERSION_CODE % 1000:03d}"
+THEATER_VERSION_CODE = 799891
 RHINE = "rhine.music.database"
 NS = "http://schemas.android.com/apk/res/android"
 A = "{" + NS + "}"
@@ -108,7 +108,30 @@ def resources_info(tool, apk):
     return set(re.findall(r"^    resource (0x[0-9a-f]+) (\S+)", output, re.MULTILINE))
 
 
-def merge(rhine, shell, resources, dest, flutter, renderer):
+# Private still wallpaper files are opt-in for a local build. Keep the normal
+# distribution free of personal images, even when inputs/ is populated.
+WALLPAPERS = ("p5-joker", "p5-time", "p5-makoto", "p5-futaba",
+              "p3-hero", "p3-aigis", "p3-party", "p3-school")
+
+
+def add_examples(result, page, folder):
+    if page.count(b"</body>") != 1 or page.count(b"</head>") != 1:
+        raise ValueError("Cannot locate preview script entry points")
+    preview = page.replace(b"<html ", b'<html data-media-examples="examples/" data-example-room ', 1)
+    preview = preview.replace(b"</head>", b'<link rel="stylesheet" href="examples/media.css"></head>')
+    preview = preview.replace(b"</body>", b'<script src="examples/media.js"></script></body>')
+    result.writestr("assets/examples.html", preview, compress_type=ZIP_DEFLATED)
+    for name in ("media.css", "media.js"):
+        result.write(Path(__file__).parent / "persona-preview" / name, "assets/examples/" + name, ZIP_DEFLATED)
+    for stem in ("en-travel", "ja-culture"):
+        for suffix in (".mp4", ".png"):
+            path = folder / (stem + suffix)
+            if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size < 4 * 1024 * 1024:
+                raise ValueError(f"Missing or unsupported example {path.name}")
+            result.write(path, "assets/examples/" + path.name, ZIP_STORED)
+
+
+def merge(rhine, shell, resources, dest, flutter, renderer, wallpapers=None, examples=None):
     with ZipFile(rhine) as player, ZipFile(shell) as host, ZipFile(resources) as res, ZipFile(dest, "w") as result:
         names = set()
 
@@ -145,8 +168,28 @@ def merge(rhine, shell, resources, dest, flutter, renderer):
             name = info.filename
             if name == "classes.dex":
                 put(host, info, f"classes{dex}.dex")
+            elif (wallpapers or examples) and name == "assets/index.html":
+                page = host.read(info)
+                if page.count(b"<html ") != 1:
+                    raise ValueError("Missing HTML root in the Android shell")
+                if wallpapers:
+                    page = page.replace(b"<html ", b'<html data-persona-wallpapers="wallpapers/" ', 1)
+                if examples:
+                    add_examples(result, page, examples)
+                    page = page.replace(b"<html ", b"<html data-has-examples ", 1)
+                result.writestr(name, page, compress_type=ZIP_DEFLATED)
+                names.add(name)
             elif name.startswith("assets/") and not name.startswith("assets/vendor/rhine/"):
                 put(host, info, name)
+        if wallpapers:
+            for image in WALLPAPERS:
+                path = wallpapers / (image + ".jpg")
+                if path.is_symlink() or not path.is_file() or path.stat().st_size > 16 * 1024 * 1024:
+                    raise ValueError(f"Missing or unsupported local wallpaper {image}")
+                with path.open("rb") as source:
+                    if source.read(3) != b"\xff\xd8\xff":
+                        raise ValueError(f"Expected a JPEG wallpaper for {image}")
+                result.write(path, "assets/wallpapers/" + path.name, ZIP_STORED)
         result.write(renderer / "librecord.so", "lib/arm64-v8a/librecord.so", ZIP_STORED)
         for file in ("rack.bin", "case.bin", "archive-baked-surface.bin", "archive-baked-light.bin"):
             result.write(renderer / "record" / file, "assets/record/" + file, ZIP_STORED)
@@ -159,18 +202,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("artifact", "apktool", "shell", "sdk", "signing", "work", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--flutter-library", type=Path)
+    parser.add_argument("--flutter-library", type=Path, required=True)
     parser.add_argument("--renderer", type=Path)
+    parser.add_argument("--media-examples", type=Path, help="Optional local preview clips")
+    parser.add_argument("--personal-wallpapers", type=Path, help="Include local wallpaper images for personal use only")
     parser.add_argument("--record-library", type=Path, help="Rebuilt GLES renderer for the wide layout")
-    parser.add_argument("--theater-base", type=Path, help="Reuse the verified 799871 music binaries in Theater Preview")
+    parser.add_argument("--theater-base", type=Path, help="Reuse the verified 799871 record models in Theater Preview")
     args = parser.parse_args()
     if args.theater_base:
         if not args.record_library:
             parser.error("--theater-base requires --record-library")
         if sha(args.theater_base) != "84009970c11a45601ca07905861ea709517b529c95d2a1ffdbc0551185de6ae0":
             raise ValueError("Expected Kotobloom-Rhine-Native-799871.apk")
-    elif not args.flutter_library or not args.renderer:
-        parser.error("Supply both --flutter-library and --renderer, or --theater-base")
+    elif not args.renderer:
+        parser.error("Supply --renderer, or --theater-base with --record-library")
+    version = THEATER_VERSION_CODE if args.theater_base else VERSION_CODE
     if sha(args.artifact) != "12697ed01368429bbc74c51175c8ba291f2843e6cf300c1f57719a0db002221d":
         raise ValueError("Unexpected upstream build SHA-256")
     if sha(args.apktool) != "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423":
@@ -195,9 +241,7 @@ def main():
         if args.theater_base:
             args.renderer = stage / "renderer"
             (args.renderer / "record").mkdir(parents=True)
-            args.flutter_library = stage / "app.so"
             with ZipFile(args.theater_base) as base:
-                args.flutter_library.write_bytes(base.read("lib/arm64-v8a/libapp.so"))
                 shutil.copyfile(args.record_library, args.renderer / "librecord.so")
                 for name in base.namelist():
                     if re.fullmatch(r"assets/record/[\w-]+\.bin", name):
@@ -207,13 +251,13 @@ def main():
         run(aapt, "compile", "--legacy", "--dir", decoded / "res", "-o", stage / "res.zip")
         res = stage / "resources.apk"
         run(aapt, "link", "--no-auto-version", "--no-resource-deduping", "--no-resource-removal",
-            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", 799882 if args.theater_base else VERSION_CODE,
-            "--version-name", "0.799.882" if args.theater_base else VERSION_NAME, "-I", platform,
+            "--min-sdk-version", 28, "--target-sdk-version", 36, "--version-code", version,
+            "--version-name", f"0.{version // 1000}.{version % 1000:03d}", "-I", platform,
             "--manifest", decoded / "AndroidManifest.xml", "-o", res, stage / "res.zip")
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")
         unsigned, aligned, signed = (stage / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
-        merge(upstream, args.shell, res, unsigned, args.flutter_library, args.renderer)
+        merge(upstream, args.shell, res, unsigned, args.flutter_library, args.renderer, args.personal_wallpapers, args.media_examples)
         run(align, "-P", 16, 4, unsigned, aligned)
         run("java", "-jar", signer, "sign", "--ks", args.signing / "kotobloom.p12",
             "--ks-pass", "file:" + str((args.signing / "keystore-password.txt").resolve()),

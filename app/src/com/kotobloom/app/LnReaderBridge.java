@@ -173,10 +173,49 @@ final class LnReaderBridge {
         if(pending!=null&&pending.ticket.equals(ticket))pending=null;
     }
 
+    // Only APK assets with a fixed identity and allow-list. Registration never evaluates JS.
+    private void bundledBook(JSONObject plugins,String file,String id,String name,String host,
+                             String version,String... extraHosts) throws Exception{
+        if(plugins.has(id)||plugins.length()>=24)return;
+        for(Iterator<String> keys=plugins.keys();keys.hasNext();)
+            if(host.equalsIgnoreCase(plugins.getJSONObject(keys.next()).optString("host")))return;
+        byte[] bytes=MusicSource.bytes(context.getAssets().open("source-presets/"+file+".js"),SCRIPT_LIMIT);
+        String hash=MusicPluginPackage.hash(bytes);
+        OnlineBooks.writeCache(script(id,hash),bytes);
+        JSONArray hosts=new JSONArray().put(host);
+        for(String extra:extraHosts)hosts.put(extra);
+        plugins.put(id,new JSONObject().put("id",id).put("name",name).put("host",host).put("hosts",hosts)
+                .put("site","https://"+host).put("version",version).put("fingerprint",hash));
+    }
+
+    private static String opdsId(String address,String user){
+        return "opds-"+UUID.nameUUIDFromBytes((address+"\n"+user).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void bundledOpds(JSONObject feeds,String name,String url) throws Exception{
+        String id=opdsId(url,"");
+        if(feeds.has(id)||feeds.length()>=12)return;
+        for(Iterator<String> keys=feeds.keys();keys.hasNext();)
+            if(url.equals(feeds.getJSONObject(keys.next()).optString("url")))return;
+        feeds.put(id,new JSONObject().put("name",name).put("url",url).put("user","").put("password",""));
+    }
+
     private synchronized JSONObject sources() throws Exception{
         JSONObject config=config();
         JSONArray sites=new JSONArray(),libraries=new JSONArray();
         JSONObject plugins=group(config,"plugins"),feeds=group(config,"opds");
+        // One migration per vault, including existing installs. Respect later removals.
+        if(!config.optBoolean("bundledV1")){
+            bundledBook(plugins,"sf","sf-lightnovel","菠萝包轻小说","m.sfacg.com","1.0");
+            bundledBook(plugins,"narou","narou","小説を読もう！· 日文原作","ncode.syosetu.com","1.0","yomou.syosetu.com");
+            bundledBook(plugins,"cite","cite-preview","城邦讀書花園 · 小說試閱","www.cite.com.tw","1.0");
+            bundledBook(plugins,"kakuyomu","kakuyomu","Kakuyomu · カクヨム","kakuyomu.jp","1.0.1-koto.1");
+            bundledBook(plugins,"wanderinginn","wanderinginn","The Wandering Inn","wanderinginn.com","1.0.0");
+            bundledOpds(feeds,"维基文库 · 英语","https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml");
+            bundledOpds(feeds,"textos.info · 西班牙语","https://www.textos.info/novedades.atom");
+            bundledOpds(feeds,"The Anarchist Library · 英语","https://theanarchistlibrary.org/opds");
+            vault.write(CONFIG,config.put("bundledV1",true).toString());
+        }
         for(Iterator<String> keys=plugins.keys();keys.hasNext();){
             JSONObject row=plugins.getJSONObject(keys.next());
             sites.put(new JSONObject().put("id",row.getString("id")).put("name",row.getString("name"))
@@ -346,7 +385,7 @@ final class LnReaderBridge {
         String user=limit(input.optString("user"),120),password=limit(input.optString("password"),512);
         if(user.indexOf(':')>=0)throw new IOException("用户名不能包含冒号。");
         String title=limit(input.optString("name").trim(),100);
-        String id="opds-"+UUID.nameUUIDFromBytes((address+"\n"+user).getBytes(StandardCharsets.UTF_8));
+        String id=opdsId(address.toString(),user);
         JSONObject profile=new JSONObject().put("url",address.toString()).put("user",user)
                 .put("password",password).put("name",title.isEmpty()?address.getHost():title);
         JSONObject first=browseNow?opds.browse(profile,""):null;

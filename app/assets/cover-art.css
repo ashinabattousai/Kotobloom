@@ -32,16 +32,16 @@ body[data-theme] :is(.study-home-links .tape-cover,.cover-preview) {
 .tape-cover-default { position:absolute; inset:0; display:grid; place-items:center; }
 [data-cover-theme=studio] .tape-cover-default {
   contain:paint;
-  color:#caffef;
-  background:linear-gradient(90deg,transparent,#163f4b 18% 80%,transparent 100%);
+  color:#dcedff;
+  background:linear-gradient(90deg,transparent,#1a396b 18% 80%,transparent 100%);
   mask-image:linear-gradient(90deg,transparent,#000 10% 93%,transparent);
 }
 .tape-signal {
   display:flex; justify-content:center; align-items:center; gap:4%;
-  width:73%; height:52%; border-block:1px solid #8bffdf55;
+  width:73%; height:52%; border-block:1px solid #9adaff55;
 }
 .tape-signal i { width:5%; height:28%; background:currentColor; border-radius:2px; }
-.tape-signal i:nth-child(2n) { height:53%; color:#74dce4; }
+.tape-signal i:nth-child(2n) { height:53%; color:#8ac8ff; }
 .tape-signal i:nth-child(3n) { height:72%; }
 .tape-signal i:nth-child(5) { height:94%; color:#ff8fc8; }
 .tape-channel { position:absolute; top:9%; right:9%; width:16%; height:4px; background:#ff8fc8; }

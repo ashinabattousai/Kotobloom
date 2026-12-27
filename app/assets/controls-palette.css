@@ -1,0 +1,28 @@
+/* Keep room controls, overlays and the stage on the active tape palette. */
+body[data-tape-theme=studio], .scene-picker [data-scene=studio] {
+  --scene-ice:#eaf4ff;
+  --scene-light:#cfe5ff;
+  --scene-line:#2263b2;
+  --scene-flash:#a9daff;
+}
+body[data-tape-theme].media-gallery {
+  --gallery-action:var(--action);
+  --gallery-on-action:var(--on-action);
+}
+body[data-theme=dark] :is(#nav,.room-nav) button[aria-current] {
+  color:var(--accent);
+  background:transparent;
+  box-shadow:none;
+}
+body[data-theme=dark].reduce-transparency :is(#nav,.room-nav) button[aria-current] {
+  background:var(--accent-soft);
+}
+body[data-tape-theme] :is(progress,input[type=range],input[type=checkbox],input[type=radio]) {
+  accent-color:var(--accent);
+}
+body[data-tape-theme] .game-balance {
+  background:linear-gradient(90deg,var(--accent) var(--study-part),var(--pop-accent) var(--study-part));
+}
+body[data-tape-theme] .arcade-machine b {color:#b1dbff}
+body[data-tape-theme] .arcade-machine i {box-shadow:64px 4px #90cdff,82px 4px #efd16c}
+body[data-tape-theme] .avatar-ring {background:conic-gradient(#96cdff,#ffb5ce,#9891e4,#96cdff)}

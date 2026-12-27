@@ -163,16 +163,31 @@ const server=createServer(async(request,response)=>{
    await page.setViewportSize({width,height});
    await page.locator('label[for=section-games]').click();
    for(const theme of ['light','dark']){
-    const contrast=await page.evaluate(theme=>{
-     state.theme=theme;applyAppearance();
-     const label=document.querySelector('label[for=section-games]'),slider=document.querySelector('.section-glider');
-     const luminance=color=>color.match(/\d+/g).slice(0,3).map(channel=>{
-      const n=Number(channel)/255;
+    await page.evaluate(theme=>{state.theme=theme;applyAppearance()},theme);
+    await page.waitForFunction(()=>document.querySelector('#app-sections').dataset.drop==='idle');
+    // The colourless lens has a transparent backgroundColor. Measure the
+    // rendered rail under the caption rather than treating zero alpha as black.
+    const tab=page.locator('label[for=section-games]');
+    const pixels=await tab.screenshot({scale:'css',animations:'disabled'});
+    const contrast=await tab.evaluate(async(label,png)=>{
+     const image=new Image();
+     image.src='data:image/png;base64,'+png;
+     await image.decode();
+     const surface=document.createElement('canvas');
+     const w=surface.width=image.width,h=surface.height=image.height;
+     const ctx=surface.getContext('2d');
+     ctx.drawImage(image,0,0);
+     const luminance=(r,g,b)=>[r,g,b].map(channel=>{
+      const n=channel/255;
       return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;
      }).reduce((sum,n,i)=>sum+n*[.2126,.7152,.0722][i],0);
-     const from=luminance(getComputedStyle(label).color),to=luminance(getComputedStyle(slider).backgroundColor);
-     return (Math.max(from,to)+.05)/(Math.min(from,to)+.05);
-    },theme);
+     const ink=luminance(...getComputedStyle(label).color.match(/\d+/g).slice(0,3));
+     const data=ctx.getImageData(w*.15,h*.24,w*.7,h*.52).data,values=[];
+     for(let i=0;i<data.length;i+=4)values.push(luminance(data[i],data[i+1],data[i+2]));
+     // The background fills most pixels. Ignore text antialiasing and edge glints.
+     const bg=values.sort((a,b)=>a-b)[Math.floor(values.length/2)];
+     return (Math.max(ink,bg)+.05)/(Math.min(ink,bg)+.05);
+    },pixels.toString('base64'));
     assert.ok(contrast>=7,`Game tab contrast ${contrast} at ${width}x${height} in ${theme}`);
    }
    await page.locator('label[for=section-home]').click();

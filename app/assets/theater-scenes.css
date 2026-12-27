@@ -1,10 +1,10 @@
 /* The scenic layer is cut around the Android video surface in layoutTheater.
    Each room has its own print, paper, controls and loading illustration. */
 body[data-tape-theme]{
- --print:url("media/theater-wave.svg");--frame:21px;--tile:14px;--cue:#81f6ed;
- --desk:linear-gradient(124deg,#0b2837,#134653 70%,#113745);
- --sky:linear-gradient(148deg,#0a2537,#135476 58%,#169ca7);
- --glow:#7bebff;--seal:50%
+ --print:url("media/theater-wave.svg");--frame:21px;--tile:14px;--cue:#9dd5ff;
+ --desk:linear-gradient(124deg,#132446,#243f70 70%,#182f59);
+ --sky:linear-gradient(148deg,#14254e,#254f87 58%,#4e91de);
+ --glow:#aedbff;--seal:50%
 }
 body[data-tape-theme=clubroom]{
  --print:url("media/theater-notebook.svg");--frame:9px;--tile:6px;--cue:#ffcf83;
@@ -27,7 +27,15 @@ body.media-gallery.watching-anime .cinema-screen{
  --edge:color-mix(in srgb,var(--scene-highlight) 18%,transparent);
  --lift:0 10px 28px color-mix(in srgb,var(--scene-night) 12%,transparent);
  --c-soft:color-mix(in srgb,var(--scene-highlight) 11%,transparent);
- --c-accent:var(--scene-highlight)
+ --c-accent:var(--gallery-action)
+}
+/* The player keeps the headphone print, but the night surfaces are cool ink. */
+body.media-gallery[data-theme=dark][data-tape-theme=studio] .cinema-screen{
+ --scene-night:#101933;--scene-deep:#263760;--scene-paper:#111d34;--scene-glass:#23375b;
+ --desk:linear-gradient(124deg,#111a33,#20385d 70%,#162644);
+ --sky:linear-gradient(148deg,#101a34,#213e67 58%,#237da2);
+ --surface:#18243c;--cue:#9dd5ff;--scene-highlight:var(--cue);--gallery-action:var(--cue);
+ --gallery-on-action:var(--scene-night)
 }
 .c-scenery{position:absolute;inset:0;pointer-events:none;background:
  linear-gradient(color-mix(in srgb,var(--scene-paper) 36%,transparent),color-mix(in srgb,var(--scene-paper) 68%,transparent)),
@@ -46,7 +54,7 @@ body.media-gallery.watching-anime:not(.theater-immersive) #main .cinema-screen .
 .cinema-screen .theater-film-head h2 span{display:inline-block;padding:.3em .8em;vertical-align:middle;margin-left:4px;
  font-size:.66em;color:var(--c-accent);border-radius:var(--tile);background:var(--card);letter-spacing:.04em}
 .theater-immersive .cinema-screen .theater-film-head h2 span{background:#ffffff26;color:#fff}
-.cinema-screen .theater-transport,.cinema-screen .c-quick{--mint:var(--cue)}
+.cinema-screen .theater-transport,.cinema-screen .c-quick{--transport-accent:var(--cue)}
 body.media-gallery.watching-anime:not(.theater-immersive):not(.c-pip) #main .cinema-screen #theater-stage{
  border-radius:var(--frame) var(--frame) 0 0;box-shadow:0 6px 18px #08193422
 }
@@ -65,21 +73,35 @@ body.media-gallery.watching-anime #main .cinema-screen .c-quick{background:var(-
 body.media-gallery #main .cinema-screen .c-credit button{flex:none;margin-left:auto;background:var(--card);border-radius:var(--tile);border:1px solid var(--edge);padding-inline:17px}
 .cinema-screen .c-side{background:var(--card);border:1px solid var(--edge);border-radius:var(--frame);box-shadow:var(--lift);padding:12px}
 .cinema-screen .c-tabs{border:0;background:var(--c-soft);padding:4px;gap:2px;border-radius:var(--tile)}
-body.media-gallery #main .cinema-screen .c-tabs button[aria-pressed=true]{background:var(--surface);box-shadow:0 2px 6px #001a3212;border-radius:var(--tile);color:var(--c-accent)}
+body.media-gallery #main .cinema-screen .c-tabs button[aria-pressed=true]{
+ background:var(--c-soft);box-shadow:inset 0 0 0 1px var(--edge);border-radius:var(--tile);color:var(--c-accent)
+}
 .cinema-screen .c-source{margin:13px 0 8px;min-height:96px;padding:13px 10px 13px 15px;gap:6px;border-radius:var(--tile);align-items:flex-end;
  background:linear-gradient(98deg,var(--scene-night),color-mix(in srgb,var(--scene-deep) 80%,transparent) 35%,transparent 75%),var(--scene) center 33%/cover;color:white}
 .cinema-screen .c-source div{min-width:0;text-shadow:0 1px 5px #10203c66}
 .cinema-screen .c-source strong{display:block;font-size:21px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .cinema-screen .c-source small{font-size:12px;letter-spacing:.06em;color:var(--cue)}
 body.media-gallery #main .cinema-screen [data-cinema=switch]{background:#fffffff2;color:var(--scene-deep);flex:none;min-height:39px;box-shadow:0 3px 12px #0001}
-.cinema-screen .c-lines{margin-bottom:9px;gap:4px}
+.cinema-screen .c-lines{margin:12px 0 9px;gap:6px;flex-wrap:wrap}
+body.media-gallery #main .cinema-screen .c-lines button[data-cinema=road]{
+ border:1px solid var(--edge);background:var(--paper)
+}
+body.media-gallery #main .cinema-screen .c-lines button[data-cinema=road][aria-pressed=true]{
+ border-color:var(--c-accent);background:var(--c-soft);color:var(--c-accent)
+}
+body.media-gallery #main .cinema-screen .theater-playbar button:not(.c-play,.c-speed,[data-cinema=skip]){
+ background:#ffffff0e;box-shadow:inset 0 0 0 1px #ffffff2b
+}
+body.media-gallery #main .cinema-screen .theater-playbar button:not(.c-play):is(:active,[aria-expanded=true]){
+ background:#ffffff33
+}
 body.media-gallery #main .cinema-screen .c-lines [data-cinema=switch]:not(.theater-word){
  margin-left:auto;background:var(--surface);border:1px solid var(--edge);color:var(--c-accent);padding-inline:8px
 }
 body.media-gallery #main .cinema-screen .c-lines button:not(.theater-word){border-radius:var(--tile);padding-inline:8px}
 body.media-gallery #main .cinema-screen .c-episodes button:not(.theater-word){border-radius:var(--tile);border:1px solid var(--edge);background:var(--paper)}
 body.media-gallery #main .cinema-screen .c-episodes button:not(.theater-word)[aria-pressed=true]{
- background:var(--scene-highlight);color:var(--scene-paper);box-shadow:0 4px 10px var(--edge);border-color:transparent
+ background:var(--gallery-action);color:var(--gallery-on-action);box-shadow:0 4px 10px var(--edge);border-color:transparent
 }
 body[data-tape-theme=clubroom] .cinema-screen .c-side{
  background:repeating-linear-gradient(transparent 0 25px,var(--edge) 26px),var(--paper);

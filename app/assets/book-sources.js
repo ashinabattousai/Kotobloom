@@ -108,7 +108,7 @@ function paintSources(){
   host.innerHTML=room.error?'<p role="alert">'+esc(room.error)+'</p>':room.view.book?novelDetailMarkup(room.view.book):'<p role="status">正在读取章节…</p>';
   return;
  }
- if(route==='books'&&bookShelfTab==='sources')renderBookSources();
+ if($('#source-hub-books')||route==='books'&&bookShelfTab==='sources')renderBookSources();
 }
 
 function refreshBookSources(){
@@ -145,6 +145,7 @@ async function sourceRoomTask(work,use){
  try{
   const value=await work();
   if(serial===room.revision)use(value);
+  else if(value?.ticket)novelRequest('discard',{ticket:value.ticket}).catch(()=>{});
  }catch(error){if(serial===room.revision)room.error=error.message;}
  finally{if(serial===room.revision){room.busy=false;paintSources();}}
 }
@@ -204,7 +205,7 @@ function showNovelTrust(info){
 async function inspectNovel(action,args={}){
  if(sourceRoom.busy)return;
  await sourceRoomTask(()=>novelRequest(action,args),value=>{
-  if(!value.cancelled&&route==='books'&&bookShelfTab==='sources')showNovelTrust(value);
+  if(!value.cancelled&&$('#source-hub-books'))showNovelTrust(value);
   else if(value.ticket)novelRequest('discard',{ticket:value.ticket}).catch(()=>{});
  });
 }
@@ -403,14 +404,29 @@ function sourceListMarkup(catalog){
  const rows=(index?.items||[]).map((row,i)=>({...row,i})).filter(row=>[row.name,row.lang].some(value=>value?.toLocaleLowerCase().includes(query)));
  const offset=sourceRoom.indexPage*24;
  return `<div class="source-actions row wrap">
-   <button class="btn" type="button" data-novel="pick">导入 LNReader .js</button>
+   <h2>添加源</h2>
+   <button class="btn secondary" type="button" data-novel="pick">本地导入</button>
+   <button class="btn secondary" type="button" data-source-network data-novel="network" aria-expanded="${!!sourceRoom.network}">网络导入</button>
   </div>
-  <details class="source-settings" ${sourceRoom.openForm==='public'?'open':''}><summary>添加公开书源</summary><div class="row wrap">
+  <div id="novel-network" ${sourceRoom.network?'':'hidden'}>
+   <label>来源格式<select id="novel-format">
+    <option value="remote">LNReader 脚本</option>
+    <option value="index">LNReader 社区索引</option>
+    <option value="opds">OPDS 目录</option>
+   </select></label>
+   <form id="novel-remote-form" class="source-form">
+    <label>脚本下载链接<input type="url" name="url" placeholder="https://…/source.js" maxlength="2048" required></label>
+    <button class="btn" type="submit">读取并查看权限</button>
+   </form>
+   ${networkSourceForms(index,catalog,rows,offset)}
+  </div>
+  <div class="source-presets row wrap"><span class="sub">可用来源</span>
    ${publicNovelPresets.filter(([,host])=>!catalog.plugins.some(row=>row.host===host))
-     .map(([key,,name])=>`<button type="button" class="btn secondary" data-novel="preset" data-value="${key}">添加 ${name}</button>`).join('')}
+     .map(([key,,name])=>`<button type="button" class="btn secondary" data-novel="preset" data-value="${key}">${name}</button>`).join('')}
    ${publicOpdsPresets.map(({name},i)=>catalog.opds.some(row=>row.name===name)?'':
-     `<button type="button" class="btn secondary" data-novel="opds-preset" data-value="${i}">添加 ${name}</button>`).join('')}
-  </div></details>
+     `<button type="button" class="btn secondary" data-novel="opds-preset" data-value="${i}">${name}</button>`).join('')}
+  </div>
+  <p class="sub">已配置 ${catalog.plugins.length} 个轻小说源 · ${catalog.opds.length} 个 OPDS 书库</p>
   <ul class="source-list" aria-label="已配置书源">
    ${catalog.plugins.map((row,i)=>`<li><button type="button" class="source-title" data-novel="plugin" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small data-user-copy>${esc(row.host)}</small><small>${esc(sourceRoom.checks.get(row.id+':'+(row.fingerprint||''))||'未检测')}</small></button>
     <div class="row wrap"><button class="small-link" data-novel="check" data-value="${i}" ${sourceRoom.busy?'disabled':''}>检测</button>
@@ -419,8 +435,11 @@ function sourceListMarkup(catalog){
      <button class="small-link" data-novel="remove" data-value="${i}">移除</button></div></li>`).join('')}
    ${catalog.opds.map((row,i)=>`<li><button type="button" class="source-title" data-novel="opds" data-value="${i}"><strong data-user-copy>${esc(row.name)}</strong><small>OPDS 书库</small></button>
     <button class="small-link" data-novel="opds-remove" data-value="${i}">移除</button></li>`).join('')}
-  </ul>
-  <details class="source-settings" ${sourceRoom.openForm==='opds'?'open':''}><summary>添加 OPDS 书库</summary>
+  </ul>`;
+}
+
+function networkSourceForms(index,catalog,rows,offset){
+ return `<div data-source-format="opds" hidden>
    <form id="novel-opds-form" class="source-form">
     <label>名称（可选）<input name="name" maxlength="100"></label>
     <label>OPDS 目录 HTTPS 地址<input name="url" type="url" required maxlength="1024"></label>
@@ -428,8 +447,8 @@ function sourceListMarkup(catalog){
     <label>密码（可选）<input name="password" type="password" autocomplete="current-password" maxlength="512"></label>
     <button class="btn" type="submit">连接书库</button>
    </form>
-  </details>
-  <details class="source-settings" ${index||sourceRoom.openForm==='index'?'open':''}><summary>社区插件索引</summary>
+  </div>
+  <div data-source-format="index" hidden>
    <form id="novel-index-form" class="source-form">
     <label>plugins.min.json 的 HTTPS 地址<input name="url" type="url" value="${esc(catalog.indexUrl||'')}" required maxlength="1024"></label>
     <button class="btn secondary" type="submit">读取自定义索引</button>
@@ -441,7 +460,7 @@ function sourceListMarkup(catalog){
     <ul class="source-list">${rows.slice(offset,offset+24).map(row=>`<li><button type="button" class="source-title" data-novel="install-index" data-value="${row.i}">
      <strong data-user-copy>${esc(row.name)}</strong><small data-user-copy>${esc(row.lang||'')}</small></button></li>`).join('')}</ul>
     ${rows.length?sourcePager('index',sourceRoom.indexPage,offset+24<rows.length):'<p class="sub">没有符合条件的插件。</p>'}`:''}
-  </details>`;
+  </div>`;
 }
 
 function sourcePager(name,page,next){
@@ -495,8 +514,8 @@ function opdsBrowseMarkup(view){
 }
 
 function renderBookSources(){
- if(webMode&&route==='books'&&bookShelfTab==='sources')return renderWebSources();
- if(route!=='books'||bookShelfTab!=='sources')return;
+ const host=$('#source-hub-books');
+ if(!host&&(route!=='books'||bookShelfTab!=='sources'))return;
  const room=sourceRoom,view=room.view;
  let content='';
  if(!novelAvailable())content='<p class="sub">自定义书源可在 Android 应用中使用。</p>';
@@ -504,15 +523,32 @@ function renderBookSources(){
  else if(view?.kind==='ln')content=novelBrowseMarkup(view);
 
  else if(view?.kind==='opds')content=opdsBrowseMarkup(view);
- else if(room.catalog)content=sourceListMarkup(room.catalog);
- $('#main').innerHTML=`<div class="reading-library reading-sources">
-   <header class="archive-header"><span class="archive-mark" aria-hidden="true">${icon('book',24)}</span>
-    <h1>书源</h1>${view?`<button class="small-link" data-novel="back">${icon('back',18)} 返回</button>`:''}</header>
-   <section class="source-body">${room.error?`<p class="source-status" role="alert">${esc(room.error)}</p>`:''}
+ else if(host&&room.catalog)content=sourceListMarkup(room.catalog);
+ const back=view?'<button class="small-link" data-novel="back">'+icon('back',18)+' 返回</button>':'';
+ const body=`${room.error?`<p class="source-status" role="alert">${esc(room.error)}</p>`:''}
     ${room.busy||room.loading?'<p class="sub" role="status">正在读取书源…</p>':''}
     ${!room.catalog&&room.error&&!view?'<button class="btn secondary" data-novel="retry">重试</button>':''}
-    ${content}</section>${bookArchiveDock()}
-  </div>`;
+    ${content}`;
+ if(host){
+  host.innerHTML=back+body;
+  $('#web-source-body').hidden=!!view;
+  const format=$('#novel-format');
+  if(format){
+   format.value=room.openForm||'remote';
+   format.onchange=()=>{
+    room.openForm=format.value;
+    $('#novel-remote-form').hidden=format.value!=='remote';
+    for(const block of host.querySelectorAll('[data-source-format]'))block.hidden=block.dataset.sourceFormat!==format.value;
+   };
+   format.onchange();
+  }
+ }else if(!view){
+  selectBookShelf('shelf');return;
+ }else{
+  $('#main').innerHTML=`<div class="reading-library reading-sources">
+    <header class="archive-header"><h1>作品</h1>${back}</header>
+    <section class="source-body">${body}</section>${bookArchiveDock()}</div>`;
+ }
  if(novelAvailable()&&!room.catalog&&!room.loading&&!room.error)refreshBookSources();
 }
 
@@ -537,18 +573,25 @@ function sourceBack(){
 
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-novel]');
- if(!button||button.disabled||route!=='books'||(bookShelfTab!=='sources'&&!button.closest('#shelf-detail')))return;
+ if(!button||button.disabled)return;
+ if(!button.closest('#source-hub-books')&&(route!=='books'||(bookShelfTab!=='sources'&&!button.closest('#shelf-detail'))))return;
  const {novel:action,value}=button.dataset;
  const number=Number(value),room=sourceRoom,view=room.view,book=view?.book,source=room.catalog?.plugins[number];
  if(view?.inline&&(action==='resume'||action==='read'))closeDialog();
  switch(action){
   case 'back':return sourceBack();
   case 'retry':return refreshBookSources();
+  case 'network':{
+   room.network=!room.network;
+   $('#novel-network').hidden=!room.network;
+   button.setAttribute('aria-expanded',String(room.network));
+   return;
+  }
   case 'pick':return inspectNovel('pick');
-  case 'preset':room.openForm='public';return inspectNovel('inspectPreset',{id:value});
+  case 'preset':room.network=false;return inspectNovel('inspectPreset',{id:value});
   case 'opds-preset':{
    if(room.busy||!publicOpdsPresets[number])return;
-   room.openForm='public';
+   room.network=false;
    return sourceRoomTask(()=>novelRequest('opdsSave',publicOpdsPresets[number]),catalog=>{room.catalog=catalog;});
   }
   case 'install-index':return inspectNovel('inspectRemote',{url:room.index.items[number].url});
@@ -580,8 +623,9 @@ document.addEventListener('click',event=>{
   }
   case 'ln-page':return browseNovelSource(view.source,view.query,view.page+number);
   case 'detail':return loadNovelDetail(view.source,view.items[number]);
-  case 'resume':return openNovelReader(book.id);
-  case 'read':return openNovelReader(book.id,number);
+  case 'resume':case 'read':
+   if(route==='settings')bookShelfTab='sources';
+   return openNovelReader(book.id,action==='read'?number:null);
   case 'shelf':return addNovelShelf(book);
   case 'chapter-page':room.chaptersPage+=number;return paintSources();
   case 'select-page':{
@@ -609,7 +653,15 @@ document.addEventListener('change',event=>{
 
 document.addEventListener('submit',event=>{
  const form=event.target,room=sourceRoom;
- if(route!=='books'||bookShelfTab!=='sources')return;
+ if(!form.closest('#source-hub-books'))return;
+ if(form.id==='novel-remote-form'){
+  event.preventDefault();
+  const raw=form.elements.url.value.trim();
+  let url;
+  try{url=new URL(raw);}catch{}
+  if(url?.protocol!=='https:'||url.username||url.password||url.hash)return toast('请填写完整的 HTTPS 脚本下载链接。');
+  return inspectNovel('inspectRemote',{url:url.href});
+ }
  if(form.id==='novel-index-filter'){
   event.preventDefault();room.indexQuery=form.elements.query.value;room.indexPage=0;paintSources();
  }else if(form.id==='novel-opds-form'||form.id==='novel-index-form'){

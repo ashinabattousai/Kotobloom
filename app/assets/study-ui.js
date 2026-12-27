@@ -92,22 +92,24 @@ function renderStudyHome(){
  const coverTheme=activeCoverTheme();
  const resume=last && !(continuing&&recentTyping) && (last.kind!=='lesson'||listening);
  const resumeLabel=listening?(last.mode==='shadow'?'继续跟读':'继续听力'):'继续上次阅读';
- const quickCard=`<button class="typing-entry practice-feature" data-action="typing-quick-start"><div class="practice-head"><strong>${continuing?'继续上组练习':'句子翻译'}</strong><span>${continuing?target:source+' → '+target}</span></div><p class="practice-prompt" lang="${source==='英语'?'en':source==='日语'?'ja':'zh-CN'}">${esc(preview.meaning)}</p>${words.length?`<div class="practice-lines" aria-hidden="true">${words.map(word=>`<i style="flex:${Math.min(9,Math.max(3,word.length))}"></i>`).join('')}</div>`:''}<div class="practice-foot"><span>${continuing?'第 '+(typingSession.index+1)+' / '+typingSession.items.length+' 题':words.length?words.length+' 个单词':'整句输入'}</span>${icon('arrow',22)}</div></button>`;
- const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p><div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
+ const lettering=PersonaUI.lettering(coverTheme);
+ const quickCard=`<button class="typing-entry practice-feature" data-action="typing-quick-start"><div class="practice-head"><strong>${continuing?'继续上组练习':'句子翻译'}</strong><span>${continuing?target:source+' → '+target}</span></div><p class="practice-prompt" lang="${source==='英语'?'en':source==='日语'?'ja':'zh-CN'}">${esc(preview.meaning)}</p>${words.length?`<div class="practice-lines" aria-hidden="true">${words.map(word=>`<i style="flex:${Math.min(9,Math.max(3,word.length))}"></i>`).join('')}</div>`:''}${lettering}<div class="practice-foot"><span>${continuing?'第 '+(typingSession.index+1)+' / '+typingSession.items.length+' 题':words.length?words.length+' 个单词':'整句输入'}</span>${icon('arrow',22)}</div></button>`;
+ const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p>${lettering}<div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
  $('#main').innerHTML=`<section class="welcome-strip">
+   ${PersonaUI.date(coverTheme)}
    <h1>${state.nickname?esc(state.nickname)+'，':''}今天 <small class="kana" lang="ja">きょう</small></h1>
 
  </section>
  <div class="home-dashboard study-home-layout">
-   <section class="home-study glass-hero tape-washi" aria-label="继续学习">${resume?resumeCard:quickCard}${cassetteArt()}</section>
+   <section class="home-study glass-hero tape-washi" aria-label="继续学习">${resume?resumeCard:quickCard}${PersonaUI.enabled(coverTheme)?PersonaUI.poster():cassetteArt()}</section>
    ${studyLogMarkup()}
    <section class="study-home-links" aria-label="常用入口">
-     <div class="tape-trio">${[...new Set([coverTheme,'studio','clubroom','after-school'])].slice(0,3).map(t=>themeCoverMarkup(t)).join('')}</div>
+     <div class="tape-trio">${(PersonaUI.enabled(coverTheme)?[coverTheme,'clubroom','after-school']:[...new Set([coverTheme,'studio','clubroom','after-school'])].slice(0,3)).map(t=>themeCoverMarkup(t)).join('')}</div>
      <div class="home-tools">
        ${homeReadingShortcut(recentReading)}
        ${homeFoodDiary()}
        ${resume?`<button class="study-shortcut" data-action="typing-quick-start">${icon('book',21)}<span><strong>${continuing?'继续翻译练习':'练句子翻译'}</strong><small>${continuing?target:source+' → '+target}</small></span>${icon('arrow',17)}</button>`:''}
-       ${coverTheme==='studio'?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力库</strong></span>${icon('arrow',17)}</button>`}
+       ${coverTheme==='studio'||PersonaUI.enabled(coverTheme)?'':`<button class="study-shortcut" data-action="nav" data-value="listen">${icon('headphones',21)}<span><strong>听力库</strong></span>${icon('arrow',17)}</button>`}
        ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong></span>${icon('arrow',17)}</button>`}
      </div>
    </section>

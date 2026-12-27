@@ -1,0 +1,151 @@
+package com.kotobloom.app;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
+
+/** A small untouchable overlay on Flutter's controls, outside the GL album rack. */
+final class RecordPanel extends FrameLayout {
+    private final float density;
+    private final int slop;
+    private Pulse pulse;
+    private boolean enabled;
+    private boolean red;
+    private boolean held;
+    private float startX, startY;
+
+    RecordPanel(Context context) {
+        super(context);
+        density = getResources().getDisplayMetrics().density;
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    void theme(String tape) {
+        boolean active = "p5r".equals(tape) || "p3r".equals(tape);
+        boolean nextRed = "p5r".equals(tape);
+        if (active != enabled || red != nextRed) stop();
+        enabled = active;
+        red = nextRed;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        // Observe the existing stream without intercepting, synthesizing or retiming it.
+        boolean handled = super.dispatchTouchEvent(event);
+        if (!enabled) return handled;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                stop();
+                if (!handled || !ValueAnimator.areAnimatorsEnabled()) break;
+                if (pulse == null) {
+                    pulse = new Pulse(getContext());
+                    int size = Math.round(144 * density);
+                    addView(pulse, new LayoutParams(size, size));
+                }
+                startX = event.getX();
+                startY = event.getY();
+                pulse.setTranslationX(startX - 72 * density);
+                pulse.setTranslationY(startY - 72 * density);
+                pulse.progress = 0f;
+                pulse.setVisibility(VISIBLE);
+                pulse.invalidate();
+                held = true;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (held && (Math.abs(event.getX() - startX) > slop ||
+                        Math.abs(event.getY() - startY) > slop)) stop();
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_CANCEL:
+                stop();
+                break;
+            case MotionEvent.ACTION_UP:
+                if (held && isShown()) {
+                    held = false;
+                    pulse.animator.setDuration(red ? 285 : 435);
+                    pulse.animator.start();
+                } else stop();
+                break;
+        }
+        return handled;
+    }
+
+    private void stop() {
+        held = false;
+        if (pulse != null) {
+            pulse.animator.cancel();
+            pulse.setVisibility(INVISIBLE);
+        }
+    }
+
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE) stop();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        stop();
+        super.onDetachedFromWindow();
+    }
+
+    private final class Pulse extends View {
+        final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path star = new Path();
+        final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
+        float progress;
+
+        Pulse(Context context) {
+            super(context);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setClickable(false);
+            for (int i = 0; i < 10; i++) {
+                double angle = Math.PI * i / 5 - Math.PI / 2;
+                float radius = (i & 1) == 0 ? 12 : 5;
+                float x = (float) Math.cos(angle) * radius, y = (float) Math.sin(angle) * radius;
+                if (i == 0) star.moveTo(x, y);
+                else star.lineTo(x, y);
+            }
+            star.close();
+            animator.setInterpolator(new DecelerateInterpolator());
+            animator.addUpdateListener(a -> {
+                progress = (float) a.getAnimatedValue();
+                if (progress >= 1) setVisibility(INVISIBLE);
+                else invalidate();
+            });
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float t = progress;
+            int alpha = Math.round(255 * (1 - t * t)) << 24;
+            canvas.translate(getWidth() * .5f, getHeight() * .5f);
+            canvas.scale(density, density);
+            if (red) {
+                canvas.rotate(-25 + t * 22);
+                ink.setColor(alpha | 0xffffff);
+                ink.setStrokeWidth(3);
+                canvas.drawLine(-10 - 36*t, -2, -24 - 36*t, 3, ink);
+                canvas.translate(11 + 24*t, -9 - 19*t);
+                ink.setStyle(Paint.Style.FILL);
+                canvas.drawPath(star, ink);
+                ink.setColor(alpha | 0xe60012);
+                canvas.scale(.66f, .66f);
+                canvas.drawPath(star, ink);
+            } else {
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setStrokeWidth(1.7f);
+                ink.setColor(alpha | 0x53faff);
+                canvas.drawCircle(0, 0, 12 + 37*t, ink);
+                ink.setStrokeWidth(1);
+                ink.setColor(alpha | 0xffffff);
+                canvas.drawCircle(0, 0, 6 + 28*t, ink);
+                canvas.drawCircle(12 + 19*t, -9 - 32*t, 3, ink);
+            }
+        }
+    }
+}

@@ -282,7 +282,12 @@
       showRuby:prefs.showRuby!==false,
       showNotes:prefs.showNotes!==false
     };
-    clean.tapeTheme=['studio','clubroom','after-school','original'].includes(s.tapeTheme)?s.tapeTheme:'studio';
+    clean.tapeTheme=['studio','clubroom','after-school','original','p5r','p3r'].includes(s.tapeTheme)?s.tapeTheme:'studio';
+    // Cover choices are per theme. Never import a path, URL or image into a backup.
+    for(const theme of ['p5r','p3r']){
+      const index=s.personaCovers?.[theme];
+      if(Number.isInteger(index)&&index>=0&&index<4)(clean.personaCovers??={})[theme]=index;
+    }
     clean.goal=Math.max(5,Math.min(50,Number(s.goal)||10));return clean;
   }
   const api={schedule,scheduleSkill,reviewOptions,reviewIntervalText,retrievability,day,compare,emptyLearning,validateImport,emptySkillProgress,addStudyTime,studyStreak};root.Core=api;if(typeof module!=='undefined')module.exports=api;

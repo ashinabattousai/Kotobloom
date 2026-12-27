@@ -4,6 +4,8 @@ const themeCoverActions={
  studio:['听力与跟读','初音未来 · 电子音轨','studio'],
  clubroom:['部室跟读','轻音少女 · 放学后的乐队','clubroom'],
  'after-school':['放学闲聊','幸运星 · 校园日常四格','after-school'],
+ p5r:['听力与跟读','Persona 5 Royal','studio'],
+ p3r:['听力与跟读','Persona 3 Reload','studio'],
  original:['工作日语','培训与工作表达','original']
 };
 const coverTypes=['image/jpeg','image/png','image/webp'];
@@ -84,6 +86,7 @@ function previewCurrentTheme(){
  const theme=activeCoverTheme();
  box.innerHTML=themeCoverMarkup(theme,{preview:true,compact:true});
  const card=box.firstElementChild;
+ PersonaUI.wallpaperChoices(box,theme);
  readThemeCover(theme).then(cover=>{if(card.isConnected)paintCover(card,cover);}).catch(()=>{});
 }
 
@@ -106,6 +109,18 @@ function paintCover(card,cover){
 }
 
 function hydrateHomeCover(){
+ const active=activeCoverTheme();
+ if(PersonaUI.enabled(active)){
+  const poster=document.querySelector('.home-study .persona-photo');
+  readThemeCover(active).then(cover=>{
+   if(!cover||!poster?.isConnected||active!==activeCoverTheme())return;
+   poster.style.objectPosition=cover.x+'% '+cover.y+'%';
+   poster.style.transformOrigin=cover.x+'% '+cover.y+'%';
+   poster.style.transform='scale('+cover.zoom/100+')';
+   poster.onload=()=>{if(poster.isConnected)poster.parentNode.classList.add('custom-art')};
+   poster.src=cover.image;
+  }).catch(()=>{});
+ }
  for(const card of document.querySelectorAll('.study-home-links .tape-cover')){
    readThemeCover(card.dataset.coverTheme).then(cover=>{
      if(card.isConnected)paintCover(card,cover);

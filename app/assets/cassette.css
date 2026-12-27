@@ -284,7 +284,7 @@
 
 @layer accessibility {
  /* Reserve expensive live blur for the hero and navigation surfaces. */
- body :where(*):not(.glass-hero,.personal-player,.quick-tools summary,.media-stages,.archive-dock,.archive-view-controls,[data-game-grid],.glass-save .btn,.song-finder .btn,#rhine-live,.quick-panel,#app-sections,.section-glider,#nav,#record-mini,#music-mini,.room-nav,.room-lens,.dock-search,dialog){backdrop-filter:none!important}
+ body :where(*):not(.drop-lens,.novel-channel,.source-switch,.glass-hero,.personal-player,.quick-tools summary,.media-stages,.archive-dock,.archive-view-controls,[data-game-grid],.glass-save .btn,.song-finder .btn,#rhine-live,.quick-panel,#app-sections,.section-glider,#nav,#record-mini,#music-mini,.room-nav,.room-lens,.dock-search,dialog){backdrop-filter:none!important}
  body.reduce-transparency *,body.reduce-transparency *::before,body.reduce-transparency *::after{backdrop-filter:none!important}
 }
 @layer components {
@@ -1454,13 +1454,13 @@ body:is([data-section=books],[data-section=food-diary],[data-section=games]) #he
   display:none;
 }
 body[data-theme=dark] #app-sections {
-  --section-selected-bg:#20433f;
-  --section-selected-ink:#71efcf;
+  --section-selected-bg:#243f62;
+  --section-selected-ink:#f1f7ff;
 }
 body[data-theme=dark] :is(#nav,.room-nav) button[aria-current] {
-  color:#71efcf;
-  background:rgba(113,239,207,.16);
-  box-shadow:inset 0 0 0 1px rgba(113,239,207,.34);
+  color:var(--accent);
+  background:var(--accent-soft);
+  box-shadow:none;
 }
 body[data-theme=dark] .room-nav .room-lens,
 body[data-theme=dark] #nav .liquid-thumb::before {background:#162e38;}
@@ -1569,10 +1569,6 @@ body[data-theme=dark] #nav .liquid-thumb::before {background:#162e38;}
  #main .food-day-totals dd {margin:0}
  #main .food-training-entry {margin:0;border-radius:16px}
  #main .food-training-entry summary {padding:6px 10px;gap:6px}
- #main .food-training-entry summary .fit-capture-button {display:grid;place-items:center;padding:0;position:relative;width:auto;min-width:58px;flex:none;background:none;border:0}
- #main .food-training-entry summary .fit-capture-ring {display:none}
- #main .food-training-entry summary .fit-capture-tip {position:static;inset:auto;transform:none;width:max-content;height:auto;padding:6px 4px;font:600 .79rem/1.4 system-ui;opacity:1;z-index:auto;background:none;color:var(--accent);white-space:normal}
- #main .food-training-entry summary .fit-capture-tip::before {display:none}
  #main .food-training-entry summary .btn {padding-inline:8px;font-size:.82rem}
  #main .arcade-empty {display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;padding:24px 12px 12px;border:1px solid var(--line);border-radius:22px}
  #main .arcade-empty>:is(.arcade-machine,h2,details) {grid-column:1/-1;margin:0}
@@ -1774,10 +1770,10 @@ body[data-theme=dark] #nav .liquid-thumb::before {background:#162e38;}
    background:linear-gradient(145deg,#d6fffa33,transparent 56%,#75efdb2b),rgb(17 73 73 / .36);
   }
   body:not(.reduce-transparency) #app-sections {
-   --section-selected-bg:rgb(233 255 250 / .42);
+   --section-selected-bg:rgb(209 232 255 / .52);
   }
   body[data-theme=dark]:not(.reduce-transparency) #app-sections {
-   --section-selected-bg:rgb(24 68 65 / .44);
+   --section-selected-bg:rgb(33 61 106 / .52);
   }
   body[data-theme]:not(.reduce-transparency) .home-study {
    background:linear-gradient(145deg,#ffffff27,transparent 49%,#afffeb0d),rgb(var(--glass-base) / .22);
@@ -1791,9 +1787,9 @@ body[data-theme=dark] #nav .liquid-thumb::before {background:#162e38;}
 /* The scene stays behind text. Only the selected artwork is decoded until
    the theme picker opens. Keep the reading canvas and Rhine artwork intact. */
 body[data-tape-theme=studio],.scene-picker [data-scene=studio] {
- --scene:url("media/scene-studio.webp"); --scene-ice:#e5fbff; --scene-night:#0b2a35;
- --scene-light:#c4faff; --scene-deep:#10414d; --scene-flash:#89f5fa;
- --scene-line:#0098ad; --scene-position:32%;
+ --scene:url("media/scene-studio.webp"); --scene-ice:#eef6ff; --scene-night:#101c32;
+ --scene-light:#cfe6ff; --scene-deep:#264465; --scene-flash:#a7dfff;
+ --scene-line:#2666b8; --scene-position:32%;
 }
 body[data-tape-theme=clubroom],.scene-picker [data-scene=clubroom] {
  --scene:url("media/scene-clubroom.webp"); --scene-ice:#fff2d9; --scene-night:#321d16;
@@ -2011,7 +2007,12 @@ body.rhine-island #rhine-live {display:flex}
  body.rhine-island #main {padding-bottom:calc(42px + var(--rhine-height,54px) + var(--safe-bottom,0px))}
 }
 
-#glass-editor {display:block;width:100%;height:min(422px,56dvh);border:none;margin-top:12px}
+body[data-theme] #modal:has(#provider-form)>.modal-close {
+ position:sticky;top:0;float:right;margin:0 0 0 10px;background:var(--panel);
+}
+#modal .local-music-sheet>button {display:block;width:100%;min-height:48px;margin:10px 0 0}
+#modal .local-music-sheet>button[hidden] {display:none}
+#glass-editor {display:block;width:100%;height:min(493px,57dvh);border:1px solid var(--line-strong);border-radius:20px;margin-top:12px;background:color-mix(in srgb,var(--scene-paper) 52%,transparent)}
 .glass-save {display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 
 /* Shared book and cinema layout. */
@@ -2094,13 +2095,6 @@ body[data-route=rhine] #header .quick-panel .header-settings {box-shadow:none!im
   }
  }
 }
-#app-sections label {isolation:isolate;position:relative}
-#app-sections label::before {
- content:'';position:absolute;inset:2px;border-radius:inherit;z-index:-1;pointer-events:none;
- background:linear-gradient(130deg,var(--scene-line),transparent 88%);opacity:.09;
-}
-#app-sections input:checked+label::before {opacity:.18}
-body[data-theme=dark] #app-sections label {--scene-line:var(--scene-flash)}
 #lyric-options {display:grid;gap:6px}
 #lyric-options label {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 #lyric-options input[type=range] {width:56%;accent-color:var(--accent)}

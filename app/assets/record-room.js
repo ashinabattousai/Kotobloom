@@ -5,7 +5,10 @@ const recordRoom={
  loading:false, repeat:0, shuffle:false, sleepRemaining:0, sleepAfterTrack:false, rate:1, a:-1, b:-1, mode:'library', lines:[], active:-1, frame:0,
  count:72, query:'', filter:'all', group:'', sort:'added', preview:null, view:null, lastError:''
 };
-const recordsAvailable=()=>typeof Android!=='undefined'&&typeof Android.musicCommand==='function';
+// The standalone web preview can supply an in-memory catalogue. Android
+// always uses its own room and never looks up the preview's sample files.
+const recordBackend=()=>typeof Android!=='undefined'?Android:recordRoom.demo;
+const recordsAvailable=()=>typeof recordBackend()?.musicCommand==='function';
 const recordSleepLabel=room=>room.sleepAfterTrack?localeText('播完本首后停止','Stop after this track','この曲の終了後に停止'):
  room.sleepRemaining?localeText('睡眠定时 · '+Math.ceil(room.sleepRemaining/60000)+' 分钟',
   'Sleep timer · '+Math.ceil(room.sleepRemaining/60000)+' min','スリープタイマー · '+Math.ceil(room.sleepRemaining/60000)+' 分'):
@@ -15,7 +18,7 @@ const roomPlaybackActions=new Set(['toggle','play','playFavorite','playOrdered',
 const recordCommand=(action,value='',at=0)=>{
  if(lanView.mode==='guest'&&roomPlaybackActions.has(action))return toast('当前由房主控制播放。');
  if(action==='next'||action==='previous')recordRoom.turnDirection=action==='previous'?-1:1;
- Android.musicCommand(action,value,Math.round(at));
+ recordBackend().musicCommand(action,value,Math.round(at));
 };
 const recordClock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
 const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoom.at+
@@ -23,9 +26,9 @@ const recordTime=()=>Math.max(0,Math.min(recordRoom.duration||Infinity,recordRoo
 const recordWide=matchMedia('(min-width: 600px)');
 const recordCompact=matchMedia('(orientation: landscape) and (max-height: 500px)');
 const recordReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-const recordCover=id=>'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
+const recordCover=id=>recordRoom.demo?.cover(id)||'/record-cover/'+encodeURIComponent(id)+'.jpg'+(recordOnline.art.has(id)?'?online=1':'');
 const recordSong=()=>recordRoom.catalog.get(recordRoom.track);
-const sirenShelf={rows:null,loading:false,pending:'',error:''};
+
 
 function recordButton(action,label,glyph,additional=''){
  return '<button type="button" class="record-icon '+additional+'" data-record-action="'+action+'" aria-label="'+label+'" title="'+label+'">'+glyph+'</button>';
@@ -69,10 +72,6 @@ function renderRecordRoom(){
     <div class="library-mast">
      <div class="archive-scene" aria-hidden="true"></div>
      <div class="archive-caption"><h2>我的曲库</h2><span class="library-total"></span></div>
-     <div class="archive-sources" role="group" aria-label="曲库来源">
-      <button type="button" data-record-action="localShelf">我的曲库</button>
-      ${recordCanOnline()&&Android.musicOnlineVersion()>=4?'<button type="button" data-record-action="sirenShelf">塞壬唱片</button>':''}
-     </div>
     </div>
     <div class="record-filters">
      <input type="search" enterkeyhint="search" maxlength="100" autocomplete="off" aria-label="搜索本地歌曲" placeholder="搜索歌曲、歌手或专辑" value="${esc(room.query)}">
@@ -364,7 +363,7 @@ let rhineSceneModule;
 let activeRhineScene = {};
 function syncRhineScene() {
  const {mode, view} = recordRoom;
- if (route !== 'music' || !view?.root.isConnected || location.protocol === 'file:') return;
+ if (route !== 'music' || !view?.root.isConnected || recordRoom.demo || location.protocol === 'file:') return;
  const detail = (mode === 'play' || mode === 'lyrics') && recordWide.matches;
  const host = mode === 'library' ? view.library.querySelector('.archive-scene') :
   detail ? view.stage.querySelector('.record-case-scene') : null;
@@ -393,25 +392,10 @@ function renderRecordList(){
  const room=recordRoom, view=room.view;
  if(!view?.list.isConnected)return;
  const q=room.query.trim().toLocaleLowerCase();
- const siren=room.filter==='siren';
- view.library.dataset.source=siren?'siren':'local';
- const mast=view.library.querySelector('.library-mast');
- mast.querySelector('h2').textContent=siren?'塞壬唱片':'我的曲库';
- mast.querySelector('.library-total').textContent=siren?(sirenShelf.rows?sirenShelf.rows.length+' 首':'在线曲库'):room.catalog.size+' 首';
- for(const button of mast.querySelectorAll('button'))button.setAttribute('aria-pressed',String((button.dataset.recordAction==='sirenShelf')===siren));
- view.library.querySelector('.record-filters').hidden=!siren&&!room.catalog.size;
+ view.library.dataset.source='local';
+ view.library.querySelector('.library-total').textContent=room.catalog.size+' 首';
+ view.library.querySelector('.record-filters').hidden=!room.catalog.size;
  syncRhineScene();
- if(siren){
-  view.library.querySelector('.album-browser').hidden=true;
-  const heading=view.library.querySelector('.track-list-heading');
-  const rows=(sirenShelf.rows||[]).filter(song=>!q||(song.title+' '+song.artist).toLocaleLowerCase().includes(q));
-  heading.hidden=!sirenShelf.rows;
-  heading.querySelector('h3').textContent=q?'搜索结果':'全部曲目';
-  heading.querySelector('span').textContent=rows.length+' 首';
-  view.list.innerHTML=rows.slice(0,room.count).map(song=>`<div class="record-entry"><button type="button" class="record-entry-main" data-record-action="sirenTrack" data-record-id="${esc(song.cid)}"><span><strong data-user-copy>${esc(song.title)}</strong><small>${esc(song.artist)}</small></span><span aria-hidden="true">${sirenShelf.pending===song.cid?'…':'↗'}</span></button></div>`).join('')+(rows.length>room.count?'<button class="record-more" data-record-action="more">显示更多</button>':'');
-  if(!rows.length)view.list.innerHTML=sirenShelf.error?'<button class="record-import" data-record-action="sirenShelf">重新加载曲库</button>':'<p class="record-list-empty" role="status">'+(sirenShelf.loading?'正在读取塞壬曲库…':'没有匹配的歌曲。')+'</p>';
-  return;
- }
  const source=recordLibrarySongs(q), shown=source.slice(0,room.count);
  renderAlbumBrowser();
  const heading=view.library.querySelector('.track-list-heading');
@@ -855,18 +839,6 @@ document.addEventListener('click',event=>{
  const room=recordRoom;
  if(!['loopA','loopB','loopClear','loopLine','roman'].includes(action))button.closest('.record-menu')?.removeAttribute('open');
  switch(action){
-  case 'localShelf':
-  case 'sirenShelf':{
-   room.filter=action==='sirenShelf'?'siren':'all';room.group='';room.query='';room.count=72;
-   room.view.library.querySelector('input[type=search]').value='';
-   if(room.filter==='siren'&&!sirenShelf.rows&&!sirenShelf.loading){
-    sirenShelf.loading=true;sirenShelf.error='';recordCommand('sirenCatalog');
-   }
-   updateRecordMode();break;
-  }
-  case 'sirenTrack':
-   if(sirenShelf.pending===id)break;
-   sirenShelf.pending=id;renderRecordList();recordCommand('sirenResolve',id);break;
   case 'player': recordMode('play');break;
   case 'library': recordMode('library'); break;
   case 'online': recordMode('online');recordCommand('onlineStatus');break;

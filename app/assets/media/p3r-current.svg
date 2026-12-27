@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 980" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sea" x1=".8" y1="0" x2=".32" y2=".94"><stop stop-color="#02ddff"/><stop offset=".31" stop-color="#0767ff"/><stop offset=".65" stop-color="#0427ae"/><stop offset="1" stop-color="#010936"/></linearGradient>
+  <linearGradient id="ray" x1=".92" y1="0" x2=".55" y2=".91"><stop stop-color="#fff"/><stop offset="1" stop-color="#60edff" stop-opacity="0"/></linearGradient>
+  <path id="foam" d="m0 0 67-4 25 6 112-5 58 7-47 5-89 1-13 5 33 4 57-2-25 8-60 1-47-7 15-4-58-2 128-6L0 6Z"/>
+  <g id="bubble"><circle r="10" fill="#a1f4ff" fill-opacity=".14" stroke="#99f7ff"/><path fill="none" stroke="white" stroke-width="2" d="M-7-3q4-7 10-5"/></g>
+ </defs>
+ <path fill="url(#sea)" d="M0 0H1440V980H0z"/>
+ <g fill="#c0faff" opacity=".65" transform="rotate(-5 720 150)">
+  <use href="#foam" x="83" y="58"/><use href="#foam" x="538" y="88"/><use href="#foam" x="730" y="89"/><use href="#foam" x="1240" y="75"/><use href="#foam" transform="translate(800 129) scale(2.1 .93)"/><use href="#foam" transform="translate(330 34) scale(2.3 1.26)"/><use href="#foam" x="890" y="181"/>
+ </g>
+ <path fill="url(#ray)" opacity=".48" d="M767 0h81L330 868ZM928 0h280L612 744ZM1250 0h34L800 860ZM119 0h203L0 680ZM1332 0h108v90l-374 528Z"/>
+ <path fill="#061054" opacity=".54" d="M0 388 800 0H0Zm1440 145L398 980h1042Z"/>
+ <path fill="#01ddff" opacity=".48" d="M0 446 721 0h16L0 478ZM0 900 1440 388v9L0 911ZM1040 980l400-307v52Z"/>
+ <g fill="none" stroke="#99faff" transform="translate(253 748) rotate(-30)" opacity=".55">
+  <circle r="429" stroke-width="34" stroke-dasharray="1 23"/><circle r="438"/><circle r="495" stroke-dasharray="50 24 240 164" stroke-width="3"/>
+ </g>
+ <path fill="#fff" opacity=".86" d="M0 78 246 0H0ZM1440 526 1133 980h307Z"/>
+ <path fill="#042592" d="m1251 980 189-365v365Z"/>
+ <use href="#bubble" transform="translate(105 746) scale(2)"/><use href="#bubble" transform="translate(132 708) scale(0.8)"/><use href="#bubble" transform="translate(97 677) scale(0.51)"/><use href="#bubble" transform="translate(89 216) scale(0.62)"/><use href="#bubble" transform="translate(1400 223) scale(2.4)"/><use href="#bubble" transform="translate(1384 175) scale(0.9)"/><use href="#bubble" transform="translate(1313 450) scale(0.55)"/><use href="#bubble" transform="translate(368 150) scale(1.16)"/><use href="#bubble" transform="translate(907 82) scale(0.61)"/><use href="#bubble" transform="translate(865 130) scale(1.6)"/><use href="#bubble" transform="translate(903 146) scale(0.5)"/><use href="#bubble" transform="translate(954 204) scale(0.7)"/><use href="#bubble" transform="translate(1180 911) scale(0.88)"/><use href="#bubble" transform="translate(620 944) scale(2)"/><use href="#bubble" transform="translate(135 925) scale(1.03)"/><use href="#bubble" transform="translate(751 564) scale(0.89)"/><use href="#bubble" transform="translate(225 279) scale(0.87)"/><use href="#bubble" transform="translate(193 330) scale(0.37)"/><use href="#bubble" transform="translate(1180 165) scale(0.6)"/><use href="#bubble" transform="translate(1270 188) scale(0.7)"/>
+</svg>

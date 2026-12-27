@@ -17,6 +17,7 @@ const passed=[];const check=(name)=>passed.push(name);
  const submit=()=>page.locator('#chat-form button[type="submit"]').click();
 
  await clickAction(page.locator('.header-settings'));
+ await page.locator('#source-hub-open').click();
  await click('provider-test','p2');
  await page.getByText('测试备用服务 连接成功。',{exact:true}).first().waitFor();
  assert.equal((await latest()).provider,'p2');

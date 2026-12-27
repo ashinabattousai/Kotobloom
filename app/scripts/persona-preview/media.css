@@ -1,0 +1,61 @@
+/* Local preview controls are the same ones used in the web player. */
+.has-media-samples .sample-films{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2.4vw,36px)}
+.has-media-samples .sample-film{
+ position:relative;overflow:hidden;min-width:0;display:grid;grid-template-columns:1fr auto;
+ align-items:center;text-align:left;padding:0;color:white;border:var(--edge);
+ background:var(--scene-night);box-shadow:var(--imprint);border-radius:var(--shape-radius)
+}
+.sample-film img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;grid-column:1/-1}
+.sample-film span{display:grid;padding:16px 18px;gap:5px;overflow-wrap:anywhere}
+.sample-film strong{font-size:clamp(19px,2.2vw,32px);font-weight:900;line-height:1.2}
+.sample-film small{color:#eff7ff;opacity:.85}
+.sample-film i{display:grid;place-items:center;width:62px;height:43px;margin-right:14px;background:var(--signal);color:#021336;clip-path:var(--tag)}
+.sample-film time{position:absolute;right:10px;top:10px;background:var(--scene-night);color:white;padding:4px 11px;font-size:13px}
+body[data-tape-theme=p5r] .sample-film i{background:#eb0022;color:#fff}
+body[data-tape-theme=p3r] .sample-film{border-bottom:3px solid #42edff}
+.sample-film:focus-visible{outline:3px solid var(--action);outline-offset:6px}
+.has-media-samples .record-room .record-header-import{font-weight:800}
+@media(max-width:680px){.has-media-samples .sample-films{grid-template-columns:1fr}.sample-film span{padding:12px 14px}}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+ .sample-film img{transition:transform .32s cubic-bezier(.14,.75,.23,1)}
+ .sample-film:hover img{transform:scale(1.035)}
+}
+
+.has-media-samples body:not([data-route=music]) #record-mini{display:none!important}
+.has-media-samples .album-jacket .record-art:has(img) i{visibility:hidden}
+.has-media-samples .record-thumb img,.has-media-samples .album-art img{object-fit:cover}
+html[data-example-room] #header{display:none!important}
+html[data-example-room]:not(.examples-ready) .app{visibility:hidden}
+html[data-example-room]:not(.examples-ready) body::after{content:"正在准备影音示例…";position:fixed;inset:42% 0 auto;text-align:center;color:var(--ink);font-size:17px}
+html[data-example-room] .record-header-import,
+html[data-example-room] .record-menu,
+html[data-example-room] [data-theater-action=pick],
+html[data-example-room] [data-theater-action=mine],
+html[data-example-room] .glass-dock .header-search,
+html[data-example-room] .header-search,
+html[data-example-room] .record-track-menu{display:none!important}
+#example-bar{
+ position:fixed;inset:0 0 auto;z-index:95;height:62px;background:var(--scene-night,#051750);
+ border-bottom:2px solid var(--signal,#3fffff);display:flex;align-items:center;
+ justify-content:space-between;gap:8px;padding-inline:clamp(10px,4vw,44px)
+}
+#example-bar a{display:flex;align-items:center;min-height:50px;color:white;font-size:15px;text-decoration:none;font-weight:800;white-space:nowrap;padding:10px 0}
+#example-bar .media-stages{display:flex!important;gap:0;background:transparent!important;border:0!important}
+#example-bar .media-stages button{color:white!important;min-width:68px;min-height:50px;background:none!important;border:none;padding:0 12px;border-radius:0;font-weight:800}
+#example-bar .media-stages button[aria-pressed=true]{background:var(--select-bg,#1244ac)!important;color:var(--selected,#fff)!important;clip-path:var(--tag)}
+html[data-example-room] body.theater-immersive #example-bar{display:none}
+html[data-example-room] #example-bar .liquid-thumb{display:none!important}
+
+/* The detached Android preview only exposes the two media rooms. */
+html[data-example-room] #app-sections,
+html[data-example-room] .record-header [data-record-action=import],
+html[data-example-room] [data-theater-action=capture],
+html[data-example-room] .theater-header [data-action=app-back]{display:none!important}
+html[data-example-room] .app{padding-top:74px!important}
+html[data-example-room] #main{padding-top:0!important;margin-top:0!important}
+html[data-example-room] body.theater-immersive .app{padding-top:0!important}
+html[data-example-room] .album-browser .album-rack{scrollbar-width:thin}
+html[data-example-room] .record-room .record-header:has(.record-header-import){min-height:0}
+html[data-example-room] .record-room[data-record-mode=library] .record-header{display:none!important}
+html[data-example-room] .record-room .archive-scene{display:none!important}
+html[data-example-room] .sample-empty{color:var(--ink);padding:20px 0}

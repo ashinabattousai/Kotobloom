@@ -1,0 +1,358 @@
+/* Two static sky textures at most. Only their opacity animates. */
+.ambient-scene :is(.sky-now,.sky-old) {
+ position:absolute;inset:0;pointer-events:none;
+ background:
+  radial-gradient(ellipse 55% 60% at var(--sun),var(--light),transparent 95%),
+  radial-gradient(ellipse 85% 105% at 0 100%,color-mix(in srgb,var(--scene-glass) 65%,transparent),transparent),
+  linear-gradient(166deg,var(--zenith),var(--horizon) 55%,var(--floor));
+}
+.ambient-scene [data-time=home] {--sun:12% 65%;--light:#ffe8cd;--zenith:#91bbef;--horizon:#dfedff;--floor:#c0d7fb}
+.ambient-scene [data-time=books] {--sun:32% 26%;--light:#fffefa;--zenith:#a3d9fa;--horizon:#f6faff;--floor:#cfe2fb}
+.ambient-scene [data-time=food-diary] {--sun:56% 0%;--light:#fffde9;--zenith:#ffce99;--horizon:#fff1de;--floor:#ffdabf}
+.ambient-scene [data-time=music] {--sun:79% 54%;--light:#ffd498;--zenith:#a99fdf;--horizon:#ffc7be;--floor:#dcc6f8}
+.ambient-scene [data-time=games] {--sun:89% 20%;--light:#e2eaff;--zenith:#788acd;--horizon:#c7cef7;--floor:#909cd7}
+[data-theme=dark] .ambient-scene [data-time=home] {--light:#564254;--zenith:#142952;--horizon:#203759;--floor:#0a162e}
+[data-theme=dark] .ambient-scene [data-time=books] {--light:#2e5277;--zenith:#183b68;--horizon:#132b41;--floor:#0d1729}
+[data-theme=dark] .ambient-scene [data-time=food-diary] {--light:#734b32;--zenith:#3b3042;--horizon:#382535;--floor:#171726}
+[data-theme=dark] .ambient-scene [data-time=music] {--light:#864242;--zenith:#33275d;--horizon:#40223f;--floor:#19152c}
+[data-theme=dark] .ambient-scene [data-time=games] {--light:#283675;--zenith:#0c123a;--horizon:#161837;--floor:#080d24}
+.ambient-scene [data-time=games]::after {
+ content:"";position:absolute;inset:0;opacity:.68;
+ background:radial-gradient(circle at 32% 26%,#fff 1px,transparent 1.5px) 0 0 / 119px 141px,
+ radial-gradient(circle at 60% 51%,#fff9 1px,transparent 1.5px) 0 0 / 71px 83px;
+ mask-image:linear-gradient(black,transparent 65%);
+}
+body[data-theme] .ambient-scene .aurora {opacity:.035}
+body[data-section]:not([data-section=home]) .ambient-scene {--scene-strength:.24}
+body[data-theme=dark][data-section] .ambient-scene {--scene-strength:.16}
+
+.fluid-rail {isolation:isolate;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.fluid-rail.fluid-column {touch-action:pan-x}
+.fluid-rail:is(.media-stages,.source-switch) {position:relative}
+body[data-theme] .fluid-rail {overflow:visible}
+body[data-theme] .fluid-rail > button {
+ position:relative;z-index:2;background:transparent!important;box-shadow:none!important;
+}
+body[data-theme] .fluid-rail > button:is([aria-current=page],[aria-pressed=true],.active) {color:var(--ink)!important}
+.drop-lens {position:absolute;z-index:0}
+body[data-theme] :is(.drop-lens,.room-lens,.section-glider),
+body[data-theme] :is(.drop-lens,.room-lens,.section-glider)::before,
+body[data-theme] :is(.drop-lens,.room-lens,.section-glider)::after {
+ pointer-events:none!important;transition:none!important;
+}
+body[data-theme] :is(.drop-lens,.room-lens) {background:var(--scene-glass)}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .fluid-rail:not(#app-sections) {
+ background:color-mix(in srgb,var(--scene-paper) calc(var(--glass-veil)*100% + 18%),transparent);
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .fluid-rail :is(.drop-lens,.room-lens) {
+ background:color-mix(in srgb,var(--scene-glass) 80%,transparent);
+ backdrop-filter:var(--liquid-refraction,blur(1px)) saturate(1.3);box-shadow:none;
+}
+body[data-theme]:not(.reduce-transparency) .fluid-rail :is(.drop-lens,.room-lens,.section-glider)::before,
+body[data-theme]:not(.reduce-transparency) .fluid-rail :is(.drop-lens,.room-lens,.section-glider)::after {
+ content:"";position:absolute;inset:0;border-radius:inherit;
+}
+body[data-theme]:not(.reduce-transparency) .fluid-rail :is(.drop-lens,.room-lens,.section-glider)::before {
+ background:radial-gradient(ellipse 54% 42% at var(--caustic,50%) -7%,#ffff,#ffffff54 44%,transparent 85%);
+ box-shadow:inset 0 1.5px 1px #fffd,inset 1px 0 2px #fff9,inset -1px -2px 3px color-mix(in srgb,var(--scene-highlight) 42%,transparent),0 3px 8px #1d27562c;
+}
+body[data-theme]:not(.reduce-transparency) .fluid-rail :is(.drop-lens,.room-lens,.section-glider)::after {
+ transform:skewX(var(--bow,0deg));opacity:calc(.23 + var(--pressure,0)*.77);
+ background:radial-gradient(ellipse 52% 24% at calc(100% - var(--caustic,50%)) 98%,#fffe,transparent);
+ box-shadow:inset -1px 1px 2px #fffd,inset 3px -3px 7px #fff5,0 4px 10px #28365a40;
+}
+body.reduce-transparency .fluid-rail :is(.drop-lens,.room-lens,.section-glider) {backdrop-filter:none!important}
+
+
+/* Use the moving glass itself to refract the lettering as the rim crosses it.
+   At rest all text is above the glass again. */
+body[data-theme][data-tape-theme]:not(.reduce-transparency) #app-sections:is([data-drop=tracking],[data-drop=return],[data-drop=held]) .section-glider {
+ z-index:3;--section-selected-bg:color-mix(in srgb,var(--scene-glass) 26%,transparent);
+}
+body[data-theme] #header .switch.fluid-rail {position:relative}
+body[data-theme] #header .switch.fluid-rail > button {color:var(--ink)!important}
+@media (prefers-reduced-motion:reduce), (prefers-reduced-transparency:reduce) {
+ body[data-theme] #app-sections {--section-selected-bg:var(--scene-glass);--section-selected-ink:var(--ink)}
+}
+/* The Android compositor already blends two native surfaces. Avoid sampling
+   the entire 2800px scene through every card during the sky transition. */
+.embedded-glass body[data-theme]:not(.reduce-transparency) :is(#main .home-study,#header .header-tools,#app-sections,#nav,.room-nav,.media-stages,.source-switch,.archive-dock,.novel-channel,.dock-search,.quick-tools summary) {
+ backdrop-filter:none!important;
+}
+.embedded-glass body[data-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.room-nav,.media-stages,.archive-dock,.novel-channel,.source-switch) {
+ background-color:color-mix(in srgb,var(--scene-paper) calc(var(--glass-veil,.35)*100% + 19%),transparent);
+ box-shadow:inset 0 1px 1px #ffffffad,inset 0 -1px 1px #ffffff47,0 4px 15px #15335516;
+}
+.embedded-glass .ambient-scene .aurora {display:none}
+.embedded-glass .ambient-scene :is(.sky-now,.sky-old) {
+ width:25%;height:25%;transform-origin:0 0;transform:scale(4);
+}
+.embedded-glass .ambient-scene [data-time=games]::after {background-size:30px 35px,18px 21px;opacity:.28}
+
+.drop-aperture {
+ position:absolute;inset:0;overflow:hidden;border-radius:inherit;
+ pointer-events:none;opacity:clamp(0,calc(var(--pressure,0)*2),1);
+ background:transparent;
+ box-shadow:inset 0 2px 4px #fffe,inset 1px -3px 4px #fff7;
+}
+.drop-aperture::before {
+ content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse 48% 68% at var(--caustic) -25%,#ffffffa8,transparent),
+  linear-gradient(154deg,#ffffff54,transparent 34% 68%,#ffffff46);
+}
+.drop-field {position:absolute;inset:0;overflow:hidden}
+.drop-sample {
+ display:flex;position:absolute;inset:0 auto 0 0;width:calc(var(--section-count)*100%);
+ transform-origin:calc(50% / var(--section-count)) center;
+}
+.drop-sample > span {
+ display:grid;place-items:center;flex:1;min-width:0;font-size:.86rem;
+ font-weight:680;letter-spacing:.01em;color:var(--ink);
+}
+.drop-sample > span::before {content:attr(data-caption)}
+body:not(.reduce-transparency) #app-sections .section-glider {backdrop-filter:none!important}
+body:not(.reduce-transparency) #app-sections:not([data-drop=idle]) .drop-field {
+ filter:var(--liquid-refraction,none);
+}
+body.reduce-transparency .drop-aperture,#app-sections:is([data-drop=idle],[data-drop=coasting]) .drop-aperture {display:none}
+#app-sections .section-glider::before {z-index:1}
+#app-sections .section-glider::after {z-index:2}
+#app-sections .section-glider {will-change:transform}
+#app-sections.fluid-rail {overflow:visible}
+.embedded-glass .ambient-scene::after {content:none}
+.embedded-glass .ambient-scene :is(.sky-old,.sky-now) {will-change:opacity}
+.embedded-glass .ambient-scene .sky-textured {background:none}
+.embedded-glass .sky-textured canvas {display:block;width:100%;height:100%}
+.embedded-glass .ambient-scene .room-light {opacity:.3}
+.embedded-glass body[data-route=rhine] .ambient-scene {
+ bottom:auto;height:calc(var(--record-edge,110px) + 28vh);
+ mask-image:linear-gradient(#000 var(--record-edge,110px),transparent);
+}
+.embedded-glass body .reading-library .archive-carousel .archive-volume-front {filter:none}
+.embedded-glass body .reading-library .archive-volume-front {box-shadow:4px 6px 9px #0002}
+.embedded-glass .shelf-tile {content-visibility:auto;contain-intrinsic-block-size:auto 205px}
+
+/* Keep static panes outside the animated sampling pass in Android WebView. */
+.embedded-glass body[data-theme] :is(.fluid-rail,.archive-view-controls),
+.embedded-glass body[data-theme] .fluid-rail[data-drop=idle] :is(.drop-lens,.room-lens),
+.embedded-glass body[data-theme] :is(#nav,#nav[data-fluid-state=idle] .liquid-thumb,.header-tools)::before {
+ backdrop-filter:none!important;
+}
+.embedded-glass #app-sections {contain:layout style;will-change:transform}
+.embedded-glass body[data-theme] :is(.drop-lens,.room-lens,.liquid-thumb)::before {
+ background:linear-gradient(145deg,#ffffff59,transparent 54%,#ffffff22),color-mix(in srgb,var(--scene-glass) 76%,transparent);
+}
+.embedded-glass .ambient-scene {isolation:isolate}
+.embedded-glass body[data-tape-theme]:not(.in-reader) .ambient-scene::before {
+ bottom:26%;mask-image:linear-gradient(#000,#000a 39%,transparent);
+ will-change:opacity;
+}
+.embedded-glass .ambient-scene .room-light {transform:translateZ(0)}
+/* During a drag, move the magnified captions directly. The optical field
+   returns at rest under the finger, without resampling an SVG each frame. */
+.embedded-glass body:not(.reduce-transparency) #app-sections[data-drop=tracking] .drop-field {
+ filter:none;
+}
+.embedded-glass #app-sections[data-drop=tracking] .drop-sample {
+ will-change:transform;
+}
+.embedded-glass body[data-theme]:not(.reduce-transparency) #app-sections[data-drop=tracking] .section-glider::after {
+ box-shadow:inset -1px 1px 2px #fffd,0 3px 5px #28365a30;
+}
+
+/* On a tablet these blurred edges overlap most of the frame. Keep the
+   illustration, gradients in the sky, and glass on the moving lens. */
+.embedded-glass body[data-theme] :is(#nav,#app-sections,.room-nav,.archive-dock,.novel-channel,.header-tools,.dock-search,.archive-icon,.quick-tools summary,.drop-lens,.liquid-thumb) {
+ box-shadow:inset 0 1px #ffffff80,0 2px #10254022!important;
+ background-image:none!important;
+}
+.embedded-glass body[data-theme] #main :is(.study-home-layout,.reading-library) :is(.btn,.archive-volume-front,.archive-volume-cover,.online-cover,.archive-view-controls,.study-shortcut,.study-log-card,.today-plans,.home-study,.personal-study-link,.scene-tile),
+.embedded-glass body[data-theme] #main .home-study::after {
+ box-shadow:none;
+}
+.embedded-glass body[data-theme] #main :is(.study-log-card,.today-plans,.study-shortcut,.personal-study-link,.scene-tile) {
+ background-image:none;
+ background-color:color-mix(in srgb,var(--panel) 86%,transparent);
+}
+.embedded-glass body[data-theme] #main .home-study {
+ background:var(--scene-paper);
+}
+.embedded-glass body[data-theme] #main .reading-library .shelf-jacket {
+ box-shadow:1px 2px #dad2be,2px 4px #978977;
+}
+.embedded-glass #main .reading-library :is(.shelf-jacket .online-cover,.archive-volume-cover) {
+ background-image:linear-gradient(90deg,#10141755,transparent 4%,#fcfaf028 6%,#0002 7%,transparent 9%);
+}
+.embedded-glass #main .reading-library :is(.shelf-jacket,.archive-volume-label)::after {
+ background:none;mask-image:none;
+ border:1px solid #fff1c65c;border-radius:100% 0 0;
+}
+
+/* Glass Lab B. One optical field for every horizontal or vertical selector.
+   The rail itself has just a hairline reflection and no recessed slots. */
+body[data-theme] {
+ --water-field:url("media/water-lens.png");
+ --water-row:0%;
+ --water-edge:#ffffff91;
+ --water-pane:color-mix(in srgb,var(--scene-paper) calc(11% + var(--glass-veil,.32)*54%),transparent);
+}
+body[data-theme=dark] {--water-row:100%;--water-edge:#d2e7ff47}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail,.header-tools:has(.fluid-rail)) {
+ border-color:transparent!important;
+ border-radius:999px!important;
+ background:var(--water-pane)!important;
+ box-shadow:none!important;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail)>button {
+ border-color:transparent!important;box-shadow:none!important;background:transparent!important;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .header-tools .switch.fluid-rail {
+ background:transparent!important;box-shadow:none!important;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#nav,.header-tools:has(.fluid-rail))::before {
+ border-radius:inherit;box-shadow:none!important;background:none!important;
+}
+/* Fixed navigation may cross text, so it needs a denser tint. */
+body[data-theme] :is(.archive-dock,#nav,.room-nav) {
+ --water-pane:color-mix(in srgb,var(--scene-paper) 89%,transparent);
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) #app-sections .section-glider {
+ --section-selected-bg:transparent;
+}
+.archive-view-controls.fluid-rail {position:relative}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail)>:is(.section-glider,.liquid-thumb,.room-lens,.drop-lens) {
+ background:transparent!important;
+ border-color:transparent!important;
+ box-shadow:none!important;
+ overflow:visible;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail)>:is(.section-glider,.liquid-thumb,.room-lens,.drop-lens)::before {
+ content:"";position:absolute;inset:3% 5%;border-radius:inherit;
+ background:transparent!important;
+ box-shadow:none!important;pointer-events:none;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail)>:is(.section-glider,.liquid-thumb,.room-lens,.drop-lens)::after {
+ content:"";position:absolute;inset:-12% -3%;padding:0;
+ pointer-events:none;border:0;border-radius:0;mask:none;
+ background:var(--water-field) var(--water-column,50%) var(--water-row) / 900% 200% no-repeat!important;
+ box-shadow:none!important;opacity:clamp(.5,calc(.46 + var(--glass-alpha,.54)),1);
+ transform:var(--water-axis,rotate(0deg)) skewX(var(--bow,0deg));
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#nav,.fluid-rail)>button:is([aria-pressed=true],[aria-current=page],.active) {
+ color:var(--ink)!important;
+}
+#app-sections .drop-aperture {
+ inset:3% 5%;border-radius:inherit;box-shadow:none;
+ background:transparent;
+}
+#app-sections .drop-field {inset:-3.2% -5.56%}
+#app-sections .section-glider::before {z-index:0}
+#app-sections .drop-aperture {z-index:1}
+#app-sections[data-drop=tracking] .drop-aperture {opacity:var(--still,1)}
+#app-sections[data-drop=tracking] .section-glider::before {opacity:var(--still,1)}
+#app-sections label:hover {text-decoration:none}
+#app-sections .section-glider::after {z-index:2}
+body[data-theme] :is(#record-mini,#music-mini,#rhine-live,.quick-tools summary,.dock-search,.game-library-filters [data-game-grid],.glass-save .btn,.song-finder .btn) {
+ --glass-rim:inset 0 1px var(--water-edge),inset 0 -1px #9ab9de30;
+}
+@media (prefers-reduced-transparency:reduce){
+ body[data-theme][data-tape-theme]:not(.reduce-transparency) :is(#app-sections,#nav,.fluid-rail,.header-tools:has(.fluid-rail)) {
+  --water-pane:var(--panel);
+ }
+}
+
+/* These three static motifs otherwise create nine shadow masks, two
+   clipped gradients and a filtered star each time the dashboard returns.
+   Photography and the cover editor continue to use their own layers. */
+.embedded-glass .tape-trio [data-cover-theme]:not([data-cover-theme=original]) .tape-cover-default {
+ background:var(--tape-art) center/contain no-repeat;
+ mask-image:none;
+}
+.embedded-glass .tape-trio [data-cover-theme]:not([data-cover-theme=original]) .tape-cover-default>* {display:none}
+.embedded-glass .tape-trio [data-cover-theme=studio] {--tape-art:url("media/tape-signal.svg")}
+.embedded-glass .tape-trio [data-cover-theme=clubroom] {--tape-art:url("media/tape-tea.svg")}
+.embedded-glass .tape-trio [data-cover-theme=after-school] {--tape-art:url("media/tape-pages.svg")}
+
+/* The solid paper under the study illustration lets the fade be painted
+   directly on it, avoiding a second large masked offscreen layer. */
+.embedded-glass body[data-tape-theme] #main .home-study::after {
+ mask-image:none;
+ background:linear-gradient(100deg,var(--scene-paper) 2%,color-mix(in srgb,var(--scene-paper) 87%,transparent) 37%,color-mix(in srgb,var(--scene-paper) 67%,transparent) 54%,transparent 72%),
+ linear-gradient(var(--scene-shade),var(--scene-shade)),var(--scene) right var(--scene-position)/cover no-repeat;
+}
+
+/* Focus rail. Only the contents move, so a drag always has five equal targets. */
+body[data-theme] .app>#app-sections.fluid-rail {
+ --end:clamp(20px,7vw,30px);
+ --spread:clamp(13px,4.5vw,19px);
+ --glyph-half:clamp(9px,2.8vw,12px);
+ --focus-glint:#ffffffbc;
+ --focus-haze:#ffffff29;
+ --focus-shadow:#16365c19;
+ width:min(400px,calc(100% - 26px));
+ padding:5px var(--end);
+}
+@media(min-width:761px){
+ body[data-theme] .app>#app-sections.fluid-rail {width:min(39%,400px);--end:clamp(20px,2.9vw,30px);--spread:clamp(12px,1.8vw,19px);--glyph-half:clamp(9px,1.2vw,12px)}
+}
+body[data-theme=dark] .app>#app-sections.fluid-rail {
+ --focus-glint:#e0ecff6b;--focus-haze:#d2ebff13;--focus-shadow:#08153613;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .app>#app-sections.fluid-rail {
+ --water-pane:color-mix(in srgb,var(--scene-paper) calc(3% + var(--glass-veil,.32)*28%),transparent);
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) .app>#app-sections.fluid-rail::before {
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:
+  radial-gradient(ellipse 29% 10% at 18% 0%,var(--focus-glint),transparent),
+  radial-gradient(ellipse 24% 9% at 78% 100%,var(--focus-glint),transparent),
+  linear-gradient(174deg,var(--focus-haze),transparent 68%);
+ box-shadow:inset 0 1px 1px var(--focus-glint),inset 0 -1px 1px var(--focus-glint),
+  inset 1px 0 2px var(--focus-haze),inset -1px 0 3px var(--focus-haze),0 4px 8px -2px var(--focus-shadow)!important;
+}
+#app-sections.fluid-rail label {
+ min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;
+ color:var(--ink);font-size:15px;letter-spacing:0;
+}
+#app-sections label:first-of-type::after,#app-sections label:last-of-type::after {
+ content:"";position:absolute;top:0;bottom:0;width:var(--end);
+}
+#app-sections label:first-of-type::after {right:100%}
+#app-sections label:last-of-type::after {left:100%}
+#app-sections .section-pair,#app-sections .drop-sample>span {
+ display:flex;align-items:center;justify-content:center;white-space:nowrap;gap:8px;
+}
+#app-sections .section-pair {pointer-events:none;flex:none}
+#app-sections :is(.section-pair,.drop-sample) svg {
+ width:calc(var(--glyph-half)*2);height:calc(var(--glyph-half)*2);flex:none;
+}
+#app-sections input:checked+label svg {stroke-width:2}
+#app-sections .section-caption {opacity:0}
+#app-sections .drop-sample>span::before {order:1}
+#app-sections.fluid-rail .section-glider {
+ top:5px!important;bottom:5px!important;left:var(--end)!important;
+ width:calc((100% - 2 * var(--end)) / var(--section-count))!important;
+}
+body[data-theme][data-tape-theme]:not(.reduce-transparency) #app-sections.fluid-rail>.section-glider::after {
+ inset:-12% -32%;opacity:clamp(.45,calc(.38 + var(--glass-alpha,.54)),1);
+}
+body.reduce-transparency #app-sections.fluid-rail>.section-glider {
+ background:none!important;box-shadow:none!important;
+}
+body.reduce-transparency #app-sections.fluid-rail>.section-glider::before {
+ content:"";position:absolute;inset:0 -20%;background:var(--section-selected-bg);border-radius:99px;
+}
+body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections.fluid-rail label {font-size:12px}
+body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections .section-pair {gap:4px}
+@media(max-width:385px),(min-width:761px) and (max-width:1000px){
+ #app-sections.fluid-rail label {font-size:13px}
+ #app-sections .section-pair {gap:5px}
+ body:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections.fluid-rail label {font-size:10px}
+}
+
+#app-sections .section-reflection {
+ position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;pointer-events:none;
+ opacity:.32;mask-image:linear-gradient(transparent,#000 4%,transparent 16% 84%,#000 96%,transparent);
+}
+body[data-theme=dark] #app-sections .section-reflection {opacity:.18}
+body.reduce-transparency #app-sections .section-reflection {display:none}

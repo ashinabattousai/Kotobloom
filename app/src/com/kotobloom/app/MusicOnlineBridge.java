@@ -40,7 +40,7 @@ final class MusicOnlineBridge {
     private List<MusicCatalog.Song> search = Collections.emptyList();
     private MusicPlaylistImport.Result preview;
     private String previewId = "";
-    private MusicCatalog.Song sirenChoice;
+
     private volatile Artwork currentCover;
     private volatile boolean caching;
     private boolean closed;
@@ -67,23 +67,6 @@ final class MusicOnlineBridge {
         if (value == null || value.length() > limit) value = "";
         final String input = value;
         switch (action) {
-            case "sirenCatalog": run("siren", () ->
-                event("sirenCatalog", new JSONObject().put("items", SirenMusic.list()))); return true;
-            case "sirenResolve": run("siren", () -> {
-                MusicCatalog.Song song = SirenMusic.resolve(input);
-                main.post(() -> {
-                    if (closed) return;
-                    sirenChoice = song;
-                    JSONObject data = new JSONObject();
-                    MusicCatalog.put(data, "cid", input);
-                    MusicCatalog.put(data, "id", song.id);
-                    event("sirenReady", data);
-                });
-            }); return true;
-            case "sirenPlay":
-                if (sirenChoice != null && sirenChoice.id.equals(input))
-                    playSearch(input, Collections.singletonList(sirenChoice));
-                return true;
             case "onlineStatus":
                 run("settings", () -> {
                     event("settings",sourceSettings());
