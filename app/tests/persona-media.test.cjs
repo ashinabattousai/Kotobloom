@@ -14,7 +14,7 @@ const films=['en-travel','ja-culture'];
 const inputs=films.flatMap(name=>['mp4','png'].map(ext=>'preview-media/'+name+'.'+ext));
 const ready=inputs.every(file=>fs.existsSync(path.join(root,'inputs',file)));
 
-test('Android sample entry follows the installed examples, theme and current brightness',async t=>{
+test('Android keeps Persona settings without offering a media demo, even with legacy flags',async t=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -22,14 +22,9 @@ test('Android sample entry follows the installed examples, theme and current bri
  await page.goto(pathToFileURL(path.join(root,'app/assets/index.html')).href);
  await page.waitForSelector('body:not(.app-booting)');
  await page.evaluate(()=>{
-  window.Android={previewMediaExamples:(...args)=>window.exampleRequest=args};
-  state.tapeTheme='p5r';
-  applyAppearance();
-  nav('settings');
+  document.documentElement.setAttribute('data-has-examples','');
+  window.Android={themeCueSettings:()=>1,previewMediaExamples:()=>{throw Error('Removed sample view')}};
  });
- const entry=page.locator('#theme-active-preview .media-examples');
- assert.equal(await entry.count(),0,'no samples packaged');
- await page.evaluate(()=>document.documentElement.setAttribute('data-has-examples',''));
  for(const theme of ['p5r','p3r']){
   await page.evaluate(id=>{
    state.tapeTheme=id;
@@ -37,12 +32,12 @@ test('Android sample entry follows the installed examples, theme and current bri
    applyAppearance();
    nav('settings');
   },theme);
-  assert.equal(await page.locator('[data-wallpaper-index]').count(),0);
-  await entry.click();
-  assert.deepEqual(await page.evaluate(()=>window.exampleRequest),[theme,theme==='p3r']);
+  const preview=page.locator('#theme-active-preview');
+  await preview.locator('.persona-audio summary').waitFor({state:'attached'});
+  assert.equal(await preview.locator('.media-examples').count(),0);
+  assert.doesNotMatch(await preview.textContent(),/影音示例|Try the media samples|メディアのサンプル/);
+  assert.equal(await preview.locator('[data-wallpaper-index]').count(),0);
  }
- await page.evaluate(()=>{state.tapeTheme='studio';applyAppearance();nav('settings')});
- assert.equal(await entry.count(),0,'ordinary themes have no sample entry');
 });
 
 test('standalone Persona media preview plays local samples and pauses when leaving', {

@@ -375,7 +375,6 @@ public class MainActivity extends PageActivity {
     protected WebView pageView(){return web;}
     protected void setRhineIslandAllowed(boolean allowed){}
     protected void rhineControl(String command){}
-    protected void pauseRhineForExamples(){}
     protected void playerAppearanceChanged(){}
     protected FrameLayout pageRoot(){return (FrameLayout)web.getParent();}
     protected MusicLibraryBridge musicLibrary(){return music;}
@@ -410,7 +409,7 @@ public class MainActivity extends PageActivity {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key());String encrypted=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
         if(!prefs.edit().putString(field,encrypted).commit())throw new Exception("保存失败，请检查存储空间");
     }
-    private enum AudioSource { MUSIC, PERSONAL, ONLINE_SPEECH, SYSTEM_SPEECH, LOCAL_CLIP, THEATER, RECORDING, EXAMPLES }
+    private enum AudioSource { MUSIC, PERSONAL, ONLINE_SPEECH, SYSTEM_SPEECH, LOCAL_CLIP, THEATER, RECORDING }
 
     private void prepareAudio(AudioSource source) {
         if (source != AudioSource.MUSIC) music.command("pause", "", 0);
@@ -421,17 +420,7 @@ public class MainActivity extends PageActivity {
         if (source != AudioSource.THEATER) theater.play(false);
     }
     private void stopPlayer(){if(player!=null){player.release();player=null;}}
-    private final MediaExamples mediaExamples = new MediaExamples();
     private class Bridge {
-        @JavascriptInterface public void previewMediaExamples(String theme, boolean dark) {
-            if (destroyed || (!"p5r".equals(theme) && !"p3r".equals(theme))) return;
-            runOnUiThread(() -> {
-                if (destroyed || !studyForeground) return;
-                prepareAudio(AudioSource.EXAMPLES);
-                pauseRhineForExamples();
-                mediaExamples.show(MainActivity.this, theme, dark);
-            });
-        }
         @JavascriptInterface public void readerWindow(String raw){
             if(destroyed||raw==null||raw.length()>4096)return;
             final JSONObject options;
@@ -1556,7 +1545,7 @@ public class MainActivity extends PageActivity {
         });
     }
     @Override protected void onResume(){super.onResume();readerWindow.foreground(true);theater.foreground(true);music.visibility(true);studyForeground=true;event("studyForeground","true");}
-    @Override protected void onPause(){mediaExamples.close();readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
+    @Override protected void onPause(){readerWindow.foreground(false);theater.foreground(isInPictureInPictureMode());music.visibility(false);studyForeground=false;event("studyForeground","false");super.onPause();}
     @Override protected void onStop(){personalListening.pause();lessonRecording.interrupt();onlineSpeech.stop();stopPlayer();studySpeech.stop();event("audioSuspended","");super.onStop();}
     @Override protected void onDestroy(){destroyed=true;themeCues.close();readerWindow.leave();if(appUpdater!=null)appUpdater.close();listeningRoom.close();syncNetwork.shutdownNow();ankiNetwork.shutdownNow();novelLogin.close();novelNetwork.shutdownNow();anime.close();animeNetwork.shutdownNow();animeDirectory.shutdownNow();theater.close();videoFiles.shutdownNow();music.close();personalListening.close();coverPicker.close();lessonRecording.clear();onlineSpeech.destroy();stopPlayer();studySpeech.close();gameNetwork.shutdownNow();gameScans.shutdownNow();gameCovers.shutdownNow();foodNetwork.shutdownNow();foodPackFiles.shutdownNow();foodPackQueries.shutdownNow();bookNetwork.shutdownNow();bookCatalogNetwork.shutdownNow();bookCatalogRefresh.shutdownNow();chatNetwork.shutdownNow();backupFiles.execute(()->cardMedia.close());backupFiles.shutdown();dictionaryReads.shutdownNow();dictionaryWrites.shutdownNow();web.removeJavascriptInterface("Android");web.destroy();super.onDestroy();}
 }

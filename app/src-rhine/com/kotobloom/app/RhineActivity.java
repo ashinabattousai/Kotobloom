@@ -150,11 +150,6 @@ public final class RhineActivity extends MainActivity {
         }
     }
 
-    @Override protected void pauseRhineForExamples() {
-        // The island can be hidden on the settings page while playback continues.
-        if (musicBridge != null) musicBridge.requestPause();
-    }
-
     private void onNowPlaying(String title, String artist, boolean playing) {
         ui.post(() -> {
             if (isFinishing() || isDestroyed() || failed) return;

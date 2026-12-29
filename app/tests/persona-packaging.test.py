@@ -1,5 +1,4 @@
 """Check the optional APK assets without private images or a signing key."""
-from itertools import product
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -18,25 +17,24 @@ with TemporaryDirectory() as folder:
         (root / "record" / name).touch()
     for name in WALLPAPERS:
         (root / (name + ".jpg")).write_bytes(b"\xff\xd8\xff")
-    for stem, suffix in product(("en-travel", "ja-culture"), (".png", ".mp4")):
-        (root / (stem + suffix)).write_bytes(b"fixture")
+    # A private build may share the directory with old preview files.
+    for name in ("en-travel.mp4", "ja-culture.mp4", "en-travel.png", "ja-culture.png"):
+        (root / name).write_bytes(b"fixture")
     with ZipFile(root / "empty.zip", "w"):
         pass
     with ZipFile(root / "shell.zip", "w") as shell:
         shell.write(app / "assets/index.html", "assets/index.html")
 
-    for wallpapers, examples in product((None, root), repeat=2):
+    for wallpapers in (None, root):
         merge(root / "empty.zip", root / "shell.zip", root / "empty.zip",
-              root / "app.apk", None, root, wallpapers, examples)
+              root / "app.apk", None, root, wallpapers)
         with ZipFile(root / "app.apk") as apk:
             index = apk.read("assets/index.html")
             assert (b"data-persona-wallpapers" in index) == bool(wallpapers)
             assert sum(p.startswith("assets/wallpapers/") for p in apk.namelist()) == (8 if wallpapers else 0)
-            assert (b"data-has-examples" in index) == bool(examples)
-            assert ("assets/examples.html" in apk.namelist()) == bool(examples)
-            assert sum(p.startswith("assets/examples/") for p in apk.namelist()) == (6 if examples else 0)
-            if examples:
-                room = apk.read("assets/examples.html")
-                assert b"data-example-room" in room and b"data-has-examples" not in room
-                assert (b"data-persona-wallpapers" in room) == bool(wallpapers)
-print("All four wallpaper / media packaging combinations passed.")
+            assert b"data-has-examples" not in index
+            assert b"data-media-examples" not in index
+            assert not any(p.startswith("assets/examples/") or p == "assets/examples.html"
+                           for p in apk.namelist())
+            assert not any(p.endswith((".mp4", ".png")) for p in apk.namelist())
+print("Android builds exclude the demo with and without private wallpapers.")

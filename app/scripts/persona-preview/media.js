@@ -3,7 +3,6 @@
 (()=>{
  if(typeof Android!=='undefined'||!document.documentElement.dataset.mediaExamples)return;
  const base=document.documentElement.dataset.mediaExamples;
- const isolated=document.documentElement.hasAttribute('data-example-room');
  const tracks=[
   ['en-travel',9643,'dusk',[
    [0,'Excuse me, does this train go directly to the airport,','打扰一下，这班车直达机场吗，'],
@@ -169,53 +168,9 @@
   }
  };
  // The preview has no anime providers. Keep the real file picker and player.
- roomViews.theater=[['library','片库','tape'],['screen','放映','play']];
- if(!isolated)roomViews.theater.push(['import','本地文件','plus']);
+ roomViews.theater=[['library','片库','tape'],['screen','放映','play'],['import','本地文件','plus']];
  roomViews.record=[['library','曲库','star'],['player','正在播放','play']];
  document.documentElement.classList.add('has-media-samples');
- if(isolated){
-  // Only the optional, separate WebView opens this document. Load the small
-  // local clips as blobs so native range requests and media URLs are unnecessary.
-  const params=new URLSearchParams(location.search);
-  state.tapeTheme=params.get('theme')==='p3r'?'p3r':'p5r';
-  state.theme=params.get('mode')==='dark'?'dark':'light';
-  const bar=document.createElement('div');
-  bar.id='example-bar';
-  bar.innerHTML='<a href="/close" aria-label="关闭影音示例">‹ 退出示例</a>'+renderMediaStages('music');
-  document.body.prepend(bar);
-  const syncBar=()=>bar.querySelectorAll('button').forEach(button=>
-    button.setAttribute('aria-pressed',button.dataset.value===route));
-  new MutationObserver(syncBar).observe(document.body,{attributes:true,attributeFilter:['data-route']});
-  document.addEventListener('click',e=>{
-   const action=e.target.closest('[data-action]');
-   if(action?.dataset.action==='nav'&&!['music','theater'].includes(action.dataset.value)){
-    e.preventDefault();e.stopImmediatePropagation();return;
-   }
-   if(action&&action.dataset.action==='app-back'){
-    e.stopImmediatePropagation();
-    if(route!=='theater'||!backTheater())location.assign('/close');
-   }
-  },true);
-  const loadLocal=async row=>{
-   try{
-    const response=await fetch(row.url);
-    if(!response.ok)return null;
-    const clip=await response.blob();
-    if(!clip.size)return null;
-    row.url=URL.createObjectURL(clip);
-    return row;
-   }catch{return null}
-  };
-  const total=songs.length+features.length;
-  Promise.all([Promise.all(songs.map(loadLocal)),Promise.all(features.map(loadLocal))]).then(([sound,film])=>{
-   songs.splice(0,songs.length,...sound.filter(Boolean));
-   queue=songs.map(s=>s.id);
-   theater.library=film.filter(Boolean);
-   nav(songs.length?'music':'theater');
-   syncBar();document.documentElement.classList.add('examples-ready');
-   if(songs.length+theater.library.length<total)toast('部分示例未能加载。');
-  });
- }
  new MutationObserver(()=>{if(route!=='music')audio?.pause()}).observe(document.body,{attributes:true,attributeFilter:['data-route']});
  document.addEventListener('play',e=>{if(e.target===theater.video)audio?.pause()},true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)audio?.pause()});
