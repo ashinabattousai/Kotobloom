@@ -43,6 +43,7 @@ https://github.com/lxl66566/Japanese-Chinese-thesaurus
 
 - 外观设置可为日语和英语分别选用离线 Noto 字体。文件来自本机 Windows Fonts 中的 `NotoSansJP-VF.ttf`（2.04，© 2014–2021 Adobe）与 `NotoSerifJP-VF.ttf`（2.02，© 2017–2023 Adobe）。
 - `scripts/build_study_fonts.py` 从上述字体生成 400–700 可变字重 WOFF2，分别保留常用日语 JIS 字符或拉丁字母和音标选区。生成使用 Python 3.12、fontTools 4.68.0、Brotli 1.2.1。
+- 「灰雾之上」的固定标题和按钮使用 `assets/font/lotm-title.woff2`。`scripts/build_lotm_font.py` 以本机 NotoSerifSC-VF.ttf（2.02，© 2017–2023 Adobe）为源，沿用上述工具生成 400–700 字重的主题子集，许可见 `assets/font/noto-serif-OFL.txt`。
 - 字体及派生文件以 SIL Open Font License 1.1 提供，版权和许可见 `assets/font/noto-sans-OFL.txt` 与 `assets/font/noto-serif-OFL.txt`。[Noto Sans JP 许可](https://github.com/google/fonts/blob/main/ofl/notosansjp/OFL.txt) · [Noto Serif CJK 许可](https://github.com/notofonts/noto-cjk/blob/main/Serif/LICENSE)
 
 ## 预合成离线语音

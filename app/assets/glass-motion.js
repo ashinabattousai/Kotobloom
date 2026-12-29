@@ -53,6 +53,7 @@ const GlassMotion=(()=>{
   lens.style.setProperty('--water-axis',vertical&&ratio>0&&isFinite(ratio)?
     'matrix(0,'+ratio+','+1/ratio+',0,0,0)':'rotate(0deg)');
  }
+ const engraved=()=>document.body.dataset.tapeTheme==='lotm';
  const instances=new WeakMap();
  const selected=el=>el.control?.checked||el.matches('[aria-current=page],[aria-pressed=true],.active');
  let tracking=null;
@@ -140,6 +141,11 @@ const GlassMotion=(()=>{
       lens.style[dim]=(from[dim]+amount*(to[dim]-from[dim]))+'px';
    }
    const offset=x+(primary?'%':'px');
+   // The brass marker follows the same drag target without bending the captions.
+   if(engraved()){
+    lens.style.setProperty('transform',(vertical?'translateY(':'translateX(')+offset+')','important');
+    return;
+   }
    const [sx,sy]=deform(lens,pos.v,q,vertical);
    lens.style.setProperty('transform',(vertical?'translateY(':'translateX(')+offset+') scale('+sx+','+sy+')','important');
    const power=clamp(q,0,1);
@@ -226,7 +232,7 @@ const GlassMotion=(()=>{
    raf=0;
    if(!bar.isConnected){if(tracking===api)tracking=null;return;}
    if(reduced()||document.hidden){settle();return;}
-   if(primary&&!hold&&document.documentElement.classList.contains('embedded-glass')){
+   if(primary&&!hold&&!engraved()&&document.documentElement.classList.contains('embedded-glass')){
     releaseMotion(now);return;
    }
    let dt=Math.min(.048,Math.max(.001,(now-(prev||now-16))/1000));
@@ -246,6 +252,12 @@ const GlassMotion=(()=>{
   }
   function wake(){
    if(reduced()||document.hidden){settle();return;}
+   if(engraved()){
+    // Reposition the brass marker once. The compositor handles tab changes.
+    if(!hold){settle();return}
+    bar.dataset.drop=dragged?'tracking':'held';
+    pos.reset(pos.t);paint();return;
+   }
    if(coast)return;
    const phase=hold?'tracking':'return';
    if(bar.dataset.drop!==phase)bar.dataset.drop=phase;
@@ -276,7 +288,7 @@ const GlassMotion=(()=>{
    press.t=1;
    const now=performance.now();
    releaseAfter=now+74;
-   if(primary&&!reduced()&&!document.hidden&&document.documentElement.classList.contains('embedded-glass')){
+   if(primary&&!engraved()&&!reduced()&&!document.hidden&&document.documentElement.classList.contains('embedded-glass')){
     cancelAnimationFrame(raf);raf=0;
     releaseMotion(now);
    }else wake();

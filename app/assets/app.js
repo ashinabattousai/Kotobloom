@@ -163,13 +163,20 @@ function nav(to, restoring=false, studyTrack=false){
  syncLessonPlayer();
  return rendered;
 }
+function brandIcon(tape){
+ const occult=tape==='lotm';
+ return `<span class="brand-icon${occult?' lm-mark':''}" aria-hidden="true">${occult?MysteryUI.monogram:cassetteMark(27)}</span>`;
+}
 function applyAppearance(){
  applyStudyFonts();
  const tape=state.tapeTheme||'studio';
  if(document.body.dataset.tapeTheme!==tape){
   document.body.dataset.tapeTheme=tape;
+  const brand=$('#header .brand-icon');
+  if(brand)brand.outerHTML=brandIcon(tape);
  }
  PersonaUI.scene(tape);
+ MysteryUI.sync(tape);
  window.applyTheme?.();
  const solid=state.appearance==='solid';
  if(document.body.dataset.glass!==state.appearance){
@@ -202,7 +209,7 @@ function render(){
  document.body.dataset.route=route;document.body.classList.toggle('in-reader',(route==='reader'||route==='book'));
  const activeRoute=({'food-diary':'home','personal-listening':'listen','skill-review':'listen',accent:'listen',work:'words',training:'words',lookup:'words',typing:(returnRoutes.typing==='listen'?'listen':'words'),book:'words',books:'words'})[route]||route;
  $('#nav').style.setProperty('--nav-index',Math.max(0,['home','words','listen','chat'].indexOf(activeRoute)));
- if(!$('#header').firstElementChild)$('#header').innerHTML=`<div class="brand"><span class="brand-icon" aria-hidden="true">${cassetteMark(27)}</span><strong class="brand-wordmark" lang="ja">放課後テープ</strong></div><div class="header-actions"><div class="header-tools"><div class="switch" aria-label="学习语言"><button data-action="pair-mode" class="${pairMode()?'active':''}" aria-pressed="${pairMode()}">英 ↔ 日</button><button data-action="lang" data-value="en" class="${!pairMode()&&state.lang==='en'?'active':''}" aria-pressed="${!pairMode()&&state.lang==='en'}">EN</button><button data-action="lang" data-value="ja" class="${!pairMode()&&state.lang==='ja'?'active':''}" aria-pressed="${!pairMode()&&state.lang==='ja'}">JP</button></div></div><details class="quick-tools"><summary aria-label="快捷设置">${icon('settings',22)}</summary><div class="quick-panel">${headerChineseSwitch()}${headerThemeSwitch()}<button class="icon-btn header-settings" data-action="nav" data-value="settings" aria-label="设置">${icon('settings',20)}<span>全部设置</span></button></div></details></div>`;
+ if(!$('#header').firstElementChild)$('#header').innerHTML=`<div class="brand">${brandIcon(state.tapeTheme)}<strong class="brand-wordmark" lang="ja">放課後テープ</strong></div><div class="header-actions"><div class="header-tools"><div class="switch" aria-label="学习语言"><button data-action="pair-mode" class="${pairMode()?'active':''}" aria-pressed="${pairMode()}">英 ↔ 日</button><button data-action="lang" data-value="en" class="${!pairMode()&&state.lang==='en'?'active':''}" aria-pressed="${!pairMode()&&state.lang==='en'}">EN</button><button data-action="lang" data-value="ja" class="${!pairMode()&&state.lang==='ja'?'active':''}" aria-pressed="${!pairMode()&&state.lang==='ja'}">JP</button></div></div><details class="quick-tools"><summary aria-label="快捷设置">${icon('settings',22)}</summary><div class="quick-panel">${headerChineseSwitch()}${headerThemeSwitch()}<button class="icon-btn header-settings" data-action="nav" data-value="settings" aria-label="设置">${icon('settings',20)}<span>全部设置</span></button></div></details></div>`;
  placeLanguageControl();
  syncMediaHeader();
  syncChineseSwitch();
@@ -428,6 +435,7 @@ window.NativeEvent=(name,value)=>{
  if(name==='import')return previewLearningBackup(value);
 };
 window.appBack=()=>{
+ if(MysteryUI.back())return true;
  if($('#modal').open)return closeDialog();
  if(window.closeRhineTools?.())return true;
  if(route==='books'){
@@ -440,6 +448,7 @@ let backdropDown=false;const outsideModal=e=>{const b=$('#modal').getBoundingCli
 render();initStudyLog();startCloudAccountSync();startAppUpdates();
 window.addEventListener('resize',syncLessonPlayer);
 window.addEventListener('resize',layoutTheater);
+window.addEventListener('scroll',layoutTheater,{passive:true});
 if(pendingMigration){
  const migration=pendingMigration;
  pendingMigration=null;

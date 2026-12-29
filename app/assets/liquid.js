@@ -113,7 +113,9 @@ function lens(el,mode){
  el.style.setProperty('--liquid-refraction',`url("#${f.id}")`);observer.observe(el);
  return s;
 }
+const engraved=()=>document.body.dataset.tapeTheme==='lotm';
 function fit(el,w=el.offsetWidth,h=el.offsetHeight,radius){
+ if(engraved()&&!el.matches('.reader-player,.focus-glass'))return;
  if(!w||!h)return;
  const mode=el.matches('.section-glider')?3:el.matches(glassControls)?2:el.matches(rails+',.dock-search,.home-study')?1:el.matches('.drop-lens,.section-glider,.room-lens,.liquid-thumb')?2:0;
  const medium=document.body.dataset.glass==='medium';
@@ -152,6 +154,11 @@ function paint(){
  if(!thumb)return;
  const calm=reduced(),vertical=size.vertical;
  const contact=calm?null:drag;
+ if(engraved()){
+   thumb.style.transform=`translate3d(${pos.x}px,${pos.y}px,0)`;
+   nav.dataset.fluidState=calm?'reduced':contact?'pressed':frame?'moving':'idle';
+   return;
+ }
  const v=vertical?velocity.y:velocity.x;
  let stretch=0;
  if(contact){
@@ -207,7 +214,7 @@ function tick(time){
 function move(next,instant=false){
  if(!instant&&!frame&&initialized&&!drag&&nav.dataset.fluidState==='idle'&&!reduced()&&
     Math.abs(next.x-pos.x)<.08&&Math.abs(next.y-pos.y)<.08)return;
- target={x:next.x,y:next.y};if(instant||reduced()||document.hidden){cancelAnimationFrame(frame);frame=0;stats.active=false;last=0;pos={...target};velocity={x:0,y:0};paint();return;}if(!frame){last=0;frame=requestAnimationFrame(tick);stats.active=true;}}
+ target={x:next.x,y:next.y};if(instant||engraved()||reduced()||document.hidden){cancelAnimationFrame(frame);frame=0;stats.active=false;last=0;pos={...target};velocity={x:0,y:0};paint();return;}if(!frame){last=0;frame=requestAnimationFrame(tick);stats.active=true;}}
 // The native WebView can paint the new page with its CSS material first.
 let scheduled=false,lastSection;
 function schedule(){
@@ -232,7 +239,8 @@ function refresh(instant=false){
  const next=b&&coords(b),vertical=nav.offsetHeight>nav.offsetWidth;
  const extra=window.Android?.startupInsets?'':visible?',.header-tools,.reader-player,.focus-glass':',.reader-player';
  const boxes=[];
- for(const el of document.querySelectorAll(refractivePanels+extra)){
+ const panels=engraved()?'.reader-player,.focus-glass':refractivePanels+extra;
+ for(const el of document.querySelectorAll(panels)){
    const w=el.offsetWidth,h=el.offsetHeight;
    if(!w||!h)continue;
    const s=surfaces.get(el);

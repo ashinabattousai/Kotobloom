@@ -193,10 +193,15 @@ function archiveCaption(view,near,force=false) {
   view.count.textContent=String(index+1).padStart(2,'0')+' / '+String(view.books.length).padStart(2,'0');
 }
 
-function paintArchive(view,force=false) {
+function paintArchive(view,force=false,releasing=false) {
   const center=Math.round(archivePosition(view,view.position)), loop=view.books.length>=7;
   const slots=view.nodes.length, first=loop?center-Math.floor(slots/2):0;
   const {pitch}=view;
+  const moving=!!(releasing||view.motion||(archivePointer?.view===view&&archivePointer.dragging));
+  if(view.moving!==moving){
+    view.moving=moving;
+    view.deck.classList.toggle('is-turning',moving);
+  }
   for (let lane=first;lane<first+slots;lane++) {
     const node=view.nodes[archiveIndex(lane,slots)], element=node.element;
     const book=view.books[archiveIndex(lane,view.books.length)];
@@ -230,7 +235,7 @@ function paintArchive(view,force=false) {
     const pull=solitary?0:cover*.84*weight*(1.24-.24*weight);
     const rail=Math.max(-7,Math.min(7,distance));
     const x=distance*pitch-pull*.66, y=rail*2.5+rail*rail*.45+pull*.30-(solitary?0:height*.60*lift);
-    element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+    element.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
   }
   if(window.Android?.shelfTick && !force && (view.motion||archivePointer?.dragging) && view.lastTick!==undefined){
     const lane=view.position>=view.lastTick?Math.floor(view.position+.12):Math.ceil(view.position-.12);
@@ -391,7 +396,7 @@ function finishArchiveSwipe(event,cancelled) {
   }
   ignoreArchiveClickUntil=performance.now()+350;
 
-  paintArchive(view);
+  paintArchive(view,false,true);
   let velocity=0;
   if (!cancelled&&event.timeStamp-samples.at(-1).time<=60) {
     const recent=[...samples,{x:event.clientX,time:event.timeStamp}].filter(sample=>event.timeStamp-sample.time<=100);
@@ -426,8 +431,12 @@ function shelfCaption(book) {
     ${book.id.startsWith('ln-')?`<button data-action="novel-shelf-detail" data-value="${esc(book.id)}">章节与缓存</button>`:''}</div>
   </div>`;
 }
-function shelfArt(book) {
-  const [sky,light,rock,ink,scene]=book.jacket;
+// A looping shelf reuses each painted jacket on two spines and in the grid.
+// Keep captions as real text and reuse the same vector image for all copies.
+const jacketImages=new WeakMap();
+function jacketImage(jacket){
+  if(jacketImages.has(jacket))return jacketImages.get(jacket);
+  const [,light,rock,ink,scene]=jacket;
   const n=Number(scene),sun=30+(n*23)%82;
   const peaks=Array.from({length:4},(_,j)=>{
     const y=92+j*24, h=25+(n*19+j*5)%42, x=18+(n*31+j*47)%108;
@@ -438,9 +447,16 @@ function shelfArt(book) {
     const x=j*7,h=12+(j*17+n*9)%42,y=167+Math.sin(j*.3)*10;
     return `<path d="M${x} ${y-h} l-6 ${h*.65} h3 l-7 ${h*.5} h20 l-7 -${h*.5} h3Z" fill="${ink}"/>`;
   }).join('');
-  return `<span class="shelf-art" aria-hidden="true" style="--sky:${sky};--light:${light};--deep:${ink}">
-   <svg viewBox="0 0 150 215" preserveAspectRatio="none"><circle fill="${light}" cx="${sun}" cy="${49+n%4*10}" r="${n%2?26:19}"/>
+  const vector=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 215" preserveAspectRatio="none"><circle fill="${light}" cx="${sun}" cy="${49+n%4*10}" r="${n%2?26:19}"/>
    <path fill="none" stroke="${ink}" stroke-width="1.3" d="M19 60q5 -2 9 3q3 -6 9 -6 M34 49q3 -1 6 2q2 -4 6 -4"/>
-   ${peaks}${n%2?trees:'<path fill="'+ink+'" d="M0 120H150V215H0Z"/>'+sea}</svg>
+   ${peaks}${n%2?trees:'<path fill="'+ink+'" d="M0 120H150V215H0Z"/>'+sea}</svg>`;
+  const image='data:image/svg+xml,'+encodeURIComponent(vector);
+  jacketImages.set(jacket,image);
+  return image;
+}
+function shelfArt(book) {
+  const [sky,light,,ink]=book.jacket;
+  return `<span class="shelf-art" aria-hidden="true" style="--sky:${sky};--light:${light};--deep:${ink}">
+   <img src="${jacketImage(book.jacket)}" alt="" draggable="false">
    <b lang="ja">${esc(book.title)}</b><em>${esc(book.author)}</em></span>`;
 }

@@ -1,6 +1,6 @@
 'use strict';
 
-const tapeThemes = [['studio','耳机试听室'],['clubroom','部室练习本'],['after-school','放学闲聊'],['original','原有配色'],['p5r','女神异闻录 5 皇家版'],['p3r','女神异闻录 3 Reload']];
+const tapeThemes = [['studio','耳机试听室'],['clubroom','部室练习本'],['after-school','放学闲聊'],['original','原有配色'],['p5r','女神异闻录 5 皇家版'],['p3r','女神异闻录 3 Reload'],['lotm','诡秘之主 · 灰雾之上']];
 
 function renderSettings(){
  const previousTab=$('#source-hub:not([hidden])')?.dataset.active;

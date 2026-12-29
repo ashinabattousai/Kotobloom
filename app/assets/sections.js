@@ -39,7 +39,7 @@ function warmSkies(){
  for(const sky of scene.querySelectorAll('.sky-textured')){
   sky.classList.remove('sky-textured');sky.replaceChildren();
  }
- if(PersonaUI.enabled(document.body.dataset.tapeTheme))return;
+ if(document.body.dataset.tapeTheme==='lotm'||PersonaUI.enabled(document.body.dataset.tapeTheme))return;
  const build=()=>{
   if(epoch!==skyEpoch||document.hidden)return;
   const probes=appSections.map(([id])=>{
@@ -94,7 +94,7 @@ function setSky(section){
  if(sky?.dataset.time===section)return;
  const old=scene.querySelector('.sky-old');
  if(old){old.getAnimations().forEach(animation=>animation.cancel());old.remove();}
- if(sky&&PersonaUI.enabled(document.body.dataset.tapeTheme)){
+ if(sky&&(document.body.dataset.tapeTheme==='lotm'||PersonaUI.enabled(document.body.dataset.tapeTheme))){
   sky.dataset.time=section;
   return;
  }
@@ -127,7 +127,7 @@ function mountSectionReflections(bar){
   pending=true;
   const redraw=()=>{
    pending=false;
-   if(PersonaUI.enabled(document.body.dataset.tapeTheme)){strip.remove();last='';return;}
+   if(document.body.dataset.tapeTheme==='lotm'||PersonaUI.enabled(document.body.dataset.tapeTheme)){strip.remove();last='';return;}
    const scene=document.querySelector('.ambient-scene');
    const box=bar.getBoundingClientRect();
    if(!scene||!box.width||!box.height||document.body.classList.contains('reduce-transparency'))return;
@@ -165,7 +165,7 @@ function mountSectionReflections(bar){
   const wasSolid=solid;
   solid=document.body.classList.contains('reduce-transparency');
   if(!solid&&(wasSolid||records.some(r=>r.attributeName!=='class')))refresh();
- }).observe(document.body,{attributes:true,attributeFilter:['data-tape-theme','data-theme','class']});
+ }).observe(document.body,{attributes:true,attributeFilter:['data-tape-theme','data-theme','data-section','class']});
  window.addEventListener('resize',refresh);
  refresh();
 }
@@ -173,8 +173,14 @@ function syncSections() {
   const bar = document.getElementById('app-sections');
   if (!bar.firstElementChild) {
     bar.innerHTML = appSections.map(([id,label],i) =>
-      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}"><span class="section-pair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${sectionSymbols[i]}"/></svg><span class="section-caption">${label}</span></span></label>`
-    ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
+      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}"><span class="section-pair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${sectionSymbols[i]}"/>${MysteryUI.sectionMark(i)}</svg><span class="section-caption">${label}</span></span></label>`
+    ).join('')+'<span class="section-glider" aria-hidden="true"><i class="lm-needle"></i></span>';
+    // The shelf uses a bundled Japanese book typeface. Start it on actual
+    // reading intent, before the tap commits. Other pages keep their fonts lazy.
+    const books=bar.querySelector('label[for=section-books]');
+    books.addEventListener('pointerdown',()=>{
+      document.fonts?.load('16px "Tape Japanese Serif"','月').catch(()=>{});
+    },{once:true,passive:true});
     topGlass=GlassMotion.mount(bar,true);
     mountSectionReflections(bar);
     bar.style.setProperty('--section-count',appSections.length);
@@ -197,6 +203,7 @@ function syncSections() {
 
 function syncMediaHeader(){
   const actions=document.querySelector('#header .header-actions');
+  MysteryUI.syncPlayerMark(document.querySelector('#header .brand'));
   const enabled=document.body.dataset.section==='music';
   document.body.classList.toggle('media-gallery',enabled);
   const existing=actions.querySelector('.media-stages');
@@ -441,7 +448,7 @@ function layoutRhineRoom(){
   rhinePanelFrame=requestAnimationFrame(()=>{
     rhinePanelFrame=0;
     if(route!=='rhine') return;
-    const covered=document.querySelector('#modal[open]');
+    const covered=document.querySelector('#modal[open],#lotm[open]');
     const menu=document.querySelector('.quick-tools[open] .quick-panel');
     const tabs=document.getElementById('app-sections').getBoundingClientRect();
     const header=document.getElementById('header').getBoundingClientRect();

@@ -18,6 +18,7 @@ final class RecordPanel extends FrameLayout {
     private Pulse pulse;
     private boolean enabled;
     private boolean red;
+    private boolean brass;
     private boolean held;
     private float startX, startY;
 
@@ -28,9 +29,11 @@ final class RecordPanel extends FrameLayout {
     }
 
     void theme(String tape) {
-        boolean active = "p5r".equals(tape) || "p3r".equals(tape);
+        boolean nextBrass = "lotm".equals(tape);
+        boolean active = nextBrass || "p5r".equals(tape) || "p3r".equals(tape);
         boolean nextRed = "p5r".equals(tape);
-        if (active != enabled || red != nextRed) stop();
+        if (active != enabled || red != nextRed || nextBrass != brass) stop();
+        brass = nextBrass;
         enabled = active;
         red = nextRed;
     }
@@ -125,7 +128,22 @@ final class RecordPanel extends FrameLayout {
             int alpha = Math.round(255 * (1 - t * t)) << 24;
             canvas.translate(getWidth() * .5f, getHeight() * .5f);
             canvas.scale(density, density);
-            if (red) {
+            if (brass) {
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setColor(alpha | 0xf6cb76);
+                ink.setStrokeWidth(1.3f);
+                float radius = 9 + t * 30;
+                canvas.drawCircle(0, 0, radius, ink);
+                canvas.drawCircle(0, 0, radius * .76f, ink);
+                canvas.rotate(t * 30);
+                for (int i = 0; i < 8; i++) {
+                    canvas.drawLine(0, radius * .84f, 0, radius * 1.14f, ink);
+                    canvas.rotate(45);
+                }
+                ink.setColor(alpha | 0xf2806b);
+                ink.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(0, 0, 3, ink);
+            } else if (red) {
                 canvas.rotate(-25 + t * 22);
                 ink.setColor(alpha | 0xffffff);
                 ink.setStrokeWidth(3);

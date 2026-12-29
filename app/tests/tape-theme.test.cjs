@@ -58,7 +58,7 @@ function contrast(a,b){
     await page.locator('#tape-theme + .choice-trigger').click();
     const samples=page.locator('#choice-sheet [data-scene]');
     assert.deepEqual((await samples.evaluateAll(items=>items.map(el=>el.dataset.scene))).sort(),
-      ['after-school','clubroom','original','p3r','p5r','studio']);
+      ['after-school','clubroom','lotm','original','p3r','p5r','studio']);
     assert.equal(await samples.evaluateAll(async items=>Promise.all(items.map(async el=>{
       const image=new Image();
       image.src='media/scene-'+el.dataset.scene+(['p5r','p3r'].includes(el.dataset.scene)?'.svg':'.webp');

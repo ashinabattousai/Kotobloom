@@ -14,7 +14,7 @@
 #recent-shelf .illustrated .archive-volume-code{color:#605f57;font:9px monospace;white-space:nowrap}
 #recent-shelf .illustrated .archive-volume-label,.shelf-jacket:has(.shelf-art)::after{display:none}
 .shelf-art{position:relative;display:block;overflow:hidden;background:linear-gradient(165deg,var(--sky) 16%,var(--light) 74%);flex:1;isolation:isolate;color:#fff}
-.shelf-art svg{width:100%;height:100%;position:absolute;inset:0;z-index:-1}
+.shelf-art :is(svg,img){width:100%;height:100%;position:absolute;inset:0;z-index:-1}
 .shelf-art b{position:absolute;top:7%;right:11%;writing-mode:vertical-rl;display:block;padding:7% 3%;background:#fffaf0ed;color:var(--deep);font:600 1.18rem/1.2 "Tape Japanese Serif",serif;letter-spacing:.14em}
 .shelf-art em{position:absolute;bottom:6%;left:9%;color:#fff9eb;font:normal 11px serif;letter-spacing:.08em}
 .archive-volume .shelf-art b{font-size:13px}

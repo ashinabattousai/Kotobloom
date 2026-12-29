@@ -170,7 +170,7 @@ public class MainActivity extends PageActivity {
     private static final String ORIGIN="https://appassets.androidplatform.net/";
     private SharedPreferences prefs;
     private WebViewInsets viewportInsets;
-    private boolean theaterUnderlay, windowDark;
+    private boolean theaterUnderlay, windowDark, mysteryOverlay;
 
     protected final boolean startupDark() {
         String mode = prefs.getString("appearanceTheme", "system");
@@ -186,6 +186,7 @@ public class MainActivity extends PageActivity {
     private int startupColor(boolean dark) {
         switch (startupTapeTheme()) {
             case "p5r": return dark ? 0xff0b0709 : 0xfffff7f1;
+            case "lotm": return dark ? 0xff14151b : 0xffeee5d3;
             case "p3r": return dark ? 0xff06123c : 0xffe4f8ff;
             case "clubroom": return dark ? 0xff201814 : 0xfff6efe6;
             case "after-school": return dark ? 0xff181a2c : 0xffedf0fa;
@@ -203,6 +204,10 @@ public class MainActivity extends PageActivity {
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
         web.setBackgroundColor(theaterUnderlay || recordUnderlay ? Color.TRANSPARENT : color);
         ((View) web.getParent()).setBackgroundColor(color);
+        applyBarIcons(dark || mysteryOverlay);
+    }
+
+    private void applyBarIcons(boolean dark) {
         int flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (!dark) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         getWindow().getDecorView().setSystemUiVisibility(flags);
@@ -604,10 +609,19 @@ public class MainActivity extends PageActivity {
         @JavascriptInterface public String startupInsets() { return viewportInsets.snapshot(); }
         @JavascriptInterface public boolean startupDark() { return MainActivity.this.startupDark(); }
         @JavascriptInterface public String startupTapeTheme() { return MainActivity.this.startupTapeTheme(); }
+        // The occult overlay has a dark sky even when the page uses light paper.
+        // Only change system icon contrast. Never persist a temporary theme.
+        @JavascriptInterface public void setMysteryOverlay(boolean visible) {
+            runOnUiThread(() -> {
+                if (destroyed || mysteryOverlay == visible) return;
+                mysteryOverlay = visible;
+                if (!windowDark) applyBarIcons(visible);
+            });
+        }
         @JavascriptInterface public void setTheme(boolean dark, String mode, String tape) {
             if (("studio".equals(tape) || "clubroom".equals(tape) ||
                     "after-school".equals(tape) || "original".equals(tape) ||
-                    "p5r".equals(tape) || "p3r".equals(tape)) && !tape.equals(startupTapeTheme())) {
+                    "p5r".equals(tape) || "p3r".equals(tape) || "lotm".equals(tape)) && !tape.equals(startupTapeTheme())) {
                 prefs.edit().putString("appearanceTape", tape).apply();
             }
             if (mode.equals("dark") || mode.equals("light") || mode.equals("system")) {

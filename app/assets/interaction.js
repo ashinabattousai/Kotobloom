@@ -70,7 +70,13 @@
   stopPageMotion();
   // The rail already animates selection. Keep fixed controls anchored during a room change.
   if(!reduced.matches&&from!==to&&PersonaUI.transition(from,to,sectionChanged,pageAnimations))return;
-  if(sectionChanged)return;
+  if(sectionChanged){
+   if(!reduced.matches&&document.body.dataset.tapeTheme==='lotm'){
+    const scene=document.querySelector('.lm-banner,.lm-mast');
+    scene?.animate([{opacity:.55,translate:'0 5px'},{opacity:1,translate:'none'}],{duration:300,easing:'ease-out'});
+   }
+   return;
+  }
   // Neither SurfaceView participates in a transform on the web content.
   if((from==='theater'&&to==='rhine')||(from==='rhine'&&to==='theater'))return;
   if(reduced.matches||from===to||document.body.classList.contains('keyboard-open')||

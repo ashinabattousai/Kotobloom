@@ -514,7 +514,7 @@ function renderGameRoom(paired) {
   case 'library': return steamShelf(steamGame.snapshot);
   case 'trophies': return trophyRoom(steamGame.snapshot);
   default:
-   return paired||state.localGames.length?gameOverview():`<section class="arcade-empty"><div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>${gameButton('config','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录。</p></details></section>`;
+   return paired||state.localGames.length?gameOverview():`<section class="arcade-empty">${state.tapeTheme==='lotm'?'<div class="lm-game-seal" aria-hidden="true"></div><h2>灰雾档案室</h2>':'<div class="arcade-machine" aria-hidden="true"><b>INSERT COIN</b><i></i></div><h2>放課後ゲーセン</h2>'}${gameButton('config','配对同步服务')} <button class="small-link" data-room-view="library">打开本地游戏库</button><details><summary>如何连接</summary><p>先输入自己的同步服务地址和配对密钥，再使用 Steam 登录。</p></details></section>`;
  }
 }
 function drawGames(){
@@ -535,7 +535,7 @@ function drawGames(){
   return;
  }
  libraryObserver?.disconnect();
- $('#main').innerHTML=`<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
+ $('#main').innerHTML=`${MysteryUI.banner('games')}<div class="game-hub" data-game-view="${gameView}" data-syncing="${syncing}"><h1 class="page-title">游戏 <small class="kana">ゲーム</small></h1><div role="status" data-game-sync-status>${status}</div>${renderGameRoom(!offline)}<div data-game-sync-messages>${messages}</div></div>`;
  if(gameView==='trophies')bindTrophyRoom();
  observeGameCovers();observeGameLibraryPage();
 }

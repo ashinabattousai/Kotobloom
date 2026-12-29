@@ -101,7 +101,9 @@
     host.append(canvas);
     let gl, uniforms, attempted = false, pending = 0, lastKey = '';
     let px=-.53, py=-.85;
+    const matte = () => document.body.dataset.tapeTheme === 'lotm';
     function point(event) {
+      if (matte()) return;
       const rect=host.getBoundingClientRect();
       px=Math.max(-1,Math.min(1,2*(event.clientX-rect.left)/rect.width-1));
       py=Math.max(-1,Math.min(1,2*(event.clientY-rect.top)/rect.height-1));
@@ -111,12 +113,16 @@
     for(const name of ['pointerdown','pointermove'])host.addEventListener(name,point,{passive:true});
     for(const name of ['pointerleave','pointerup','pointercancel'])host.addEventListener(name,resetLight);
     function schedule() {
+      if (matte()) {
+        if (host.dataset.optics) delete host.dataset.optics;
+        return;
+      }
       if (!pending && !document.hidden) pending = requestAnimationFrame(draw);
     }
     function draw() {
       pending = 0;
       if (document.hidden) return;
-      if (PersonaUI.enabled(document.body.dataset.tapeTheme) || transparency.matches ||
+      if (matte() || PersonaUI.enabled(document.body.dataset.tapeTheme) || transparency.matches ||
           document.body.classList.contains('reduce-transparency') || !scene.getClientRects().length) {
         delete host.dataset.optics;
         return;

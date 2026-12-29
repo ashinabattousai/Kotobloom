@@ -6,6 +6,7 @@ const themeCoverActions={
  'after-school':['放学闲聊','幸运星 · 校园日常四格','after-school'],
  p5r:['听力与跟读','Persona 5 Royal','studio'],
  p3r:['听力与跟读','Persona 3 Reload','studio'],
+ lotm:['灰雾之上','塔罗会 · 非凡途径','lotm'],
  original:['工作日语','培训与工作表达','original']
 };
 const coverTypes=['image/jpeg','image/png','image/webp'];
@@ -62,7 +63,10 @@ async function saveThemeCover(theme,cover){
 }
 
 function themeCoverMarkup(theme,{preview=false,compact=false}={}){
- const [title,subtitle,action]=themeCoverActions[theme];
+ const occult=!preview&&activeCoverTheme()==='lotm';
+ const [title,subtitle,action]=occult&&theme==='lotm'?['长句精读','灰雾档案 · 英日阅读','lotm']:
+   occult&&theme==='studio'?['听力与跟读','贝克兰德 · 皇家歌剧院','studio']:
+   occult&&theme==='clubroom'?['日常会话','廷根 · 街角见闻','clubroom']:themeCoverActions[theme];
  const motif=theme==='studio'
    ? '<span class="tape-signal"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="tape-channel"></span>'
    : theme==='clubroom'
@@ -77,7 +81,7 @@ function themeCoverMarkup(theme,{preview=false,compact=false}={}){
    </span>${preview?'':icon('arrow',18)}`;
  const type=preview?'cover-preview':'study-shortcut';
  return preview?`<div class="tape-cover ${type} ${compact?'cover-preview-compact':''}" data-cover-theme="${theme}">${content}</div>`:
-   `<button class="tape-cover ${type}" data-action="theme-cover-open" data-value="${action}" data-cover-theme="${theme}">${content}</button>`;
+   `<button class="tape-cover ${type}" data-action="${occult&&theme==='lotm'?'today-reading':'theme-cover-open'}" data-value="${action}" data-cover-theme="${theme}">${content}</button>`;
 }
 
 function previewCurrentTheme(){
@@ -122,6 +126,7 @@ function hydrateHomeCover(){
   }).catch(()=>{});
  }
  for(const card of document.querySelectorAll('.study-home-links .tape-cover')){
+   if(active==='lotm'&&card.dataset.coverTheme!==active)continue;
    readThemeCover(card.dataset.coverTheme).then(cover=>{
      if(card.isConnected)paintCover(card,cover);
    }).catch(()=>{});
@@ -129,6 +134,7 @@ function hydrateHomeCover(){
 }
 
 function openThemeCover(theme){
+ if(theme==='lotm')return MysteryUI.open();
  if(theme==='studio'){
    const lesson=recentLesson();
    lessonHubFromLibrary=false;

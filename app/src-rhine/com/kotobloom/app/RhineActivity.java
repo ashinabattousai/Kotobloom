@@ -170,6 +170,7 @@ public final class RhineActivity extends MainActivity {
     private int transportColor() {
         switch (panelTape) {
             case "p5r": return dark ? 0x48a60018 : 0x44ff5364;
+            case "lotm": return dark ? 0x4b965123 : 0x48e8bd65;
             case "p3r": return dark ? 0x4b003ca9 : 0x4866eeff;
             case "clubroom": return dark ? 0x23542e16 : 0x32ffd5a0;
             case "after-school": return dark ? 0x25382b68 : 0x37e3bbff;

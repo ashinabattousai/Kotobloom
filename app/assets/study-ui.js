@@ -93,15 +93,17 @@ function renderStudyHome(){
  const resume=last && !(continuing&&recentTyping) && (last.kind!=='lesson'||listening);
  const resumeLabel=listening?(last.mode==='shadow'?'继续跟读':'继续听力'):'继续上次阅读';
  const lettering=PersonaUI.lettering(coverTheme);
- const quickCard=`<button class="typing-entry practice-feature" data-action="typing-quick-start"><div class="practice-head"><strong>${continuing?'继续上组练习':'句子翻译'}</strong><span>${continuing?target:source+' → '+target}</span></div><p class="practice-prompt" lang="${source==='英语'?'en':source==='日语'?'ja':'zh-CN'}">${esc(preview.meaning)}</p>${words.length?`<div class="practice-lines" aria-hidden="true">${words.map(word=>`<i style="flex:${Math.min(9,Math.max(3,word.length))}"></i>`).join('')}</div>`:''}${lettering}<div class="practice-foot"><span>${continuing?'第 '+(typingSession.index+1)+' / '+typingSession.items.length+' 题':words.length?words.length+' 个单词':'整句输入'}</span>${icon('arrow',22)}</div></button>`;
- const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p>${lettering}<div class="practice-foot"><span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>${icon(listening?'play':'arrow',22)}</div></button>`:'';
- $('#main').innerHTML=`<section class="welcome-strip">
+ const lotm=coverTheme==='lotm';
+ const actionLabel=label=>lotm?MysteryUI.startLabel(label):icon(listening&&resume?'play':'arrow',22);
+ const quickCard=`<button class="typing-entry practice-feature" data-action="typing-quick-start"><div class="practice-head"><strong>${continuing?'继续上组练习':'句子翻译'}</strong><span>${continuing?target:source+' → '+target}</span></div><p class="practice-prompt" lang="${source==='英语'?'en':source==='日语'?'ja':'zh-CN'}">${esc(preview.meaning)}</p>${words.length?`<div class="practice-lines" aria-hidden="true">${words.map(word=>`<i style="flex:${Math.min(9,Math.max(3,word.length))}"></i>`).join('')}</div>`:''}${lettering}<div class="practice-foot"><span>${continuing?'第 '+(typingSession.index+1)+' / '+typingSession.items.length+' 题':words.length?words.length+' 个单词':'整句输入'}</span>${actionLabel(continuing?'继续练习':'开始练习')}</div></button>`;
+ const resumeCard=resume?`<button class="typing-entry practice-feature" data-action="${listening?'resume-lesson':'resume-study'}"><div class="practice-head"><strong>${resumeLabel}</strong><span>${listening?(listening.lang==='ja'?'日语':'英语'):'英日阅读'}</span></div><p class="practice-prompt" ${lotm?'data-user-copy':''} ${listening&&last.mode==='shadow'?`lang="${listening.lang}"`:''}>${esc(listening&&last.mode==='shadow'?lessonLines(listening)[Math.min(last.line??0,lessonLines(listening).length-1)]:last.title)}</p>${lettering}<div class="practice-foot">${lotm&&!(listening&&last.mode==='shadow')?'':`<span>${esc(listening&&last.mode==='shadow'?last.title+' · 第 '+(Math.min(last.line??0,lessonLines(listening).length-1)+1)+' 句':last.title)}</span>`}${actionLabel(listening?'继续播放':'继续阅读')}</div></button>`:'';
+ const welcome=lotm?'':`<section class="welcome-strip">
    ${PersonaUI.date(coverTheme)}
    <h1>${state.nickname?esc(state.nickname)+'，':''}今天 <small class="kana" lang="ja">きょう</small></h1>
-
- </section>
- <div class="home-dashboard study-home-layout">
-   <section class="home-study glass-hero tape-washi" aria-label="继续学习">${resume?resumeCard:quickCard}${PersonaUI.enabled(coverTheme)?PersonaUI.poster():cassetteArt()}</section>
+ </section>`;
+ const practice=resume?resumeCard:quickCard;
+ $('#main').innerHTML=`${welcome}<div class="home-dashboard study-home-layout">
+   ${lotm?MysteryUI.mast(practice):`<section class="home-study glass-hero tape-washi" aria-label="继续学习">${practice}${PersonaUI.enabled(coverTheme)?PersonaUI.poster():cassetteArt()}</section>`}
    ${studyLogMarkup()}
    <section class="study-home-links" aria-label="常用入口">
      <div class="tape-trio">${(PersonaUI.enabled(coverTheme)?[coverTheme,'clubroom','after-school']:[...new Set([coverTheme,'studio','clubroom','after-school'])].slice(0,3)).map(t=>themeCoverMarkup(t)).join('')}</div>
@@ -113,7 +115,7 @@ function renderStudyHome(){
        ${coverTheme==='original'?'':`<button class="study-shortcut" data-action="nav" data-value="work">${icon('chat',21)}<span><strong>工作日语</strong></span>${icon('arrow',17)}</button>`}
      </div>
    </section>
- <section class="today-plans"><div class="section-head"><h2>今日のテープ <small class="kana">TRACK LIST</small></h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-cleared="${due===0}" data-action="due-review"><div><h3>复习到期内容</h3><p>${due===null?'查看待复习内容':due?due+' 项等你回忆':'已清空'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
+ <section class="today-plans"><div class="section-head"><h2>${coverTheme==='lotm'?'今日委托':'今日のテープ <small class="kana">TRACK LIST</small>'}</h2><div class="row wrap home-section-actions"><button class="small-link" data-action="nav" data-value="skill-review">听读说复习</button></div></div><div class="plan-grid"><button class="plan-step" data-cleared="${due===0}" data-action="due-review"><div><h3>复习到期内容</h3><p>${due===null?'查看待复习内容':due?due+' 项等你回忆':'已清空'}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-words"><div><h3>学习 ${state.goal} 个词</h3><p>${esc(b.name)}</p></div>${icon('arrow',19)}</button><button class="plan-step" data-action="today-reading"><div><h3>拆解一组长句</h3><p>英日长句精读</p></div>${icon('arrow',19)}</button></div></section>
  </div><details class="home-more"><summary>更多学习入口</summary><div class="section-head"><h2>资料库</h2><div class="saved-practice-row"><button class="small-link" data-action="library-tab" data-value="saved">收藏 ${Object.values(state.saved).filter(Boolean).length}</button><button class="small-link" data-action="saved-practice">练收藏词</button></div></div><div class="library-shortcuts"><button data-action="library-tab" data-value="words">${icon('book',24)}<div><strong>词汇</strong><span>${books.length} 本词库</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="sentences">${icon('chat',24)}<div><strong>英日阅读</strong><span>例句与长句精读</span></div>${icon('arrow',17)}</button><button data-action="library-tab" data-value="grammar">${icon('leaf',24)}<div><strong>日语语法</strong><span>N5—N1</span></div>${icon('arrow',17)}</button></div>
  <div class="section-head"><h2>我的阅读与培训</h2></div>
  ${personalStudyLinks("home-book",recentReading)}
@@ -127,7 +129,7 @@ function renderCatalog(){
  if(catalogOverview)return renderLibraryOverview();
  const title=l.tab==='words'?catalogBookName():{sentences:'英日阅读',grammar:'日语语法',daily:'日常表达',saved:'收藏'}[l.tab];
  const searchLabel=l.tab==='words'?localeText('在 '+title+' 中查找','Search '+title,title+'を検索'):'搜索'+title;
- $('#main').innerHTML=`<div class="library-detail">
+ $('#main').innerHTML=`<div class="library-detail" data-collection="${l.tab==='saved'}">
    <button class="small-link library-back" data-action="nav" data-value="words">${icon('back',18)} 资料库</button>
    <h1 class="page-title" tabindex="-1">${esc(title)}</h1>
    <div id="catalog-filters"></div>

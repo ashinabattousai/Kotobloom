@@ -136,7 +136,7 @@ function renderPersonalListening(){
  if(audioFromMusic&&musicView==='playing'&&personalItems.length&&!personalSession&&!personalItems[0].needsAudio)return openPersonalPlayer(personalItems[0]);
  $('#main').innerHTML=`<div class="personal-listening">
    ${audioFromMusic?(recordsAvailable()?'<button class="small-link" data-action="nav" data-value="music">返回音乐</button><button class="small-link" data-online-action="import">导入歌单</button>':''):`<button class="small-link" data-action="personal-back">${icon('back',18)} 练习</button>`}
-   ${audioFromMusic&&!recordsAvailable()?renderMediaStages('music'):''}
+   ${audioFromMusic&&!recordsAvailable()?renderMediaStages('music')+MysteryUI.banner('music'):''}
    <h1 class="page-title">${audioFromMusic?'磁带精听室':'我的听力材料'}</h1>
    ${audioFromMusic&&musicView==='playing'&&!personalItems.length?`<section class="empty-tape">${cassetteArt()}<h2>まだテープが空っぽだよ</h2><button class="btn" data-room-view="import">导入第一份音频</button></section>`:''}
    <details class="personal-import" ${audioFromMusic&&musicView==='playing'&&!personalItems.length?'hidden':''} ${!personalItems.length||personalDraft||personalRequest||personalImporting?'open':musicView==='import'?'open':''}>
