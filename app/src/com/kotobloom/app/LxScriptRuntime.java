@@ -166,7 +166,8 @@ final class LxScriptRuntime {
                     UI.post(() -> {
                         if (pending.remove(id) == null) return;
                         String messageText = answer.optString("error");
-                        if (messageText.startsWith("洛雪音源需要你允许") || messageText.equals(INSECURE_HTTP))
+                        if (messageText.startsWith("洛雪音源需要你允许") ||
+                                (networkHint == null && messageText.equals(INSECURE_HTTP)))
                             networkHint = messageText;
                         reply(id, answer);
                     });
@@ -219,11 +220,22 @@ final class LxScriptRuntime {
         return url;
     }
 
+    // A provider can hand the player a legacy address even when the CDN
+    // supports TLS. Use the same strict HTTPS check for its HEAD probe and
+    // final playback. Never contact the HTTP endpoint or grant a new host.
+    static URL mediaUrl(String address, Set<String> domains) throws Exception {
+        if (address != null && address.regionMatches(true, 0, "http://", 0, 7))
+            address = "https" + address.substring(4);
+        return allowedUrl(address, domains);
+    }
+
     private static JSONObject request(JSONObject input, Set<String> allowed) throws Exception {
-        URL url = allowedUrl(input.optString("url"), allowed);
         String method = input.optString("method", "GET").toUpperCase(Locale.ROOT);
         if (!method.equals("GET") && !method.equals("POST") && !method.equals("HEAD"))
             throw new IOException("洛雪脚本仅支持 GET、POST 和 HEAD。");
+        String address = input.optString("url");
+        boolean head = method.equals("HEAD");
+        URL url = head ? mediaUrl(address, allowed) : allowedUrl(address, allowed);
         HttpsURLConnection link = MusicSource.connect(url);
         try {
             link.setConnectTimeout(6000);
@@ -249,12 +261,24 @@ final class LxScriptRuntime {
                 try (OutputStream output = link.getOutputStream()) { output.write(data); }
             }
             int status = link.getResponseCode();
-            if (status >= 300 && status < 400) throw new IOException("洛雪音源脚本请求不能自动跳转。");
+            if (status >= 300 && status < 400) {
+                // Do not follow redirects in the connection, or forward
+                // headers. A HEAD probe can ask for the validated target in a
+                // separate request, under the same host and request limits.
+                String location = link.getHeaderField("Location");
+                if (!head || location == null || location.length() > 2048 ||
+                        !(status == 301 || status == 302 || status == 303 || status == 307 || status == 308))
+                    throw new IOException("洛雪音源脚本请求不能自动跳转。");
+                URL target = mediaUrl(url.toURI().resolve(location).toString(), allowed);
+                return new JSONObject().put("status", status).put("body", "")
+                        .put("headers", new JSONObject().put("location", target.toString()));
+            }
             JSONObject metadata = new JSONObject();
-            for (String name : Arrays.asList("content-type", "cache-control", "date")) {
+            for (String name : Arrays.asList("content-type", "content-length", "content-range", "cache-control", "date")) {
                 String value = link.getHeaderField(name);
                 if (value != null) metadata.put(name, value);
             }
+            if (head) return new JSONObject().put("status", status).put("headers", metadata).put("body", "");
             InputStream stream = status >= 400 ? link.getErrorStream() : link.getInputStream();
             String body = stream == null ? "" : new String(MusicSource.bytes(stream, 512_000), StandardCharsets.UTF_8);
             return new JSONObject().put("status", status).put("headers", metadata).put("body", body);

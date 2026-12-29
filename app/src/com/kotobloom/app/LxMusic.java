@@ -103,10 +103,7 @@ final class LxMusic {
         JSONObject config = require(read());
         Object value = resolve(config, song, "musicUrl");
         if (!(value instanceof String) || ((String)value).isEmpty()) throw new IOException("洛雪音源没有返回可用播放地址。");
-        String address = (String)value;
-        // Some scripts return an HTTP link for a CDN that also serves it over TLS.
-        if (address.regionMatches(true, 0, "http://", 0, 7)) address = "https" + address.substring(4);
-        return LxScriptRuntime.allowedUrl(address, hosts(config.optJSONArray("hosts")));
+        return LxScriptRuntime.mediaUrl((String)value, hosts(config.optJSONArray("hosts")));
     }
 
     URL artwork(MusicCatalog.Song song) throws Exception {

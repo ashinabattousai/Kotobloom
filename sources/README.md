@@ -8,7 +8,7 @@
 | 轻小说 | [Kakuyomu](kakuyomu/)、[The Wandering Inn](wanderinginn/)、[菠萝包](sf/)、[小説を読もう！](narou/)、[城邦讀書花園](cite/) | 阅读 → 已配置书源 |
 | OPDS | [维基文库、textos.info、The Anarchist Library](../app/assets/book-sources.js) | 阅读 → 已配置书源 |
 | 音乐与有声书 | [Kevin MacLeod](incompetech/)、[Open Music Archive](open-music/)、[Internet Archive](archive-audio/) | 唱片室 → 自定义音源 |
-| 洛雪音源 | [第三方脚本索引](../docs/唱片室音源索引.md) | 唱片室 → 洛雪音源 → 外部脚本链接 |
+| 洛雪音源 | [仓库音源整合](../docs/唱片室音源索引.md) | 唱片室 → 洛雪音源 → 仓库音源整合 |
 | 番剧 | [15 条 KazumiRules 规则](anime/) | 放映室 |
 | 食品营养 | [原始数据与生成命令](food/) | 饮食 |
 

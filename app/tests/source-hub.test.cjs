@@ -61,11 +61,13 @@ test('source settings centralize imports and keep plugin approval explicit',asyn
   await click('[data-online-action=showLx]');
   await click('.lx-candidates summary');
   const index=page.locator('.lx-candidates');
-  const urls=require('node:fs').readFileSync(path.resolve(__dirname,'../../docs/唱片室音源索引.md'),'utf8')
-   .split('\n').filter(line=>line.includes('| [下载](')).map(line=>line.split('| [下载](')[1].split(')')[0]);
-  assert.deepEqual(await index.locator('option').evaluateAll(rows=>rows.map(o=>o.value)),urls);
-  await index.locator('select').selectOption(urls.at(-1));
-  assert.equal(await index.locator('input').inputValue(),urls.at(-1));
+  const guide=require('node:fs').readFileSync(path.resolve(__dirname,'../../docs/唱片室音源索引.md'),'utf8');
+  const aggregate='https://raw.githubusercontent.com/pdone/lx-music-source/main/allinone/latest.js';
+  assert.equal(await index.locator('input').inputValue(),aggregate);
+  assert.equal(await index.locator('select').count(),0);
+  assert.equal(await index.locator('button').count(),1);
+  assert.ok(guide.includes(aggregate));
+  assert.equal((guide.match(/pdone\/lx-music-source\/main\//g)||[]).length,1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await click('[data-online-action=showNavidrome]');
   await click('[data-online-action=setup]');
