@@ -1,4 +1,14 @@
 /* The upper shelf and full collection share one paper palette. */
+@font-face{
+ font-family:"Tape Shelf Serif";src:url("font/shelf-serif.woff2") format("woff2");
+ font-weight:400 700;font-style:normal;font-display:swap;
+}
+/* The starter titles share this small first-paint face. New books still
+   fall through to the unmodified full Japanese font, as does the reader. */
+#main .reading-library :is(.archive-volume-title,.archive-volume-spine-title,
+ .shelf-art b,.edition-info h2,.shelf-jacket .online-cover-title){
+ font-family:"Tape Shelf Serif","Tape Japanese Serif",serif;
+}
 #recent-shelf[hidden],#book-shelf-resume[hidden]{display:none}
 #recent-shelf{margin:10px auto 26px;max-width:1080px}
 #recent-shelf .archive-carousel{max-width:100%;margin:0;display:grid;grid-template-columns:1fr;gap:8px}
@@ -14,7 +24,7 @@
 #recent-shelf .illustrated .archive-volume-code{color:#605f57;font:9px monospace;white-space:nowrap}
 #recent-shelf .illustrated .archive-volume-label,.shelf-jacket:has(.shelf-art)::after{display:none}
 .shelf-art{position:relative;display:block;overflow:hidden;background:linear-gradient(165deg,var(--sky) 16%,var(--light) 74%);flex:1;isolation:isolate;color:#fff}
-.shelf-art svg{width:100%;height:100%;position:absolute;inset:0;z-index:-1}
+.shelf-art :is(svg,img){width:100%;height:100%;position:absolute;inset:0;z-index:-1}
 .shelf-art b{position:absolute;top:7%;right:11%;writing-mode:vertical-rl;display:block;padding:7% 3%;background:#fffaf0ed;color:var(--deep);font:600 1.18rem/1.2 "Tape Japanese Serif",serif;letter-spacing:.14em}
 .shelf-art em{position:absolute;bottom:6%;left:9%;color:#fff9eb;font:normal 11px serif;letter-spacing:.08em}
 .archive-volume .shelf-art b{font-size:13px}
@@ -101,6 +111,7 @@
  border:1px solid var(--line);border-radius:14px;margin:4px 0 12px;
 }
 .reading-library .shelf-query input{
+ text-overflow:ellipsis;
  flex:1;min-width:0;margin:0;background:transparent;border:0;border-radius:0;
  box-shadow:none;font-size:16px;color:var(--ink);padding:9px 0;outline:none;
 }
@@ -260,4 +271,114 @@ body[data-route=books] #main:has(.web-library,.web-sources){width:min(100%,960px
 /* Allow long collections to skip off-screen cover layout and painting. */
 .shelf-grid > :nth-child(n+19){content-visibility:auto;contain-intrinsic-block-size:auto 280px}
 .shelf-empty > svg{color:var(--accent)}
+
+/* Keep the 3D scene in a single paint layer until a book actually moves. */
+#recent-shelf .archive-deck:not(.is-turning) .archive-volume{will-change:auto}
+#recent-shelf .archive-deck.is-turning .archive-volume{will-change:transform}
+/* Limit paint damage to the artwork when the list below it is attached.
+   Keep the controls above it at the seam without promoting the whole list. */
+.embedded-glass #main #recent-shelf .archive-stage{z-index:1;contain:paint;will-change:transform}
+.embedded-glass #main #recent-shelf .archive-flip{position:relative;z-index:2}
+.embedded-glass #main #book-shelf-list .shelf-grid.shelf-below-fold{
+ content-visibility:hidden;contain-intrinsic-height:560px
+}
+/* 3x rendering of the nine local jackets. Preserve the original hit testing
+   geometry, reading order and live number on both faces. */
+@media(min-width:720px) and (forced-colors:none){
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .archive-deck.paper-ready .archive-volume[data-paper]::before{
+  content:"";position:absolute;left:-3px;top:-43px;width:112px;height:256px;
+  background:url("media/shelf-paper.png") var(--paper-tile)/300% 300% no-repeat;pointer-events:none;
+ }
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .paper-ready [data-paper]
+ :is(.archive-volume-cover,.archive-volume-spine,.archive-volume-leaves){
+  background:none;box-shadow:none;border-color:transparent
+ }
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .paper-ready [data-paper]
+ :is(.shelf-art,.archive-volume-spine-title,.archive-spine-mark){display:none}
+}
+@media(max-width:719px) and (orientation:portrait){
+ /* Put the reading action in the initial viewport, above the variable-height
+    scene. The counter and arrows stay together when the title wraps. */
+ #recent-shelf{margin-block:0 18px}
+ #recent-shelf .archive-carousel{grid-template-columns:minmax(0,1fr);gap:7px;--shelf-tools:clamp(136px,45%,172px)}
+ #recent-shelf .archive-carousel .archive-caption{grid-area:1/1;padding:0}
+ #recent-shelf .archive-carousel .archive-stage{grid-area:2/1}
+ #recent-shelf .archive-carousel .archive-flip{
+  grid-area:1/1;align-self:end;justify-self:end;justify-content:space-between;
+  margin:0;min-height:44px;width:var(--shelf-tools);gap:0;padding:0;z-index:1
+ }
+ #recent-shelf .archive-carousel .archive-flip button{
+  min-height:44px;height:44px;min-width:44px;width:44px;flex-shrink:0;padding:0
+ }
+ #recent-shelf .archive-flip output{min-width:0;white-space:normal;text-align:center;font:600 11px/1.15 system-ui}
+ #recent-shelf .archive-carousel:not([data-shelf-size=single]) .archive-stage{
+  --available:var(--shelf-room,calc(100svh - var(--safe-top,0px) - var(--safe-bottom,0px) - 450px));
+  --archive-book-w:clamp(56px,min(32cqi,calc((var(--available) - 87px) * .437)),122px);
+  --archive-book-h:max(78px,min(calc((var(--archive-book-w) - 20px)*1.4068 + 54px),calc((var(--available) - 44px)/1.62)));
+  height:calc(var(--archive-book-h)*1.62 + 44px)
+ }
+ #recent-shelf .archive-carousel .archive-volume{bottom:30px}
+ #recent-shelf .edition-actions{position:static;grid-area:1/2/6/3;align-self:start;width:100%;gap:3px}
+ #recent-shelf .edition-actions button:first-child{min-height:44px;width:100%}
+ #recent-shelf .edition-info{
+  margin:0;max-width:none;display:grid;grid-template-columns:minmax(0,1fr) var(--shelf-tools);
+  grid-template-rows:auto auto auto auto 1fr;column-gap:12px;align-content:start
+ }
+ #recent-shelf .archive-carousel:not([data-shelf-size=single]) .edition-actions{padding-bottom:56px}
+ #recent-shelf .edition-info>:not(.edition-actions){grid-column:1;min-width:0}
+ #recent-shelf .edition-info :is(h2,p){margin-inline-end:0;overflow-wrap:anywhere}
+ #recent-shelf .edition-info h2{font-size:clamp(17px,5.35vw,22px);line-height:1.27}
+ #recent-shelf .edition-meta{margin-top:6px;gap:4px}
+ #recent-shelf .edition-meta span:last-child{flex-shrink:0}
+ #recent-shelf .edition-info progress{margin-block:5px 1px}
+ #recent-shelf .archive-volume-code{font-size:8px;letter-spacing:0;white-space:nowrap;overflow:hidden}
+ #recent-shelf .illustrated .archive-volume-code{font-size:clamp(7px,1.95vw,8px);letter-spacing:0}
+ .reading-library .shelf-query{margin-bottom:13px}
+ #recent-shelf:has(.archive-carousel[data-shelf-size=loop]){
+  margin-bottom:calc(82px + var(--safe-bottom,0px))
+ }
+}
+@media(max-width:719px) and (orientation:portrait) and (forced-colors:none){
+ /* The sheet has a 3px gutter, an 18px spine and 43px of headroom.
+    Match the live cover's left edge. The spine and both numbers stay live. */
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .paper-ready .side-jacket[data-paper]::before{
+  content:"";position:absolute;pointer-events:none;
+  left:calc(var(--archive-spine-w) - var(--archive-book-w)*21/128);
+  top:calc(var(--archive-book-h)*-43/205.93);
+  width:calc(var(--archive-book-w)*112/128);
+  height:calc(var(--archive-book-h)*256/205.93);
+  background:url("media/shelf-paper.png") var(--paper-tile)/300% 300% no-repeat
+ }
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .paper-ready .side-jacket[data-paper]
+ :is(.archive-volume-cover,.archive-volume-leaves){
+  background:none;box-shadow:none;border-color:transparent
+ }
+ .embedded-glass #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .paper-ready .side-jacket[data-paper] .shelf-art{display:none}
+}
+@media(max-height:740px) and (max-width:719px) and (orientation:portrait){
+ #main .reading-library .shelf-query{margin-block:4px 8px}
+ #main .reading-library .archive-header{margin-block:0 6px}
+ #main .reading-library .archive-carousel .archive-volume-spine-title{font-size:9px}
+ #recent-shelf .archive-carousel .archive-volume-cover{padding:4px 2px}
+ #recent-shelf .illustrated .archive-volume-code{font-size:7px;margin-bottom:2px}
+ #recent-shelf .archive-volume .shelf-art b{font-size:10px;letter-spacing:.05em}
+ #recent-shelf .archive-volume .shelf-art em{font-size:7px}
+}
+/* A floating dock would cover the active book on short phones.
+   The same two buttons fit alongside search without changing tab order. */
+@media(max-width:719px) and (max-height:696px) and (orientation:portrait){
+ body:not(.keyboard-open):not([data-tape-theme=lotm]) #main .reading-library:has(.shelf-query){
+  display:grid;grid-template-columns:minmax(0,1fr) 115px;column-gap:6px;align-items:center
+ }
+ body:not(.keyboard-open):not([data-tape-theme=lotm]) #main .reading-library:has(.shelf-query)>*{grid-column:1/-1;min-width:0;width:100%}
+ body:not(.keyboard-open):not([data-tape-theme=lotm]) #main .reading-library:has(.shelf-query)>.shelf-query{
+  grid-area:2/1;gap:5px;padding-inline:8px
+ }
+ body:not(.keyboard-open):not([data-tape-theme=lotm]) #main .reading-library:has(.shelf-query)>.archive-dock{
+  grid-area:2/2;position:relative;translate:none;transform:none;inset:auto;width:100%;padding:2px;gap:1px;
+  margin:4px 0 8px;z-index:1
+ }
+ body:not([data-tape-theme=lotm]) .reading-library .archive-dock button svg{display:none}
+ body:not([data-tape-theme=lotm]) #recent-shelf:has(.archive-carousel[data-shelf-size=loop]){margin-bottom:18px}
+}
 .shelf-empty p{margin:8px 0 18px}

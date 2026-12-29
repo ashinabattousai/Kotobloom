@@ -21,11 +21,16 @@ void paintPortraitPcArchive(
   ]) {
     final double x = i == 0 ? 15 : right - (i == 1 ? 146 : 78);
     final double w = i == 0 ? 88 : (i == 1 ? 60 : 82);
-    final color = c.surface;
-    c.commands.add(<Object?>['ellipse',color,x,7,36,36]);
-    c.commands.add(<Object?>['ellipse',color,x+w-36,7,36,36]);
-    c.fill(Rect.fromLTWH(x+18,7,w-36,36),color);
-    c.text(name,x+12,16,size:14,width:w-16,weight:'demibold',color:i==0?c.highlight:c.ink);
+    if (PortraitCanvas.themed) {
+      c.actionShape(Rect.fromLTWH(x, 7, w, 36), primary: i == 0);
+      final size = math.min(14.0, 14 * (w-14) / math.max(1, c.measure(name,14,'demibold')));
+      c.centered(name, x+w/2, 25, size, 'demibold', PortraitCanvas.controlInk(i == 0));
+    } else {
+      // One contour avoids alpha stacking over the two end caps.
+      c.commands.add(<Object?>['fill-path',PortraitCanvas.roundedPanel(x,7,w,36,18),c.surface]);
+      final size = math.min(14.0,14*(w-14)/math.max(1,c.measure(name,14,'demibold')));
+      c.centered(name,x+w/2,25,size,'demibold',i==0?c.highlight:c.ink);
+    }
     c.hit(Rect.fromLTWH(x,1,w,48),action,name);
   }
   final double top = math.max(54, playerTop - 121);
@@ -39,7 +44,7 @@ void paintPortraitPcArchive(
     final String counter = '${_pad(index + 1)} / ${archive.total}';
     c.text(row.artist.isEmpty ? PortraitCanvas.label('我的音乐','Library','ライブラリ') : row.artist, 20, top,
         size: 13, width: room - 92, color: c.muted);
-    c.rightText(counter, right, top, 12, 'demibold', c.muted);
+    c.rightText(counter, right, top, 12, 'demibold', PortraitCanvas.themed ? c.highlight : c.muted);
     final lines = c.titleLines(row.title, room, 20);
     c.paintTitle(lines, 20, top + 23, room, 20, 2, 24);
     final label = row.isSong ? PortraitCanvas.label('歌曲详情','Track details','曲の詳細') : PortraitCanvas.label('打开歌单','Open list','リストを開く');

@@ -40,43 +40,19 @@ function renderRecordOnline(){
  }
 }
 
-// Repository index only. Downloading, selecting a script and granting hosts are separate user actions.
-const lxCandidates=[
- ["幻音 v3", "huanyin", "可优先试"],
- ["溯音 v1", "suyin", "可优先试"],
- ["长青 SVIP v1.3.0", "changqing", "含明文 HTTP 字符串"],
- ["非常刀 v5", "feichangdao", "含明文 HTTP 字符串"],
- ["DouBao 11.11", "doubao", "仅核对上游文件"],
- ["fish_music v1.10.0", "fish", "文件超过 512 KiB，当前版无法导入"],
- ["HelloWorld 260925", "helloworld", "含明文 HTTP 字符串"],
- ["HYWmusic v1.3.2", "hyw", "授权域名待复核"],
- ["杰翔聚合 v2.4.8", "jiexiang", "仅核对上游文件"],
- ["全豆要聚合 9.7", "qdy", "仅核对上游文件"],
- ["轻量音源 v2.1.0", "qingliang", "含明文 HTTP 字符串"],
- ["星海 v3.2.23", "xinghai", "含明文 HTTP 字符串"],
- ["星澜聚合 v4.0.2", "xinglan", "含明文 HTTP 字符串"],
- ["野花 v1", "flower", "混淆，接口及域名需实测"],
- ["野草 v1", "grass", "混淆，接口及域名需实测"],
- ["Huibq v1.2.0", "huibq", "另有作者直链"],
- ["聚合 API 接口 CF v3", "juhe", "运行待测"],
- ["ikun v22", "archive/ikun", "已归档"],
- ["六音 v1.2.1", "archive/sixyin", "已归档"],
- ["玉宁熙 Pro v1.2.5", "yuningxi", "版本来自脚本头"]
-];
+// The upstream maintains one aggregate script. The user still picks a local
+// file and approves its exact HTTPS hosts. This link never executes code.
+const lxAggregateUrl='https://raw.githubusercontent.com/pdone/lx-music-source/main/allinone/latest.js';
 function lxSourceIndex(){
- return '<details class="lx-candidates"><summary>外部脚本链接 · '+lxCandidates.length+' 条</summary>'
-   +'<p class="sub">这些链接来自仓库索引，未安装。请核对下载的脚本，再导入并授权域名。</p>'
-   +'<select aria-label="选择洛雪脚本">'+lxCandidates.map(([name,slug,note])=>
-     '<option value="https://raw.githubusercontent.com/pdone/lx-music-source/main/'+slug+'/latest.js">'+esc(name)+' · '+esc(note)+'</option>').join('')+'</select>'
-   +'<input aria-label="脚本下载链接" readonly value="https://raw.githubusercontent.com/pdone/lx-music-source/main/'+lxCandidates[0][1]+'/latest.js">'
-   +'<button type="button">复制链接</button></details>';
+ return `<details class="lx-candidates"><summary>仓库音源整合 · All in One</summary>
+  <p class="sub">复制链接下载脚本，在「导入音源」中选择文件。已安装时可在「音源设置」里核对域名。</p>
+  <input aria-label="脚本下载链接" readonly value="${lxAggregateUrl}" dir="ltr">
+  <button type="button">复制脚本链接</button></details>`;
 }
-
 function bindLxSourceIndex(host){
  const box=host.querySelector('.lx-candidates');
  if(!box)return;
- const url=box.querySelector('input'),select=box.querySelector('select');
- select.onchange=()=>{url.value=select.value;};
+ const url=box.querySelector('input');
  url.onclick=()=>url.select();
  box.querySelector('button').onclick=async()=>{
   try{await navigator.clipboard.writeText(url.value);toast('已复制脚本链接');}
@@ -103,9 +79,13 @@ function lxSourceDialog(add=false){
  dialog(`<h2>洛雪自定义源</h2><form class="record-dialog-form" data-online-form="lxScript">
   <label>允许访问的 HTTPS 域名<textarea name="hosts" maxlength="4096" rows="3" placeholder="api.example.com">${esc((current.hosts||[]).join('\n'))}</textarea></label>
   <p>请填入脚本服务和音频 CDN 的域名，每行一个。请使用你有权使用的原始洛雪脚本。</p>
-  ${typeof window.Android?.musicLxFallbackEnabled==='function'?`<label><input type="checkbox" id="lx-fallback"
-    ${Android.musicLxFallbackEnabled()?'checked':''}> 自定义音源不可用时，允许用已导入的同名同歌手洛雪曲目替补</label>`:''}
-  <div class="actions"><button class="btn" type="submit">选择 .js 音源文件</button>${current.name?'<button class="btn secondary" type="submit" data-save-lx-hosts>保存域名</button><button class="btn secondary" type="button" data-online-action="lxForget">移除洛雪音源</button>':''}</div>
+  ${typeof window.Android?.musicLxFallbackEnabled==='function'?`<label class="lx-fallback-row"><input type="checkbox" id="lx-fallback"
+    ${Android.musicLxFallbackEnabled()?'checked':''}><span>自定义音源不可用时，允许用已导入的同名同歌手洛雪曲目替补</span></label>`:''}
+  <div class="actions">
+   ${current.name?'<button class="btn" type="submit" data-save-lx-hosts>保存域名</button>':''}
+   <button class="btn${current.name?' secondary':''}" type="submit">${current.name?'导入音源':'选择 .js 音源文件'}</button>
+   ${current.name?'<button class="btn secondary" type="button" data-online-action="lxForget">移除洛雪音源</button>':''}
+  </div>
  </form>`);
  $('#lx-fallback')?.addEventListener('change',event=>{
   const box=event.currentTarget;
@@ -197,7 +177,7 @@ function recordOnlineEvent(data){
    state.playlists=data.items;renderRecordOnline();break;
   case 'preview':
    if($('#modal').open)closeDialog();
-   dialog(`<h2>歌单预览</h2><p data-user-copy><strong>${esc(data.name)}</strong></p>
+   dialog(`<h2 class="playlist-preview-title">歌单预览</h2><p data-user-copy><strong>${esc(data.name)}</strong></p>
     <p data-user-copy>${data.count} ${localeText('首可导入','tracks available','曲をインポートできます')}${data.skipped?' · '+data.skipped+' '+localeText('首来源未接入或无法匹配','unavailable or unmatched','曲は音源未接続または一致なし'):''}</p>
     ${data.count?`<button class="btn" type="button" data-online-action="commit" data-online-id="${esc(data.id)}">导入我的歌单</button>`:''}`);
    break;

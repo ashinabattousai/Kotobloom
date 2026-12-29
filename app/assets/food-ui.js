@@ -63,7 +63,7 @@ function renderFoodDiary() {
   const fitness=fitnessMarkup(day,energy,intake,goal,workouts);
   const minutes=workouts.reduce((sum,workout)=>sum+workout.minutes,0);
   for(const entry of entries)byMeal.get(entry.meal)?.push(entry);
-  $('#main').innerHTML = '<div class="food-page">'+
+  $('#main').innerHTML = MysteryUI.banner('food')+'<div class="food-page">'+
     '<div class="food-heading"><div class="title-with-caption"><h1 class="page-title">'+icon("utensils",22)+'饮食记录</h1><span class="kana" lang="ja" aria-hidden="true">食事記録</span></div>'+
     '<div class="food-tools"><button type="button" id="food-date" class="food-date" data-action="food-calendar" value="'+day+'" aria-haspopup="dialog" aria-label="'+esc(localeText('记录日期','Diary date','記録日')+' '+day)+'">'+
     icon('calendar',18)+'<span>'+foodDateFormatter().format(calendarDate(day))+'</span>'+icon('arrow',16)+'</button>'+fitnessCaptureButton()+'</div></div>'+

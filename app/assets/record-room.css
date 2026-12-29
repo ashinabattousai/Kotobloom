@@ -250,6 +250,14 @@ body[data-route=music]:has(.record-room[data-record-mode=focus]) :is(#header,#ap
 .record-practice-tools output { width: 100%; color: var(--record-muted); font-variant-numeric: tabular-nums; }
 .record-dialog-form { display: grid; gap: 12px; margin-top: 14px; }
 .record-dialog-form label { display: grid; gap: 5px; }
+.record-dialog-form .lx-fallback-row {
+ grid-template-columns:24px minmax(0,1fr);gap:12px;align-items:center;
+ min-height:48px;cursor:pointer;line-height:1.55;overflow-wrap:anywhere;
+}
+.record-dialog-form #lx-fallback {
+ margin:0;padding:0;width:22px;height:22px;min-height:22px;min-width:22px;
+ accent-color:var(--action);cursor:pointer;
+}
 .record-dialog-status:empty { display: none; }
 .record-library-selects:not([hidden]) { display:flex; gap:8px; flex-wrap:wrap; }
 .record-library-selects select { color:var(--record-ink); background:var(--panel-raised); min-height:44px; max-width:100%; }

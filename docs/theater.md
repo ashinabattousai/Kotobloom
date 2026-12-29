@@ -36,13 +36,44 @@
 
 点主字幕词语会暂停视频并查本机词典。收进磁带词卡时，可扩展前后句，最长 20 秒。本机视频保存 WebP 画面和原声，AAC 使用 M4A 直接封装，其余可解码音轨使用 WAV。在线影片保存画面和视频出处。媒体版学习备份包含已保存的画面和原声，视频源配置和原片保留在设备本地。
 
+## 安卓切栏复测
+
+用 `python -B app/scripts/summarize_section_frames.py --median 逐帧记录.csv` 离线复算真机验收页导出的逐帧 CSV。省略 `--median` 会列出每轮结果。运行 `python -B app/tests/section-frames.test.py` 可检查时间戳缺失、未完成帧、重复轮次和多窗口等情况。这两个脚本仅用 Python 标准库。
+
+自行采集时，每次切换前对目标应用运行 `adb shell dumpsys gfxinfo com.kotobloom.app.theaterpreview reset`。点击后等待约 1.28 秒，再把 `adb shell dumpsys gfxinfo com.kotobloom.app.theaterpreview framestats` 输出保存为 UTF-8 文本。文件名按 `批次-books-序号.txt` 或 `批次-music-序号.txt` 组织。批次用英文字母、数字、连字符或下划线，books 表示进入阅读，music 表示进入影音。用不同批次区分版本、主题、书目和影音子页，连接多台设备时用 `adb -s` 指定测试机。
+
+序号 0 单独列示，记录时标明是进程首次进入还是预热。连续切换依次编号 1 至 5。脚本对已完成且 Flags 为 0 的帧计算每轮最慢帧和相邻有效显示的最大间隔。首帧及第三帧均以第一条有效记录的 IntendedVsync 为起点。缺失的显示时刻留空。汇总模式合计帧数并取各轮时间的中位数，首轮 0 不参与合计。不同窗口的记录不会合并。
+
+~~~powershell
+$frames = Get-ChildItem -LiteralPath $env:TEMP -File -Filter 'p3light-*.txt'
+python -B app/scripts/summarize_section_frames.py --median @($frames.FullName)
+~~~
+
 ## 主分支合并版构建
 
-当前源码构建本地合并预览版 0.799.891，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+当前源码构建本地合并预览版 0.799.904，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+
+离开唱片室时，网页先创建目标界面和切栏动效。原生层停止绘制唱片架并交还触摸，等 WebView 报告下一帧可画时再隐藏旧画面。回调超过 200 毫秒时直接隐藏，快速返回唱片室会取消旧回调。Android 深色「灰雾之上」在空闲时依次解码歌剧院和藏书室背景，低内存设备跳过这一步，牌面仍按需加载。
+
+复测时把升级后首次进入单列，再分别从唱片室和放映室往返立体书架五次，记录各次最慢帧及最大显示间隔的中位数。另测转场中途反向点击、展开快捷设置和打开对话框，确认新页面能立即操作。浏览器命令 `node app/scripts/benchmark_sections.cjs source p3r p5r lotm` 只测网页，不包含原生绘制。
+
+有播放记录时，竖屏阅读页把悬浮播放控件和书架导航排成一行。部分短屏把导航放在搜索框旁边，并为播放控件留出底部空间。「灰雾之上」的私人藏书室和随机选书在竖屏手机和横屏平板的立体书架下方。唱片室沿用暖色唱片盒材质，控件和歌单使用铜金色与墨绿色。
+
+安卓端空闲时准备内置书架及书名排版。九本内置读物共用一张三倍分辨率的封面图。手机竖屏仅在两侧用这张图，中间三本和所有书脊文字实时排版。书号、点按区域、阅读进度和顺序仍由界面实时更新。低内存设备、导入的书籍和单本展示保留原有绘制方式。更新内置读物、字体或书脊样式后，运行 `node app/scripts/build_shelf_paper.cjs` 重新生成纸质封面。脚本使用项目测试依赖 Playwright、pngjs 和本机 Chrome，可用环境变量 CHROME_PATH 指定浏览器。
+
+唱片室的公开洛雪音源索引只保留 [All in One](唱片室音源索引.md)，更新时保留原有的本地配置和歌单。
+
+移动端书架将书脊高光限制在封面左侧 10% 的区域，保留原来的渐变位置。P5 和 P3 的书架标题独立叠放，切换栏目时避免搜索栏和长列表跟着标题一起重绘。
 
 顶部五栏、学习导航、阅读频道与书架排列、影音切换和源设置共用水滴选择器。原有四套主题共用一张无色透明纹理，按浅色和深色模式分别调整高光强度，源文件为 `app/scripts/water-lens.cjs`。使用 Node 20.15 及以上运行 `node app/scripts/water-lens.cjs` 可重新生成。生成时会检查每个形变阶段的边缘是否留有透明空间。修改后运行 `node app/scripts/test.cjs section-drag.test.cjs navigation-glass.test.cjs glass-touch.test.cjs reader-position.test.cjs`，再用真机检查连续拖动和来回切换。
 
-如果上次打开的是唱片室，首页连续空闲 1.35 秒后会尝试预先初始化本地播放控件。内存紧张或用户已开始操作时跳过。唱片架在进入页面时启动，离开栏目后停止绘制。中央唱片和同排最近的六个盒子保留完整模型。其余唱片盒按镜头范围筛选，以低面数外壳显示。WebView 在空闲时按当前主题缓存五个天空渐变。
+如果上次打开的是唱片室，首页加载 360 毫秒后会在浏览器空闲时尝试初始化本地播放控件。内存紧张、页面不可见或用户已开始操作时跳过。唱片架在进入页面时启动，离开栏目后停止绘制。中央唱片和同排最近的六个盒子保留完整模型。其余唱片盒按镜头范围筛选，以低面数外壳显示。曲库和歌单未变且没有控制命令时，本地目录请求返回 HTTP 204。重新选歌和播放控制仍按序号确认。
+
+P5 和 P3 保留全屏切换动画，动画不拦截输入。开启系统的减少动态效果选项后会跳过过场。在「设置 → 界面外观 → 界面音效」中可以按主题关闭、调节音量或试听点按、切换、返回音效。可以用自己的本地短音效替换内置合成音，单个文件限 2 秒和 1 MiB。用 `python app/scripts/make_theme_cues.py --check` 检查六个内置音频。
+
+阅读栏在首屏空闲时仅准备内置书名所需的字体子集，其他文字继续使用完整字库。若修改内置书名，运行 `python app/scripts/build_shelf_font.py` 更新子集。切回书架时复用书脊，按最新阅读进度更新书名与操作。页头菜单的可见性判断限定在页头内，各组按钮统一测量后再定位选中标记。P3 和 P5 的不透明选中标记保留拖动与回弹，省去玻璃折射图。
+
+用 `node app/scripts/benchmark_sections.cjs source p3r p5r` 测试浏览器里的页面创建与书架复用。将 `source` 换成 APK 路径可以核对包内资源。原生首帧须在 Android 上另测，区分进程首次进入、已预热和反复切换。比较时保持同一台设备、主题、上次影音栏目与曲库内容一致。
 
 在 Windows 上使用 PowerShell 7、JDK 21、Node 20、Python 3.11+、Android SDK 36、Build Tools 35.0.0、NDK 28.2.13676358 和 Apktool 3.0.3。先准备 [Rhine 构建说明](rhine-native-preview.md) 中固定的上游归档及本地保存的 799871 原始安装包。脚本校验输入摘要，复用已验证的唱片模型和新构建的 Flutter 控件，重新编译 Android 主程序和 GLES 渲染器。示例从仓库根目录运行。
 

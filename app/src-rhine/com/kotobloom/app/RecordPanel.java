@@ -18,38 +18,56 @@ final class RecordPanel extends FrameLayout {
     private Pulse pulse;
     private boolean enabled;
     private boolean red;
+    private boolean brass;
     private boolean held;
+    private boolean leaving;
+    private final Runnable onTap;
+    private boolean candidate;
     private float startX, startY;
 
-    RecordPanel(Context context) {
+    RecordPanel(Context context, Runnable onTap) {
         super(context);
+        this.onTap = onTap;
         density = getResources().getDisplayMetrics().density;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
     }
 
     void theme(String tape) {
-        boolean active = "p5r".equals(tape) || "p3r".equals(tape);
+        boolean nextBrass = "lotm".equals(tape);
+        boolean active = nextBrass || "p5r".equals(tape) || "p3r".equals(tape);
         boolean nextRed = "p5r".equals(tape);
-        if (active != enabled || red != nextRed) stop();
+        if (active != enabled || red != nextRed || nextBrass != brass) stop();
+        brass = nextBrass;
         enabled = active;
         red = nextRed;
     }
 
+    void setLeaving(boolean value) {
+        if (leaving == value) return;
+        leaving = value;
+        if (value) stop();
+        setImportantForAccessibility(value ? IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+    }
+
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (leaving && event.getActionMasked() == MotionEvent.ACTION_DOWN) return false;
         // Observe the existing stream without intercepting, synthesizing or retiming it.
         boolean handled = super.dispatchTouchEvent(event);
-        if (!enabled) return handled;
+        if (leaving || !enabled) return handled;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 stop();
-                if (!handled || !ValueAnimator.areAnimatorsEnabled()) break;
+                if (!handled) break;
+                startX = event.getX();
+                startY = event.getY();
+                candidate = !brass;
+                if (!ValueAnimator.areAnimatorsEnabled()) break;
                 if (pulse == null) {
                     pulse = new Pulse(getContext());
                     int size = Math.round(144 * density);
                     addView(pulse, new LayoutParams(size, size));
                 }
-                startX = event.getX();
-                startY = event.getY();
                 pulse.setTranslationX(startX - 72 * density);
                 pulse.setTranslationY(startY - 72 * density);
                 pulse.progress = 0f;
@@ -58,7 +76,7 @@ final class RecordPanel extends FrameLayout {
                 held = true;
                 break;
             case MotionEvent.ACTION_MOVE:
-                if (held && (Math.abs(event.getX() - startX) > slop ||
+                if ((held || candidate) && (Math.abs(event.getX() - startX) > slop ||
                         Math.abs(event.getY() - startY) > slop)) stop();
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -66,9 +84,15 @@ final class RecordPanel extends FrameLayout {
                 stop();
                 break;
             case MotionEvent.ACTION_UP:
+                if (candidate && handled && isShown()
+                        && event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()
+                        && Math.abs(event.getX() - startX) <= slop && Math.abs(event.getY() - startY) <= slop) {
+                    onTap.run();
+                }
+                candidate = false;
                 if (held && isShown()) {
                     held = false;
-                    pulse.animator.setDuration(red ? 285 : 435);
+                    pulse.animator.setDuration(brass ? 435 : red ? 208 : 245);
                     pulse.animator.start();
                 } else stop();
                 break;
@@ -78,6 +102,7 @@ final class RecordPanel extends FrameLayout {
 
     private void stop() {
         held = false;
+        candidate = false;
         if (pulse != null) {
             pulse.animator.cancel();
             pulse.setVisibility(INVISIBLE);
@@ -125,7 +150,22 @@ final class RecordPanel extends FrameLayout {
             int alpha = Math.round(255 * (1 - t * t)) << 24;
             canvas.translate(getWidth() * .5f, getHeight() * .5f);
             canvas.scale(density, density);
-            if (red) {
+            if (brass) {
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setColor(alpha | 0xf6cb76);
+                ink.setStrokeWidth(1.3f);
+                float radius = 9 + t * 30;
+                canvas.drawCircle(0, 0, radius, ink);
+                canvas.drawCircle(0, 0, radius * .76f, ink);
+                canvas.rotate(t * 30);
+                for (int i = 0; i < 8; i++) {
+                    canvas.drawLine(0, radius * .84f, 0, radius * 1.14f, ink);
+                    canvas.rotate(45);
+                }
+                ink.setColor(alpha | 0xf2806b);
+                ink.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(0, 0, 3, ink);
+            } else if (red) {
                 canvas.rotate(-25 + t * 22);
                 ink.setColor(alpha | 0xffffff);
                 ink.setStrokeWidth(3);

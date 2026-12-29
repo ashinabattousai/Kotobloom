@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" stroke-linecap="round">
+  <defs>
+    <path id="fleck" d="M1 3l2 .2m4-2h1m5 12.3 1 .3m7-9 .2 .1m4 26h.5M3 11h.2m9-7-.8.4m5 3 .2.3m-15 4 .5.1M7 26l1.5-.7M15 31l1-.2m2-9 .2-.1m9-2.4 4-1.2M30 11l-1-.2M26 8l-1-.1M24 14l-5 1.5M5 21h2.8m12 4h.2M5 30l-.4-1.4m15-1.6h.4M7 16l2.6-.2M30 3h.2m-2 22 1-.3m-9-6 .2-.1m-5-3 1 .1M12 18l.9.3m7 1 .1.2m-14.5 4 .6-.3M11 3l.8-.1M9 8h.1m15 16h.1M22 10h.4M12 28l.6-.1"/>
+    <g id="linen" stroke="#734c25" stroke-width="1.25" opacity=".045">
+      <use href="#fleck"/><use href="#fleck" transform="translate(60 1) scale(-.95 1)"/>
+      <use href="#fleck" transform="translate(2 65) scale(1.1 -1.16)"/>
+      <use href="#fleck" transform="translate(32 31)"/>
+      <use href="#fleck" transform="translate(20 15) scale(1.2 .86)"/>
+    </g>
+    <g id="deckle">
+      <use href="#linen"/>
+      <g stroke="#fff8e6" stroke-width=".8" opacity=".12">
+        <use href="#fleck" transform="translate(2.7 10.5) scale(1.8 1.56)"/>
+        <use href="#fleck" transform="translate(64 59) scale(-1.88 -1.83)"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#deckle"/><use href="#deckle" transform="translate(128 0) scale(-1 1)"/>
+  <use href="#deckle" transform="translate(1 128) scale(1 -1)"/>
+  <use href="#deckle" transform="translate(70 66) scale(.89 .97)"/>
+</svg>

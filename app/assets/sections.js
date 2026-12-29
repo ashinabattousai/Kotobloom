@@ -13,17 +13,24 @@ if(window.Android?.prepareRecordControls)window.addEventListener('load',()=>{
  let previous;
  try{previous=localStorage.getItem('kotobloom.media.stage');}catch{return;}
  if(previous!=='music')return;
+ let pending;
  const cancel=()=>{
   clearTimeout(timer);
+  if(pending!==undefined)window.cancelIdleCallback?.(pending);
   window.removeEventListener('pointerdown',cancel);
   window.removeEventListener('keydown',cancel);
   window.removeEventListener('pagehide',cancel);
  };
- const timer=setTimeout(()=>{
+ const prepare=()=>{
   cancel();
-  if(!document.hidden&&route==='home'&&!document.querySelector('dialog[open],.quick-tools[open]'))
+  if(!document.hidden&&route==='home'&&!document.body.matches('.app-booting,.keyboard-open')&&
+     !document.querySelector('dialog[open],.quick-tools[open]'))
    Android.prepareRecordControls(document.body.dataset.theme==='dark');
- },1350);
+ };
+ const timer=setTimeout(()=>{
+  if(window.requestIdleCallback)pending=requestIdleCallback(prepare);
+  else prepare();
+ },360);
  for(const event of ['pointerdown','keydown','pagehide'])window.addEventListener(event,cancel,{passive:true});
 },{once:true});
 // Small, reusable sky bitmaps on Android. Rasterize from the active CSS
@@ -31,6 +38,25 @@ if(window.Android?.prepareRecordControls)window.addEventListener('load',()=>{
 // changes during the transition. The scene photograph stays full resolution.
 const skyCache=new Map();
 let skyEpoch=0;
+// Dark Grey Fog uses two different, full-width WebP backdrops for these
+// rooms. Decode one per idle turn. Never warm a deck or start the renderer.
+function warmRoomScenes(epoch){
+ if(document.body.dataset.theme!=='dark'||navigator.deviceMemory<4||
+    !window.requestIdleCallback||!Image.prototype.decode)return;
+ const next=name=>requestIdleCallback(()=>{
+  if(document.hidden||skyEpoch!==epoch||document.body.dataset.tapeTheme!=='lotm')return;
+  const image=new Image();
+  image.fetchPriority='low';
+  image.decoding='async';
+  image.src='media/lotm/'+name+'.webp';
+  image.decode().then(()=>{
+   if(epoch===skyEpoch)skyCache.set('lotm-'+name,image);
+  }).catch(()=>{}).then(()=>{
+   if(epoch===skyEpoch&&name==='opera')next('library');
+  });
+ });
+ next('opera');
+}
 function warmSkies(){
  const scene=document.querySelector('.ambient-scene');
  if(!scene||!window.Android?.startupInsets)return;
@@ -39,6 +65,7 @@ function warmSkies(){
  for(const sky of scene.querySelectorAll('.sky-textured')){
   sky.classList.remove('sky-textured');sky.replaceChildren();
  }
+ if(document.body.dataset.tapeTheme==='lotm')return warmRoomScenes(epoch);
  if(PersonaUI.enabled(document.body.dataset.tapeTheme))return;
  const build=()=>{
   if(epoch!==skyEpoch||document.hidden)return;
@@ -94,7 +121,7 @@ function setSky(section){
  if(sky?.dataset.time===section)return;
  const old=scene.querySelector('.sky-old');
  if(old){old.getAnimations().forEach(animation=>animation.cancel());old.remove();}
- if(sky&&PersonaUI.enabled(document.body.dataset.tapeTheme)){
+ if(sky&&(document.body.dataset.tapeTheme==='lotm'||PersonaUI.enabled(document.body.dataset.tapeTheme))){
   sky.dataset.time=section;
   return;
  }
@@ -127,7 +154,7 @@ function mountSectionReflections(bar){
   pending=true;
   const redraw=()=>{
    pending=false;
-   if(PersonaUI.enabled(document.body.dataset.tapeTheme)){strip.remove();last='';return;}
+   if(document.body.dataset.tapeTheme==='lotm'||PersonaUI.enabled(document.body.dataset.tapeTheme)){strip.remove();last='';return;}
    const scene=document.querySelector('.ambient-scene');
    const box=bar.getBoundingClientRect();
    if(!scene||!box.width||!box.height||document.body.classList.contains('reduce-transparency'))return;
@@ -165,7 +192,7 @@ function mountSectionReflections(bar){
   const wasSolid=solid;
   solid=document.body.classList.contains('reduce-transparency');
   if(!solid&&(wasSolid||records.some(r=>r.attributeName!=='class')))refresh();
- }).observe(document.body,{attributes:true,attributeFilter:['data-tape-theme','data-theme','class']});
+ }).observe(document.body,{attributes:true,attributeFilter:['data-tape-theme','data-theme','data-section','class']});
  window.addEventListener('resize',refresh);
  refresh();
 }
@@ -173,13 +200,27 @@ function syncSections() {
   const bar = document.getElementById('app-sections');
   if (!bar.firstElementChild) {
     bar.innerHTML = appSections.map(([id,label],i) =>
-      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}"><span class="section-pair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${sectionSymbols[i]}"/></svg><span class="section-caption">${label}</span></span></label>`
-    ).join('')+'<span class="section-glider" aria-hidden="true"></span>';
+      `<input type="radio" name="app-section" id="section-${id}" value="${id}"><label for="section-${id}"><span class="section-pair"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${sectionSymbols[i]}"/>${MysteryUI.sectionMark(i)}</svg><span class="section-caption">${label}</span></span></label>`
+    ).join('')+'<span class="section-glider" aria-hidden="true"><i class="lm-needle"></i></span>';
+    // Decode only the 16 KiB starter face after the WebView's first paint.
+    // A quick tap can win the race. Never preload the full reader font.
+    const books=bar.querySelector('label[for=section-books]');
+    const prepareShelfFace=()=>{
+      if(!document.hidden)document.fonts?.load('16px "Tape Shelf Serif"','月').catch(()=>{});
+    };
+    books.addEventListener('pointerdown',prepareShelfFace,{once:true,passive:true});
+    if(window.Android?.startupInsets&&window.requestIdleCallback){
+      requestAnimationFrame(()=>requestIdleCallback(()=>{
+        prepareShelfFace();
+        if(typeof prepareShelfPaper==='function')prepareShelfPaper();
+      }));
+    }
     topGlass=GlassMotion.mount(bar,true);
     mountSectionReflections(bar);
     bar.style.setProperty('--section-count',appSections.length);
     bar.addEventListener('change',event=>{
       const next=event.target.value;
+      PersonaUI.cue('switch');
       if(next==='books')return enterReadingSection();
       if(next==='home')dailyScene=null;
       nav(next==='music'?mediaStage():next);
@@ -197,6 +238,7 @@ function syncSections() {
 
 function syncMediaHeader(){
   const actions=document.querySelector('#header .header-actions');
+  MysteryUI.syncPlayerMark(document.querySelector('#header .brand'));
   const enabled=document.body.dataset.section==='music';
   document.body.classList.toggle('media-gallery',enabled);
   const existing=actions.querySelector('.media-stages');
@@ -407,8 +449,11 @@ function renderRhineIsland({title,artist,playing}){
       if(button.dataset.command)window.Android?.rhineControl?.(button.dataset.command);
       else nav('music');
     };
-    new ResizeObserver(()=>{
-      if(live.offsetHeight)document.body.style.setProperty('--rhine-height',live.offsetHeight+'px');
+    new ResizeObserver(([entry])=>{
+      const height=Math.round(entry.borderBoxSize?.[0]?.blockSize??live.offsetHeight);
+      if(height&&document.body.style.getPropertyValue('--rhine-height')!==height+'px')
+        document.body.style.setProperty('--rhine-height',height+'px');
+      if(route==='books'&&typeof measureVisibleShelf==='function')measureVisibleShelf();
     }).observe(live);
   }
   if(live.querySelector('strong').textContent!==title)live.querySelector('strong').textContent=title;
@@ -431,30 +476,47 @@ function syncRhineIsland(){
   if(body.classList.contains('rhine-island')===show)return;
   body.classList.toggle('rhine-island',show);
   window.Android?.setRhineIslandAllowed?.(show);
-  if(show)window.LiquidGlass?.refresh(true);
+  // Flat players have no refraction. Measuring navigation in this mutation
+  // callback would force the freshly mounted book deck through layout.
+  if(show&&body.dataset.tapeTheme!=='lotm'&&!PersonaUI.enabled(body.dataset.tapeTheme))
+    window.LiquidGlass?.refresh(true);
 }
 
-let rhinePanelFrame=0,rhineChromeBottom=0;
+let rhinePanelFrame=0,rhineChromeBottom=0,rhineGeometry='';
 const rhineChromeObserver=new ResizeObserver(()=>layoutRhineRoom());
+function leaveRhineRoom(){
+  rhineChromeObserver.disconnect();
+  if(rhinePanelFrame)cancelAnimationFrame(rhinePanelFrame);
+  rhinePanelFrame=0;
+  rhineGeometry='';
+  Android.setRhinePanel(-1,false);
+}
 function layoutRhineRoom(){
   if(route!=='rhine'||rhinePanelFrame) return;
   rhinePanelFrame=requestAnimationFrame(()=>{
     rhinePanelFrame=0;
     if(route!=='rhine') return;
-    const covered=document.querySelector('#modal[open]');
+    const covered=document.querySelector('#modal[open],#lotm[open]');
     const menu=document.querySelector('.quick-tools[open] .quick-panel');
     const tabs=document.getElementById('app-sections').getBoundingClientRect();
     const header=document.getElementById('header').getBoundingClientRect();
     if(tabs.height>0&&header.height>0)rhineChromeBottom=Math.max(tabs.bottom,header.bottom)+scrollY+8;
     // When the IME hides both rails, give their height back to portrait search.
     const keyboard=document.body.classList.contains('keyboard-open') && !tabs.height && !header.height;
-    const safeTop=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top'))||0;
+    const safeTop=keyboard?(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top'))||0):0;
     const top=covered?-1:Math.round(Math.max(keyboard?safeTop+4:rhineChromeBottom,
       menu?menu.getBoundingClientRect().bottom+2:0)*devicePixelRatio);
     const edge=top<0?'100%':(top/devicePixelRatio)+'px';
+    const {theme,tapeTheme}=document.body.dataset;
+    const next=[top,tapeTheme,theme,innerWidth,innerHeight,keyboard,
+      document.documentElement.style.getPropertyValue('--safe-bottom')].join('|');
+    // Collect the viewport reads together, before invalidating page styles.
     if(document.body.style.getPropertyValue('--record-edge')!==edge)
       document.body.style.setProperty('--record-edge',edge);
-    Android.setRhinePanel(top,document.body.dataset.theme==='dark');
+    if(next!==rhineGeometry){
+      rhineGeometry=next;
+      Android.setRhinePanel(top,theme==='dark');
+    }
   });
 }
 

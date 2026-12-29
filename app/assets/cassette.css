@@ -1971,7 +1971,9 @@ body[data-route=rhine] .quick-panel>:is(button,label) {
 }
 body[data-route=rhine] .quick-panel>:is(button,label)>span:first-child {font-size:11px}
 body[data-route=rhine] .quick-panel .header-settings span {order:1}
-body[data-route=rhine]:has(.quick-tools[open]) #app-sections {visibility:hidden}
+/* Keep :has() on the header. Observing the whole body for this menu
+   invalidates the shelf every time a book or a control is mounted. */
+body[data-route=rhine] #header:has(.quick-tools[open]) + #app-sections {visibility:hidden}
 #rhine-live {
  display:none;position:fixed;z-index:35;bottom:calc(94px + var(--safe-bottom,0px));
  inset-inline:0;margin:auto;width:min(430px,100% - 32px);align-items:center;
@@ -2006,6 +2008,99 @@ body.rhine-island #rhine-live {display:flex}
  #rhine-live {bottom:calc(16px + var(--safe-bottom,0px))}
  body.rhine-island #main {padding-bottom:calc(42px + var(--rhine-height,54px) + var(--safe-bottom,0px))}
 }
+
+/* One bottom row leaves the complete 3D shelf above the controls. Very short
+   phones already place the library choices beside search. */
+@media(max-width:719px) and (orientation:portrait){
+ body[data-route=books].rhine-island{
+  --shelf-side:max(10px,var(--safe-left,0px),var(--safe-right,0px));
+  --shelf-dock:clamp(118px,34vw,174px);
+  --shelf-player:calc(100% - var(--shelf-side)*2 - var(--shelf-dock) - 7px);
+ }
+ body[data-route=books].rhine-island #main .reading-library .archive-dock{
+  left:var(--shelf-side);right:auto;translate:none;transform:none;width:var(--shelf-dock);
+  padding-inline:3px;gap:1px;grid-template-columns:repeat(2,minmax(0,1fr))
+ }
+ body[data-route=books].rhine-island #main .reading-library .archive-dock>button{min-width:0;padding-inline:2px}
+ body[data-route=books].rhine-island[data-theme] #main .reading-library .archive-dock>button{flex-direction:column;gap:1px}
+ body[data-route=books].rhine-island #main .reading-library .archive-dock>button svg{width:17px;height:17px}
+ body[data-route=books].rhine-island[data-interface-lang=en] #main .reading-library .archive-dock>button{font-size:11px}
+ body[data-route=books].rhine-island #rhine-live{
+  bottom:calc(10px + var(--safe-bottom,0px));left:auto;right:var(--shelf-side);
+  width:var(--shelf-player);min-height:60px;padding:4px 4px 4px 9px
+ }
+ body[data-route=books].rhine-island #rhine-live .live-song{min-width:0;flex:1 1 0;overflow:hidden}
+ body[data-route=books].rhine-island #rhine-live:not([data-size=mini]) .live-song i{display:none}
+ body[data-route=books].rhine-island #rhine-live[data-size=mini]{width:108px}
+ body[data-route=books].rhine-island #rhine-live [data-command]{flex:none;width:44px}
+}
+@media(max-width:719px) and (orientation:portrait) and (max-height:696px){
+ body[data-route=books].rhine-island:not([data-tape-theme=lotm]) #main .reading-library .archive-dock{
+  left:auto;width:100%;padding:2px;margin:0 0 5px;min-height:46px
+ }
+ body[data-route=books].rhine-island #main{padding-top:1px}
+ body[data-route=books].rhine-island[data-theme] #app-sections.fluid-rail{height:50px}
+ body[data-route=books].rhine-island #main .reading-library>.archive-header{min-height:44px;margin-block:0 4px}
+ body[data-route=books].rhine-island #main .reading-library .archive-header :is(.archive-icon,.novel-channel button){min-height:44px;height:44px}
+ body[data-route=books].rhine-island #main .reading-library .archive-header .novel-channel{padding:0}
+ body[data-route=books].rhine-island #main .reading-library>.shelf-query{min-height:44px;margin:0 0 5px}
+ body[data-route=books].rhine-island #main .reading-library>.shelf-query input{min-height:42px;height:42px;padding-block:3px}
+ body[data-route=books].rhine-island #main #recent-shelf .archive-carousel{gap:2px}
+ body[data-route=books].rhine-island #main #recent-shelf .edition-actions button{min-height:44px;height:44px}
+ body[data-route=books].rhine-island #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .edition-actions{padding-bottom:51px}
+ body[data-route=books].rhine-island #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .archive-stage{
+  height:min(calc(var(--archive-book-h)*1.62 + 44px),max(144px,var(--available)))
+ }
+ body[data-route=books].rhine-island #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .archive-volume{bottom:18px}
+ body[data-route=books].rhine-island #rhine-live[data-size=large] .live-song{height:50px}
+ body[data-route=books].rhine-island #main .reading-library #recent-shelf:has(.archive-carousel[data-shelf-size=loop]){
+  margin-bottom:calc(82px + var(--safe-bottom,0px))
+ }
+ body[data-route=books].rhine-island:not([data-tape-theme=lotm]) #rhine-live{
+  left:var(--shelf-side);width:calc(100% - 2*var(--shelf-side))
+ }
+ body[data-route=books].rhine-island:not([data-tape-theme=lotm]) #rhine-live[data-size=mini]{width:108px}
+}
+@media(min-width:720px) and (orientation:landscape){
+ body[data-route=books].rhine-island #rhine-live{
+  width:clamp(244px,31vw,380px);right:calc(16px + var(--safe-right,0px));left:auto
+ }
+ body[data-route=books].rhine-island #rhine-live[data-size=mini]{width:112px}
+ body[data-route=books].rhine-island #rhine-live .live-song{min-width:0;flex:1 1 0;overflow:hidden}
+ body[data-route=books].rhine-island #rhine-live [data-command]{flex:none;width:44px}
+}
+@media(min-width:960px) and (orientation:landscape),(min-width:720px) and (max-height:500px) and (orientation:landscape){
+ body[data-route=books].rhine-island #rhine-live{bottom:calc(12px + var(--safe-bottom,0px))}
+}
+@media(min-width:720px) and (orientation:landscape) and (max-height:740px){
+ body[data-route=books].rhine-island #main #recent-shelf .archive-caption{
+  align-self:start;padding-block-start:clamp(8px,100svh - 665px,54px)
+ }
+}
+/* Theme the floating transport as well as the full record room. */
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm])[data-theme] #rhine-live{
+ background:var(--mini-fill);color:var(--mini-ink);border:1px solid var(--mini-line);
+ box-shadow:none;border-radius:3px;backdrop-filter:none;isolation:isolate
+}
+body[data-tape-theme=p5r][data-theme] #rhine-live{
+ --mini-fill:#0c080a;--mini-line:#fff9f6;--mini-ink:#fff9f6;--mini-accent:#e60022;--mini-on:#fff;
+ border-radius:0;border-width:2px;box-shadow:3px 3px #d4001c
+}
+body[data-tape-theme=p3r][data-theme] #rhine-live{
+ --mini-fill:#04184b;--mini-line:#5af6ff;--mini-ink:#f1ffff;--mini-accent:#5af6ff;--mini-on:#001447;
+ box-shadow:0 2px 0 #004ed0
+}
+body[data-tape-theme=lotm][data-theme] #rhine-live{
+ --mini-fill:var(--panel);--mini-line:#ae915e;--mini-ink:var(--ink);--mini-accent:var(--lm-claret);--mini-on:#fff1da;
+ border-width:1px 0;border-radius:1px
+}
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm]) #rhine-live small{color:var(--mini-ink);opacity:.8}
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm]) #rhine-live button{border-radius:2px}
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm]) #rhine-live [data-command=toggle]{
+ color:var(--mini-on);background:var(--mini-accent);clip-path:var(--tag,polygon(12% 0,100% 0,100% 88%,88% 100%,0 100%,0 12%))
+}
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm]) #rhine-live strong{font-weight:770}
+body:is([data-tape-theme=p3r],[data-tape-theme=p5r],[data-tape-theme=lotm]) #rhine-live button:active{opacity:.76}
 
 body[data-theme] #modal:has(#provider-form)>.modal-close {
  position:sticky;top:0;float:right;margin:0 0 0 10px;background:var(--panel);

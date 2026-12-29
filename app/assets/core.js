@@ -282,7 +282,7 @@
       showRuby:prefs.showRuby!==false,
       showNotes:prefs.showNotes!==false
     };
-    clean.tapeTheme=['studio','clubroom','after-school','original','p5r','p3r'].includes(s.tapeTheme)?s.tapeTheme:'studio';
+    clean.tapeTheme=['studio','clubroom','after-school','original','p5r','p3r','lotm'].includes(s.tapeTheme)?s.tapeTheme:'studio';
     // Cover choices are per theme. Never import a path, URL or image into a backup.
     for(const theme of ['p5r','p3r']){
       const index=s.personaCovers?.[theme];

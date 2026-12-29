@@ -289,6 +289,7 @@ function renderBooks() {
         ${!webMode&&!discovering&&typeof window.Android?.pickLocalBook==='function'?`<button class="archive-icon" data-action="import-local-book" aria-label="导入 ${localBookFormats()}" title="导入 ${localBookFormats()}">${icon('plus',21)}</button>`:''}
       </div>
     </header>
+    ${!discovering?MysteryUI.banner('books'):''}
     <div class="shelf-query">${icon('search',20)}
       <input id="book-shelf-search" type="search" placeholder="搜索书名、作者或关键词" aria-label="${webMode?'搜索网文':'搜索全部书籍'}" maxlength="100" enterkeyhint="search" value="${esc(shelfSearch)}">
     </div>

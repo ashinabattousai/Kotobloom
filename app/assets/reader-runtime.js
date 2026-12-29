@@ -226,12 +226,13 @@ function readerLeave(){
  window.Android?.readerWindow?.('{"active":false}');
 }
 let readerResize,readerIdle,readerTouch,readerWheel=0;
+// Viewport events can arrive before app.js initializes its route.
 window.addEventListener('resize',()=>{
- if(route!=='book'||readerPrefsNow.mode==='scroll')return;
+ if(document.body.dataset.route!=='book'||readerPrefsNow.mode==='scroll')return;
  clearTimeout(readerResize);readerResize=setTimeout(()=>{if(route==='book')renderBook();},120);
 });
 window.addEventListener('scroll',()=>{
- if(route!=='book'||readerPrefsNow.mode!=='scroll'||!(readerPrefsNow.header||readerPrefsNow.footer))return;
+ if(document.body.dataset.route!=='book'||readerPrefsNow.mode!=='scroll'||!(readerPrefsNow.header||readerPrefsNow.footer))return;
  clearTimeout(readerIdle);readerIdle=setTimeout(readerUpdate,150);
 },{passive:true});
 document.addEventListener('wheel',e=>{

@@ -49,9 +49,9 @@ async function testSandbox(browser) {
   const port = server.address().port;
   const page = await browser.newPage();
   try {
-    async function run(action, code = fixture.replace('PORT',port)) {
+    async function run(action, code = fixture.replace('PORT',port),qualities=['128k']) {
       await page.goto('http://127.0.0.1:' + port + '/sandbox');
-      return page.evaluate(({code,action}) => new Promise((resolve,reject) => {
+      return page.evaluate(({code,action,qualities}) => new Promise((resolve,reject) => {
         const channel = new MessageChannel();
         const httpCalls = [];
         const timeout = setTimeout(() => reject(new Error('Sandbox did not answer')), 5000);
@@ -70,9 +70,9 @@ async function testSandbox(browser) {
         };
         window.postMessage('lx-connect','*',[channel.port2]);
         channel.port1.postMessage(JSON.stringify({
-          type:'start',name:'fixture',action,code,source:'wy',qualities:['128k'],musicInfo:{songmid:'321'}
+          type:'start',name:'fixture',action,code,source:'wy',qualities,musicInfo:{songmid:'321'}
         }));
-      }), {code,action});
+      }), {code,action,qualities});
     }
     const inspection = await run('inspect');
     assert.deepEqual(inspection.answer.value, {wy:{qualitys:['128k','320k'],lyric:true,pic:true}});
@@ -81,6 +81,18 @@ async function testSandbox(browser) {
     assert.equal(audio.httpCalls.length, 1);
     assert.equal(audio.httpCalls[0].method, 'POST');
     assert.equal(audio.httpCalls[0].body, 'id=321');
+    const retry=`
+     let calls=[];
+     lx.on(lx.EVENT_NAMES.request,async({info})=>{
+       calls.push(info.type);
+       if(info.type==='320k')throw Error('Unavailable');
+       return calls.join(',');
+     });
+     lx.send(lx.EVENT_NAMES.inited,{status:true,sources:{wy:{actions:['musicUrl','pic'],qualitys:['128k','320k']}}});`;
+    assert.equal((await run('musicUrl',retry,['128k','320k'])).answer.value,'320k,128k');
+    assert.equal((await run('musicUrl',retry,['320k'])).answer.error,'script');
+    assert.equal((await run('pic',retry,['320k','128k'])).answer.error,'script');
+    assert.equal((await run('musicUrl',retry,['128k'])).answer.value,'128k');
     const cover = await run('pic');
     assert.equal(cover.answer.value, 'https://music.example.com/321.jpg');
     assert.equal(cover.httpCalls.length, 0);

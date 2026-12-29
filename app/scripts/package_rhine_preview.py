@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 APP = Path(__file__).resolve().parents[1]
 PACKAGE = "com.kotobloom.app.rhinepreview"
 VERSION_CODE = 799871
-THEATER_VERSION_CODE = 799891
+THEATER_VERSION_CODE = 799904
 RHINE = "rhine.music.database"
 NS = "http://schemas.android.com/apk/res/android"
 A = "{" + NS + "}"

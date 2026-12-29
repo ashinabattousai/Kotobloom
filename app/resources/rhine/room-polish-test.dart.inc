@@ -32,6 +32,33 @@ Future<BasicGlyphPorts> _realPorts() async {
 }
 
 void main(){
+ test('Persona controls keep both their shaped face and original touch targets',() async {
+   final ports=await _realPorts();
+   final saved=PortraitCanvas.tape;
+   addTearDown(()=>PortraitCanvas.tape=saved);
+   for (final tape in ['p5r','p3r','lotm']) {
+     PortraitCanvas.tape=tape;
+     for (final dark in [true,false]) {
+       for (final portrait in [true,false]) {
+         final w=portrait?1080.0:1720.0, h=portrait?1800.0:1080.0;
+         final frame=BasicHudFrame.build(state:BasicViewState(phase:BasicPhase.library,
+           songs:[_song('a','月光')],catalogLoaded:true,dark:dark),
+           ports:ports,width:w,height:h,portrait:portrait,localMusicEnabled:false);
+         final layer=HitLayer(geometry:StageGeometry.withScale(stageScale:1.0,logicalWidth:w,logicalHeight:h),android:true);
+         for(final action in ['search','kotobloom:sources','saved']){
+           final hit=frame.hits.firstWhere((hit)=>hit.action==action);
+           final center=Offset(hit.x+hit.width/2,hit.y+hit.height/2);
+           expect(layer.hitAt(frame.hits,center)?.action,action);
+           expect(hit.height,greaterThanOrEqualTo(80));
+           final ink=PortraitCanvas.controlFill(action=='search');
+           expect(frame.commands.any((op)=>op[0]=='fill-path' &&
+             op[2].toString()==ink.toString() && (op[1] as String).contains(' L ')),isTrue,
+             reason:'$tape $action, dark=$dark, portrait=$portrait');
+         }
+       }
+     }
+   }
+ });
  test('tablet music navigation, empty and queue', ()async{
    final ports=await _realPorts();
    for(final loaded in [false,true]){
@@ -78,7 +105,7 @@ void main(){
    ];
    final previousTape = PortraitCanvas.tape;
    addTearDown(() => PortraitCanvas.tape = previousTape);
-   for(final tape in ['studio','clubroom','original','after-school']){
+   for(final tape in ['studio','clubroom','original','after-school','p5r','p3r','lotm']){
      PortraitCanvas.tape=tape;
      for(final dark in [false,true]){
        for(final w in [1100.0,1720.0,2270.0]){

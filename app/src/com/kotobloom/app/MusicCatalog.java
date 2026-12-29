@@ -30,9 +30,17 @@ final class MusicCatalog {
     }
 
     List<Song> list() {
+        return decodeTracks(encodedTracks());
+    }
+
+    String encodedTracks() {
+        return prefs.getString("tracks", "[]");
+    }
+
+    static List<Song> decodeTracks(String tracks) {
         List<Song> songs = new ArrayList<>();
         try {
-            JSONArray entries = new JSONArray(prefs.getString("tracks", "[]"));
+            JSONArray entries = new JSONArray(tracks);
             for (int i = 0; i < entries.length(); i++) {
                 JSONObject row = entries.getJSONObject(i);
                 Song song = new Song(row.getString("id"), Uri.parse(row.getString("uri")),

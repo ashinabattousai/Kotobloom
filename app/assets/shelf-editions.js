@@ -12,11 +12,12 @@ if(typeof window.Android?.rhineControl==='function' && typeof Intl.Segmenter==='
     ['金色の丘','秋野 薫','#cd934b','#ffefc4','#a06b47','#493635','坂の上で、少年が空を見上げた。','手を伸ばすと、草の穂が指をくすぐった。','あの日の丘は、今も金色だ。'],
     ['夜の水面','水野 凪','#465778','#f1ead8','#4b566e','#17263a','夜になると、池にもう一つの町が現れる。','橋の向こうで誰かが手を振った。','私も、そっと手を振り返した。']
   ];
+  const tokenizer=new Intl.Segmenter('ja',{granularity:'word'});
   const samples=editions.map(([title,author,...data],i)=>{
     const tokens=[],pages=data.slice(4).map((text,j)=>{
       const paragraphs=text.split('、').map((part,k,all)=>{
         const line=part+(k<all.length-1?'、':'');
-        return Array.from(new Intl.Segmenter('ja',{granularity:'word'}).segment(line),({segment,isWordLike})=>tokens.push([segment,segment,'','',isWordLike?'名词':'标点',''])-1);
+        return Array.from(tokenizer.segment(line),({segment,isWordLike})=>tokens.push([segment,segment,'','',isWordLike?'名词':'标点',''])-1);
       });
       return {heading:['序章','余白','結び'][j],ruby:{},paragraphs};
     });

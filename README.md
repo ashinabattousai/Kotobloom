@@ -6,7 +6,9 @@
 
 ![放課後テープ的手机与平板首页，以及三套动漫主题的深色封面](docs/screenshots/ui-overview.png)
 
-当前源码预览 0.799.891 支持在顶部按住滑动，松手后进入最近的栏目。水滴指示器随主题和深浅模式换色。学习、阅读、饮食、影音和游戏分别使用晨光、白昼、正午、晚霞和夜色背景。「影音」包含原生唱片室和放映室。小说书架支持滑动选书、网格与列表，搜索结果会直接显示在书架内。
+当前源码预览 **0.799.904** 增加了[诡秘之主 · 灰雾之上](docs/mysteries.md)主题。P3R 和 P5R 恢复全屏转场，并支持分别设置按钮音效。阅读与影音之间切换时会复用书架和播放控件。
+
+顶部导航支持按住滑动，松手后进入最近的栏目。水滴指示器随主题和深浅模式换色。学习、阅读、饮食、影音和游戏分别使用晨光、白昼、正午、晚霞和夜色背景。「影音」包含原生唱片室和放映室。小说书架支持滑动选书、网格与列表，搜索结果会直接显示在书架内。
 
 [轻小说与 OPDS](docs/novel-sources.md) · [唱片室](docs/rhine-native-preview.md) · [放映室](docs/theater.md) · [同步与 Anki](docs/sync-and-listening.md) · [游戏同步](game-service/README.md)
 
@@ -29,7 +31,7 @@
 预览版请从右上角 **设置 → 全部设置 → 源设置** 管理学习、阅读、饮食、唱片室和放映室的来源。
 
 - **阅读**支持本地导入和网络导入。内置 5 个轻小说源、3 个 OPDS 书库和 2 个网文源。详见[网文筛选与续读](docs/web-novel-preview.md)。
-- **唱片室**已收录 Kevin MacLeod、Open Music Archive 和 Internet Archive。Navidrome 等 OpenSubsonic 服务器需配置自己的 HTTPS 地址和账号。[洛雪脚本索引](docs/唱片室音源索引.md)提供第三方链接，启用外部脚本前需确认权限。
+- **唱片室**已收录 Kevin MacLeod、Open Music Archive 和 Internet Archive。Navidrome 等 OpenSubsonic 服务器需配置自己的 HTTPS 地址和账号。[洛雪脚本索引](docs/唱片室音源索引.md)保留 All in One 整合入口，导入时需确认允许访问的域名。
 - **放映室**随包提供 15 条 [KazumiRules](https://github.com/Predidit/KazumiRules) 规则，可更新和查看原始链接。播放和追番仍在影音中操作。
 
 随包源按需补齐，尊重已保存的开关。详见[文件与校验命令](sources/README.md)。

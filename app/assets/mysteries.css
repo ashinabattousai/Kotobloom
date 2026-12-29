@@ -1,0 +1,1269 @@
+/* Grey fog / Tingen. The study pages and the full-screen hall share
+   a printed palette. Reader, playback and personal cover art stay independent. */
+@font-face{
+ font-family:"Tingen";src:url("font/lotm-title.woff2") format("woff2");
+ font-weight:400 700;font-display:swap
+}
+body[data-tape-theme=lotm],.scene-picker [data-scene=lotm] {
+ --scene:url("media/scene-lotm.webp");--scene-position:56%;--scene-ice:#e9dfca;--scene-night:#11171b;
+ --scene-light:#f8eed9;--scene-deep:#1d2528;--scene-flash:#e4c383;--scene-line:#66472a;
+ --lm-serif:"Tape Latin Serif","Tingen","Noto Serif CJK SC","Songti SC","STSong","SimSun",serif;
+ --lm-title:"Tingen","Tape Latin Serif","Noto Serif CJK SC","Songti SC","STSong","SimSun",serif;
+ --lm-gilt:#c8a367;--lm-claret:#812835;--lm-wine:#a23943;--lm-brass:#e3c38a;--lm-ivory:#fff1d7;
+ --lm-rule:#bca37180;--lm-press:#62202b;--lm-ease:cubic-bezier(.17,.76,.19,1);
+ --lm-grain:url("media/lotm/laid.svg");--lm-wheel:url("media/lotm/orrery.svg");--lm-thorn:url("media/lotm/thorn.svg")
+}
+body[data-tape-theme=lotm][data-section=books]{--scene:url("media/lotm/library.webp")}
+body[data-tape-theme=lotm][data-section=food-diary]{--scene:url("media/lotm/food.webp")}
+body[data-tape-theme=lotm][data-section=music]{--scene:url("media/lotm/opera.webp")}
+body[data-tape-theme=lotm][data-section=games]{--scene:url("media/lotm/palace.webp")}
+body[data-tape-theme=lotm][data-theme=light]{
+ --bg:#eae0cc;--panel:#f4ebd8;--panel-raised:#fff6e5;--ink:#2c231e;--muted:#645344;
+ --accent:#794024;--action:#792d32;--on-action:#fff5dd;--accent-soft:#e8d7b8;--cover-a:#51221e;--cover-b:#9a6e31;
+ --lm-crimson:#882f38;--lm-menu:#f4ebd8;--lm-faint:#6d513e29;--lm-tint:#7954380b
+}
+body[data-tape-theme=lotm][data-theme=dark]{
+ --bg:#10171b;--panel:#192126;--panel-raised:#222e33;--ink:#f2e9d6;--muted:#c2bcad;
+ --accent:#e7c58a;--action:#e6c991;--on-action:#27190e;--accent-soft:#393530;--cover-a:#412627;--cover-b:#926634;
+ --lm-crimson:#f59892;--lm-menu:#161e23;--lm-faint:#cfb58340;--lm-tint:#e4be7a0c
+}
+body[data-tape-theme=lotm][data-theme]{
+ --pop-accent:var(--accent);--mark:var(--accent);--green:var(--accent);--lime:var(--accent-soft);
+ --line:color-mix(in srgb,var(--accent) 22%,transparent);--line-strong:color-mix(in srgb,var(--accent) 45%,transparent);
+ --tint:color-mix(in srgb,var(--accent) 14%,transparent);--scene-highlight:var(--accent);
+ --surface:var(--panel);--card:var(--panel);--surface-soft:color-mix(in srgb,var(--panel),var(--accent-soft) 32%);
+ --stage-bg:var(--surface);--stage-border:var(--line);--sheet:var(--panel);--tool-bg:var(--surface-soft);
+ --frame:var(--line-strong);--foil:var(--surface-soft);--scene-glass:var(--surface-soft);--scene-paper:var(--panel);
+ --radius-sm:3px;--radius-md:5px;--radius-lg:9px;--radius-xl:12px;
+ background-color:var(--bg);color:var(--ink);accent-color:var(--accent);caret-color:var(--accent);
+ scrollbar-color:var(--line-strong) var(--bg)
+}
+body[data-tape-theme=lotm] ::selection{background:#752c36;color:#fff2d2}
+body[data-tape-theme=lotm]:not(.in-reader) .ambient-scene{background:var(--bg)}
+body[data-tape-theme=lotm] .ambient-scene :is(.aurora,.sky-old,.sky-now,.room-light){display:none}
+html body[data-tape-theme=lotm][data-theme]:not(.in-reader) .ambient-scene::before{
+ background:linear-gradient(color-mix(in srgb,var(--bg) 81%,transparent),var(--bg) 88%),var(--scene) center top/cover no-repeat;
+ opacity:1;inset:0;mask-image:none;will-change:auto;transition:none
+}
+html body[data-tape-theme=lotm][data-theme][data-route=home] .ambient-scene::before{
+ background:radial-gradient(ellipse at 85% 74%,var(--lm-tint),transparent 63%),var(--bg)
+}
+html body[data-tape-theme=lotm][data-theme=light]:not(.in-reader) .ambient-scene::before{
+ background:var(--lm-grain) 0 0/112px 112px,var(--bg)
+}
+body[data-tape-theme=lotm]:not(.in-reader) #main :is(h1,h2,h3,.practice-head strong,.study-shortcut strong,.plan-step strong):not([lang],.translation-prompt,.word-language),
+body[data-tape-theme=lotm] #header .brand-wordmark{
+ font-family:var(--lm-title);font-weight:600;letter-spacing:.046em
+}
+body[data-tape-theme=lotm]:not(.in-reader) #main :is(.card,.library-rows,.settings-group,.lookup-empty,.lookup-result,.food-day-totals){
+ border:0;border-block:1px solid var(--lm-faint);border-radius:3px;background:var(--panel);color:var(--ink);
+ box-shadow:none;backdrop-filter:none
+}
+/* Set the exercise on the desk itself. The art is one stationary layer,
+   with the two real buttons (study & tarot) in separate grid tracks. */
+body[data-tape-theme=lotm][data-route=home] #main:has(.lm-mast){padding-top:8px}
+body[data-tape-theme=lotm][data-theme] #main .home-dashboard{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"practice" "journal" "log" "tools" "plans";
+ gap:0;align-items:start;min-width:0
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast{
+ --lm-page-pad:clamp(12px,2.5vw,39px);
+ grid-area:practice;isolation:isolate;display:grid;position:relative;
+ grid-template-columns:minmax(0,1fr) 37%;align-items:center;gap:0;
+ min-height:clamp(266px,min(28vw,39dvh),376px);margin:0;padding:22px var(--lm-page-pad) 28px;
+ border:0;border-radius:0;background:none;box-shadow:none;overflow:visible;
+ backdrop-filter:none;color:var(--lm-ivory)
+}
+body[data-tape-theme=lotm] .lm-scene{position:relative;min-width:0}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast::before{
+ content:"";display:block;position:absolute;z-index:-1;pointer-events:none;
+ inset:-16px max(-3.2%,-31px) -1px;opacity:1;mask:none;transform:none;
+ background:
+  linear-gradient(180deg,var(--bg) 0%,transparent 17% 72%,var(--bg) 100%),
+  linear-gradient(90deg,var(--bg),#0e161bf0 6%,#10161cc4 33%,#1a191850 56%,#11171b08 71%,#10141748 91%,var(--bg) 100%),
+  var(--scene) 59% 58%/cover no-repeat
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast::after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;inset:auto var(--lm-page-pad) auto auto;
+ width:37%;height:101%;transform:translateX(2.5%);
+ background:var(--lm-wheel) center/contain no-repeat;opacity:.8;mask:none;box-shadow:none
+}
+body[data-tape-theme=lotm] .lm-mast .lm-mini{
+ --card-height:clamp(156px,min(19.2vw,27dvh),258px);justify-self:center;align-self:center
+}
+.lm-dateline{display:flex;align-items:center;flex-wrap:wrap;gap:0 clamp(12px,1.9vw,29px)}
+body[data-tape-theme=lotm] #main .lm-dateline h1{
+ margin:0;line-height:1.46;font-size:clamp(1.04rem,2.05vw,1.65rem);font-weight:600;letter-spacing:.125em;
+ color:var(--lm-ivory);text-wrap:balance;overflow-wrap:anywhere
+}
+body[data-tape-theme=lotm] #main .lm-date{
+ display:inline-flex;align-items:center;min-height:48px;padding:0;gap:6px;background:none;border:0;box-shadow:none;border-radius:0;
+ font:500 clamp(12px,1.28vw,15px)/1.35 var(--lm-serif);letter-spacing:.025em;color:var(--lm-brass);white-space:nowrap
+}
+.lm-date>span{display:inline-flex;align-items:center;gap:5px;margin-left:5px}
+.lm-date svg{color:#e4857d;width:17px;height:17px}
+.lm-date .lm-pocket{width:16px;height:20px;color:inherit}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .typing-entry{
+ display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+ background:none;box-shadow:none;border:0;border-radius:0;backdrop-filter:none;
+ width:100%;min-height:0;margin:0;padding:clamp(19px,2.6vw,32px) 0 6px;
+ overflow:visible;color:var(--lm-ivory);text-align:left;gap:0;position:relative
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .typing-entry::before{
+ content:"";position:absolute;inset:0 auto auto 0;width:min(100%,390px);height:1px;opacity:.86;
+ background:linear-gradient(90deg,var(--lm-rule),#c8af7d82 74%,transparent);
+ box-shadow:none;mask:none;transform:none;border:0;border-radius:0
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .typing-entry::after{content:none}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-head{
+ display:flex;align-items:baseline;gap:6px 15px;flex-wrap:wrap;justify-content:flex-start;min-height:0;
+ width:100%;max-width:none;color:var(--lm-brass);font:500 clamp(.86rem,1.4vw,1.05rem)/1.4 var(--lm-title)
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-head :is(strong,span){
+ color:inherit;font:inherit;letter-spacing:.08em;padding:0;background:none;border:0;text-shadow:none
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-head span{font-size:.87em;letter-spacing:.04em}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+ margin:clamp(8px,1.2vw,14px) 0 clamp(10px,1.44vw,23px);padding:0 0 .12em;max-width:100%;width:100%;min-height:0;
+ font-size:clamp(1.8rem,4.75vw,4.3rem);letter-spacing:-.03em;font-weight:500;
+ line-height:1.36;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;
+ color:var(--lm-ivory);text-shadow:0 2px 10px #0b0c13ad
+}
+body[data-tape-theme=lotm][data-en-font=system] #main .lm-mast .practice-prompt:lang(en){font-family:"Tape Latin Serif",Georgia,serif}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt:not(:lang(en)){
+ font-size:clamp(1.4rem,3.15vw,2.55rem);line-height:1.48;letter-spacing:.01em
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-lines{
+ width:min(95%,310px);margin:-9px 0 19px;opacity:.75;gap:8px
+}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-lines i{height:1px;background:var(--lm-brass)}
+body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-foot{
+ display:flex;align-items:center;justify-content:start;flex-wrap:wrap;
+ max-width:100%;width:100%;gap:7px 16px;min-height:0;border:0;padding:0;
+ font:500 clamp(13px,1.24vw,15px)/1.4 var(--lm-title);color:#e1d4bd;letter-spacing:.035em
+}
+body[data-tape-theme=lotm] #main .lm-mast .practice-foot span{
+ min-width:0;max-width:100%;flex:0 1 auto;font:inherit;color:inherit;
+ text-overflow:ellipsis;overflow:hidden;white-space:nowrap
+}
+.lm-start{
+ display:inline-flex;position:relative;align-items:center;flex:none;gap:clamp(16px,2.5vw,32px);order:-1;
+ min-height:50px;padding:9px clamp(18px,1.98vw,26px);isolation:isolate;white-space:nowrap;
+ font:650 clamp(15px,1.5vw,18px)/1.4 var(--lm-title);letter-spacing:.11em;
+ color:#fff1d7;background:var(--lm-claret);
+ --lm-edge:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
+ clip-path:var(--lm-edge)
+}
+.lm-start::before{
+ content:"";position:absolute;z-index:-1;inset:4px;
+ border:1px solid #d9b47996;clip-path:var(--lm-edge)
+}
+body[data-tape-theme=lotm] #main .lm-mast .lm-start svg{flex:none;color:#f5deb4;width:22px;height:22px}
+body[data-tape-theme=lotm] #main .lm-mast .typing-entry:active .lm-start{background-color:var(--lm-press)}
+body[data-tape-theme=lotm] #main .lm-mast .typing-entry:focus-visible{outline-offset:4px;outline-color:#f5dfb2}
+@media(hover:hover){
+ body[data-tape-theme=lotm] #main .lm-mast .typing-entry:hover .lm-start{background-color:var(--lm-wine)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lm-start,.lm-start svg{transition:transform .22s var(--lm-ease),background-color .15s ease}
+ .typing-entry:active .lm-start{transform:translateY(2px)}
+ .typing-entry:is(:focus-visible,:hover) .lm-start svg{transform:translateX(4px)}
+}
+/* The log is an open page from the day's ledger. Keep its ink colors local;
+   the fields, streak and history use the same live study data as the other themes. */
+body[data-tape-theme=lotm][data-theme] #main .study-log-card,
+#lotm .lm-paper{
+ --panel:#ede0c2;--ink:#32251d;--muted:#625040;--accent:#782632;--accent-soft:#e5cead;
+ --line:#7d593944;--line-strong:#73533782;--surface:#ecdfc4;--surface-soft:#e6d7ba;
+ --lm-faint:#72462538;--action:#792c32;--on-action:#fff2d6;--green:#445332;
+ background:var(--lm-grain) 0 0/100px 100px,linear-gradient(104deg,#ddcaaa,#f1e4c8 6%,#f5ebd3 47%,#e7d5b4);
+ border:0;border-radius:2px;box-shadow:0 6px 14px #090c100f;
+ color:var(--ink);isolation:isolate;position:relative
+}
+body[data-tape-theme=lotm][data-theme] #main .study-log-card{
+ display:block;grid-area:log;min-width:0;margin:0;padding:8px clamp(16px,1.75vw,25px) 14px;
+ align-self:start;overflow:visible
+}
+body[data-tape-theme=lotm] #main .study-log-card::before,#lotm .lm-paper::before{
+ content:"";position:absolute;inset:6px;pointer-events:none;border-block:1px solid #87654366;
+ border-inline:1px solid #a5805226;z-index:-1
+}
+body[data-tape-theme=lotm][data-theme] #main .study-log-card-head{
+ display:flex;justify-content:space-between;align-items:center;gap:2px 4px;flex-wrap:wrap;
+ min-height:48px;padding:0;border-bottom:1px solid var(--line-strong);margin:0
+}
+body[data-tape-theme=lotm] #main .study-log-card-head h2{
+ color:var(--ink);font:650 clamp(.92rem,1.46vw,1.16rem)/1.5 var(--lm-title);letter-spacing:.02em
+}
+body[data-tape-theme=lotm][data-theme] #main :is(.study-log-full-stats,.home-section-actions .small-link){
+ color:var(--accent);min-height:48px;box-shadow:none;padding:6px 2px;background:none;
+ display:inline-flex;align-items:center;gap:5px;border:0;border-radius:0;
+ font:600 .84rem/1.35 var(--lm-title)
+}
+body[data-tape-theme=lotm] #main .study-log-minutes{
+ margin:8px 0 2px;color:var(--ink);font:500 1rem/1.25 var(--lm-title);
+ font-variant-numeric:lining-nums tabular-nums
+}
+body[data-tape-theme=lotm] #main .study-log-minutes strong{
+ color:var(--ink);font:600 2rem/1.12 "Tape Latin Serif",serif;font-variant-numeric:lining-nums
+}
+body[data-tape-theme=lotm] #main .study-log-chart{margin:5px 0 8px}
+body[data-tape-theme=lotm] #main .study-log-card :is(.study-log-chart-meta,.study-log-weekday,.study-log-chart-meta span,.study-log-note){
+ color:var(--muted);font-variant-numeric:tabular-nums
+}
+body[data-tape-theme=lotm] #main .study-log-card .study-log-average{background:none;color:var(--accent);padding:0}
+body[data-tape-theme=lotm] #main .study-log-card .study-log-weekday{font:500 .84rem/1.42 var(--lm-title)}
+body[data-tape-theme=lotm] #main .study-log-card [data-today=true] .study-log-weekday{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+body[data-tape-theme=lotm] #main .study-log-plot{margin:6px 0 0;height:auto;grid-template-rows:auto}
+body[data-tape-theme=lotm] #main .study-log-chart-meta{margin-bottom:0}
+body[data-tape-theme=lotm] #main .study-log-card :is(.study-log-bar-frame,.study-log-plot-rule){height:clamp(32px,3.6vw,52px)}
+body[data-tape-theme=lotm] #main .study-log-column{gap:3px}
+body[data-tape-theme=lotm] #main .study-log-bar{background:#65523e;border-radius:1px}
+body[data-tape-theme=lotm] #main .study-log-bar[data-empty=true]{background:#78604670}
+body[data-tape-theme=lotm] #main [data-today=true] .study-log-bar{background:var(--accent)}
+body[data-tape-theme=lotm] #main .study-log-card .study-log-readings{
+ margin:10px 0 0;padding:9px 0 0;border-top:1px solid var(--line-strong);gap:12px;
+ display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap
+}
+body[data-tape-theme=lotm] #main .study-log-readings .goal-ring{
+ background:none;border:0;box-shadow:none;min-width:86px;width:auto;height:auto;aspect-ratio:auto;flex:1;
+ padding:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px
+}
+body[data-tape-theme=lotm] #main .goal-ring::before,body[data-tape-theme=lotm] #main .goal-ring::after{content:none}
+body[data-tape-theme=lotm] #main .study-log-readings .goal-ring p{
+ position:static;display:block;white-space:normal;max-width:none;margin:0;color:var(--ink);
+ font:500 .9rem/1.38 var(--lm-title);text-align:left
+}
+body[data-tape-theme=lotm] #main .goal-ring strong{display:inline;color:var(--ink);font:600 1.15rem/1.3 var(--lm-serif)}
+body[data-tape-theme=lotm] #main .goal-ring .daily-progress{
+ display:block;position:static;height:3px;width:min(100%,146px);background:var(--line);
+ border-radius:0;overflow:hidden
+}
+body[data-tape-theme=lotm] #main .goal-ring .daily-progress i{display:block;background:var(--accent);height:100%;border-radius:0}
+body[data-tape-theme=lotm] #main .study-log-check{
+ display:flex;flex-direction:column;align-items:center;flex:0 0 auto;gap:3px;position:relative;width:auto;margin:0
+}
+body[data-tape-theme=lotm] #main .study-log-check .stamp{
+ position:static;display:block;order:2;padding:0;background:none;box-shadow:none;transform:none;rotate:none;
+ color:var(--muted);font:500 .79rem/1.5 var(--lm-title);border:0
+}
+body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in]{
+ display:flex;align-items:center;justify-content:center;min-height:48px;padding:5px 17px;
+ border:1px solid var(--accent);border-radius:3px;background:none;box-shadow:none;
+ color:var(--accent);font:700 1rem/1.32 var(--lm-title);letter-spacing:.08em
+}
+body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in][aria-disabled=true]{
+ border:3px double var(--accent);background:var(--lm-grain) center/103px;transform:rotate(-4deg);
+ box-shadow:none;color:var(--accent);opacity:1
+}
+body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in][aria-disabled=false]:is(:hover,:active,:focus-visible){
+ color:#ffefd6;background:var(--accent)
+}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card{
+ --panel:#1d2426;--ink:#f0dec4;--muted:#c0af98;--accent:#e4ba7e;--line:#d6bb8738;--line-strong:#ba9e686b;
+ --accent-soft:#413731;--lm-faint:#d5aa6a2b;background:linear-gradient(104deg,#1b2529,#182025 65%,#1a2428);
+ border:0;box-shadow:none
+}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card::before{
+ inset:5px;border-inline-color:#ab8f5e38;border-block-color:#ae8e63a1
+}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card .study-log-bar{background:#b79666}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card .study-log-bar[data-empty=true]{background:#b7966678}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card [data-today=true] .study-log-bar{background:#efa994}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card .study-log-check{--accent:#f4b3a1}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card :is(.study-log-average,.study-log-full-stats){color:#ddb982}
+body[data-tape-theme=lotm][data-theme=dark] #main .study-log-card [data-action=study-check-in][aria-disabled=true]{background:none}
+body[data-tape-theme=lotm][data-theme] #main .study-home-links{grid-area:tools;display:block;min-width:0;margin:0}
+body[data-tape-theme=lotm][data-theme] #main .tape-trio{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.25vw,16px);margin:0
+}
+body[data-tape-theme=lotm][data-theme] #main .tape-trio .tape-cover,
+.tape-cover[data-cover-theme=lotm]{
+ --cover-start:#3a2c22;--cover-end:#141318;--cover-ink:#ffeec8;
+ color:#fff5d8;border:0;text-shadow:0 1px 4px #000;
+ background:var(--local-art,url("media/lotm/library.webp")) center 27%/cover
+}
+body[data-tape-theme=lotm] #main .tape-trio [data-cover-theme=studio]{--local-art:url("media/lotm/opera.webp")}
+body[data-tape-theme=lotm] #main .tape-trio [data-cover-theme=clubroom]{--local-art:url("media/lotm/food.webp")}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-default,.tape-cover[data-cover-theme=lotm] .tape-cover-default{display:none}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover :is(small,strong),.tape-cover[data-cover-theme=lotm] :is(small,strong){color:#fff1d1}
+body[data-tape-theme=lotm][data-theme] #main .tape-trio .tape-cover{
+ min-width:0;height:auto;display:flex;flex-direction:row;align-items:end;justify-content:start;
+ position:relative;padding:0;isolation:isolate;overflow:hidden;box-shadow:none;border-radius:2px
+}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-art{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-content{
+ position:relative;display:block;z-index:1;width:100%;max-width:none;
+ padding:32px 6px 13px;
+ background:linear-gradient(transparent,#110f14c9 46%,#0c0e13ec);text-align:center
+}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover strong{
+ display:block;overflow-wrap:anywhere;font:600 clamp(.8rem,1.55vw,1.21rem)/1.5 var(--lm-title);letter-spacing:.055em
+}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-content small{display:none}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover>svg{display:none}
+body[data-tape-theme=lotm] #main .home-tools{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(8px,1.4vw,20px);
+ row-gap:0;margin:12px 0 0
+}
+body[data-tape-theme=lotm][data-theme] #main :is(.home-tools .study-shortcut,.plan-step){
+ min-width:0;min-height:64px;padding:13px 5px;display:flex;flex-direction:row;align-items:center;justify-content:start;gap:11px;
+ background:none;border:0;border-radius:0;box-shadow:none;color:var(--ink);border-bottom:1px solid var(--lm-faint)
+}
+body[data-tape-theme=lotm] #main .home-tools .study-shortcut>svg{color:var(--accent);flex:none}
+body[data-tape-theme=lotm] #main .home-tools .study-shortcut>svg:last-child{margin-left:auto}
+body[data-tape-theme=lotm] #main .home-tools .study-shortcut strong{font-size:.98rem}
+body[data-tape-theme=lotm] #main .home-tools .study-shortcut small{font-size:.8rem;color:var(--muted)}
+body[data-tape-theme=lotm] #main .today-plans{
+ grid-area:plans;min-width:0;padding:0;margin:16px 0 0;background:none;border:0;box-shadow:none
+}
+body[data-tape-theme=lotm] #main .today-plans .section-head{margin:0 0 8px;border-bottom:1px solid var(--line-strong);padding-bottom:5px}
+body[data-tape-theme=lotm] #main .today-plans .plan-grid{display:grid;grid-template-columns:1fr;gap:0}
+body[data-tape-theme=lotm] #main .plan-step>svg{margin-left:auto}
+body[data-tape-theme=lotm] #main .plan-step h3{font-size:1rem}
+body[data-tape-theme=lotm][data-theme] #main :is(.home-tools .study-shortcut,.plan-step):is(:hover,:active){background:var(--lm-tint)}
+/* Smaller tasks continue on the same unboxed index. */
+@layer legacy{
+ body[data-tape-theme=lotm] #main .today-plans,body[data-tape-theme=lotm] #main .home-more>summary{
+  background:none!important;border-radius:0!important;border:0!important;
+  box-shadow:none!important;backdrop-filter:none!important
+ }
+ body[data-tape-theme=lotm] #main .home-more>summary{border-block:1px solid var(--line-strong)!important}
+ body[data-tape-theme=lotm] #main .plan-step::before{content:none!important}
+}
+body[data-tape-theme=lotm] #main .plan-step[data-cleared=true]{opacity:1}
+body[data-tape-theme=lotm] #main .plan-step[data-cleared=true] :is(p,h3){color:var(--muted)}
+body[data-tape-theme=lotm] #main .home-more summary{font:600 1rem/1.6 var(--lm-title);letter-spacing:.05em}
+body[data-tape-theme=lotm] #main .home-more :is(.personal-study-link,.scene-tile,.library-shortcuts button){
+ background:var(--lm-tint);border:0;border-bottom:1px solid var(--lm-faint);border-radius:1px;box-shadow:none
+}
+body[data-tape-theme=lotm] #main .home-more strong{font-family:var(--lm-title)}
+body[data-tape-theme=lotm] #main .home-more :is(.personal-study-link,.scene-tile,.library-shortcuts button):is(:active,:focus-visible){background:var(--accent-soft)}
+body[data-tape-theme=lotm][data-theme] #main .home-tools .study-shortcut>span{min-width:0}
+body[data-tape-theme=lotm][data-theme] #main .home-tools .study-shortcut>span :is(strong,small){overflow-wrap:anywhere}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-content{flex:0 0 100%;align-self:flex-end}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover.has-cover-photo{background:var(--panel)}
+body[data-tape-theme=lotm][data-theme] #main .tape-trio .tape-cover.has-cover-photo .tape-cover-art{opacity:1;mask:none}
+body[data-tape-theme=lotm] #main .tape-trio .tape-cover-photo{object-fit:cover}
+@media(min-width:816px){
+ body[data-tape-theme=lotm][data-theme] #main .home-dashboard{
+  grid-template-areas:"practice practice" "journal journal" "tools log" "plans plans";
+  grid-template-columns:minmax(0,1.52fr) minmax(328px,1fr);
+  column-gap:clamp(20px,2.9vw,42px)
+ }
+ body[data-tape-theme=lotm] #main .today-plans .plan-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+}
+@media(min-width:816px) and (max-width:960px){
+ body[data-tape-theme=lotm][data-theme] #main .home-dashboard{grid-template-columns:minmax(0,1.25fr) minmax(308px,1fr)}
+}
+@media(min-width:816px) and (max-height:835px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast{padding-block:10px 18px;min-height:clamp(246px,36dvh,300px)}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .typing-entry{padding-top:18px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{font-size:clamp(2rem,4.6vw,3.5rem);margin-block:8px 16px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt:not(:lang(en)){font-size:clamp(1.4rem,3vw,2.4rem)}
+ body[data-tape-theme=lotm] .lm-journal{margin-bottom:19px}
+ body[data-tape-theme=lotm][data-theme] #main .study-log-card{padding-block:7px 11px}
+}
+@media(max-width:815px){
+ body[data-tape-theme=lotm][data-theme] #main .study-log-card{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(99px,33%);grid-template-rows:auto auto 1fr auto;
+  column-gap:clamp(10px,3vw,22px);row-gap:3px;align-items:center
+ }
+ body[data-tape-theme=lotm] #main :is(.study-log-card-head,.study-log-history){grid-column:1/-1}
+ body[data-tape-theme=lotm] #main .study-log-card .study-log-readings{
+  grid-area:2/2/4/3;flex-direction:column;justify-content:center;gap:8px;padding:3px 0;border:0;margin:0
+ }
+ body[data-tape-theme=lotm] #main .study-log-readings .goal-ring{align-items:center;gap:4px;min-width:95px;flex:none}
+ body[data-tape-theme=lotm] #main .goal-ring .daily-progress{margin:0}
+ body[data-tape-theme=lotm] #main .study-log-chart-meta{gap:2px 6px;font-size:.72rem}
+ body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in]{padding-inline:9px}
+ body[data-tape-theme=lotm] #main .study-log-card-head h2{font-size:.9rem;letter-spacing:0}
+ body[data-tape-theme=lotm] #main .study-log-card .study-log-weekday{font-size:.76rem}
+
+ body[data-tape-theme=lotm][data-theme] #main .study-home-links{margin-top:20px}
+ body[data-tape-theme=lotm] .lm-journal button{min-height:62px;flex-direction:column;gap:3px;letter-spacing:.02em;font-size:14px;padding:4px}
+ .lm-journal .lm-hall>svg,.lm-rank>svg{display:none}
+ .lm-wax,.lm-coin,.lm-journal .lm-crest{width:25px;height:25px}
+ .lm-journal .lm-rank{align-items:center}
+ .lm-rank small{font-size:12px}
+ .lm-journal{grid-template-columns:1.32fr 1fr .79fr .99fr}
+}
+@media(max-width:739px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast{min-height:272px;padding:18px 0 23px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast::before{inset:-11px -4% 0;background-position:65% center}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast::after{width:43%;right:-2%;transform:none;opacity:.92}
+ body[data-tape-theme=lotm] .lm-mast .lm-mini{--card-height:clamp(118px,30vw,171px)}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{font-size:clamp(1.38rem,5.85vw,2.35rem)}
+ .lm-start{min-height:48px;padding:8px 14px;gap:8px;font-size:.88rem}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-foot{gap:5px 9px;font-size:.75rem}
+ body[data-tape-theme=lotm] #main .lm-mast .lm-start svg{width:18px}
+ body[data-tape-theme=lotm] #main .lm-dateline h1{font-size:clamp(1rem,4.3vw,1.38rem)}
+}
+@media(max-width:510px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast::before{
+  background:linear-gradient(var(--bg),transparent 17% 66%,var(--bg)),
+   linear-gradient(90deg,#10171bf7 0%,#10171bcc 36%,#12151770 61%,#11171b34 84%,var(--bg)),
+   var(--scene) 64% center/cover
+ }
+ body[data-tape-theme=lotm] #main .lm-date{font-size:.76rem;gap:4px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-head{gap:5px 9px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{margin-block:7px 19px}
+ body[data-tape-theme=lotm] .lm-journal button{font-size:clamp(.71rem,3.12vw,.88rem);padding:2px}
+ body[data-tape-theme=lotm] .lm-rank small{font-size:.7rem;letter-spacing:0}
+ body[data-tape-theme=lotm] #main .home-tools .study-shortcut>svg:last-child{display:none}
+ body[data-tape-theme=lotm] #main .tape-trio .tape-cover strong{font-size:clamp(.75rem,3.48vw,.97rem);letter-spacing:.025em}
+}
+@media(max-width:359px){
+ body[data-tape-theme=lotm][data-theme] #header .brand{display:flex;align-items:center;padding:0}
+ body[data-tape-theme=lotm] #header .brand-wordmark{display:none}
+ body[data-tape-theme=lotm] #main .lm-date{font-size:.71rem}
+ body[data-tape-theme=lotm] .lm-mast .lm-mini{--card-height:102px}
+ body[data-tape-theme=lotm] #main .lm-mast .practice-foot span{font-size:.72rem}
+ body[data-tape-theme=lotm] #main .lm-mast .lm-start{font-size:.84rem;gap:4px;padding-inline:11px}
+ body[data-tape-theme=lotm] #main .lm-mast .lm-start svg{width:15px}
+ .lm-journal{grid-template-columns:1.36fr 1.08fr .72fr .95fr}
+}
+@media(orientation:landscape) and (max-height:520px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast{min-height:190px;padding-block:5px 14px}
+ body[data-tape-theme=lotm] .lm-mast .lm-mini{--card-height:128px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .typing-entry{padding-top:10px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{margin-block:6px 12px}
+}
+/* On ivory stock the illustration ends at the right trim. Printing the
+   letterpress text on an opaque left margin keeps the date readable in daylight. */
+body[data-tape-theme=lotm][data-theme=light] #main .lm-mast{
+ --lm-ivory:#2e211b;--lm-brass:#6c4025;--lm-rule:#865c3d8c;--lm-page-pad:clamp(8px,1vw,16px)
+}
+body[data-tape-theme=lotm][data-theme=light] #main .lm-mast::before{
+ inset:5px 0 8px;
+ background:
+  linear-gradient(90deg,var(--bg) 0%,var(--bg) 29%,#eae0ccf5 40%,#eae0cc99 55%,#eae0cc00 73%),
+  var(--scene) 61% 52% / cover;
+ mask-image:linear-gradient(to right,transparent 6%,#000 42%);border-radius:2px
+}
+body[data-tape-theme=lotm][data-theme=light] #main .lm-mast .practice-prompt,
+body[data-tape-theme=lotm][data-theme=light] #main .lm-mast .practice-foot{color:var(--lm-ivory);text-shadow:none}
+body[data-tape-theme=lotm][data-theme=light] #main .lm-date>span svg{color:var(--lm-claret)}
+body[data-tape-theme=lotm][data-theme=light] #main .lm-mast::after{opacity:.95}
+@media(max-width:739px){
+ body[data-tape-theme=lotm][data-theme=light] #main .lm-mast::before{
+  inset:8px -4% 10px 0;
+  background:linear-gradient(90deg,var(--bg) 0% 31%,#eae0ccf2 52%,#eae0cc40 72%,#391e0c36),var(--scene) 65% center/cover
+ }
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{max-width:92%}
+}
+@media(min-width:511px) and (max-width:739px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{max-width:92%}
+}
+@media(min-width:740px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{max-width:88%}
+ body[data-tape-theme=lotm] #main .lm-mast .practice-head{max-width:85%;width:fit-content}
+}
+@media(max-width:375px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{font-size:clamp(1.17rem,5.5vw,1.35rem)}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast{padding-block:8px 13px;min-height:230px}
+ body[data-tape-theme=lotm] #main .lm-dateline h1{font-size:1rem}
+}
+/* Earlier global !important tap-target and layout rules live in this layer.
+   Raise hit sizes only, and keep the strip and the paper's ink scoped here. */
+@layer legacy{
+ body[data-tape-theme=lotm] #nav>button:is(.active,[aria-current=page]),
+ body[data-tape-theme=lotm] #nav>button:is(.active,[aria-current=page]) :is(svg,span){color:#fff2d8!important}
+ body[data-tape-theme=lotm] #main .lm-mast .practice-head{justify-content:flex-start!important}
+ body[data-tape-theme=lotm] #main .tape-trio .tape-cover{min-height:clamp(112px,min(12.4vw,17.5dvh),180px)!important}
+ body[data-tape-theme=lotm] #main .home-tools .study-shortcut{min-height:64px!important}
+ body[data-tape-theme=lotm] #main .study-log-average{background:none!important;color:var(--accent)!important;padding:0!important}
+ body[data-tape-theme=lotm] #main .study-log-check button.btn{
+  background:none!important;color:var(--accent)!important;border:1px solid var(--accent)!important;
+  font-family:var(--lm-title)!important;font-weight:700!important
+ }
+ body[data-tape-theme=lotm] #main .study-log-check button[aria-disabled=true].btn{border:3px double currentColor!important}
+ body[data-tape-theme=lotm] #main .study-log-check button[aria-disabled=false].btn:is(:hover,:active,:focus-visible){
+  color:#fff1d8!important;background:var(--lm-claret)!important
+ }
+}
+/* Each room has a single illustrated opening. The title is on the image
+   and the location reads beside it like the place line in the journal. */
+body[data-tape-theme=lotm] .lm-banner{
+ position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;
+ gap:10px;overflow:hidden;min-height:clamp(92px,13vw,160px);padding:14px clamp(16px,3.1vw,42px);margin:0 0 16px;
+ border:0;border-radius:1px;
+ background:linear-gradient(90deg,#0b1114ed,#1616189e 35%,#15121b1f 70%,#0d141ba6),var(--scene) center 51%/cover;
+ color:#fff0ce;text-shadow:0 1px 4px #0a0403
+}
+body[data-tape-theme=lotm] .lm-banner::before{
+ content:"";position:absolute;pointer-events:none;z-index:-1;right:0;top:-23%;bottom:-23%;width:34%;
+ background:var(--lm-wheel) center/contain no-repeat;opacity:.62
+}
+.lm-banner>div:first-child{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-width:0}
+.lm-banner strong{display:block;font:600 clamp(20px,3vw,36px)/1.35 var(--lm-title);letter-spacing:.1em}
+.lm-banner small{font:500 .84rem/1.5 var(--lm-title);letter-spacing:.15em;color:#f5d797}
+.lm-banner .lm-book{margin-top:0}
+body[data-tape-theme=lotm] .lm-banner :is(.lm-coin,.lm-crest){color:#f5d797;width:23px;height:23px}
+body[data-tape-theme=lotm] #main .lm-books{background-position:center 11%}
+/* Give the reading action and interactive shelf the first screen. Keep the
+   library scene above it on portrait tablets, where both fit. */
+@media(max-width:719px) and (orientation:portrait),(min-width:720px) and (orientation:landscape){
+ body[data-tape-theme=lotm] #main .reading-library:has(> #recent-shelf:not([hidden]) .archive-stage){
+  display:flex;flex-direction:column;min-width:0
+ }
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header{order:-4}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query{order:-3}
+ body[data-tape-theme=lotm] #main .reading-library>#online-books-status{order:-2}
+ body[data-tape-theme=lotm] #main .reading-library>#recent-shelf{order:-1;width:100%}
+}
+@media(min-width:720px) and (orientation:landscape){
+ body[data-tape-theme=lotm].rhine-island #main .reading-library>#recent-shelf{
+  margin-bottom:calc(var(--rhine-height,54px) + 18px)
+ }
+}
+@media(max-width:719px) and (orientation:portrait) and (max-height:720px){
+ body[data-tape-theme=lotm][data-route=books] #main{padding-top:2px}
+ body[data-tape-theme=lotm][data-route=books][data-theme] #app-sections.fluid-rail{height:50px}
+ body[data-tape-theme=lotm][data-route=books] #main .archive-header{
+  min-height:44px;margin-block:0 4px
+ }
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header :is(.archive-icon,.novel-channel button){min-height:44px;height:44px}
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header .novel-channel{padding:0}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query{min-height:44px;margin:0 0 5px}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query input{min-height:42px;height:42px;padding-block:3px}
+ body[data-tape-theme=lotm] #main #recent-shelf .archive-carousel{gap:2px}
+ body[data-tape-theme=lotm] #main #recent-shelf .edition-actions button{min-height:44px;height:44px}
+ body[data-tape-theme=lotm] #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .edition-actions{padding-bottom:48px}
+}
+body[data-tape-theme=lotm] .lm-food{background-position:center 61%}
+body[data-tape-theme=lotm] .lm-games{background-position:center 47%}
+body[data-tape-theme=lotm] .lm-banner .lm-mini{
+ --card-height:clamp(87px,10.9vw,132px);
+ margin-inline:0 calc(17% - var(--card-height)*.36 - 2vw)
+}
+body[data-tape-theme=lotm] .lm-banner .lm-picture{transform:rotate(-5deg)}
+@media(min-width:740px){
+ body[data-tape-theme=lotm] .lm-banner>div:first-child{display:grid;grid-template-columns:auto auto;align-items:baseline}
+ body[data-tape-theme=lotm] .lm-banner .lm-book{justify-self:start;grid-column:1/-1}
+}
+@media(max-width:739px){
+ body[data-tape-theme=lotm] .lm-banner{padding:10px 15px}
+ body[data-tape-theme=lotm] .lm-banner>div:first-child{max-width:64%;gap:4px 9px}
+ body[data-tape-theme=lotm] .lm-banner::before{width:42%;right:-3%}
+ body[data-tape-theme=lotm] .lm-banner .lm-mini{margin-right:4%}
+ body[data-tape-theme=lotm] .lm-banner small{font-size:.76rem}
+ body[data-tape-theme=lotm] #main .lm-books{background-position:74% 9%}
+ body[data-tape-theme=lotm] #main .lm-food{background-position:61% 59%}
+}
+body[data-tape-theme=lotm] #main .reading-library .archive-icon,
+body[data-tape-theme=lotm] #main :is(.lookup-heading,.practice-heading,.page-heading) .icon-btn{
+ color:var(--accent);background:none;box-shadow:none;border:none;border-radius:2px
+}
+body[data-tape-theme=lotm] #main .reading-library .archive-icon:is(:active,:focus-visible){background:var(--accent-soft)}
+/* Only moving volumes need a dedicated layer. Keep the still shelf as one surface. */
+body[data-tape-theme=lotm] #recent-shelf .archive-deck:not(.is-turning) .archive-volume{will-change:auto}
+/* Stationery controls, without the base theme's embossed rim. */
+body[data-tape-theme=lotm] :is(.lm-gold,.lm-book),#lotm button.lm-gold,
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #main .btn:not(.secondary,.danger,.ghost),
+body[data-tape-theme=lotm] #recent-shelf .archive-caption button,
+body[data-tape-theme=lotm] #main .arcade-empty :is(button[data-game-action],button.small-link){
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;cursor:pointer;
+ background:var(--lm-claret);color:#fff1d7;border:1px solid #b47766;border-radius:3px;
+ box-shadow:none;padding:9px 16px;font:600 1rem/1.4 var(--lm-title);letter-spacing:.04em;text-shadow:none
+}
+body[data-tape-theme=lotm] #main .lm-banner button.lm-book{
+ padding:6px 12px 6px 0;background:none;border:0;color:#ffe2ac;font-size:clamp(.85rem,1.4vw,1rem);line-height:1.5;letter-spacing:.08em
+}
+body[data-tape-theme=lotm] .lm-banner button.lm-book::after{
+ content:"";display:block;width:7px;height:7px;border-right:1px solid;border-top:1px solid;transform:rotate(45deg)
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #main :is(.btn.secondary,.btn.ghost,.small-link,.choice-trigger,.archive-icon){
+ border-radius:3px;box-shadow:none;font-weight:550;text-shadow:none
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #main :is(.btn.secondary,.btn.ghost):not(.danger){
+ background:var(--lm-tint);color:var(--accent);border:1px solid var(--line-strong)
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #main :is(.btn.secondary,.btn.ghost):not(.danger):is(:hover,:active){background:var(--accent-soft)}
+body[data-tape-theme=lotm] :is(.lm-mast,.lm-banner,.lm-journal) button{cursor:pointer}
+body[data-tape-theme=lotm] #main .reading-library .shelf-query,
+body[data-tape-theme=lotm] #main .lookup-form{
+ border:0;border-bottom:1px solid var(--line-strong);border-radius:1px;
+ background:var(--panel);color:var(--ink);box-shadow:none;backdrop-filter:none
+}
+body[data-tape-theme=lotm] #main :is(.reading-library .shelf-query,.lookup-form):focus-within{border-bottom-color:var(--accent)}
+body[data-tape-theme=lotm] #main .lookup-form{padding:5px}
+body[data-tape-theme=lotm] #main .lookup-filters{background:transparent;border-block:1px solid var(--lm-faint);border-radius:0;box-shadow:none}
+body[data-tape-theme=lotm] #main :is(.lookup-filters,.lookup-empty,.library-rows,.food-training-entry) :is(button,summary){
+ border-radius:2px;box-shadow:none
+}
+body[data-tape-theme=lotm] #main .library-rows .library-row{
+ min-width:0;background:none;border:0;border-bottom:1px solid var(--lm-faint);border-radius:0;padding:13px 7px;text-align:left
+}
+body[data-tape-theme=lotm] #main .library-rows .library-row:is(:active,:hover){background:var(--lm-tint)}
+body[data-tape-theme=lotm] #main .library-rows .library-row strong{font:600 1rem/1.4 var(--lm-title)}
+body[data-tape-theme=lotm] #main .library-picker{background:var(--lm-tint)}
+body[data-tape-theme=lotm] #main :is(.food-training-entry,.typing-config){border-radius:3px;box-shadow:none;background:var(--panel);border-block:1px solid var(--line)}
+body[data-tape-theme=lotm] #main .food-page :is(.food-meal,.food-meal-card,.food-training-entry summary,.food-meals,.food-layout>section){border-radius:3px;box-shadow:none}
+body[data-tape-theme=lotm] #main .food-page .food-meal{border-bottom:1px solid var(--lm-faint)}
+body[data-tape-theme=lotm][data-route=typing] #main{
+ width:min(100%,760px);max-width:100%;justify-self:center;align-self:start
+}
+body[data-tape-theme=lotm] #main .typing-preview{
+ background:linear-gradient(88deg,#10171bf2,#151c22a6),var(--scene) center/cover;
+ position:relative;isolation:isolate;border-radius:1px;padding:22px 28% 22px 22px;color:#fff2d8;text-align:left
+}
+body[data-tape-theme=lotm] #main .typing-preview::before{content:none}
+body[data-tape-theme=lotm] #main .typing-preview::after{
+ content:"";position:absolute;inset:10% 3% 10% 74%;pointer-events:none;background:url("media/lotm/armillary.svg") center/contain no-repeat
+}
+body[data-tape-theme=lotm] #main .typing-preview :is(.sticker,.cassette-art){display:none}
+body[data-tape-theme=lotm] #main .typing-preview p{color:inherit;font-size:clamp(1.3rem,3vw,2.3rem);font-weight:500}
+body[data-tape-theme=lotm] #main .typing-progress{border-radius:0;height:3px}
+body[data-tape-theme=lotm] #main .typing-card{
+ margin-block:12px;padding:clamp(8px,2vw,20px) 4px;border:0;background:transparent;min-height:0
+}
+body[data-tape-theme=lotm] #main .typing-card .translation-prompt{
+ max-width:100%;margin:6px 0 28px;overflow-wrap:anywhere;letter-spacing:0;
+ font-size:clamp(1.4rem,3vw,2.15rem);font-weight:500;line-height:1.5
+}
+body[data-tape-theme=lotm][data-en-font=system][data-ja-font=system] #main .typing-card .translation-prompt{font-family:"Tape Latin Serif",serif}
+body[data-tape-theme=lotm] #main .typing-card textarea{
+ border-radius:2px;border:1px solid var(--line-strong);box-shadow:none;
+ background:var(--panel);margin-top:7px;caret-color:var(--accent)
+}
+body[data-tape-theme=lotm] #main .typing-card textarea:focus{outline:1px solid var(--accent)}
+body[data-tape-theme=lotm] #main .typing-card #typing-form>.btn.full{width:100%;max-width:none}
+body[data-tape-theme=lotm] #main .typing-card .typing-tools{gap:10px}
+body[data-tape-theme=lotm] #main .typing-card .typing-tools .btn{flex:1}
+body[data-tape-theme=lotm][data-route=rhine] .ambient-scene::before{opacity:.45}
+@media(prefers-reduced-motion:no-preference){
+ body[data-tape-theme=lotm] #main :is(.tape-trio .tape-cover-content,.library-row>svg:last-child,.home-tools .study-shortcut>svg:last-child){
+  transition:transform .21s var(--lm-ease)
+ }
+ body[data-tape-theme=lotm] #main .tape-trio .tape-cover:is(:hover,:focus-visible) .tape-cover-content{transform:translateY(-3px)}
+ body[data-tape-theme=lotm] #main :is(.library-row,.home-tools .study-shortcut):is(:hover,:focus-visible)>svg:last-child{transform:translateX(3px)}
+}
+/* A single printed card belongs to the current room. */
+body[data-tape-theme=lotm] button.lm-mini,#lotm .lm-mini{
+ --card-height:clamp(115px,17vw,216px);
+ display:grid;place-items:center;flex:none;position:relative;isolation:isolate;
+ width:calc(var(--card-height)*.72);height:calc(var(--card-height) + 10px);
+ padding:0;background:none;box-shadow:none;border:0;border-radius:4px;overflow:visible
+}
+
+.lm-mini .lm-picture{
+ display:block;position:relative;height:var(--card-height);aspect-ratio:9/16;
+ background:#231b18 url("media/lotm/armillary.svg") center/88% auto no-repeat;overflow:hidden;border-radius:3.7% / 2.1%;transform:rotate(6deg);
+ box-shadow:0 0 0 1px #edd394b0,0 7px 10px #0c070a8c,0 16px 34px #0705099e
+}
+.lm-picture img,.lm-side img{width:100%;height:100%;display:block;pointer-events:none}
+.lm-mini .lm-picture::after{
+ content:"";position:absolute;inset:0 -120%;pointer-events:none;opacity:.82;
+ background:linear-gradient(112deg,transparent 28%,#a0e5fc36 36%,#ffecb591 46%,#f9a7c452 50%,#b597ff2e 55%,transparent 62%);
+ transform:translateX(26%)
+}
+#lotm .lm-letterbox .lm-mini{--card-height:clamp(104px,24vw,187px)}
+#lotm .lm-letterbox .lm-picture{transform:rotate(-4deg)}
+#lotm .lm-sanctum .lm-mini{--card-height:clamp(108px,21dvh,206px);margin-bottom:10px}
+#lotm .lm-sanctum .lm-picture{transform:none}
+.lm-spacer{width:50px}
+@media(prefers-reduced-motion:no-preference){
+ .lm-mini .lm-picture{transition:transform .24s ease}
+ .lm-mini .lm-picture::after{animation:lm-glint .44s ease-out backwards}
+ .lm-mini:is(:focus-visible,:active) .lm-picture{transform:perspective(400px) rotateY(-18deg) translateY(-3px)}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .lm-mini:hover .lm-picture{transform:perspective(400px) rotateY(16deg) translateY(-4px)}
+ .lm-mini:hover .lm-picture::after{animation:lm-glint .66s reverse both}
+}
+@keyframes lm-glint{from{transform:translateX(-32%)}to{transform:translateX(26%)}}
+/* Stationery line. The four destinations retain a full height hit area. */
+.lm-journal{
+ display:grid;grid-area:journal;grid-template-columns:1.16fr 1fr .85fr 1fr;position:relative;
+ padding:6px 0;margin:0 0 clamp(17px,2.25vw,30px);border-block:1px solid var(--line-strong)
+}
+.lm-journal button{
+ display:flex;justify-content:center;align-items:center;gap:clamp(8px,1vw,15px);min-width:0;min-height:59px;
+ background:none;box-shadow:none;border:0;position:relative;
+ color:var(--ink);font:600 clamp(14px,1.48vw,18px)/1.4 var(--lm-title);border-radius:0;letter-spacing:.045em
+}
+.lm-journal button+button::before{
+ content:"";position:absolute;left:0;top:18%;height:64%;width:1px;
+ background:linear-gradient(transparent,var(--line-strong) 27% 73%,transparent)
+}
+.lm-journal button.lm-rank{text-align:left}
+.lm-rank small,.lm-menu small,.lm-routes small{
+ display:block;font:400 .78rem/1.5 system-ui;color:var(--muted);letter-spacing:.03em;margin-top:2px
+}
+.lm-rank>svg{width:32px;color:var(--accent);flex:none}
+.lm-rank b{font-weight:600}
+.lm-rank i{display:block;background:var(--line);height:2px;margin-top:4px;overflow:hidden}
+.lm-rank i::after{content:"";display:block;background:var(--accent);width:var(--fill);height:100%}
+.lm-wax,.lm-coin,.lm-crest{
+ display:inline-grid;place-items:center;position:relative;flex:none;height:32px;width:32px;color:var(--accent)
+}
+.lm-coin{border-radius:50%;border:1px solid currentColor}
+.lm-coin::after{content:"";position:absolute;inset:2px;border:1px dotted currentColor;border-radius:50%;opacity:.75}
+.lm-coin svg{width:80%;height:80%}
+.lm-wax svg,.lm-crest svg{width:100%;height:100%}
+.lm-wax .lm-postmark{fill:var(--lm-menu)}
+.lm-wax.unread .lm-postmark{fill:var(--lm-claret);stroke:#f2897b}
+.lm-wax.unread+span{color:var(--lm-crimson)}
+.lm-journal .lm-hall>svg{color:var(--accent);margin-left:5px}
+.lm-journal button:is(:active,:focus-visible){background:var(--lm-tint)}
+@media(hover:hover){
+ .lm-journal button:hover{background:var(--lm-tint);color:var(--accent)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lm-journal button :is(.lm-wax,.lm-coin,.lm-crest),.lm-rank>svg{transition:transform .22s var(--lm-ease)}
+ .lm-journal button:is(:hover,:focus-visible) :is(.lm-wax,.lm-coin,.lm-crest),.lm-rank:is(:hover,:focus-visible)>svg{transform:translateY(-2px)}
+ .lm-journal button:active .lm-coin{transform:rotateY(150deg)}
+ .lm-journal button:active .lm-crest{transform:rotate(-26deg)}
+}
+/* The hall is a top layer, never a transform on the regular WebView. */
+body.lm-open{overflow:hidden}
+#lotm{
+ position:fixed;inset:0;isolation:isolate;margin:0;padding:0;box-sizing:border-box;
+ width:100%;height:100%;max-height:100dvh;max-width:none;border:0;border-radius:0;
+ color:var(--ink);background:var(--bg);font:normal 16px/1.5 system-ui;text-align:left;
+ box-shadow:none;overflow:auto;overscroll-behavior:contain;
+ padding:0 var(--safe-right,0px) var(--safe-bottom,0px) var(--safe-left,0px)
+}
+/* This opaque page completely covers the WebView. A sheet filter or entrance
+   transform would force two full resolution background copies per frame. */
+#lotm[open]{display:flex;flex-direction:column;animation:none;transform:none;will-change:transform;contain:layout paint}
+#lotm,#lotm::backdrop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#lotm::backdrop{background:transparent;animation:none}
+#lotm :is(h2,h3,p,dl,dd){margin:0}
+#lotm :is(h2,h3){font-family:var(--lm-serif);letter-spacing:.06em;line-height:1.3}
+#lotm h2{font-size:clamp(24px,3.3vw,36px)}
+#lotm h3{font-size:1.13rem}
+#lotm button:not(.lm-gold,.lm-mini,.lm-card){
+ display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;
+ background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:2px;
+ box-shadow:none;line-height:1.35;font-size:1rem;padding:9px 12px;
+}
+#lotm button{cursor:pointer}
+#lotm button:disabled{cursor:default;opacity:.66}
+#lotm [role=status]:not(:empty){text-align:center;font-size:14px;background:var(--accent-soft);color:var(--ink);padding:6px}
+#lotm .lm-head{display:flex;flex:none;position:sticky;top:0;z-index:3;justify-content:space-between;align-items:center;
+ min-height:54px;border-bottom:1px solid #90774e66;padding:calc(4px + var(--safe-top,0px)) clamp(6px,2vw,24px) 4px;background:#16151b;color:#f5d693;
+ font:600 17px/1.35 var(--lm-title);letter-spacing:.18em}
+#lotm .lm-head button{min-height:50px;background:transparent;color:inherit;border:0;width:50px;height:50px;padding:10px}
+#lotm .lm-head button svg{width:22px;height:22px}
+#lotm .lm-head b::before,#lotm .lm-head b::after{
+ content:"";display:inline-block;vertical-align:middle;margin:0 clamp(6px,1vw,14px) .22em;
+ width:5px;height:5px;border:1px solid #bea070;transform:rotate(45deg)
+}
+.lm-body{flex:1;min-width:0}
+/* The hall and the card are edge-to-edge scenes. Only their own content
+   enters, and both stay opaque while the reader underneath is suspended. */
+#lotm[data-panel=hall]{
+ background:linear-gradient(180deg,#0a0c1387,transparent 40%,#0d1217b0 75%,#0b1015),url("media/lotm/palace.webp") center/cover;
+ color:#f8edd6
+}
+#lotm[data-panel=hall] .lm-head,#lotm[data-panel=card] .lm-head{
+ background:linear-gradient(#0e1217cd,transparent);border:0;color:#e3c392
+}
+#lotm[data-panel=hall] .lm-body{display:flex;flex-direction:column}
+.lm-sanctum{
+ position:relative;isolation:isolate;flex:1;min-height:320px;display:flex;flex-direction:column;
+ align-items:center;justify-content:space-between;text-align:center;padding:18px 14px 0
+}
+#lotm .lm-horizon{color:#fff0d2;text-shadow:0 3px 9px #08090e}
+#lotm .lm-horizon h2{font:500 clamp(32px,5.2vw,66px)/1.33 var(--lm-title);letter-spacing:.23em;text-indent:.23em}
+#lotm .lm-horizon::after,#lotm .lm-caption h2::after{
+ content:"";display:block;width:min(105%,282px);height:24px;margin:6px auto 0;
+ background:var(--lm-thorn) center/contain no-repeat
+}
+#lotm .lm-sanctum .lm-mini::before{
+ content:"";position:absolute;inset:-19% -53%;pointer-events:none;z-index:-1;
+ background:var(--lm-wheel) center/contain no-repeat;opacity:.78
+}
+.lm-menu{
+ --accent:#dfbd85;--muted:#d8c9ab;--ink:#fff0d3;--lm-menu:#161a1f;
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;padding:8px 4%;
+ width:100%;max-width:1200px;align-self:center;margin:32px auto 14px;position:relative
+}
+.lm-menu::before{
+ content:"";position:absolute;top:0;left:4%;width:92%;height:1px;
+ background:linear-gradient(90deg,transparent,var(--lm-rule) 14% 86%,transparent)
+}
+#lotm .lm-menu button,#lotm .lm-routes button{text-align:left;gap:11px;line-height:1.25}
+#lotm .lm-menu button{
+ background:none;border:0;min-height:82px;
+ font:600 clamp(1rem,1.64vw,1.25rem)/1.38 var(--lm-title);
+ letter-spacing:.06em;border-radius:0;color:var(--ink)
+}
+#lotm .lm-menu button+button{border-left:1px solid var(--lm-rule)}
+.lm-menu button>svg,.lm-routes button>svg{width:34px;flex:none;color:var(--accent)}
+#lotm .lm-menu .lm-wax.unread+span{color:#ffa39b}
+#lotm .lm-menu button:is(:hover,:focus-visible,:active){background:#cdb28413;color:#ffe1ac}
+#lotm .lm-scroll{max-width:996px;margin:auto;padding:clamp(14px,3vw,32px)}
+.lm-path-top{
+ display:flex;align-items:center;justify-content:center;gap:clamp(18px,5vw,65px);padding:28px 13px;
+ background:linear-gradient(95deg,#0b0c12d4,#171219c9),url("media/lotm/palace.webp") center/cover;
+ color:#fff2d5;isolation:isolate;position:relative;overflow:hidden
+}
+#lotm .lm-path-top h2{margin:4px 0;color:#ffe2a1}
+#lotm .lm-path-top p{font-size:14px;margin:5px 0 14px}
+#lotm .lm-path-top button:disabled{background:#261e18;color:#fce4b8;opacity:1;font-size:14px;font-weight:500}
+.lm-vial{
+ width:clamp(92px,17vw,178px);aspect-ratio:1;display:grid;place-items:center;position:relative;border-radius:50%;
+ color:#f8d38f;background:var(--lm-wheel) center/contain no-repeat
+}
+.lm-vial::before{
+ content:"";position:absolute;inset:22%;border-radius:50%;border:1px solid #bb9d67;
+ background:linear-gradient(to top,#842538 var(--fill),#14121ad4 var(--fill))
+}
+.lm-vial svg{position:relative;width:41%}
+.lm-ladder{display:grid;grid-template-columns:repeat(10,1fr);list-style:none;gap:5px;padding:0;margin:0 0 15px}
+.lm-ladder li{color:var(--muted);text-align:center;padding:7px 0;border-top:1px solid var(--line);font:500 clamp(12px,1.35vw,14px)/1.4 var(--lm-serif)}
+.lm-ladder li small{display:block;font:italic 18px/1.3 Georgia,serif}
+.lm-ladder [aria-current]{background:var(--lm-claret);color:#fff2dc;border:1px solid var(--lm-claret);border-radius:1px}
+.lm-ladder .done{color:var(--accent);border-top:2px solid var(--accent)}
+#lotm .lm-note{font-size:.86rem;line-height:1.65;margin:15px auto 20px;color:var(--muted)}
+.lm-routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));gap:9px;margin-top:15px}
+#lotm .lm-routes button{justify-content:start;padding:12px;font:600 1.02rem/1.45 var(--lm-title);border:0;border-block-end:1px solid var(--line);background:none}
+#lotm button:not(.lm-card):is([aria-pressed=true],[aria-expanded=true]){box-shadow:none;color:var(--accent);background:var(--accent-soft)}
+#lotm[data-panel=week] .lm-body,#lotm[data-panel=stars] .lm-body{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:clamp(16px,4vw,44px);
+ background:linear-gradient(#110e179c,#110e17df),url("media/lotm/palace.webp") center/cover
+}
+.lm-paper{position:relative;max-width:490px;width:100%;color:#34241b;
+ transform-origin:50% 15%;padding:clamp(17px,3.9vw,36px);text-align:center}
+.lm-seal{margin:auto auto 8px;width:62px;color:#8d382e}
+#lotm .lm-paper h2{font-size:clamp(22px,4vw,31px);margin:12px 0 8px}
+#lotm .lm-paper h3{font-size:15px;margin-top:24px}
+#lotm .lm-paper dl{margin:13px auto 18px;font-size:14px}
+.lm-paper dl>div{border-bottom:1px dotted #6e503e61;display:flex;justify-content:space-between;gap:8px;padding:8px 0}
+.lm-paper dd{font-weight:700}
+#lotm .lm-paper>small{color:#563d25;font-size:.84rem;display:block;margin-top:12px;line-height:1.5}
+#lotm .lm-paper .lm-gold{background:var(--lm-claret);color:#fff1cf;border-color:#6d291d}
+#lotm[data-panel=stars] .lm-body{background:radial-gradient(ellipse at center,#0c0a1336,#0e0d17d4 84%),url("media/lotm/palace.webp") center/cover;padding:20px 12px}
+.lm-stars{display:grid;grid-template-columns:repeat(5,1fr);width:min(100%,790px);margin-bottom:22px;gap:8px}
+#lotm .lm-stars button{flex-direction:column;gap:10px;font:600 16px/1.4 var(--lm-serif);text-shadow:0 1px 3px black;color:#ffedcf;padding:17px 0;background:#13111c54;border:1px solid transparent}
+#lotm .lm-stars button[aria-pressed=true]{color:#ffdd99;background:#3c1c22bc;box-shadow:inset 0 0 0 1px #ffb78988}
+.lm-stars i{width:12px;height:12px;border-radius:50%;background:#c04852;position:relative}
+.lm-stars i::before,.lm-stars i::after{content:"";position:absolute;background:linear-gradient(transparent,#ffddc0,transparent);width:1px;height:32px;top:-10px;left:5px}
+.lm-stars i::after{transform:rotate(90deg)}
+.lm-letterbox{display:flex;align-items:center;gap:clamp(12px,3vw,26px);padding:clamp(14px,3vw,28px);width:min(100%,570px);background:#1e191bef;color:#fff0d4;border:0;border-block:1px solid #aa8c5d80;border-radius:1px}
+
+#lotm .lm-letterbox p{font-family:var(--lm-title);line-height:1.75;font-size:15px;margin:10px 0 19px}
+#lotm[data-panel=card]{
+ background:radial-gradient(ellipse at 50% 35%,#17141b7f,#0a090ff5 87%),url("media/lotm/palace.webp") center/cover;
+ color:#faebca;--ink:#faebca;--panel:#211f26;--accent:#ffd782;--accent-soft:#4b3620;--line:#ccaa684f
+}
+#lotm[data-panel=card] .lm-body{display:flex}
+.lm-view{
+ display:flex;justify-content:center;align-items:center;flex:1;min-width:0;
+ gap:clamp(20px,6vw,78px);padding:18px 5%;max-width:1220px;margin-inline:auto
+}
+#lotm .lm-card{
+ display:block;position:relative;flex:none;
+ height:clamp(148px,min(71dvh,65vw,100dvh - 110px - var(--safe-top,0px) - var(--safe-bottom,0px)),612px);
+ aspect-ratio:9/16;perspective:1100px;touch-action:none;user-select:none;
+ padding:0;border:0;background:none;cursor:grab;isolation:isolate;-webkit-tap-highlight-color:transparent
+}
+#lotm .lm-card:active{cursor:grabbing}
+.lm-tilt,.lm-turner,.lm-side,.lm-foil{position:absolute;display:block;inset:0;pointer-events:none}
+.lm-tilt,.lm-turner{transform-style:preserve-3d}
+.lm-tilt{transform:rotateY(-4deg) rotateX(2deg)}
+.lm-card[aria-pressed=true] .lm-turner{transform:rotateY(180deg)}
+.lm-side{
+ backface-visibility:hidden;overflow:visible;
+ border-radius:3.2% / 1.8%;background:#231e1c;transform:translateZ(1px);
+ box-shadow:0 0 0 1px #fce3a7,1px 0 0 2px #7b532f,0 8px 14px #0502079c
+}
+.lm-side.lm-back{transform:rotateY(180deg) translateZ(1px)}
+.lm-side img{object-fit:cover;border-radius:inherit}
+/* Round only the static artwork. Put the moving foil just inside the corners
+   so its clip stays rectangular. Two short gradients avoid a costly first
+   raster of the long colour ramp without adding a second moving layer. */
+.lm-foil-cut{position:absolute;display:block;inset:.6% 1%;overflow:hidden}
+.lm-foil{
+ inset:-.6% -50%;transform:translate3d(34%,0,0);opacity:.24;
+ background:
+  radial-gradient(ellipse at 52% 29%,#fff4ca36,transparent 32%),
+  linear-gradient(116deg,transparent 27%,#83d9ef13 35%,#9db7ff29 41%,#eca7fc1e 45%,#ffcf9536 48%,transparent 50%),
+  linear-gradient(116deg,transparent 48%,#fff6c956 50%,#ffe2961f 53%,#adead932 56%,#8c98ef12 61%,transparent 69%)
+}
+.lm-caption{width:min(41%,366px);text-align:center;color:#ffedc8;min-width:0;text-wrap:balance}
+#lotm .lm-caption h2{
+ font:500 clamp(29px,4.5vw,56px)/1.32 var(--lm-title);letter-spacing:.18em;
+ text-indent:.18em;text-wrap:balance;color:#ffefd2
+}
+.lm-caption em{display:block;font:500 .42em/1.42 "Tape Latin Serif",serif;letter-spacing:.17em;color:var(--lm-brass);margin:0 0 5px}
+#lotm .lm-caption h2::after{width:min(88%,260px);margin-top:13px}
+#lotm .lm-caption p{font:500 clamp(15px,1.67vw,18px)/1.8 var(--lm-serif);color:#f4e3cc;margin:15px 0 24px;letter-spacing:.034em}
+.lm-caption small{color:#e7c793;letter-spacing:.1em;font-size:13px}
+@media(min-width:790px) and (orientation:landscape){
+ #lotm .lm-view{gap:clamp(48px,9.4vw,122px)}
+ #lotm .lm-card::before{
+  content:"";position:absolute;inset:-5% -48%;pointer-events:none;z-index:-1;
+  background:var(--lm-wheel) center/contain no-repeat;opacity:.43
+ }
+}
+@media(orientation:portrait),(max-width:550px) and (min-height:500px){
+ #lotm .lm-caption h2{font-size:clamp(24px,3.6dvh,40px)}
+ #lotm .lm-caption h2::after{display:none}
+ #lotm .lm-caption em{display:inline-block;font-size:.64em;vertical-align:middle;letter-spacing:.09em;margin:0 12px 3px 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .lm-tilt,.lm-foil{transition:transform .24s cubic-bezier(.18,.72,.34,1);will-change:transform}
+ .lm-foil{transition-property:transform,opacity}
+ .lm-turner{transition:transform .32s cubic-bezier(.23,.61,.31,1);animation:lm-reveal .37s cubic-bezier(.32,.1,.3,1);will-change:transform}
+ .lm-turner.has-back{--lm-reveal-angle:-176deg}
+ .lm-card.touched .lm-turner{animation:none}
+ .tracking .lm-tilt{transition:none}
+ .tracking .lm-foil{opacity:1;transition:opacity .1s linear}
+}
+@keyframes lm-reveal{from{transform:rotateY(var(--lm-reveal-angle,-66deg))}to{transform:rotateY(0deg)}}
+@media(prefers-reduced-motion:reduce){
+ .lm-tilt{transform:none}
+ .lm-caption span{display:none}
+}
+@media(orientation:portrait),(max-width:550px) and (min-height:500px){
+ .lm-view{flex-direction:column;gap:clamp(17px,3.4dvh,42px);padding:15px}
+ #lotm .lm-card{height:clamp(150px,min(67dvh,127vw,100dvh - 245px - var(--safe-top,0px) - var(--safe-bottom,0px)),612px)}
+ .lm-caption{width:min(96%,490px)}
+ #lotm .lm-caption p{margin:8px 0 10px}
+}
+@media(max-width:790px){
+ .lm-menu{grid-template-columns:1fr 1fr;gap:4px;padding:10px;margin:20px auto 4px}
+ #lotm .lm-menu button{min-height:68px;font-size:16px;padding:8px;justify-content:start}
+ #lotm .lm-menu button+button{border:none}
+ .lm-menu button>svg{width:32px}
+ .lm-ladder{grid-template-columns:repeat(5,1fr)}
+ .lm-routes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #lotm .lm-routes button{padding:9px;gap:6px;font-size:15px}
+ .lm-routes button>svg{width:28px}
+ .lm-routes small,.lm-menu small{font-size:.73rem}
+}
+@media(orientation:landscape) and (max-height:570px){
+ #lotm .lm-head{min-height:44px;padding-block:var(--safe-top,0px) 0}
+ .lm-view{gap:22px;padding:10px}
+ .lm-caption{width:46%}
+ #lotm .lm-caption p{font-size:14px;margin:8px 0}
+ #lotm .lm-caption h2{font-size:22px}
+ .lm-sanctum{min-height:180px;padding:4px 0}
+ #lotm .lm-horizon h2{font-size:24px}
+ #lotm .lm-horizon::after,#lotm .lm-caption h2::after{display:none}
+ #lotm .lm-sanctum .lm-mini{--card-height:83px}
+ #lotm .lm-menu{grid-template-columns:repeat(4,1fr);padding:3px;margin:10px auto 2px}
+ #lotm .lm-menu button{min-height:54px;font-size:14px;justify-content:center;gap:5px}
+ .lm-menu button>svg{width:28px}
+}
+@media(max-width:600px){
+ body[data-tape-theme=lotm] .lm-banner .lm-mini{--card-height:83px}
+ body[data-tape-theme=lotm] :is(.lm-games,.lm-books) .lm-mini{--card-height:103px}
+ body[data-tape-theme=lotm] :is(.lm-book,.lm-gold){gap:5px;padding:7px 10px}
+ .lm-stars{gap:2px}
+ #lotm .lm-stars button{font-size:14px}
+ #lotm .lm-path-top .lm-gold{padding:8px}
+}
+@media(max-width:375px){
+ #lotm .lm-menu button{font-size:14px;gap:5px;padding:4px}
+ .lm-stars i{width:9px;height:9px}
+ .lm-routes button>svg{width:23px}
+ .lm-paper dd,.lm-paper dt{font-size:12px}
+}
+/* An open rule, a travelling brass pointer and a persistent legend.
+   Keep the real radio labels and drag track at their full hit size. */
+body[data-tape-theme=lotm][data-theme] #app-sections.fluid-rail{
+ --section-ink:var(--muted);--section-selected-ink:var(--accent);
+ width:min(calc(100% - 32px),625px);max-width:none;height:60px;padding:0;gap:0;
+ border:0!important;border-radius:0!important;
+ background:linear-gradient(90deg,transparent,var(--line-strong) 7% 93%,transparent) center bottom / 100% 1px no-repeat!important;
+ box-shadow:none!important;backdrop-filter:none!important;overflow:visible
+}
+body[data-tape-theme=lotm] #app-sections label::before,body[data-tape-theme=lotm] #app-sections label::after{content:none!important}
+body[data-tape-theme=lotm][data-theme] #app-sections label{
+ display:flex;justify-content:center;align-items:center;flex:1 0 20%;width:20%;height:100%;min-width:0;
+ margin:0;padding:0 0 6px;scale:1!important;opacity:1!important;transform:none!important;
+ border:0!important;border-radius:0;background:none!important;box-shadow:none!important;
+ color:var(--muted)!important;text-shadow:none!important;transition:color .16s ease
+}
+body[data-tape-theme=lotm] #app-sections .section-pair{
+ display:flex;position:static;flex-direction:column;align-items:center;justify-content:center;
+ gap:3px;width:auto;max-width:none;overflow:visible;transform:none!important;pointer-events:none
+}
+body[data-tape-theme=lotm] #app-sections .section-caption{
+ display:block;opacity:1!important;width:auto;max-width:none;overflow:visible;transform:none!important;
+ font:600 13px/1.3 var(--lm-serif);letter-spacing:.08em;color:inherit!important
+}
+body[data-tape-theme=lotm] #app-sections .section-pair svg{
+ display:block;flex:none;width:21px;height:21px;stroke-width:1.55;filter:none;color:inherit!important
+}
+body[data-tape-theme=lotm] #app-sections .section-pair path:first-child{display:none}
+body[data-tape-theme=lotm] #app-sections .lm-symbol{display:inline}
+body[data-tape-theme=lotm][data-theme] #app-sections :is(input:checked+label,label:active,label:focus-visible){color:var(--accent)!important}
+body[data-tape-theme=lotm] #app-sections input:focus-visible+label{outline:2px solid var(--accent);outline-offset:-4px;border-radius:5px}
+body[data-tape-theme=lotm] #app-sections :is(.section-reflection,.drop-aperture),
+body[data-tape-theme=lotm] .navigation-optics {display:none!important}
+body[data-tape-theme=lotm][data-theme] :is(#app-sections,#nav,.fluid-rail,.archive-dock,.header-tools,.dock-search)::before,
+body[data-tape-theme=lotm][data-theme] :is(#app-sections,#nav,.fluid-rail,.archive-dock,.header-tools,.dock-search)::after,
+body[data-tape-theme=lotm][data-theme] :is(#nav,#app-sections,.fluid-rail)>:is(.liquid-thumb,.section-glider,.room-lens,.drop-lens)::before,
+body[data-tape-theme=lotm][data-theme] :is(#nav,#app-sections,.fluid-rail)>:is(.liquid-thumb,.section-glider,.room-lens,.drop-lens)::after{content:none!important;display:none!important}
+body[data-tape-theme=lotm][data-theme] #app-sections.fluid-rail .section-glider{
+ position:absolute;display:block!important;inset:0 auto auto 0!important;
+ width:20%!important;height:100%!important;margin:0;overflow:visible;
+ background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ filter:none!important;backdrop-filter:none!important;pointer-events:none;opacity:1!important
+}
+.lm-needle{display:none}
+body[data-tape-theme=lotm] #app-sections .lm-needle{
+ position:absolute;display:block!important;bottom:0;left:9%;width:82%;height:2px;color:var(--accent);
+ background:linear-gradient(90deg,transparent,currentColor 25% 42%,transparent 42% 58%,currentColor 58% 75%,transparent)
+}
+.lm-needle::after{
+ content:"";position:absolute;top:50%;left:50%;width:7px;height:7px;
+ background:currentColor;border:1px solid var(--bg);transform:translate(-50%,-50%) rotate(45deg)
+}
+@media(min-width:520px){
+ body[data-tape-theme=lotm][data-theme] #app-sections.fluid-rail{height:51px}
+ body[data-tape-theme=lotm] #app-sections .section-pair{flex-direction:row;gap:8px}
+ body[data-tape-theme=lotm] #app-sections .section-caption{font-size:15px}
+ body[data-tape-theme=lotm] #app-sections .section-pair svg{width:23px;height:23px}
+}
+@media(min-width:1040px){
+ body[data-tape-theme=lotm][data-theme] #app-sections.fluid-rail{width:min(44%,580px)}
+}
+@media(max-height:485px) and (orientation:landscape){
+ body[data-tape-theme=lotm][data-theme] #app-sections.fluid-rail{height:44px}
+}
+/* The localized labels "Nutrition" and "メディア" need more room than two Han characters. */
+body[data-tape-theme=lotm][data-interface-lang=en] #app-sections .section-caption{
+ font:600 clamp(11px,3.15vw,14px)/1.3 system-ui,sans-serif;letter-spacing:0
+}
+body[data-tape-theme=lotm][data-interface-lang=ja] #app-sections .section-caption{letter-spacing:0}
+@media(min-width:520px) and (max-width:620px),(min-width:1040px) and (max-width:1260px){
+ body[data-tape-theme=lotm]:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections .section-pair{gap:4px}
+ body[data-tape-theme=lotm]:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections .section-pair svg{width:19px;height:19px}
+ body[data-tape-theme=lotm]:is([data-interface-lang=en],[data-interface-lang=ja]) #app-sections .section-caption{font-size:13px}
+}
+@media(min-width:1040px) and (max-width:1120px){
+ body[data-tape-theme=lotm][data-interface-lang=en] #app-sections .section-caption{font-size:12px}
+}
+/* The small script switches are open. The moving indicator is a rule,
+   not a background behind the type. Keep native radio drag geometry intact. */
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(#nav,.archive-dock,.dock-search,.fluid-rail:not(#app-sections)){
+ background:var(--lm-menu)!important;border:0!important;border-block:1px solid var(--line-strong)!important;
+ border-radius:2px!important;color:var(--ink);box-shadow:none!important;backdrop-filter:none!important
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #header :is(.header-tools,.fluid-rail,.quick-tools summary){
+ background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;backdrop-filter:none!important
+}
+body[data-tape-theme=lotm][data-theme] #header .quick-tools summary{color:var(--muted)}
+body[data-tape-theme=lotm][data-theme] #header .quick-tools[open] summary{color:var(--accent)}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(#nav,.fluid-rail:not(#app-sections))>button{
+ color:var(--muted)!important;background:none!important;box-shadow:none!important;scale:1!important;
+ text-shadow:none!important;border-radius:1px!important;font-family:var(--lm-title)
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(#nav,.fluid-rail:not(#app-sections))>button:is(.active,[aria-pressed=true],[aria-current=page]){
+ color:var(--accent)!important
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(#nav,.fluid-rail)>:is(.liquid-thumb,.drop-lens,.room-lens){
+ backdrop-filter:none!important;filter:none!important;box-shadow:none!important;
+ background:linear-gradient(var(--accent),var(--accent)) center bottom/56% 2px no-repeat!important;
+ border:0!important;border-radius:0!important
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #nav button.active::after{content:none}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #nav .liquid-thumb{
+ background:var(--lm-claret)!important;
+ clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) #nav>button:is(.active,[aria-current=page]){color:#fff2d8!important}
+body[data-tape-theme=lotm][data-theme] #nav>button span{font:600 .78rem/1.45 var(--lm-title)}
+body[data-tape-theme=lotm][data-theme] .dock-search{color:var(--accent)}
+body[data-tape-theme=lotm][data-theme] #header .brand-wordmark{font-weight:600;letter-spacing:.065em}
+body[data-tape-theme=lotm][data-theme] .header-tools:empty{display:none}
+@media(min-width:365px) and (max-width:760px){
+ body[data-tape-theme=lotm][data-theme] #header .brand-wordmark{display:block;font-size:clamp(13px,3.6vw,16px);letter-spacing:.02em}
+ body[data-tape-theme=lotm][data-theme] #header .brand{display:flex;align-items:center;gap:5px;padding:0}
+}
+@media(min-width:900px){
+ body[data-tape-theme=lotm][data-theme]:not(.in-reader) #nav,
+ body[data-tape-theme=lotm][data-theme]:not(.in-reader) .dock-search{background:transparent!important}
+}
+@media(max-width:899px){
+ body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(#nav,.dock-search){box-shadow:0 4px 16px #08090e33!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ body[data-tape-theme=lotm] #app-sections .section-pair svg{transition:transform .13s ease}
+ body[data-tape-theme=lotm]:not(.reduce-transparency) .fluid-rail:not([data-drop=tracking])>:is(.section-glider,.drop-lens,.room-lens),
+ body[data-tape-theme=lotm]:not(.reduce-transparency) #nav:not([data-fluid-state=pressed])>.liquid-thumb{
+  transition:transform .17s cubic-bezier(.19,.74,.33,1)!important
+ }
+ body[data-tape-theme=lotm] #app-sections label:active svg{transform:translateY(1px) scale(.9)}
+}
+body[data-tape-theme=lotm][data-theme]:not(.in-reader) :is(.icon-btn,.btn.secondary,.choice-trigger,.archive-icon,.small-link){
+ color:var(--accent);border-color:var(--line-strong)
+}
+body[data-tape-theme=lotm][data-theme] #main .save-btn[aria-pressed=true]{
+ background:var(--lm-claret);color:#fff2d8;border:1px solid var(--lm-claret);box-shadow:none
+}
+body[data-tape-theme=lotm] .library-detail[data-collection=true] #catalog-list{counter-reset:folio}
+body[data-tape-theme=lotm] .library-detail[data-collection=true] #catalog-list article{
+ counter-increment:folio;position:relative;border-radius:4px;padding-top:27px;border:1px solid var(--line-strong);background:var(--panel)
+}
+body[data-tape-theme=lotm] .library-detail[data-collection=true] #catalog-list article::before{
+ content:"黑荆棘  /  卷宗 " counter(folio,decimal-leading-zero);position:absolute;top:8px;left:14px;font:600 .73rem/1.4 var(--lm-serif);letter-spacing:.12em;color:var(--muted)
+}
+body[data-tape-theme=lotm] .lookup-heading h1::before{
+ content:"";display:inline-block;vertical-align:middle;width:22px;height:37px;margin-right:8px;transform-origin:50% 0;
+ background:linear-gradient(var(--accent),var(--accent)) top/1px 60% no-repeat,linear-gradient(115deg,#865122,#f3ce72 60%,#8d4c11);
+ clip-path:polygon(46% 0,54% 0,54% 46%,90% 65%,50% 100%,10% 65%,46% 46%)
+}
+body[data-tape-theme=lotm] :is(button,select,input):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body[data-tape-theme=lotm] :is(.lm-gold,.lm-book,.btn,.lm-journal button,#lotm button:not(.lm-card,.lm-mini)):active:not(:disabled){
+ filter:brightness(.88);box-shadow:inset 0 3px 5px #1e120747
+}
+@media(hover:hover){
+ #lotm button:not(:disabled,.lm-card,.lm-mini):hover{filter:brightness(1.1);outline:1px solid var(--line-strong);outline-offset:-2px}
+}
+
+@keyframes lm-settle{
+ from{translate:0 -5px;rotate:-5deg}
+ to{translate:0;rotate:0deg}
+}
+@media(prefers-reduced-motion:no-preference){
+ #lotm .lm-horizon{animation:lm-enter .32s var(--lm-ease)}
+ #lotm .lm-sanctum .lm-mini{animation:lm-settle .48s var(--lm-ease)}
+ body[data-tape-theme=lotm] :is(.lm-gold,.lm-book,.lm-journal button,.archive-icon,.plan-step,.study-shortcut){
+  transition:color .15s ease,background-color .15s ease,translate .16s var(--lm-ease)
+ }
+ body[data-tape-theme=lotm] .lm-hall:active>svg{translate:3px 0}
+ #lotm .lm-menu button>svg{transition:transform .2s var(--lm-ease)}
+ #lotm .lm-menu button:is(:active,:focus-visible,:hover)>svg{transform:translateY(-2px)}
+}
+@keyframes lm-enter{from{opacity:.25;transform:translateY(10px)}}
+@keyframes lm-part{from{opacity:.95;transform:translateY(28%) scale(1.2)}to{opacity:0;transform:translateY(-55%)}}
+@keyframes lm-press{0%{transform:scale(1.12) rotate(-5deg)}60%{transform:scale(.92) rotate(1deg)}}
+@keyframes lm-pendulum{0%{rotate:-26deg}25%{rotate:19deg}48%{rotate:-11deg}70%{rotate:7deg}87%{rotate:-3deg}100%{rotate:0}}
+@keyframes lm-star{50%{box-shadow:0 0 12px #ff6154,0 0 28px #ff383877}}
+@keyframes lm-sigil{from{opacity:.1;transform:scale(.5) rotate(-70deg)}to{opacity:.85;transform:scale(1) rotate(0)}}
+@media(prefers-reduced-motion:no-preference){
+ #lotm .lm-caption{animation:lm-enter .2s ease-out}
+ #lotm .lm-paper{animation:lm-enter .35s ease-out}
+ .lm-path-top.ascending::after{content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 80%,#cabca9,transparent 70%),radial-gradient(ellipse at 80% 50%,#dbd7ccca,transparent 60%);
+ opacity:0;animation:lm-part .86s ease-out}
+ .ascending .lm-vial svg{animation:lm-sigil .72s cubic-bezier(.17,.67,.22,1)}
+ .lm-stars button[aria-pressed=true] i{animation:lm-star 1.5s ease-in-out 2}
+ body[data-tape-theme=lotm] .lookup-heading h1::before{animation:lm-pendulum 1.35s ease-in-out}
+ body[data-tape-theme=lotm] .save-btn[aria-pressed=true],body[data-tape-theme=lotm] .study-log-check:has(.celebrate) [data-action=study-check-in]{animation:lm-press .38s ease-out}
+}
+body[data-tape-theme=lotm].reduce-transparency :is(#nav,#app-sections,.archive-dock,.header-tools,.dock-search){background:var(--panel)!important}
+/* Personal effects. The watch only ticks while its dialog exists. */
+.lm-mark{background:transparent!important;color:var(--accent)!important;box-shadow:none!important}
+.lm-mark .lm-crest{width:31px;height:31px}
+#lotm[data-panel=clock] .lm-body{
+ display:grid;place-items:center;padding:22px;background:linear-gradient(#19131669,#1b1215a1),url("media/scene-lotm.webp") center/cover
+}
+#lotm button.lm-watch{
+ width:clamp(145px,40vw,242px);aspect-ratio:1;display:block;border-radius:50%;border:3px solid #835826;
+ padding:5px;background:var(--lm-gilt);box-shadow:0 3px 9px #51321894,inset 0 0 0 1px #ffe0a7;margin:0 auto 22px
+}
+.lm-watch svg{width:100%;height:auto;display:block;fill:#f2d793;color:#412719;font:15px Georgia,serif}
+.lm-watch :is(.lm-hour,.lm-minute,.lm-second){transform-origin:100px 100px}
+.lm-watch.turned svg{fill:none}
+#lotm .lm-watch.turned{background:radial-gradient(circle at 40% 30%,#f7da96,#b78943)}
+@keyframes lm-tick{to{transform:rotate(360deg)}}
+@keyframes lm-turn{0%{transform:rotateY(-84deg)}100%{transform:rotateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .lm-watch .lm-hour{animation:lm-tick 43200s linear infinite}
+ .lm-watch .lm-minute{animation:lm-tick 3600s linear infinite}
+ .lm-watch .lm-second{animation:lm-tick 60s steps(60) infinite}
+ .lm-watch.turned{animation:lm-turn .42s ease-out}
+}
+body[data-tape-theme=lotm][data-theme] .arcade-empty{background:var(--panel);border:1px solid var(--line-strong);border-radius:12px}
+
+.lm-game-seal{background:url("media/lotm/armillary.svg") center/contain no-repeat;
+ aspect-ratio:164/204;width:93px;margin:5px auto 18px}
+body[data-tape-theme=lotm] #header .brand:has(.lm-mini){display:flex;align-items:center;overflow:visible}
+body[data-tape-theme=lotm] #header .brand:has(.lm-mini) .brand-icon{display:none}
+body[data-tape-theme=lotm] #header .lm-mini{--card-height:44px;width:46px;height:52px}
+body[data-tape-theme=lotm] #header .lm-picture{transform:rotate(-7deg);box-shadow:0 1px 3px #09061166}
+@media(max-width:345px){.lm-date .lm-pocket{display:none}}
+body[data-tape-theme=lotm] :is(.lm-mast,.lm-journal,.lm-banner,#lotm) :is(button,select,input):focus-visible{
+ outline:2px solid var(--accent);outline-offset:-3px
+}
+body[data-tape-theme=lotm] :is(.lm-gold,.lm-paper button,.lm-watch):focus-visible{outline-color:#732729}
+/* A fixed, opaque footer meets the system safe area. Use the same
+   horizontal/vertical breakpoint as the app dock; keep player slots separate. */
+@media(orientation:portrait),(max-width:959px) and (min-height:501px),(max-width:599px){
+ body[data-tape-theme=lotm][data-section=home]:not(.in-reader,.keyboard-open){
+  --dock-offset:7px
+ }
+ body[data-tape-theme=lotm][data-section=home] .glass-dock::before{
+  content:"";position:absolute;z-index:-1;inset:-5px auto calc(-1 * (var(--dock-offset) + var(--safe-bottom,0px))) 50%;
+  width:100vw;transform:translateX(-50%);pointer-events:auto;
+  background:var(--lm-menu);border-top:1px solid var(--line-strong)
+ }
+ body[data-tape-theme=lotm][data-theme][data-section=home]:not(.in-reader) :is(#nav,.dock-search){
+  border:0!important;box-shadow:none!important;background:none!important
+ }
+ body[data-tape-theme=lotm][data-theme][data-section=home]:not(.in-reader) .dock-search::before{
+  content:""!important;display:block!important;position:absolute;inset:19% auto 19% -4px;
+  width:1px;background:var(--line-strong);box-shadow:none;pointer-events:none
+ }
+}
+/* Shared controls. Limit overrides to the theme's app surfaces. */
+@layer legacy{
+ body[data-tape-theme=lotm]:not(.in-reader) #main :is(.archive-icon,.lookup-heading .icon-btn,.practice-heading .icon-btn,.page-heading .icon-btn,.food-date,.fit-capture-button,.typing-config summary){
+  box-shadow:none!important;backdrop-filter:none!important;border-radius:2px!important
+ }
+ body[data-tape-theme=lotm] #main :is(.food-date,.fit-capture-button){font:600 .9rem/1.5 var(--lm-title)!important}
+ body[data-tape-theme=lotm] #main .fit-capture-button{background:var(--lm-claret)!important;color:#fff1d7!important}
+ body[data-tape-theme=lotm] #main .food-date{background:none!important;border:1px solid var(--line-strong)!important}
+ body[data-tape-theme=lotm][data-theme] #main .typing-card{border:0!important;background:transparent!important}
+ body[data-tape-theme=lotm] #main :is(.typing-launch,.typing-preview) strong{font-family:var(--lm-title)!important}
+ body[data-tape-theme=lotm] #main :is(.typing-card .btn.secondary,.typing-card .btn.ghost,.lookup-filters button,.lookup-empty button,.library-row,.library-picker summary){
+  border-radius:2px!important;box-shadow:none!important
+ }
+}
+body[data-tape-theme=lotm] #main .record-room{border-radius:2px;background:var(--panel);box-shadow:none;backdrop-filter:none}
+body[data-tape-theme=lotm] #main .record-room .archive-caption{border:0;background:none;box-shadow:none;color:#f8edda}
+body[data-tape-theme=lotm] #main .record-room .library-mast{
+ background:linear-gradient(90deg,#130f0cea,transparent),var(--scene) center 52%/cover;color:#fff4d8;border-radius:0
+}
+body[data-tape-theme=lotm] #main .record-room .library-mast :is(h2,.library-total){color:#fff0d6}
+body[data-tape-theme=lotm] #main .record-room .record-list button{border-radius:3px}
+/* Give real user titles, translated labels and bigger type their own space. */
+body[data-tape-theme=lotm][data-theme] #header .brand{width:fit-content;justify-self:start}
+body[data-tape-theme=lotm][data-theme] #header .brand-wordmark{flex:none;width:auto}
+body[data-tape-theme=lotm][data-theme] #header .lm-mark .lm-crest{width:100%;height:auto;aspect-ratio:1}
+body[data-tape-theme=lotm] #main .lm-dateline h1{white-space:nowrap;flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body[data-tape-theme=lotm] #main .lm-mast .practice-foot{overflow:visible}
+body[data-tape-theme=lotm] #main .lm-mast .practice-foot .lm-start{max-width:100%;min-width:0}
+body[data-tape-theme=lotm] #main .study-log-card .study-log-check{max-width:100%}
+body[data-tape-theme=lotm] #main .study-log-card .study-log-check .stamp{max-width:100%;white-space:normal;line-height:1.4}
+body[data-tape-theme=lotm] #main .study-log-card [data-action=study-check-in]{overflow-wrap:anywhere}
+body[data-tape-theme=lotm] #main .study-log-readings .goal-ring p{font-variant-numeric:tabular-nums}
+body[data-tape-theme=lotm] #main .study-log-readings .goal-ring strong{white-space:nowrap}
+body[data-tape-theme=lotm][data-interface-lang=en] #main .lm-mast .practice-head :is(strong,span){letter-spacing:0;overflow-wrap:anywhere}
+body[data-tape-theme=lotm]:is([data-interface-lang=en],[data-interface-lang=ja]) #main .tape-trio .tape-cover strong{letter-spacing:0}
+body[data-tape-theme=lotm]:is([data-interface-lang=en],[data-interface-lang=ja]) #nav button span{
+ font-family:system-ui,sans-serif;font-size:clamp(11px,min(.78rem,3.1vw),13px);overflow-wrap:anywhere
+}
+@media(max-width:815px){
+ body[data-tape-theme=lotm] #main .study-log-card .study-log-check{width:100%;gap:6px}
+ body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in]{font-size:min(1rem,4vw);width:100%;padding-inline:4px;letter-spacing:0}
+ body[data-tape-theme=lotm][data-show-chinese=false] #main .study-log-card [data-action=study-check-in]{font-size:min(.92rem,3.65vw);line-height:1.3}
+ body[data-tape-theme=lotm][data-theme] #main .study-log-card [data-action=study-check-in][aria-disabled=true]{transform:rotate(-2deg)}
+ body[data-tape-theme=lotm][data-show-chinese=false] #main .study-log-card .study-log-check .stamp{font-size:min(.79rem,13px)}
+ body[data-tape-theme=lotm] #main .goal-ring strong{font-size:clamp(14px,4vw,18px)}
+ body[data-tape-theme=lotm][data-show-chinese=false] #main .study-log-readings .goal-ring p{font-size:.8rem;text-align:center}
+}
+@media(max-width:520px){
+ body[data-tape-theme=lotm][data-show-chinese=false] #main .lm-mast .practice-head{font-size:clamp(13px,3.8vw,16px);gap:4px 10px}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-foot .lm-start{font-size:clamp(.75rem,3.7vw,1rem);letter-spacing:.05em}
+ body[data-tape-theme=lotm] #main .study-log-card .study-log-chart-meta{flex-wrap:wrap}
+ body[data-tape-theme=lotm][data-theme] #main .tape-trio .tape-cover-content{padding-inline:4px}
+}
+@media(orientation:landscape) and (max-height:440px){
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-prompt{-webkit-line-clamp:1;font-size:1.34rem}
+ body[data-tape-theme=lotm][data-theme] #main .lm-mast .practice-head{font-size:.78rem}
+ body[data-tape-theme=lotm] #main .lm-dateline h1{max-width:43%;font-size:1rem}
+ body[data-tape-theme=lotm] #main .lm-mast .practice-foot{gap:4px}
+ body[data-tape-theme=lotm] #main .lm-mast .practice-lines{margin-bottom:9px}
+}

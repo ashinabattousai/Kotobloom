@@ -45,9 +45,20 @@ function workerMain() {
   const onTrack=Array.isArray(request.qualities)?supported.filter(q=>request.qualities.includes(q)):supported;
   const choices=onTrack.length?onTrack:supported;
   const quality=choices.includes('320k')?'320k':choices.includes('128k')?'128k':choices[0]||'128k';
-  Promise.resolve().then(()=>handler({
-   source:request.source,action:request.action,info:{type:quality,musicInfo:request.musicInfo}
-  })).then(value=>{
+  const invoke=type=>handler({
+   source:request.source,action:request.action,info:{type,musicInfo:request.musicInfo}
+  });
+  const started=Date.now();
+  Promise.resolve().then(async()=>{
+   try{return await invoke(quality);}
+   catch(error){
+    // Keep the original request budget. Retry a failed high-quality lookup
+    // only when both the track and the script offer the standard stream.
+    if(request.action!=='musicUrl'||quality!=='320k'||!onTrack.includes('128k')||
+       Date.now()-started>6800||serial>8)throw error;
+    return invoke('128k');
+   }
+  }).then(value=>{
    if(typeof value==='string')finish(null,value.slice(0,215000));
    else if(['musicUrl','pic'].includes(request.action)&&typeof value?.url==='string')finish(null,value.url.slice(0,2200));
    else if(value&&typeof value==='object'&&request.action==='lyric'){

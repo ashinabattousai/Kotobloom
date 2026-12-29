@@ -78,7 +78,7 @@
 #source-hub .source-presets:not(:has(button)){display:none}
 #source-hub .lx-candidates{margin:14px 0}
 #source-hub .lx-candidates summary{cursor:pointer;color:var(--accent)}
-#source-hub .lx-candidates :is(input,select){
+#source-hub .lx-candidates input{
  display:block;width:100%;min-width:0;box-sizing:border-box;margin-block:8px;
  border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);color:var(--ink);padding:12px
 }

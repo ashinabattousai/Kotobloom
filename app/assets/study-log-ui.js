@@ -198,6 +198,7 @@ function initStudyLog() {
       }
       studyDirty = false;
       refreshStudyLog();
+      if(state.tapeTheme==='lotm')MysteryUI.refresh();
       const stamp=$('#study-log-streak');
       if(stamp&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.body.classList.contains('reduce-transparency')){
         stamp.classList.add('celebrate');

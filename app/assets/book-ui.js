@@ -554,7 +554,7 @@ document.addEventListener('click',event=>{
  }
 },true);
 window.addEventListener('scroll',()=>{
- if(route!=='book')return;
+ if(document.body.dataset.route!=='book')return;
  if(bookPeek&&!$('.book-peek-side')&&performance.now()-bookPeek.openedAt>180&&Math.abs(scrollY-bookPeek.openScrollY)>24)closeBookPeek(false);
  if(bookAutoHide.matches&&!bookPeek&&readerPrefsNow.mode==='scroll'){
   const moved=scrollY-bookChromeScroll;

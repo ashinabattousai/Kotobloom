@@ -340,6 +340,7 @@ function renderTheater(){
  document.documentElement.classList.toggle('theater-underlay',!!visual&&theaterNative());
  document.body.classList.toggle('theater-immersive',!!visual&&state.fullscreen);
  $('#main').innerHTML=`<section class="theater-room">
+   ${!visual?MysteryUI.banner('music'):''}
    ${anime||state.tab==='sources'?'':`<header class="theater-header">
      <button class="icon-btn" data-action="app-back" aria-label="返回">${icon('back',20)}</button>
      <h1>${state.tab==='sources'?'番剧':state.tab==='library'?'我的片库':'放映'}</h1>
@@ -770,7 +771,6 @@ document.addEventListener('visibilitychange',()=>{
  if(document.hidden&&route==='theater')saveTheaterPosition();
  syncTheaterPlayback();
 });
-window.addEventListener('scroll',layoutTheater,{passive:true});
 
 async function openTheaterSource(card){
  const ref=card.sourceRef;

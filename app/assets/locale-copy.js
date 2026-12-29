@@ -158,6 +158,8 @@ AI 对话和生成词卡会发送内容至所选服务，可能计费。API 密�
 备份包含学习、饮食和个人听力字幕、收藏与进度。请保留原音频文件。|The backup includes study, nutrition and workout data, plus listening subtitles, bookmarks and progress. Keep the original audio files.|学習・食事・運動記録と、リスニング教材の字幕・お気に入り・進捗を保存します。元の音声ファイルは保管してください。
 素材来源与许可|Sources and licenses|出典とライセンス
 继续学习|Resume study|学習を続ける
+继续上次阅读|Resume reading|読書の続き
+继续上组练习|Resume practice|前回の練習
 继续上次|Continue where you left off|前回の続き
 句子翻译|Sentence translation|文の翻訳
 练句子翻译|Practise sentence translation|文の翻訳を練習する
