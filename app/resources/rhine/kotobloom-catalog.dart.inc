@@ -82,105 +82,120 @@ extension KotobloomCatalog on BasicController {
     _kotobloomLoading = true;
     try {
       final request = await client.getUrl(_kotobloomResource('catalog').replace(
-        queryParameters: {'ack': _commandRevision.toString()},
+        queryParameters: {
+          'ack': _commandRevision.toString(),
+          'seen': _libraryVersion.toString(),
+          'selection': _kotobloomRevision.toString(),
+        },
       ));
       final response = await request.close().timeout(const Duration(seconds: 4));
+      if (response.statusCode == HttpStatus.noContent) {
+        await response.drain<void>();
+        if (!_disposed) await _syncNowPlayingToHost(client);
+        return;
+      }
       final raw = await utf8.decoder.bind(response).join().timeout(
         const Duration(seconds: 4),
       );
       if (_disposed || response.statusCode != 200) return;
-      if (raw == _kotobloomRaw) {
-        await _syncNowPlayingToHost(client);
-        return;
-      }
       final data = jsonDecode(raw) as Map<String, dynamic>;
-      final rows = data['songs'] as List<dynamic>;
-      final external = <SirenSong>[
-        for (final row in rows)
-          if (row is Map<String, dynamic> && row['id'] is String)
-            SirenSong(
-              id: 'kotobloom:' + (row['id'] as String),
-              title: _text(row['title']),
-              artist: _text(row['artist']),
-              album: _text(row['album']),
-              albumId: '',
-              cover: _kotobloomResource('cover', row['id'] as String).toString(),
-              sourceUrl: '',
-              lyricUrl: '',
-              durationMs: _number(row['duration']),
-            ),
-      ];
-      final lists = data['playlists'] as List<dynamic>? ?? const [];
-      final encodedLists = jsonEncode(lists);
-      final bool catalogChanged = encodedLists != _savedListsJson ||
-          !_sameKotobloomSongs(external, _kotobloomSongs);
-      if (encodedLists != _savedListsJson) {
-        _hostLists.clear();
-        _hostPlaylists.clear();
-        for (final row in lists.whereType<Map<String,dynamic>>()) {
-          if (row['tracks'] is! List || row['id'] is! String) continue;
-          final id = "import:" + (row['id'] as String);
-          final ids = [for (final track in (row['tracks'] as List).whereType<String>()) 'kotobloom:$track'];
-          _hostLists[id] = ids;
-          _hostPlaylists.add(BasicLocalPlaylist(id: id, title: _text(row['name']), trackCount: ids.length));
-        }
-        _savedListsJson = encodedLists;
+      if (data.containsKey('songs')) {
+        _replaceHostLibrary(data);
+        _libraryVersion = data['libraryVersion'] as int? ?? 0;
       }
-      if (catalogChanged) {
-        final existing = _directory;
-        final previous = _selection;
-        _kotobloomSongs = external;
-        _applyKotobloomSongs();
-        if (previous != null && previous.id.startsWith('kotobloom:') &&
-            !_songById.containsKey(previous.id) && _phase == BasicPhase.library) {
-          _selection = null;
-          _listPosition = 0;
-          _song = null;
-        }
-        if (existing != null && existing.id == 'siren-all' &&
-            _catalogSongs.isNotEmpty) {
-          final current = _songById[previous?.id];
-          final index = current == null ? 0 : _catalogSongs.indexOf(current);
-          _directory = existing.copyWith(
-            songs: _catalogSongs,
-            ids: [for (final song in _catalogSongs) song.id],
-            cursor: _catalogSongs.length,
-            trackCount: _catalogSongs.length,
-            index: index,
-          );
-          if (current != null) {
-            _listPosition = index.toDouble();
-          } else if (_phase == BasicPhase.library) {
-            _song = _catalogSongs.first;
-            _selection = BasicSelection(kind: 'song', id: _song!.id);
-            _listPosition = 0;
-          }
-        }
-        _publish();
-      }
-      final int revision = data['revision'] as int;
-      if (revision > _kotobloomRevision) {
-        _kotobloomRevision = revision;
-        final selected = _songById['kotobloom:' + (data['selected'] as String)];
-        if (selected != null) await openSong(selected);
-      }
-      final commands = data['commands'] as List<dynamic>? ?? const [];
-      for (final entry in commands) {
-        final seq = entry['commandRevision'] as int;
-        if (_disposed || seq <= _commandRevision) continue;
-        // A pause is idempotent. Acknowledge it only on success so a
-        // transient failure can be retried on the next catalog refresh.
-        if (entry['command'] == 'pause') await pause();
-        _commandRevision = seq;
-        if (entry['command'] == 'toggle') await togglePlay();
-        if (entry['command'] == 'next') await next();
-      }
-      _kotobloomRaw = raw;
+      await _applyHostCommands(data);
       if (!_disposed) await _syncNowPlayingToHost(client);
     } on Object {
       // A restarting host can be temporarily unavailable. Keep the last catalog.
     } finally {
       _kotobloomLoading = false;
+    }
+  }
+
+  void _replaceHostLibrary(Map<String, dynamic> data) {
+    final rows = data['songs'] as List<dynamic>;
+    final external = <SirenSong>[
+      for (final row in rows)
+        if (row is Map<String, dynamic> && row['id'] is String)
+          SirenSong(
+            id: 'kotobloom:' + (row['id'] as String),
+            title: _text(row['title']),
+            artist: _text(row['artist']),
+            album: _text(row['album']),
+            albumId: '',
+            cover: _kotobloomResource('cover', row['id'] as String).toString(),
+            sourceUrl: '',
+            lyricUrl: '',
+            durationMs: _number(row['duration']),
+          ),
+    ];
+    final lists = data['playlists'] as List<dynamic>? ?? const [];
+    final encodedLists = jsonEncode(lists);
+    final bool catalogChanged = encodedLists != _savedListsJson ||
+        !_sameKotobloomSongs(external, _kotobloomSongs);
+    if (encodedLists != _savedListsJson) {
+      _hostLists.clear();
+      _hostPlaylists.clear();
+      for (final row in lists.whereType<Map<String,dynamic>>()) {
+        if (row['tracks'] is! List || row['id'] is! String) continue;
+        final id = "import:" + (row['id'] as String);
+        final ids = [for (final track in (row['tracks'] as List).whereType<String>()) 'kotobloom:$track'];
+        _hostLists[id] = ids;
+        _hostPlaylists.add(BasicLocalPlaylist(id: id, title: _text(row['name']), trackCount: ids.length));
+      }
+      _savedListsJson = encodedLists;
+    }
+    if (catalogChanged) {
+      final existing = _directory;
+      final previous = _selection;
+      _kotobloomSongs = external;
+      _applyKotobloomSongs();
+      if (previous != null && previous.id.startsWith('kotobloom:') &&
+          !_songById.containsKey(previous.id) && _phase == BasicPhase.library) {
+        _selection = null;
+        _listPosition = 0;
+        _song = null;
+      }
+      if (existing != null && existing.id == 'siren-all' &&
+          _catalogSongs.isNotEmpty) {
+        final current = _songById[previous?.id];
+        final index = current == null ? 0 : _catalogSongs.indexOf(current);
+        _directory = existing.copyWith(
+          songs: _catalogSongs,
+          ids: [for (final song in _catalogSongs) song.id],
+          cursor: _catalogSongs.length,
+          trackCount: _catalogSongs.length,
+          index: index,
+        );
+        if (current != null) {
+          _listPosition = index.toDouble();
+        } else if (_phase == BasicPhase.library) {
+          _song = _catalogSongs.first;
+          _selection = BasicSelection(kind: 'song', id: _song!.id);
+          _listPosition = 0;
+        }
+      }
+      _publish();
+    }
+  }
+
+  Future<void> _applyHostCommands(Map<String, dynamic> data) async {
+    final int revision = data['revision'] as int;
+    if (revision > _kotobloomRevision) {
+      _kotobloomRevision = revision;
+      final selected = _songById['kotobloom:' + (data['selected'] as String)];
+      if (selected != null) await openSong(selected);
+    }
+    final commands = data['commands'] as List<dynamic>? ?? const [];
+    for (final entry in commands) {
+      final seq = entry['commandRevision'] as int;
+      if (_disposed || seq <= _commandRevision) continue;
+      // A pause is idempotent. Acknowledge it only on success so a
+      // transient failure can be retried on the next catalog refresh.
+      if (entry['command'] == 'pause') await pause();
+      _commandRevision = seq;
+      if (entry['command'] == 'toggle') await togglePlay();
+      if (entry['command'] == 'next') await next();
     }
   }
 

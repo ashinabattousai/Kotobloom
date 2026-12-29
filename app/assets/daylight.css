@@ -181,7 +181,10 @@ body.reduce-transparency .drop-aperture,#app-sections:is([data-drop=idle],[data-
  box-shadow:1px 2px #dad2be,2px 4px #978977;
 }
 .embedded-glass #main .reading-library :is(.shelf-jacket .online-cover,.archive-volume-cover) {
- background-image:linear-gradient(90deg,#10141755,transparent 4%,#fcfaf028 6%,#0002 7%,transparent 9%);
+ /* The hinge ends 9% across the cover. Limit its paint to the binding and
+    retain the original stop positions instead of shading the rounded edge. */
+ background-image:linear-gradient(90deg,#10141755,transparent 40%,#fcfaf028 60%,#0002 70%,transparent 90%);
+ background-size:10% 100%;background-repeat:no-repeat;background-position:left top;
 }
 .embedded-glass #main .reading-library :is(.shelf-jacket,.archive-volume-label)::after {
  background:none;mask-image:none;

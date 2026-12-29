@@ -102,12 +102,19 @@ EDITS = {
             "    final theme = values['panel/kotobloomTheme'];\n"
             "    if (!mounted || theme == null) return;\n"
             "    final tape = values['panel/kotobloomTape'] ?? 'studio';\n"
-            """    setState(() {
+            """    final language = values['panel/kotoLang'] ?? 'zh';
+    final size = double.tryParse(values['panel/kotoSize'] ?? '') ?? 18.0;
+    final gap = double.tryParse(values['panel/kotoGap'] ?? '') ?? 20.0;
+    final translation = values['panel/kotoTranslation'] != 'false';
+    if (_hostDark == (theme == 'dark') && PortraitCanvas.tape == tape &&
+        PortraitCanvas.language == language && PortraitCanvas.lyricSize == size &&
+        PortraitCanvas.lyricGap == gap && PortraitCanvas.showTranslation == translation) return;
+    setState(() {
       PortraitCanvas.tape = tape;
-      PortraitCanvas.language = values['panel/kotoLang'] ?? 'zh';
-      PortraitCanvas.lyricSize = double.tryParse(values['panel/kotoSize'] ?? '') ?? 18;
-      PortraitCanvas.lyricGap = double.tryParse(values['panel/kotoGap'] ?? '') ?? 20;
-      PortraitCanvas.showTranslation = values['panel/kotoTranslation'] != 'false';
+      PortraitCanvas.language = language;
+      PortraitCanvas.lyricSize = size;
+      PortraitCanvas.lyricGap = gap;
+      PortraitCanvas.showTranslation = translation;
     });
 """
             "    final dark = theme == 'dark';\n"
@@ -143,6 +150,7 @@ EDITS = {
   static String label(String zh, String en, String ja) =>
       language == 'zh' ? zh : language == 'ja' ? ja : en;
   static int paperRgb(bool dark) => switch (tape) {
+    'lotm' => dark ? 0xff111b1e : 0xfff2e8d4,
     'p5r' => dark ? 0xff0b0709 : 0xfffff7f1,
     'p3r' => dark ? 0xff06123c : 0xffe4f8ff,
     'clubroom' => dark ? 0xff321d16 : 0xfffff2d9,
@@ -154,6 +162,7 @@ EDITS = {
     ((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255, 1,
   ];
   List<Object?> get highlight => rgb(switch (tape) {
+    'lotm' => dark ? 0xefd096 : 0x764525,
     'p5r' => dark ? 0xff5362 : 0xc5001a,
     'p3r' => dark ? 0x85faff : 0x0047c5,
     'clubroom' => dark ? 0xffdb9e : 0xa04d21,
@@ -354,7 +363,7 @@ def apply_kotobloom_catalog(checkout, edited):
             "  Uri? _kotobloomAddress;\n"
             "  HttpClient? _kotobloomClient;\n"
             "  Timer? _kotobloomTimer;\n"
-            "  String _kotobloomRaw = '';\n"
+            "  int _libraryVersion = 0;\n"
             "  String _savedListsJson = '';\n"
             "  final _hostLists = <String, List<String>>{};\n"
             "  final _hostPlaylists = <BasicLocalPlaylist>[];\n"

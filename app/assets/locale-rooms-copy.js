@@ -304,6 +304,12 @@ Navidrome 音源|Navidrome source|Navidrome音源
 addInterfaceCopy(`
 洛雪音源|LX Music source|LX Music音源
 洛雪自定义源|LX Music custom source|LX Musicカスタム音源
+仓库音源整合 · All in One|Combined source · All in One|統合音源 · All in One
+复制链接下载脚本，在「导入音源」中选择文件。已安装时可在「音源设置」里核对域名。|Copy the link to download the script, then select it in Import source. Review allowed domains in Source settings.|リンクからスクリプトを保存し、「音源をインポート」で選択してください。許可したドメインは音源設定で確認できます。
+脚本下载链接|Script download link|スクリプトのダウンロードリンク
+复制脚本链接|Copy script link|スクリプトのリンクをコピー
+已复制脚本链接|Script link copied|リンクをコピーしました
+请长按复制选中的链接|Press and hold to copy the selected link|選択したリンクを長押ししてコピーしてください
 导入音源|Import source|音源をインポート
 导入原始洛雪音源脚本后，可以播放已导入歌单中的曲目。|Import the original LX Music script to play tracks in imported playlists.|元のLX Music音源スクリプトを取り込むと、インポートしたプレイリストを再生できます。
 搜索已导入的洛雪歌曲|Search imported LX Music tracks|取り込んだLX Musicの曲を検索

@@ -126,7 +126,6 @@ function nav(to, restoring=false, studyTrack=false){
  const from=route, previousSection=document.body.dataset.section;
  if(from==='training'&&to!==from&&!saveTrainingNote())return;
  if(to==='music'&&!studyTrack&&native&&Android.hasEmbeddedRhine?.())to='rhine';
- if(from==='rhine'&&to!==from)Android.setRhinePanel(-1,false);
  const quickTools=$('.quick-tools');if(quickTools&&from!==to)quickTools.open=false;
  if(from==='games'&&to!==from)window.maskGameAccounts?.();
  if(from!=='book'&&to!==from&&openingBook)cancelBookSelection();
@@ -154,14 +153,18 @@ function nav(to, restoring=false, studyTrack=false){
  navigationVersion++;
  route=to;
  const resetScroll=scrollY!==0||scrollX!==0;
- const rendered=render();
- if(resetScroll)window.scrollTo(0,0);
- if(to==='lookup'){
-  window.LiquidGlass?.morphSearch(searchOrigin);
+ try{
+  const rendered=render();
+  if(resetScroll)window.scrollTo(0,0);
+  if(to==='lookup')window.LiquidGlass?.morphSearch(searchOrigin);
+  window.AppMotion?.navigate(from,to,previousSection!==document.body.dataset.section);
+  syncLessonPlayer();
+  return rendered;
+ }finally{
+  // Queue the native handoff after the destination and its transition exist.
+  // Do not wait for an async data source or a complete animation.
+  if(from==='rhine'&&route!=='rhine')leaveRhineRoom();
  }
- window.AppMotion?.navigate(from,to,previousSection!==document.body.dataset.section);
- syncLessonPlayer();
- return rendered;
 }
 function brandIcon(tape){
  const occult=tape==='lotm';
@@ -386,6 +389,7 @@ function useRestoredLearning(imported) {
  else render();
 }
 window.NativeEvent=(name,value)=>{
+ if(name==='themeCue'){PersonaUI.cueResult(value);return;}
  if(name==='rhineSearch'&&route==='rhine'&&!$('#modal').open){openMusicSearch();return;}
  if(name==='rhineSources' && route==='rhine' && !$('#modal').open){openRhineImports();return;}
  if(name==='rhineNow'){renderRhineIsland(value);return;}

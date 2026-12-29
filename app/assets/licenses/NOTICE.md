@@ -43,6 +43,7 @@ https://github.com/lxl66566/Japanese-Chinese-thesaurus
 
 - 外观设置可为日语和英语分别选用离线 Noto 字体。文件来自本机 Windows Fonts 中的 `NotoSansJP-VF.ttf`（2.04，© 2014–2021 Adobe）与 `NotoSerifJP-VF.ttf`（2.02，© 2017–2023 Adobe）。
 - `scripts/build_study_fonts.py` 从上述字体生成 400–700 可变字重 WOFF2，分别保留常用日语 JIS 字符或拉丁字母和音标选区。生成使用 Python 3.12、fontTools 4.68.0、Brotli 1.2.1。
+- 书架的首屏标题使用 `assets/font/shelf-serif.woff2`。`scripts/build_shelf_font.py` 从随包的 Noto Serif JP 可变字体提取内置书名所需字符，使用 SIL Open Font License 1.1。完整字库和许可保留在 `assets/font` 中。
 - 「灰雾之上」的固定标题和按钮使用 `assets/font/lotm-title.woff2`。`scripts/build_lotm_font.py` 以本机 NotoSerifSC-VF.ttf（2.02，© 2017–2023 Adobe）为源，沿用上述工具生成 400–700 字重的主题子集，许可见 `assets/font/noto-serif-OFL.txt`。
 - 字体及派生文件以 SIL Open Font License 1.1 提供，版权和许可见 `assets/font/noto-sans-OFL.txt` 与 `assets/font/noto-serif-OFL.txt`。[Noto Sans JP 许可](https://github.com/google/fonts/blob/main/ofl/notosansjp/OFL.txt) · [Noto Serif CJK 许可](https://github.com/notofonts/noto-cjk/blob/main/Serif/LICENSE)
 
@@ -177,6 +178,8 @@ Reader lookup tables are extracted, reordered, filtered and compressed from the 
 - General American IPA and OpenCC character conversion notices in reader-phonetics.txt.
 
 ## Optional Persona 5 Royal and Persona 3 Reload interface themes
+
+The six interface effects in `assets/ui-cues/` are original synthesized sounds. Rebuild or verify them with `scripts/make_theme_cues.py`. No recordings from the games are included. Custom clips selected on a device remain local to that installation.
 These are unofficial interface themes. The game names identify the design references. The standard distribution includes only the interface resources listed below. An optional personal build can display local static wallpapers. Wallpaper art © ATLUS © SEGA. Keep personal files and builds private. For the wallpaper collections see [Persona 5](https://atlus.com/persona5/sacWAHRDkr7rZwWQ/), [Persona 5 Strikers](https://atlus.com/persona-5-strikers-digital-wallpaper-collection/) and [Persona 3 Reload](https://p-ch.jp/news/15777/). The interface licenses below do not cover these images.
 
 - Adapted palette, clipped edges and motion ideas from Osama Alyousef's Persona5 Design System (MIT), https://github.com/osalyousef/Persona5-Design-System/blob/d1d9821fc7bae850cba5702faf8728591c32c4ba/tokens.css and Varad Dorle's Persona Portfolio (MIT), https://github.com/varaddorle007/persona-portfolio/blob/58eaa35981a6a23738e793c9deadbd8abe3240b4/css/style.css. See persona-design-MIT.txt.

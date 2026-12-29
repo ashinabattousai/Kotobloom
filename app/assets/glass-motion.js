@@ -57,7 +57,7 @@ const GlassMotion=(()=>{
  const instances=new WeakMap();
  const selected=el=>el.control?.checked||el.matches('[aria-current=page],[aria-pressed=true],.active');
  let tracking=null;
- function mount(bar,primary=false,prior=-1){
+ function mount(bar,primary=false,prior=-1,defer=false){
   if(instances.has(bar))return instances.get(bar);
   const items=()=>[...bar.querySelectorAll(primary?'label':':scope > button')];
   const active=()=>items().findIndex(selected);
@@ -109,7 +109,7 @@ const GlassMotion=(()=>{
    field.className='drop-field';
    field.append(sample);aperture.append(field);lens.append(aperture);
   }
-  function geometry(){
+  function measure(){
    const r=bar.getBoundingClientRect();
    if(!r.width||!r.height)return false;
    nodes=items();
@@ -120,14 +120,17 @@ const GlassMotion=(()=>{
    start=rects[0][axis]+rects[0][dim]/2;
    stride=rects[1][axis]+rects[1][dim]/2-start;
    if(stride<1)return false;
+   if(primary)return {box:r};
+   const first=nodes[0];
+   return {box:r,width:first.offsetWidth,height:first.offsetHeight,left:first.offsetLeft,top:first.offsetTop};
+  }
+  function place(box){
    if(!primary){
-    const first=nodes[0];
     orient(lens,vertical,rects[0].width,rects[0].height);
-    lens.style.width=first.offsetWidth+'px';lens.style.height=first.offsetHeight+'px';
-    lens.style.left=first.offsetLeft+'px';lens.style.top=first.offsetTop+'px';
+    lens.style.width=box.width+'px';lens.style.height=box.height+'px';
+    lens.style.left=box.left+'px';lens.style.top=box.top+'px';
    }
    bar.classList.toggle('fluid-column',vertical);
-   return true;
   }
   function paint(){
    const q=reduced()?0:press.x;
@@ -146,20 +149,23 @@ const GlassMotion=(()=>{
     lens.style.setProperty('transform',(vertical?'translateY(':'translateX(')+offset+')','important');
     return;
    }
-   const [sx,sy]=deform(lens,pos.v,q,vertical);
+   const persona=PersonaUI.enabled(document.body.dataset.tapeTheme);
+   // The graphic sliders have flat printed edges. Keep their position and
+   // spring, but avoid updating the glass texture and its inherited variables.
+   const [sx,sy]=persona?[1,1]:deform(lens,pos.v,q,vertical);
    lens.style.setProperty('transform',(vertical?'translateY(':'translateX(')+offset+') scale('+sx+','+sy+')','important');
    const power=clamp(q,0,1);
    if(focus){
     paintPairs();
     PersonaUI.track(pos.x,power);
    }
-   if(sample){
+   if(sample&&!persona){
     // Counter-scale around the optical centre. The centre magnifies gently
     // while the curved normal field compresses the text at either lip.
     // With clear glass the original letters remain visible. Only substitute
     // the refracted glyph when it fits completely inside the moving lens.
     const index=Math.round(pos.x);
-    const show=hold&&!PersonaUI.enabled(document.body.dataset.tapeTheme)&&power>.88&&Math.abs(pos.x-index)<.07&&Math.abs(pos.v)<.55;
+    const show=hold&&power>.88&&Math.abs(pos.x-index)<.07&&Math.abs(pos.v)<.55;
     sample.style.visibility=show?'visible':'hidden';
     for(const [i,node] of nodes.entries()){
      const opacity=show&&index===i?'0':'';
@@ -176,7 +182,7 @@ const GlassMotion=(()=>{
     if(n.style.scale!==zoom)n.style.scale=zoom;
    }
    // Native captions scale in place to avoid an SVG filter on every frame.
-   if(!embedded)window.LiquidGlass?.bend(lens,power,Math.min(1,Math.abs(pos.v)/8));
+   if(!embedded&&!persona)window.LiquidGlass?.bend(lens,power,Math.min(1,Math.abs(pos.v)/8));
   }
   // WebView can keep playing transform keyframes while it lays out the
   // bookcase or attaches Flutter. Sample the same damped springs once.
@@ -216,13 +222,19 @@ const GlassMotion=(()=>{
    lens.style.setProperty('--caustic','50%');
    lens.style.setProperty('--bow','0deg');
    const timing={duration:(keys.length-1)*12,fill:'both'};
-   const animation=lens.animate(keys,timing);
+   // Preserve the original 12 ms samples for interruption and re-grabbing.
+   // The printed labels only need every other pose, plus the exact end point.
+   const print=PersonaUI.enabled(document.body.dataset.tapeTheme);
+   const select=print?keys.map((_,i)=>i).filter(i=>!(i%2)||i===keys.length-1):null;
+   const framesFor=f=>select?select.map(i=>({...f(i),offset:i/(keys.length-1)})):states.map((_,i)=>f(i));
+   const animation=lens.animate(print?framesFor(i=>keys[i]):keys,timing);
    const companions=focus?PersonaUI.coast(states,timing):[];
    if(focus)for(const [i,pair] of pairs.entries()){
-    const frames=states.map(([x])=>pairFrame(i,x));
+    const frames=framesFor(j=>pairFrame(i,states[j][0]));
     if(frames.some(f=>f.transform!==frames[0].transform)){
-     companions.push(pair.animate(frames.map(({transform})=>({transform})),timing));
-     companions.push(captions[i].animate(frames.map(({opacity})=>({opacity})),timing));
+     companions.push(pair.animate(frames.map(({transform,offset})=>({transform,offset})),timing));
+     if(frames.some(f=>f.opacity!==frames[0].opacity))
+      companions.push(captions[i].animate(frames.map(({opacity,offset})=>({opacity,offset})),timing));
     }
    }
    coast={animation,states,companions};
@@ -274,12 +286,15 @@ const GlassMotion=(()=>{
      sample.children[i].dataset.caption=node.textContent;
    });
   }
-  function sync(){
+  function sync(box=primary?null:measure()){
    syncCaptions();
    const i=active();
    lens.hidden=i<0;
    if(i<0)return;
-   if(!primary&&!geometry())return;
+   if(!primary){
+    if(!box)return;
+    place(box);
+   }
    if(i===rest&&!hold){if(!raf&&!coast){paint();bar.dataset.drop='idle';}return;}
    rest=i;
    if(hold)return;
@@ -303,11 +318,14 @@ const GlassMotion=(()=>{
    return best;
   }
   function down(e){
-   if(!e.isPrimary||e.button!==0||tracking||e.target.closest('[data-room-view=import]')||!geometry())return;
+   if(!e.isPrimary||e.button!==0||tracking||e.target.closest('[data-room-view=import]'))return;
+   const box=measure();
+   if(!box)return;
+   place(box);
    interrupt();
    const p=vertical?e.clientY:e.clientX,t=(p-start)/stride;
    const near=nearest(p),pick=Math.abs(t-pos.x)<.51?pos.x:near;
-   hold={id:e.pointerId,p,offset:t-pick,box:bar.getBoundingClientRect(),
+   hold={id:e.pointerId,p,offset:t-pick,box:box.box,
     tap:focus&&e.pointerType==='touch'?e.target.closest('label')?.control:null};
    tracking=api;dragged=false;
    syncCaptions();
@@ -340,7 +358,10 @@ const GlassMotion=(()=>{
    if(!dragged&&valid&&tap&&!tap.checked)tap.click();
    queueMicrotask(()=>{if(bar.isConnected){pos.t=rest;wake();}});
   }
-  const api={sync,move,up,settle,resize(){if(geometry()){rest=Math.max(0,active());settle();}}};
+  const api={sync,measure,move,up,settle,resize(){
+   const box=measure();
+   if(box){place(box);rest=Math.max(0,active());settle();}
+  }};
   instances.set(bar,api);
   bar.addEventListener('pointerdown',down);
   bar.addEventListener('lostpointercapture',e=>{if(e.target===bar)up(e);});
@@ -348,7 +369,7 @@ const GlassMotion=(()=>{
    if(dragged&&e.detail){e.stopImmediatePropagation();e.preventDefault();dragged=false;}
   },true);
   if(primary){nodes=items();settle();}
-  else sync();
+  else if(!defer)sync();
   return api;
  }
  // Compositor releases have no frame callback to observe a preference change.
@@ -373,13 +394,16 @@ const GlassMotion=(()=>{
   scheduled=true;
   requestAnimationFrame(()=>{
    scheduled=false;
-   const seen=new Set();
+   // Mount all lenses before the first layout read. Interleaving new DOM
+   // children with measurements can invalidate the entire shelf per rail.
+   const seen=new Set(),bars=[];
    for(const el of document.querySelectorAll(secondary)){
     const key=el.classList[0]+(el.dataset.section||'');seen.add(key);
-    const current=instances.get(el);
-    if(current)current.sync();else mount(el,false,last.get(key));
+    bars.push(mount(el,false,last.get(key),true));
     last.set(key,[...el.querySelectorAll(':scope > button')].findIndex(selected));
    }
+   const boxes=bars.map(api=>api.measure());
+   bars.forEach((api,i)=>api.sync(boxes[i]));
    for(const k of last.keys())if(!seen.has(k))last.delete(k);
   });
  }

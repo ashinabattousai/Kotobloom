@@ -502,6 +502,36 @@ body[data-tape-theme=lotm] .lm-banner::before{
 .lm-banner .lm-book{margin-top:0}
 body[data-tape-theme=lotm] .lm-banner :is(.lm-coin,.lm-crest){color:#f5d797;width:23px;height:23px}
 body[data-tape-theme=lotm] #main .lm-books{background-position:center 11%}
+/* Give the reading action and interactive shelf the first screen. Keep the
+   library scene above it on portrait tablets, where both fit. */
+@media(max-width:719px) and (orientation:portrait),(min-width:720px) and (orientation:landscape){
+ body[data-tape-theme=lotm] #main .reading-library:has(> #recent-shelf:not([hidden]) .archive-stage){
+  display:flex;flex-direction:column;min-width:0
+ }
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header{order:-4}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query{order:-3}
+ body[data-tape-theme=lotm] #main .reading-library>#online-books-status{order:-2}
+ body[data-tape-theme=lotm] #main .reading-library>#recent-shelf{order:-1;width:100%}
+}
+@media(min-width:720px) and (orientation:landscape){
+ body[data-tape-theme=lotm].rhine-island #main .reading-library>#recent-shelf{
+  margin-bottom:calc(var(--rhine-height,54px) + 18px)
+ }
+}
+@media(max-width:719px) and (orientation:portrait) and (max-height:720px){
+ body[data-tape-theme=lotm][data-route=books] #main{padding-top:2px}
+ body[data-tape-theme=lotm][data-route=books][data-theme] #app-sections.fluid-rail{height:50px}
+ body[data-tape-theme=lotm][data-route=books] #main .archive-header{
+  min-height:44px;margin-block:0 4px
+ }
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header :is(.archive-icon,.novel-channel button){min-height:44px;height:44px}
+ body[data-tape-theme=lotm] #main .reading-library>.archive-header .novel-channel{padding:0}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query{min-height:44px;margin:0 0 5px}
+ body[data-tape-theme=lotm] #main .reading-library>.shelf-query input{min-height:42px;height:42px;padding-block:3px}
+ body[data-tape-theme=lotm] #main #recent-shelf .archive-carousel{gap:2px}
+ body[data-tape-theme=lotm] #main #recent-shelf .edition-actions button{min-height:44px;height:44px}
+ body[data-tape-theme=lotm] #main #recent-shelf .archive-carousel:not([data-shelf-size=single]) .edition-actions{padding-bottom:48px}
+}
 body[data-tape-theme=lotm] .lm-food{background-position:center 61%}
 body[data-tape-theme=lotm] .lm-games{background-position:center 47%}
 body[data-tape-theme=lotm] .lm-banner .lm-mini{

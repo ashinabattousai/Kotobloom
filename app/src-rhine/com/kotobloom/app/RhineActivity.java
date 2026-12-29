@@ -14,6 +14,7 @@ import org.json.JSONObject;
 import org.json.JSONException;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 /** Hosts the pinned player's window in Kotobloom's scroll-free record-room panel. */
@@ -36,6 +37,13 @@ public final class RhineActivity extends MainActivity {
     private boolean ready;
     private int lastTint;
     private boolean islandAllowed;
+    private long handoffSerial;
+    private boolean waitingForPage;
+    private final Runnable handoffDeadline = () -> {
+        if (!waitingForPage) return;
+        Log.i("RecordGL", "Page handoff fallback");
+        hideRecordRoom();
+    };
     // Only pre-initialize an existing user's last selected music room.
     // The window stays detached. No GL rack, audio focus or playback starts.
     @Override protected void prepareRecordControls(boolean night) {
@@ -85,8 +93,9 @@ public final class RhineActivity extends MainActivity {
         boolean entering = panelTop < 0 && top >= 0;
         String tape = startupTapeTheme();
         boolean themeChanged = this.dark != dark || !tape.equals(panelTape);
-        if (!themeChanged && top == panelTop && top < 0) return;
+        if (top < 0 && panelTop < 0) return;
         if (entering) {
+            cancelHandoff();
             ui.removeCallbacks(pauseHiddenPlayer);
             enteredAt = SystemClock.uptimeMillis();
             Log.i("RecordGL", "Enter ns=" + System.nanoTime());
@@ -95,7 +104,7 @@ public final class RhineActivity extends MainActivity {
         if (top < 0) {
             ui.removeCallbacks(open);
             ui.removeCallbacks(timeout);
-            hideRecordRoom();
+            handOffToPage();
             // Let the outgoing frame finish before pausing the Flutter isolate.
             if (player != null) ui.postDelayed(pauseHiddenPlayer, 480);
             restorePageTheme();
@@ -108,7 +117,7 @@ public final class RhineActivity extends MainActivity {
         this.dark = dark;
         panelTape = tape;
         if (entering) prepareRhineAudio();
-        if (entering || themeChanged) publishTheme();
+        if (themeChanged) publishTheme();
         if (resumed && (entering || themeChanged || panel == null)) {
             if (themeChanged && player != null) getLocalActivityManager().dispatchPause(false);
             activatePanel();
@@ -158,7 +167,38 @@ public final class RhineActivity extends MainActivity {
         });
     }
 
+    // Keep the last rack frame visible until WebView can draw its replacement.
+    // No GL loop or input ownership while waiting. The first acknowledgement
+    // can arrive after a second leave, so checking panelTop alone is unsafe.
+    private void handOffToPage() {
+        if (!ready || failed || !resumed || panel == null || !panel.isShown()
+                || !pageView().isAttachedToWindow()) {
+            hideRecordRoom();
+            return;
+        }
+        surface.activate(false);
+        panel.setLeaving(true);
+        waitingForPage = true;
+        long id = ++handoffSerial;
+        long start = SystemClock.uptimeMillis();
+        ui.postDelayed(handoffDeadline, 200);
+        pageView().postVisualStateCallback(id, new WebView.VisualStateCallback() {
+            @Override public void onComplete(long request) {
+                if (request != handoffSerial || !waitingForPage || isDestroyed()) return;
+                Log.i("RecordGL", "Page ready in " + (SystemClock.uptimeMillis() - start) + " ms");
+                hideRecordRoom();
+            }
+        });
+    }
+
+    private void cancelHandoff() {
+        ui.removeCallbacks(handoffDeadline);
+        waitingForPage = false;
+        if (panel != null) panel.setLeaving(false);
+    }
+
     private void hideRecordRoom() {
+        cancelHandoff();
         if (panel != null) panel.setVisibility(View.INVISIBLE);
         if (surface != null) {
             surface.setVisibility(View.INVISIBLE);
@@ -170,7 +210,7 @@ public final class RhineActivity extends MainActivity {
     private int transportColor() {
         switch (panelTape) {
             case "p5r": return dark ? 0x48a60018 : 0x44ff5364;
-            case "lotm": return dark ? 0x4b965123 : 0x48e8bd65;
+            case "lotm": return dark ? 0x30121e20 : 0x30debe81;
             case "p3r": return dark ? 0x4b003ca9 : 0x4866eeff;
             case "clubroom": return dark ? 0x23542e16 : 0x32ffd5a0;
             case "after-school": return dark ? 0x25382b68 : 0x37e3bbff;
@@ -182,7 +222,7 @@ public final class RhineActivity extends MainActivity {
     private void showPlayer() {
         if (panelTop < 0 || !resumed || panel != null || failed || isDestroyed()) return;
         try {
-            panel = new RecordPanel(this);
+            panel = new RecordPanel(this, () -> playThemeCue("tap"));
             surface = new RecordSurface(this, dark, this::showFrame,
                     () -> fail(new IllegalStateException("Record GL surface failed")));
             // Only the scene goes behind the WebView. Flutter must receive
@@ -324,6 +364,7 @@ public final class RhineActivity extends MainActivity {
 
     @Override protected void onPause() {
         resumed = false;
+        if (waitingForPage) hideRecordRoom();
         ui.removeCallbacks(open);
         ui.removeCallbacks(timeout);
         ui.removeCallbacks(pauseHiddenPlayer);
@@ -351,6 +392,7 @@ public final class RhineActivity extends MainActivity {
     }
 
     @Override protected void onDestroy() {
+        cancelHandoff();
         if (musicBridge != null) musicBridge.close();
         ui.removeCallbacksAndMessages(null);
         if (surface != null) pageRoot().removeView(surface);

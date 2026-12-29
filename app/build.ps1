@@ -94,7 +94,7 @@ if ($testSuffix) {
   $manifest = $testPackage
   $resourcePackage = @('--custom-package','com.kotobloom.app')
 }
-Run $aapt2 (@('link','-0','ogg','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
+Run $aapt2 (@('link','-0','ogg','-0','wav','-I',$androidJar,'--manifest',$manifest,'-A',(Join-Path $PSScriptRoot 'assets'),'--java',(Join-Path $Work 'gen'),'-o',(Join-Path $Work 'base.apk'),(Join-Path $Work 'resources.zip'))+$resourcePackage)
 $sourceRoots = @((Join-Path $PSScriptRoot 'src'), (Join-Path $Work 'gen'))
 $sources = @(Get-ChildItem -LiteralPath $sourceRoots -Recurse -Filter '*.java')
 if ($EmbeddedRhine) {

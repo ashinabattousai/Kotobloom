@@ -129,7 +129,7 @@ const MysteryUI=(()=>{
      cardBack.src=file('back');
      cardBack.decode().catch(()=>{});
    }
-   return button('card',`<span class="lm-picture"><img src="${file(i)}" alt="" width="450" height="800" decoding="sync" draggable="false"></span>`,
+   return button('card',`<span class="lm-picture"><img src="${file(i)}" alt="" width="450" height="800" decoding="async" draggable="false"></span>`,
      'lm-mini',`data-i="${i}" aria-label="翻看${names[i]}牌" aria-haspopup="dialog"`);
  }
  function moon(now){

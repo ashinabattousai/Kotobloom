@@ -7,20 +7,56 @@ try{
  if(['grid','archive','list'].includes(saved))archiveModes.shelf=saved;
 }catch{}
 const archiveSlots = 21;
+const compactShelf=matchMedia('(max-width:719px) and (orientation:portrait)');
 let activeArchive = null, archivePointer = null, ignoreArchiveClickUntil = 0;
+let preparedArchive = null;
 const archiveResize = new ResizeObserver(entries=>{
   const view=activeArchive;
   if (!view?.stage.isConnected) return;
   for (const {target,contentRect} of entries) {
     if (target!==view.stage) continue;
-    if(view.measuredWidth===contentRect.width)continue;
+    if(!contentRect.width)continue;
+    // Resolve the space left by real insets, text scaling and the floating dock
+    // after layout, once per size change. Never measure while swiping.
+    const sample=view.nodes.find(node=>!node.element.hidden)?.element;
+    const sampleHeight=sample?.offsetHeight;
+    if(!view.discovering&&compactShelf.matches&&view.books.length>1){
+      const dock=view.container.closest('.reading-library')?.querySelector('.archive-dock');
+      if(dock){
+        const player=document.querySelector('body.rhine-island #rhine-live');
+        const frameTop=view.stage.getBoundingClientRect().top+scrollY;
+        const dockTop=dock.getBoundingClientRect().top;
+        const lowerEdge=dockTop>frameTop?dockTop:Infinity;
+        const edge=player?Math.min(lowerEdge,player.getBoundingClientRect().top):lowerEdge;
+        const available=Number.isFinite(edge)?Math.floor(edge-frameTop-10):0;
+        const room=available>0?available:null;
+        if(room!==view.room){
+          view.room=room;
+          view.stage.style.setProperty('--shelf-room',room?room+'px':'');
+        }
+      }
+    }
+    if(view.measuredWidth===contentRect.width&&view.measuredHeight===contentRect.height)continue;
     view.measuredWidth=contentRect.width;
+    view.measuredHeight=contentRect.height;
     view.pitch=11+Math.max(14,Math.min(18,contentRect.width*.043));
-    view.coverWidth=Math.max(100,Math.min(128,contentRect.width*.32));
-    view.bookHeight=(view.coverWidth-20)*166/118+54;
+    // Read the resolved CSS size after layout, including short portrait screens.
+    view.bookHeight=sampleHeight||((Math.max(100,Math.min(128,contentRect.width*.32))-20)*166/118+54);
+    const compact=!view.discovering&&compactShelf.matches&&view.books.length>1;
+    view.coverWidth=view.books.length===1?view.bookHeight/1.45:Math.max(compact?56:0,(view.bookHeight-54)*118/166+20);
     paintArchive(view);
   }
 });
+// A height-only viewport resize can change the space above a fixed dock
+// without changing the previous book dimensions. Request a fresh measurement.
+function measureVisibleShelf(){
+  const stage=activeArchive?.stage;
+  if(stage?.isConnected&&!activeArchive.discovering){
+    archiveResize.unobserve(stage);
+    archiveResize.observe(stage);
+  }
+}
+window.addEventListener('resize',measureVisibleShelf);
 
 function archiveMode() {
   if(bookShelfTab==='shelf'&&shelfSearch.trim())return 'list';
@@ -86,17 +122,43 @@ function renderShelfGrid(container,books){
   let cursor=0;
   const paint=()=>{
     if(!grid.isConnected)return;
+    // The built-in shelf fits in one update. Splitting its ten covers across
+    // frames made Android repaint the full carousel on each insertion.
     const batch=window.Android?.startupInsets?10:24;
     const end=cursor===0&&shelfReturn?.y>60?books.length:cursor+batch;
     grid.insertAdjacentHTML('beforeend',books.slice(cursor,end).map(coverTile).join(''));
     cursor=end;
     if(cursor<books.length)requestAnimationFrame(paint);
   };
-  paint();
+  // Reserve space for the collection, then draw only if the user stays here.
+  // The observer reveals it immediately when scrolling past the carousel.
+  if(window.Android?.startupInsets&&container.id==='book-shelf-list'&&
+     archiveMode()==='archive'&&!shelfReturn&&books.length>4){
+    if(typeof IntersectionObserver!=='function'){requestAnimationFrame(paint);return;}
+    let timer,paintTimer;
+    const reveal=()=>{
+      clearTimeout(timer);
+      clearTimeout(paintTimer);
+      observer.disconnect();
+      grid.removeEventListener('focusin',reveal);
+      grid.classList.remove('shelf-below-fold');
+      if(!cursor)paint();
+    };
+    const observer=new IntersectionObserver(entries=>{
+      if(!grid.isConnected||entries.some(entry=>entry.isIntersecting))reveal();
+    });
+    grid.classList.add('shelf-below-fold');
+    grid.addEventListener('focusin',reveal);
+    observer.observe(grid);
+    timer=setTimeout(reveal,920);
+    // Don't parse a second copy of the covers on the animation's first frame.
+    paintTimer=setTimeout(paint,155);
+  }else paint();
 }
 
 function renderArchiveCollection(container,books,discovering) {
-  const view = activeArchive;
+  const view = activeArchive || preparedArchive;
+  preparedArchive=null;
   const current = view?.container===container && view.stage.isConnected;
   if(!discovering && books.length && archiveMode()==='grid'){
     if(current)stopArchiveAnimation(view);
@@ -123,6 +185,27 @@ function renderArchiveCollection(container,books,discovering) {
 
   stopArchiveAnimation(activeArchive || {});
   archiveResize.disconnect();
+  // #main was replaced by a different room. Reuse only its bounded carousel,
+  // never a search, another channel's discovery results or a live pointer.
+  // Reconcile the book objects, progress and ordering on every visit.
+  if(!discovering&&view&&!view.discovering&&!view.stage.isConnected&&
+     view.stage.parentElement?.classList.contains('archive-carousel')&&
+     view.web===webMode&&view.locale===document.documentElement.lang&&archivePointer?.view!==view){
+    view.pendingBooks=null;
+    view.position=Math.max(0,books.findIndex(book=>book.id===archiveSelection.shelf));
+    view.container=container;
+    container.replaceChildren(view.stage.parentElement);
+    activeArchive=view;
+    archiveResize.observe(view.stage);
+    setArchiveBooks(view,books);
+    return;
+  }
+  activeArchive=createArchiveView(container,discovering);
+  archiveResize.observe(activeArchive.stage);
+  setArchiveBooks(activeArchive,books);
+}
+
+function createArchiveView(container,discovering) {
   container.innerHTML = `<div class="archive-carousel">
     <button type="button" class="archive-stage" data-action="book-archive-cover">
       <span class="archive-deck" aria-hidden="true"></span>
@@ -155,12 +238,10 @@ function renderArchiveCollection(container,books,discovering) {
       author:element.querySelector('.archive-volume-author'),id:''
     };
   };
-  activeArchive = {container,stage,deck,makeVolume,nodes:[],discovering,books:[],position:0,
+  return {container,stage,deck,makeVolume,nodes:[],discovering,books:[],position:0,
     caption:container.querySelector('.archive-caption'),flip:container.querySelector('.archive-flip'),
     count:container.querySelector('output'),motion:0,target:null,infoIndex:-1,
-    pitch:27};
-  archiveResize.observe(stage);
-  setArchiveBooks(activeArchive,books);
+    pitch:27,web:webMode,locale:document.documentElement.lang};
 }
 
 function setArchiveBooks(view,books) {
@@ -171,6 +252,7 @@ function setArchiveBooks(view,books) {
   while(view.nodes.length>slots)view.nodes.pop().element.remove();
   while(view.nodes.length<slots)view.nodes.push(view.makeVolume());
   view.books=books;
+  view.deck.classList.toggle('paper-ready',!!shelfPaper?.naturalWidth&&!view.discovering);
   view.stage.parentElement.dataset.shelfSize=books.length===1?'single':books.length<7?'finite':'loop';
   if (changed) {
     view.position=Math.max(0,books.findIndex(book=>book.id===archiveSelection[bookShelfTab]));
@@ -211,8 +293,11 @@ function paintArchive(view,force=false,releasing=false) {
       element.dataset.lane=lane;
       element.style.zIndex=lane;
     }
-    if (node.id!==book.id || node.book!==book) {
+    if (node.id!==book.id || node.book!==book || node.label!==book.title ||
+        node.byline!==book.author || node.jacket!==book.jacket || node.index!==archiveIndex(lane,view.books.length)) {
       node.id=book.id;node.book=book;
+      node.label=book.title;node.byline=book.author;node.jacket=book.jacket;
+      node.index=archiveIndex(lane,view.books.length);
       element.dataset.binding=archiveBinding(book);
       element.style.setProperty('--cloth',bookCloth(book).tone);
       node.spine.lang=node.title.lang=node.author.lang=book.web?'zh-CN':'ja';
@@ -221,6 +306,17 @@ function paintArchive(view,force=false,releasing=false) {
       const face=element.querySelector('.archive-volume-cover');
       face.querySelector('.shelf-art')?.remove();
       if(book.jacket)face.insertAdjacentHTML('beforeend',shelfArt(book));
+      // Index the sheet by the jacket itself. Sorting by last read must
+      // never swap covers. The spine number stays separate and live.
+      const tile=book.jacket?.[4];
+      if(Number.isInteger(tile)&&tile>=0&&tile<9&&book.id==='shelf-demo-'+tile&&
+         readingBooks.includes(book)){
+        element.dataset.paper='';
+        element.style.setProperty('--paper-tile',(tile%3*50)+'% '+(Math.floor(tile/3)*50)+'%');
+      }else{
+        delete element.dataset.paper;
+        element.style.removeProperty('--paper-tile');
+      }
       element.classList.toggle('illustrated',!!book.jacket);
       node.title.textContent=book.title;
       node.author.textContent=book.author||'';
@@ -228,6 +324,13 @@ function paintArchive(view,force=false,releasing=false) {
       node.code.textContent='文庫  /  '+String(number).padStart(3,'0');
     }
     const distance=lane-view.position;
+    // Keep the raised jacket and its two neighbours fully responsive.
+    // Move the boundary only when a different book becomes the focus.
+    const side=Math.abs(lane-center)>1;
+    if(node.side!==side){
+      element.classList.toggle('side-jacket',side);
+      node.side=side;
+    }
     const weight=Math.abs(distance)<1.48 ? Math.cos(distance*Math.PI/2.96)**2 : 0;
     const lift=weight*weight*(3-2*weight);
     const cover=view.coverWidth||112, height=view.bookHeight||176;
@@ -235,7 +338,15 @@ function paintArchive(view,force=false,releasing=false) {
     const pull=solitary?0:cover*.84*weight*(1.24-.24*weight);
     const rail=Math.max(-7,Math.min(7,distance));
     const x=distance*pitch-pull*.66, y=rail*2.5+rail*rail*.45+pull*.30-(solitary?0:height*.60*lift);
-    element.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
+    // Leave one pitch of overscan on either side. The pool still keeps its
+    // complete loop, but offstage spines need no layout or GPU layer.
+    const limit=view.measuredWidth/2+pitch;
+    const offstage=loop&&(x>limit||x+cover+pitch < -limit);
+    if(element.hidden!==offstage)element.hidden=offstage;
+    if(node.x!==x||node.y!==y){
+      element.style.transform=`translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`;
+      node.x=x;node.y=y;
+    }
   }
   if(window.Android?.shelfTick && !force && (view.motion||archivePointer?.dragging) && view.lastTick!==undefined){
     const lane=view.position>=view.lastTick?Math.floor(view.position+.12):Math.ceil(view.position-.12);
@@ -245,6 +356,7 @@ function paintArchive(view,force=false,releasing=false) {
       if(now-(view.tickTime||0)>=65){view.tickTime=now;window.Android?.shelfTick?.();}
     }
   }else view.lastTick=center;
+  if(view===preparedArchive)return;
   // Keep the expensive, localized caption stable while swiping quickly.
   if(force || !(view.motion || archivePointer?.dragging) || performance.now()-(view.captionTime||0)>95){
     if(view.infoIndex!==archiveIndex(center,view.books.length))view.captionTime=performance.now();
@@ -432,8 +544,51 @@ function shelfCaption(book) {
   </div>`;
 }
 // A looping shelf reuses each painted jacket on two spines and in the grid.
-// Keep captions as real text and reuse the same vector image for all copies.
+// Captions are live text. Every copy of a jacket shares its source.
 const jacketImages=new WeakMap();
+// A single 3x sheet serves both the wide shelf and small side jackets.
+// Imported covers and a failed decode always use the responsive DOM version.
+let shelfPaper=null, paperPending=false;
+const paperLayout=matchMedia('(min-width:720px), (orientation:portrait)');
+function prepareShelfPaper(){
+  if(shelfPaper||paperPending||!paperLayout.matches||!window.Android?.startupInsets||document.hidden||
+     navigator.deviceMemory<4||!Image.prototype.decode||archiveMode()!=='archive'||
+     !readingBooks.some(book=>book.jacket))return;
+  const sheet=new Image();
+  paperPending=true;
+  sheet.decoding='async';
+  sheet.fetchPriority='low';
+  sheet.src='media/shelf-paper.png';
+  sheet.decode().then(()=>{
+    if(sheet.naturalWidth!==1008||sheet.naturalHeight!==2304)return;
+    shelfPaper=sheet;
+    const view=activeArchive;
+    if(view?.stage.isConnected&&!view.discovering&&!view.moving)view.deck.classList.add('paper-ready');
+    if(window.requestIdleCallback)requestIdleCallback(prepareStarterShelf);
+  }).catch(()=>{ /* Keep the live covers. */ }).finally(()=>{paperPending=false});
+}
+paperLayout.addEventListener?.('change',prepareShelfPaper);
+function prepareStarterShelf(){
+  if(activeArchive||preparedArchive||archivePointer||webMode||document.hidden||
+     (route!=='home'&&route!=='rhine')||bookShelfTab!=='shelf'||archiveMode()!=='archive'||
+     document.querySelector('dialog[open],.quick-tools[open]'))return;
+  // Build only the bundled row. No focus, observer, user imports, progress
+  // update or hidden copy of a live page. Normal entry reconciles the order.
+  const books=readingBooks.slice(0,10);
+  preparedArchive=createArchiveView(document.createElement('section'),false);
+  setArchiveBooks(preparedArchive,books);
+  // Prime shaping for the exact starter strings without painting a second
+  // shelf or asking for the full Japanese reader face.
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=1;
+  const ctx=canvas.getContext('2d');
+  if(ctx){
+    ctx.font='10px "Tape Shelf Serif",serif';
+    for(const book of books)ctx.measureText(book.title);
+    ctx.font='9px serif';
+    for(const book of books)ctx.measureText(book.author||'');
+  }
+}
 function jacketImage(jacket){
   if(jacketImages.has(jacket))return jacketImages.get(jacket);
   const [,light,rock,ink,scene]=jacket;
@@ -456,7 +611,8 @@ function jacketImage(jacket){
 }
 function shelfArt(book) {
   const [sky,light,,ink]=book.jacket;
+  const image=jacketImage(book.jacket);
   return `<span class="shelf-art" aria-hidden="true" style="--sky:${sky};--light:${light};--deep:${ink}">
-   <img src="${jacketImage(book.jacket)}" alt="" draggable="false">
+   <img src="${image}" alt="" decoding="async" draggable="false">
    <b lang="ja">${esc(book.title)}</b><em>${esc(book.author)}</em></span>`;
 }

@@ -19,6 +19,57 @@ def apply_room_ui(root, edited, pinned):
                 source = source.replace(old, new)
         edited[path] = source
 
+    # Preserve metrics and the upstream path parser. Most of the 4,028
+    # outlines never appear in a session. Creating every ui.Path during
+    # bootstrap monopolizes the merged Android platform / Flutter UI thread.
+    edit("hud/text/glyph_font",
+         ("/// The glyphs of one weight,", """// Keep advances available for layout without constructing a native path.
+final class _RoomGlyph implements Glyph {
+  _RoomGlyph(this.advance, this._commands);
+  @override
+  final double advance;
+  String? _commands;
+  late final SvgOutline _outline = _decode();
+
+  SvgOutline _decode() {
+    final result = parseSvgOutline(_commands!);
+    _commands = null;
+    return result;
+  }
+
+  @override
+  ui.Path get path => _outline.path;
+  @override
+  ui.Rect? get bounds => _outline.bounds;
+  @override
+  bool get hasOutline => bounds != null;
+}
+
+/// The glyphs of one weight,"""),
+         ("""          final outline = parseSvgOutline(raw['path']?.toString() ?? '');
+          glyphs[glyphEntry.key.toString()] = Glyph(
+            advance: _toDouble(raw['advance']),
+            path: outline.path,
+            bounds: outline.bounds,
+          );""", """          glyphs[glyphEntry.key.toString()] = _RoomGlyph(
+            _toDouble(raw['advance']), raw['path']?.toString() ?? '',
+          );"""))
+    edited[root / 'test/hud/kotobloom_glyph_test.dart'] = (
+        PARTS / 'glyph-test.dart.inc').read_text(encoding='utf-8')
+    # The paint stack only draws these paths. Cache common icon and control
+    # paths per player, excluding large artwork and bounding live path count.
+    edit("basic/basic_hud_resources",
+         ("  ui.Path? pathFor(String key) => key.isEmpty ? null : parseSvgPath(key);",
+          """  final _controlPaths = <String, ui.Path>{};
+  ui.Path? pathFor(String key) {
+    if (key.isEmpty) return null;
+    if (key.length > 768) return parseSvgPath(key);
+    final cached = _controlPaths[key];
+    if (cached != null) return cached;
+    if (_controlPaths.length >= 96) _controlPaths.remove(_controlPaths.keys.first);
+    return _controlPaths[key] = parseSvgPath(key);
+  }"""))
+
     palette = "import '../portrait/portrait_canvas.dart' show PortraitCanvas;\n"
     edit("hud/pages/chrome",
          ("import 'package:rhine_music_database/hud/protocol/hud_hit.dart';",
@@ -139,6 +190,19 @@ List<Object?> modalShellPanelColor({required bool dark, required bool tagged}) =
          ("0.169, 0.200, 0.173, 1", "1, 1, 1, .10"), ("0.898, 0.906, 0.855, 1", "1, 1, 1, .75"),
          ("    hudFill(sink, _accent, left, geometry.barTop, 3, kSearchPanelBarHeight);", ""))
     edit("hud/portrait/portrait_layout",
+         ("  c.commands.add(<Object?>['arc', cx, cy, 20, 0, math.pi * 2 - .02, 1.2, c.ink]);",
+          """  if (PortraitCanvas.themed) {
+    c.actionShape(Rect.fromLTWH(cx-20, cy-18, 40, 36), primary: true);
+  } else {
+    c.commands.add(<Object?>['arc', cx, cy, 20, 0, math.pi * 2 - .02, 1.2, c.ink]);
+  }"""),
+         ("cy - 7.5, size: 15, color: c.ink);",
+          "cy - 7.5, size: 15, color: PortraitCanvas.themed ? PortraitCanvas.controlInk(true) : c.ink);"),
+         ("  c.fill(cover, c.surface);", """  c.fill(cover, c.surface);
+  if (PortraitCanvas.themed && player.cover.isEmpty) {
+    c.fill(cover, PortraitCanvas.controlFill(false));
+    c.icon('queue', 28, top + 23, size: 18, color: PortraitCanvas.controlInk(false));
+  }"""),
          ("  c.fill(Rect.fromLTWH(0, top, w * player.fraction, 2), c.amber);",
           "  if (player.hasTrack) c.fill(Rect.fromLTWH(0, top, w * player.fraction, 2), c.amber);"))
     edit("hud/modals/playlist_picker", ("RHINE LAB / MUSIC DATABASE / $_category", ""))
@@ -153,8 +217,41 @@ List<Object?> modalShellPanelColor({required bool dark, required bool tagged}) =
     edit("hud/portrait/portrait_pages_queue", ("ON AIR / 当前歌曲", "当前歌曲"),
          ("PLAYBACK MODE / 播放模式", "播放模式"), ("OUTPUT / 音量", "音量"))
     edit("hud/portrait/portrait_canvas",
-         ("  static int paperRgb", """  static String roundedPanel(double x, double y, double w, double h, double r) {
+         ("import 'dart:math' as math;", "import 'dart:math' as math;\nimport 'package:flutter/widgets.dart' show StringCharacters;"),
+         (("    String value = interfaceText(v);", "    commands.add(<Object?>['text', value, x, y, size, weight, 0, color ?? ink]);"),
+          "    final value = fitText(interfaceText(v), limit, size, weight);\n"),
+         ("    ink = rgb(dark ? 0xf7faff : 0x112334);", """    ink = rgb(switch(tape) {
+      'lotm' => dark ? 0xffefd7 : 0x261b14,
+      'p3r' => dark ? 0xeefeff : 0x001750,
+      'p5r' => dark ? 0xfff9f6 : 0x10080a,
+      _ => dark ? 0xf7faff : 0x112334,
+    });"""),
+         ("    muted = rgb(dark ? 0xc9d6de : 0x425569);", """    muted = rgb(switch(tape) {
+      'lotm' => dark ? 0xd1c6b3 : 0x65503b,
+      'p3r' => dark ? 0xc2e4ff : 0x244678,
+      'p5r' => dark ? 0xf5caca : 0x572c39,
+      _ => dark ? 0xc9d6de : 0x425569,
+    });"""),
+         ("    fill(r, primary ? amber : (selected ? raised : surface));",
+          """    if (themed) {
+      actionLabel(r, title, action, primary: primary || selected);
+      return;
+    }
+    fill(r, primary ? amber : (selected ? raised : surface));"""),
+         ("  void chip(Rect r, String title, String action, {bool selected = false}) {", """  void chip(Rect r, String title, String action, {bool selected = false}) {
+    if (themed) {
+      actionLabel(r, title, action, primary: selected, size: 11);
+      return;
+    }"""),
+         ("    icon(iconName, 20, y + 24);",
+          "    icon(iconName, 20, y + 24, color: themed ? highlight : ink);"),
+         ("  static int paperRgb", (PARTS / 'persona-controls.dart.inc').read_text(encoding='utf-8') + """
+  static String roundedPanel(double x, double y, double w, double h, double r) {
     final right=x+w,bottom=y+h;
+    if (themed) {
+      if (r >= h * .4) return controlPath(x, y, w, h);
+      r = red ? 0.0 : math.min(r, 7.0);
+    }
     return 'M ${x+r} $y L ${right-r} $y Q $right $y $right ${y+r} '
         'L $right ${bottom-r} Q $right $bottom ${right-r} $bottom '
         'L ${x+r} $bottom Q $x $bottom $x ${bottom-r} '

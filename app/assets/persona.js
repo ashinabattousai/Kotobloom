@@ -48,9 +48,11 @@ const PersonaUI=(()=>{
  }
  function wallpaperChoices(box,theme){
   const examples=document.documentElement.hasAttribute('data-has-examples')&&window.Android?.previewMediaExamples;
-  box.classList.toggle('wallpaper-preview',Boolean(enabled(theme)&&(wallpaperRoot||examples)));
+  const cues=window.Android?.themeCueSettings;
+  box.classList.toggle('wallpaper-preview',Boolean(enabled(theme)&&(wallpaperRoot||examples||cues)));
   if(!enabled(theme))return;
   if(wallpaperRoot)appendWallpaperPicker(box,theme);
+  if(cues)appendCuePicker(box,theme);
   if(examples){
    const open=document.createElement('button');
    open.type='button';open.className='btn secondary media-examples';
@@ -58,6 +60,55 @@ const PersonaUI=(()=>{
    open.onclick=()=>Android.previewMediaExamples(theme,document.body.dataset.theme==='dark');
    box.append(open);
   }
+ }
+ const cueTypes=['tap','switch','back'];
+ function cue(type){
+  if(enabled(tape)&&!document.hidden)window.Android?.playThemeCue?.(type);
+ }
+ function appendCuePicker(box,theme){
+  const panel=document.createElement('details');
+  panel.className='persona-audio';
+  const t=localeText;
+  const label=t('界面音效','Interface sounds','操作音');
+  const levels=[t('关闭','Off','オフ'),t('轻','Soft','小'),t('中','Medium','中'),t('强','Loud','大')];
+  const names=[t('点按','Tap','タップ'),t('切换','Switch','切り替え'),t('返回','Back','戻る')];
+  const bits=Android.themeCueSettings(theme);
+  function paint(value){
+   const level=value&3;
+   panel.innerHTML='<summary><span>'+label+'</span><strong>'+levels[level]+'</strong></summary>'+
+    '<div class="cue-levels" role="group" aria-label="'+label+'">'+levels.map((name,i)=>
+     '<button type="button" data-level="'+i+'" aria-pressed="'+(level===i)+'">'+name+'</button>').join('')+'</div>'+
+    (level?cueTypes.map((type,i)=>{
+     const custom=Boolean(value&(4<<i));
+     return '<div class="cue-row"><button type="button" data-listen="'+type+'">'+icon('sound',16)+names[i]+'</button>'+
+      '<button type="button" data-pick="'+type+'">'+(custom?t('更换','Change','変更'):t('导入','Import','追加'))+'</button>'+
+      (custom?'<button type="button" data-reset="'+type+'">'+t('用内置','Default','標準')+'</button>':'')+'</div>';
+    }).join('')+'<small>'+t('点名称试听。导入上限 2 秒、1 MB。','Tap a name to preview. Import clips up to 2 s and 1 MB.','名前をタップして試聴。2 秒、1 MB 以内の音声を追加できます。')+'</small>':'');
+  }
+  panel.onclick=e=>{
+   const b=e.target.closest('button');
+   if(!b||document.body.dataset.tapeTheme!==theme)return;
+   const {listen,level,pick,reset}=b.dataset;
+   if(listen)cue(listen);
+   if(level!==undefined){
+    Android.setThemeCueVolume(Number(level));
+    paint((Android.themeCueSettings(theme)&~3)|Number(level));
+    panel.querySelector('[data-level="'+level+'"]').focus({preventScroll:true});
+   }
+   if(pick)Android.pickThemeCue(pick);
+   if(reset)Android.resetThemeCue(reset);
+  };
+  panel.refresh=()=>paint(Android.themeCueSettings(theme));
+  paint(bits);
+  box.append(panel);
+ }
+ function cueResult(result){
+  document.querySelector('.persona-audio')?.refresh();
+  const t=localeText;
+  toast(result==='saved'?t('已应用自选音效','Custom sound applied','操作音を変更しました'):
+   result==='default'?t('已恢复内置音效','Default sound restored','標準の操作音に戻しました'):
+   result==='picker'?t('无法打开文件选择器','Cannot open file picker','ファイルを選択できません'):
+   t('请选不超过 2 秒、1 MB 的可播放短音效','Use a playable clip up to 2 s and 1 MB','2 秒、1 MB 以内の再生可能な音声を選んでください'));
  }
  function appendWallpaperPicker(box,theme){
   const choices=wallpapers[theme];
@@ -128,7 +179,13 @@ const PersonaUI=(()=>{
  }
  function coast(states,timing){
   if(!depth||reduce.matches)return [];
-  const poses=states.map(([x,,pressure])=>pose(x,pressure));
+  // The large background moves much less than the rail. End points and
+  // four intermediate poses keep the same spring without dozens of keyframes.
+  const last=states.length-1;
+  const poses=Array.from({length:Math.min(states.length,6)},(_,i)=>{
+   const [x,,pressure]=states[Math.round(last*i/Math.max(1,Math.min(5,last)))];
+   return pose(x,pressure);
+  });
   return [orbit,beam].map((node,index)=>node.animate(poses.map(frame=>({transform:frame[index]})),timing));
  }
  function handles(node){
@@ -172,6 +229,14 @@ const PersonaUI=(()=>{
   }
   document.addEventListener('click',e=>{
    if(e.detail===0&&e.isTrusted){begin(e);release(false)}
+   if(!e.isTrusted)return;
+   const el=e.target.closest('button,summary,a[href],[role=button]');
+   if(!el||el.matches(':disabled,[aria-disabled=true]')||
+      el.closest('#app-sections,.persona-audio,.archive-stage,.album-rack,.watching-anime,.theater-immersive'))return;
+   const action=el.dataset.action||'';
+   if(/(^|-)(close|back|cancel)(-|$)/.test(action)||el.matches('.close,.dialog-close'))cue('back');
+   else if(el.closest('.fluid-rail,#nav,.room-nav')||action==='nav')cue('switch');
+   else cue('tap');
   },opts);
   // A focus change *between* controls must not cancel the new press.
   window.addEventListener('blur',reset,{signal:controller.signal});
@@ -198,7 +263,7 @@ const PersonaUI=(()=>{
   impact.innerHTML='<i></i><b></b><em></em>';
   (node.closest('dialog[open]')||document.body).append(impact);
   animate(impact,[{scale:.25,opacity:0},{scale:1,opacity:1}],110);
-  animate(beam.firstElementChild,[{translate:'-12% 0',opacity:.26},{translate:'3% 0',opacity:.93},{translate:'0 0',opacity:1}],red?250:420);
+  if(!node.closest('#app-sections'))animate(beam.firstElementChild,[{translate:'-12% 0',opacity:.26},{translate:'3% 0',opacity:.93},{translate:'0 0',opacity:1}],red?180:235);
   if(node.classList.contains('typing-entry')){
    animate(node.parentNode.querySelector('.persona-piece'),red?
     [{scale:1},{scale:1.12,rotate:'-5deg'},{scale:1,rotate:'0deg'}]:
@@ -214,11 +279,11 @@ const PersonaUI=(()=>{
   if(cancel||reduce.matches||document.hidden){impact?.remove();impact=null;return}
   if(target.isConnected){
    const recoil=red?{scale:'1.05',rotate:'1.4deg',translate:'-1px -1px'}:{scale:'1.025',rotate:'0deg',translate:'0 -1px'};
-   animate(target,[pose,{...recoil,offset:.58},rest],red?215:345);
+   animate(target,[pose,{...recoil,offset:.58},rest],red?160:195);
   }
   const burst=impact;
   if(!burst)return;
-  const duration=red?285:435;
+  const duration=red?208:245;
   const a=animate(burst,[{opacity:1,scale:.68},{opacity:.94,scale:1,offset:.4},{opacity:0,scale:red?1.2:1.46}],duration);
   for(const [i,child] of Array.from(burst.children).entries()){
    const end=red?['-29px 12px','24px -16px','12px -13px'][i]:['0 0','0 0','12px -19px'][i];
@@ -261,7 +326,7 @@ const PersonaUI=(()=>{
    slide(paper,side,-8,0);
    slide(tape,-side,-5,39);
    play(star,[{transform:'rotate(-55deg) scale(.05)',opacity:0},{transform:'rotate(14deg) scale(1.15)',opacity:1,offset:.29},
-    {transform:'rotate(7deg) scale(1)',opacity:1,offset:.67},{transform:'rotate(42deg) scale(0)',opacity:0}],440,95,'linear');
+    {transform:'rotate(7deg) scale(1)',opacity:1,offset:.67},{transform:'rotate(42deg) scale(0)',opacity:0}],ms*.71,ms*.15,'linear');
    title.replaceChildren(...Array.from(word,letter=>{
     const tile=document.createElement('span');
     tile.textContent=letter;
@@ -269,11 +334,11 @@ const PersonaUI=(()=>{
    }));
    for(const [i,tile] of Array.from(title.children).entries()){
     const tilt=i%2?-1:1;
-    const lag=76+18*(back?word.length-1-i:i);
+    const lag=ms*(.1+.18*(back?word.length-1-i:i)/Math.max(word.length,1));
     play(tile,[{transform:'translateY('+(tilt*82)+'%) rotate('+(tilt*18)+'deg) scale(1.44)',opacity:0},
      {transform:'translateY(0) rotate(0) scale(.93)',opacity:1,offset:.24},
      {transform:'none',opacity:1,offset:.34},{transform:'none',opacity:1,offset:.73},
-     {transform:'translateY('+(-tilt*46)+'%) scale(.8)',opacity:0}],ms-lag-44,lag,'linear');
+     {transform:'translateY('+(-tilt*46)+'%) scale(.8)',opacity:0}],ms*.95-lag,lag,'linear');
    }
   }else{
    // The clock stays centred as the water rises. A separate ring expands
@@ -291,10 +356,10 @@ const PersonaUI=(()=>{
     {transform:'scale(1) rotate('+(-sign*12)+'deg)',opacity:1,offset:.49},
     {transform:'scale(1.17) rotate('+(sign*27)+'deg)',opacity:0}],ms,0,'ease-out');
    play(foam,[{transform:'translateY('+(sign*38)+'%)',opacity:0},{opacity:1,offset:.32},
-    {transform:'translateY('+(-sign*50)+'%)',opacity:0}],ms-55,55,'ease-out');
+    {transform:'translateY('+(-sign*50)+'%)',opacity:0}],ms*.93,ms*.07,'ease-out');
    play(title,[{transform:'translateY('+(sign*66)+'%)',opacity:0},{transform:'translateY(2%)',opacity:1,offset:.32},
     {transform:'translateY(-3%)',opacity:1,offset:.68},{transform:'translateY('+(-sign*40)+'%)',opacity:0}],
-    ms-145,100,'cubic-bezier(.24,.54,.34,.95)');
+    ms*.83,ms*.11,'cubic-bezier(.24,.54,.34,.95)');
   }
  }
  function transition(from,to,changed,running){
@@ -304,22 +369,24 @@ const PersonaUI=(()=>{
   const reverse=window.AppMotion.back;
   const routeName=names[to];
   const major=changed||to==='settings'||from==='settings'||to==='theater'||to==='rhine'||(from==='theater'&&to==='music');
+  const crossRoom=changed||to==='theater'||to==='rhine'||from==='theater'||from==='rhine';
   if(major&&from){
    stageCut(routeName||names[document.body.dataset.section]||'',reverse,play);
-   play(ring,red?[{rotate:'-36deg',scale:.63},{rotate:'6deg',scale:1.07},{rotate:'0deg',scale:1}]:
-    [{rotate:'-100deg',scale:.75},{rotate:'0deg',scale:1}],red?380:760);
+   if(!crossRoom)play(ring,red?[{rotate:'-36deg',scale:.63},{rotate:'6deg',scale:1.07},{rotate:'0deg',scale:1}]:
+    [{rotate:'-64deg',scale:.85},{rotate:'0deg',scale:1}],red?285:405);
   }
   const active=document.querySelector('#app-sections input:checked+label svg');
   if(changed)play(active,red?[{scale:.55,rotate:'-18deg'},{scale:1.28,rotate:'7deg'},{scale:1,rotate:'0deg'}]:
-   [{scale:.72,translate:'0 5px'},{scale:1.13,translate:'0 -2px'},{scale:1,translate:'0 0'}],red?225:390,105);
+   [{scale:.72,translate:'0 5px'},{scale:1.13,translate:'0 -2px'},{scale:1,translate:'0 0'}],red?152:184,24);
   if(to==='rhine'||to==='theater'||(from==='theater'&&to==='music'))return major;
   const main=document.querySelector('#main');
   const title=main?.querySelector('.welcome-strip,.archive-header,.food-heading,.game-hub h1,.record-header,.page-title,.section-head h2');
-  const artwork=main?.querySelector('.reading-library .archive-stage,.intake-card,.library-mast .archive-caption,.arcade-machine');
-  const lead=major&&from?(red?175:245):0;
+  // The shelf is already an interactive scene. Keep it painted and stationary.
+  const artwork=main?.querySelector('.intake-card,.library-mast .archive-caption,.arcade-machine');
+  const lead=major&&from?(crossRoom?15:72):0;
   const enter=red?[{translate:reverse?'28px -5px':'-28px 5px',opacity:.18},{translate:'4px -1px',opacity:1,offset:.65},{translate:'0 0'}]:
    [{opacity:.12,translate:reverse?'-16px 12px':'18px -12px'},{opacity:1,translate:'0 0'}];
-  play(title,enter,red?225:360,lead);
+  play(title,enter,red?160:194,lead);
   play(artwork,red?[{translate:'-24px 3px',rotate:'-3deg'},{translate:'4px 0',rotate:'1deg',offset:.62},{translate:'0 0',rotate:'0deg'}]:
     [{opacity:.25,translate:'0 18px'},{opacity:1,translate:'0 0'}],red?260:420,lead+35);
   const poster=main?.querySelector('.persona-poster');
@@ -331,12 +398,12 @@ const PersonaUI=(()=>{
    main.querySelectorAll('.poster-type > *').forEach((node,i)=>play(node,
     [{opacity:.05,translate:red?'20px 10px':'0 18px'},{opacity:1,translate:'0 0'}],red?175:310,lead+35+i*24));
   }
-  const row=main?.querySelector('.tape-trio,.edition-actions,.food-actions,.arcade-empty,.settings-fields');
+  const row=main?.querySelector('.tape-trio,.food-actions,.arcade-empty,.settings-fields');
   if(row)Array.from(row.children).filter(n=>n.matches('button,.settings-field')).slice(0,4).forEach((node,i)=>{
    play(node,red?[{translate:'-16px 6px',opacity:.25},{translate:'0 0',opacity:1}]:
     [{translate:'0 12px',opacity:.15},{translate:'0 0',opacity:1}],red?175:285,lead+70+i*32);
   });
   return Boolean(major||title||artwork||poster||row);
  }
- return {enabled,date,poster,lettering,transition,track,coast,scene,handles,wallpaperChoices,wallpaperOptions};
+ return {enabled,date,poster,lettering,transition,track,coast,scene,handles,wallpaperChoices,wallpaperOptions,cue,cueResult};
 })();

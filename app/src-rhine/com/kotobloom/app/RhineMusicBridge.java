@@ -37,6 +37,8 @@ final class RhineMusicBridge implements Closeable {
     private final java.util.function.Consumer<String> openSources;
     private String requested = "";
     private long revision;
+    private String lastTracks, lastLists;
+    private long libraryVersion;
 
     RhineMusicBridge(Context context, MusicLibraryBridge library, NowPlayingListener playback, java.util.function.Consumer<String> openSources) throws IOException {
         this.openSources = openSources;
@@ -77,23 +79,29 @@ final class RhineMusicBridge implements Closeable {
         commandRevision++;
     }
 
-    private byte[] snapshot(long ack) throws Exception {
-        JSONArray songs = new JSONArray();
-        for (MusicCatalog.Song song : catalog.list()) {
-            if (!SirenMusic.owns(song)) songs.put(song.json());
-        }
+    // The player checks for changes on resume and every two seconds. Compare
+    // the immutable preference strings before doing any JSON or URI work.
+    // The generation belongs to this private bridge, never to a disk cache.
+    private byte[] snapshot(long ack, long seen, long selected) throws Exception {
+        String tracks = catalog.encodedTracks();
         String lists = context.getSharedPreferences("music-playlists", Context.MODE_PRIVATE)
                 .getString("lists", "[]");
-        JSONArray playlists;
-        try { playlists = new JSONArray(lists); }
-        catch (org.json.JSONException badLists) { playlists = new JSONArray(); }
-        JSONObject result = new JSONObject().put("songs", songs).put("playlists", playlists);
+        JSONObject result = new JSONObject();
+        boolean includeLibrary;
         synchronized (this) {
+            if (!tracks.equals(lastTracks) || !lists.equals(lastLists)) {
+                lastTracks = tracks;
+                lastLists = lists;
+                libraryVersion++;
+            }
             long seq = commandRevision - commands.size();
             while (!commands.isEmpty() && seq < ack) {
                 commands.removeFirst();
                 seq++;
             }
+            includeLibrary = seen != libraryVersion;
+            if (!includeLibrary && selected == revision && commands.isEmpty()) return null;
+            result.put("libraryVersion", libraryVersion);
             JSONArray pending = new JSONArray();
             for (String command : commands) {
                 pending.put(new JSONObject().put("command", command).put("commandRevision", ++seq));
@@ -101,6 +109,16 @@ final class RhineMusicBridge implements Closeable {
             result.put("selected", requested).put("revision", revision)
                     .put("command", commands.isEmpty() ? "" : commands.getLast())
                     .put("commandRevision", commandRevision).put("commands", pending);
+        }
+        if (includeLibrary) {
+            JSONArray songs = new JSONArray();
+            for (MusicCatalog.Song song : MusicCatalog.decodeTracks(tracks)) {
+                if (!SirenMusic.owns(song)) songs.put(song.json());
+            }
+            JSONArray playlists;
+            try { playlists = new JSONArray(lists); }
+            catch (org.json.JSONException badLists) { playlists = new JSONArray(); }
+            result.put("songs", songs).put("playlists", playlists);
         }
         return result.toString().getBytes(StandardCharsets.UTF_8);
     }
@@ -178,8 +196,16 @@ final class RhineMusicBridge implements Closeable {
                 return;
             }
             if (path.equals("/" + key + "/catalog")) {
-                String ack = android.net.Uri.parse(request[1]).getQueryParameter("ack");
-                bytes(out, "application/json", snapshot(head || ack == null ? 0 : Long.parseLong(ack)), head);
+                android.net.Uri query = android.net.Uri.parse(request[1]);
+                String ack = query.getQueryParameter("ack"), seen = query.getQueryParameter("seen");
+                String selected = query.getQueryParameter("selection");
+                byte[] data = snapshot(head || ack == null ? 0 : Long.parseLong(ack),
+                        head || seen == null ? 0 : Long.parseLong(seen),
+                        selected == null ? -1 : Long.parseLong(selected));
+                if (data == null) {
+                    headers(out, "204 No Content", "application/json", -1, null);
+                    out.flush();
+                } else bytes(out, "application/json", data, head);
                 return;
             }
             if (!head && (path.equals("/" + key + "/sources") || path.equals("/" + key + "/search"))) {
