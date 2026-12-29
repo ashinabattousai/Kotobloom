@@ -40,7 +40,7 @@ node app/scripts/test.cjs
 
 修改固定标题时，可用 Python 3.12、fonttools 4.68.0 和 brotli 1.2.1 运行 `python app/scripts/build_lotm_font.py --font-dir <字体目录>`。字体目录应含 OFL 授权的 `NotoSerifSC-VF.ttf`。授权说明见 [NOTICE](../app/assets/licenses/NOTICE.md)。提交生成的 `lotm-title.woff2` 即可离线使用，打包无需系统字体。
 
-Android 预览版使用包名 `com.kotobloom.app.theaterpreview`，版本 0.799.904，arm64-v8a，最低 API 28。按[合并版构建步骤](theater.md#主分支合并版构建)重建 Flutter 控件并复用 799871 的唱片模型。个人壁纸只用于个人预览包。构建公共版本时省略 `-PersonalWallpapers`，另行确认牌面及素材授权。
+Android 预览版使用包名 `com.kotobloom.app.theaterpreview`，版本 0.799.905，arm64-v8a，最低 API 28。按[合并版构建步骤](theater.md#主分支合并版构建)重建 Flutter 控件并复用 799871 的唱片模型。个人壁纸只用于个人预览包。构建公共版本时省略 `-PersonalWallpapers`，另行确认牌面及素材授权。
 
 ## 牌面与场景来源
 

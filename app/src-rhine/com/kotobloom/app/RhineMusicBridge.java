@@ -56,9 +56,6 @@ final class RhineMusicBridge implements Closeable {
 
     synchronized void select(String id) {
         if (!MusicCatalog.validId(id)) return;
-        // The catalog applies selection before commands. A newer explicit
-        // song choice must not be paused by an older, still pending request.
-        if ("pause".equals(commands.peekFirst())) commands.removeFirst();
         requested = id;
         revision++;
     }
@@ -67,15 +64,6 @@ final class RhineMusicBridge implements Closeable {
         if (!command.equals("toggle") && !command.equals("next")) return;
         if (commands.size() >= 16) return;
         commands.addLast(command);
-        commandRevision++;
-    }
-
-    synchronized void requestPause() {
-        // Supersede queued transport actions, even if the island queue is full.
-        // Keep increasing the revision so an in-flight acknowledgement cannot discard this pause.
-        requested = "";
-        commands.clear();
-        commands.addLast("pause");
         commandRevision++;
     }
 

@@ -7,7 +7,6 @@ param(
     [Parameter(Mandatory)][string]$FlutterLibrary,
     [string]$Base = (Join-Path $PSScriptRoot '../outputs/Kotobloom-Rhine-Native-799871.apk'),
     [string]$PersonalWallpapers,
-    [string]$MediaExamples,
     [string]$Python = 'python',
     [string]$Work = (Join-Path ([IO.Path]::GetTempPath()) 'kotobloom-theater-rhine'),
     [string]$Output = (Join-Path $PSScriptRoot '../outputs/Kotobloom-Theater.apk')
@@ -24,9 +23,6 @@ if ($LASTEXITCODE) { throw 'Android host build failed' }
 $flutterArgs = @('--flutter-library', (Resolve-Path -LiteralPath $FlutterLibrary).Path)
 if ($PersonalWallpapers) {
     $flutterArgs += @('--personal-wallpapers', (Resolve-Path -LiteralPath $PersonalWallpapers).Path)
-}
-if ($MediaExamples) {
-    $flutterArgs += @('--media-examples', (Resolve-Path -LiteralPath $MediaExamples).Path)
 }
 & $Python (Join-Path $PSScriptRoot 'scripts/package_rhine_preview.py') --theater-base $Base --record-library $renderer --artifact $Artifact --apktool $Apktool --sdk $Sdk --shell $shell --work $Work --signing $SigningDirectory --output $Output @flutterArgs
 if ($LASTEXITCODE) { throw 'Theater and Rhine packaging failed' }

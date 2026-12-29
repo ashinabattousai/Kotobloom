@@ -51,7 +51,7 @@ python -B app/scripts/summarize_section_frames.py --median @($frames.FullName)
 
 ## 主分支合并版构建
 
-当前源码构建本地合并预览版 0.799.904，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
+当前源码构建本地合并预览版 0.799.905，包名 com.kotobloom.app.theaterpreview，面向 Android 9 及以上的 arm64 设备。覆盖安装请沿用上一版放映室预览签名。与旧版 com.kotobloom.app 和 Rhine 预览版分别存储数据。
 
 离开唱片室时，网页先创建目标界面和切栏动效。原生层停止绘制唱片架并交还触摸，等 WebView 报告下一帧可画时再隐藏旧画面。回调超过 200 毫秒时直接隐藏，快速返回唱片室会取消旧回调。Android 深色「灰雾之上」在空闲时依次解码歌剧院和藏书室背景，低内存设备跳过这一步，牌面仍按需加载。
 
@@ -96,20 +96,24 @@ P5R 和 P3R 使用各自的界面动效和同一套拖动、松手与取消逻�
 
 个人设备上的本地壁纸是可选项。普通构建不包含这些文件。将个人使用的 JPEG 静态壁纸放在 `inputs/personal-wallpapers/` 下，文件名为 `p5-time.jpg`、`p5-joker.jpg`、`p5-futaba.jpg`、`p5-makoto.jpg`、`p3-hero.jpg`、`p3-aigis.jpg`、`p3-party.jpg`、`p3-school.jpg`。在上述构建命令末尾增加 `-PersonalWallpapers ./inputs/personal-wallpapers`。壁纸来源见 [NOTICE](../app/assets/licenses/NOTICE.md)，请勿发布带有个人壁纸的安装包。每套主题独立保存选择，用户自选封面优先显示。
 
-### 本地影音示例
+### 电脑端预览与回归测试
+
+从 0.799.905 起，Android 版移除了独立的影音示例页和对应的打包参数。正式唱片室、放映室、听力练习和可选的个人壁纸均保留。以下命令只用于电脑浏览器预览，示例短片和封面不会打进 APK。
 
 预览页使用项目自带的六段英日语朗读和两段配有双语字幕的短片，不连接在线片源。运行以下命令生成短片和网页，再执行回归测试。生成器使用 Playwright 和 FFmpeg，已验证 Node 20.20.2、Playwright 1.62.1 与 FFmpeg 9.0.2。可通过 `CHROME_PATH` 指定 Chrome 路径。
 
 ~~~powershell
 node app/scripts/persona-preview/render.cjs
-node app/scripts/preview_persona.cjs outputs/Kotobloom-891.html --media-examples
+node app/scripts/preview_persona.cjs outputs/Kotobloom-905.html --media-examples
 node --test app/tests/persona-theme.test.cjs app/tests/persona-media.test.cjs app/tests/rhine-examples.test.cjs
 python app/tests/persona-packaging.test.py
 ~~~
 
 打开预览页，点顶部「影音示例」或「影音」进入唱片室，点「放映室」选片。媒体文件位于 `inputs/preview-media/`，预览页依赖项目相对路径。省略 `--media-examples` 可预览普通构建。如果已准备上述个人壁纸，可另加 `--personal-wallpapers`。
 
-制作带有示例的安装包时，在上述构建命令末尾增加 `-MediaExamples ./inputs/preview-media` 即可，壁纸参数独立可选。切换至 P5R 或 P3R 后，在「全部设置 → 界面外观 → 动漫主题」点「体验影音示例」。打开独立的本地 WebView 时会请求暂停原播放器。原生唱片室通过约两秒一次的本地轮询接收指令，停播可能略有延迟。点击「退出示例」或按系统返回键关闭。示例不向正式曲库、片库和播放历史写入内容。它使用网页播放控件，原生唱片室及实际性能需另行在 Android 设备上验证。
+浏览器预览使用网页播放控件。原生唱片室的交互和性能需在 Android 设备上另行验证。
+
+### 安卓放映室测试
 
 默认输出为 outputs/Kotobloom-Theater.apk。单独调用 app/build.ps1 -TheaterPreview 只生成使用基础唱片室的轻量包。运行以下命令检查规则、播放和字幕交互。
 

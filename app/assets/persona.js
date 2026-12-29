@@ -47,19 +47,11 @@ const PersonaUI=(()=>{
   return wallpapers[theme].map(entry=>({label:entry[1]+' · '+entry[2],selected:entry===current(theme)}));
  }
  function wallpaperChoices(box,theme){
-  const examples=document.documentElement.hasAttribute('data-has-examples')&&window.Android?.previewMediaExamples;
   const cues=window.Android?.themeCueSettings;
-  box.classList.toggle('wallpaper-preview',Boolean(enabled(theme)&&(wallpaperRoot||examples||cues)));
+  box.classList.toggle('wallpaper-preview',Boolean(enabled(theme)&&(wallpaperRoot||cues)));
   if(!enabled(theme))return;
   if(wallpaperRoot)appendWallpaperPicker(box,theme);
   if(cues)appendCuePicker(box,theme);
-  if(examples){
-   const open=document.createElement('button');
-   open.type='button';open.className='btn secondary media-examples';
-   open.textContent=localeText('体验影音示例','Try the media samples','メディアのサンプルを試す');
-   open.onclick=()=>Android.previewMediaExamples(theme,document.body.dataset.theme==='dark');
-   box.append(open);
-  }
  }
  const cueTypes=['tap','switch','back'];
  function cue(type){

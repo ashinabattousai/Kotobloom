@@ -733,11 +733,6 @@ body:is([data-tape-theme=p5r],[data-tape-theme=p3r]) .study-log-check [aria-disa
  body:is([data-tape-theme=p5r],[data-tape-theme=p3r])[data-theme] #toast{transition:none}
 }
 
-
-body:is([data-tape-theme=p5r],[data-tape-theme=p3r]) .media-examples{
- background:var(--nav-bg);color:white;border-radius:var(--shape-radius);
- min-height:50px;clip-path:var(--tag);font-weight:800
-}
 body:is([data-tape-theme=p5r],[data-tape-theme=p3r]) #main .record-room .record-controls .record-play{
  background:var(--action)!important;color:var(--on-action)!important;border:none!important;
  box-shadow:none!important;clip-path:var(--tag);border-radius:0

@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 APP = Path(__file__).resolve().parents[1]
 PACKAGE = "com.kotobloom.app.rhinepreview"
 VERSION_CODE = 799871
-THEATER_VERSION_CODE = 799904
+THEATER_VERSION_CODE = 799905
 RHINE = "rhine.music.database"
 NS = "http://schemas.android.com/apk/res/android"
 A = "{" + NS + "}"
@@ -114,24 +114,7 @@ WALLPAPERS = ("p5-joker", "p5-time", "p5-makoto", "p5-futaba",
               "p3-hero", "p3-aigis", "p3-party", "p3-school")
 
 
-def add_examples(result, page, folder):
-    if page.count(b"</body>") != 1 or page.count(b"</head>") != 1:
-        raise ValueError("Cannot locate preview script entry points")
-    preview = page.replace(b"<html ", b'<html data-media-examples="examples/" data-example-room ', 1)
-    preview = preview.replace(b"</head>", b'<link rel="stylesheet" href="examples/media.css"></head>')
-    preview = preview.replace(b"</body>", b'<script src="examples/media.js"></script></body>')
-    result.writestr("assets/examples.html", preview, compress_type=ZIP_DEFLATED)
-    for name in ("media.css", "media.js"):
-        result.write(Path(__file__).parent / "persona-preview" / name, "assets/examples/" + name, ZIP_DEFLATED)
-    for stem in ("en-travel", "ja-culture"):
-        for suffix in (".mp4", ".png"):
-            path = folder / (stem + suffix)
-            if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size < 4 * 1024 * 1024:
-                raise ValueError(f"Missing or unsupported example {path.name}")
-            result.write(path, "assets/examples/" + path.name, ZIP_STORED)
-
-
-def merge(rhine, shell, resources, dest, flutter, renderer, wallpapers=None, examples=None):
+def merge(rhine, shell, resources, dest, flutter, renderer, wallpapers=None):
     with ZipFile(rhine) as player, ZipFile(shell) as host, ZipFile(resources) as res, ZipFile(dest, "w") as result:
         names = set()
 
@@ -168,15 +151,11 @@ def merge(rhine, shell, resources, dest, flutter, renderer, wallpapers=None, exa
             name = info.filename
             if name == "classes.dex":
                 put(host, info, f"classes{dex}.dex")
-            elif (wallpapers or examples) and name == "assets/index.html":
+            elif wallpapers and name == "assets/index.html":
                 page = host.read(info)
                 if page.count(b"<html ") != 1:
                     raise ValueError("Missing HTML root in the Android shell")
-                if wallpapers:
-                    page = page.replace(b"<html ", b'<html data-persona-wallpapers="wallpapers/" ', 1)
-                if examples:
-                    add_examples(result, page, examples)
-                    page = page.replace(b"<html ", b"<html data-has-examples ", 1)
+                page = page.replace(b"<html ", b'<html data-persona-wallpapers="wallpapers/" ', 1)
                 result.writestr(name, page, compress_type=ZIP_DEFLATED)
                 names.add(name)
             elif name.startswith("assets/") and not name.startswith("assets/vendor/rhine/"):
@@ -204,7 +183,6 @@ def main():
         parser.add_argument("--" + key, type=Path, required=True)
     parser.add_argument("--flutter-library", type=Path, required=True)
     parser.add_argument("--renderer", type=Path)
-    parser.add_argument("--media-examples", type=Path, help="Optional local preview clips")
     parser.add_argument("--personal-wallpapers", type=Path, help="Include local wallpaper images for personal use only")
     parser.add_argument("--record-library", type=Path, help="Rebuilt GLES renderer for the wide layout")
     parser.add_argument("--theater-base", type=Path, help="Reuse the verified 799871 record models in Theater Preview")
@@ -257,7 +235,7 @@ def main():
         if not resources_info(aapt, upstream) <= resources_info(aapt, res):
             raise ValueError("Rhine resource IDs changed during packaging")
         unsigned, aligned, signed = (stage / name for name in ("unsigned.apk", "aligned.apk", "signed.apk"))
-        merge(upstream, args.shell, res, unsigned, args.flutter_library, args.renderer, args.personal_wallpapers, args.media_examples)
+        merge(upstream, args.shell, res, unsigned, args.flutter_library, args.renderer, args.personal_wallpapers)
         run(align, "-P", 16, 4, unsigned, aligned)
         run("java", "-jar", signer, "sign", "--ks", args.signing / "kotobloom.p12",
             "--ks-pass", "file:" + str((args.signing / "keystore-password.txt").resolve()),
